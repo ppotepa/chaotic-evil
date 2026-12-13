@@ -102,6 +102,10 @@ No CLI lacked a safe non-interactive mode. OpenCode is the least certain (no too
 
 Live check, opt in (one real request per installed CLI, uses your logged-in CLIs): `RUIN_LIVE=1 node --test tests/providers/live.test.mjs`. Without `RUIN_LIVE=1` the three tests are reported as skipped. The rest of the suite uses fake CLIs from `tests/providers/fixtures/` (wrappers generated at test time), recorded raw outputs, and no network.
 
+### Model-written replies in the browser
+
+With a provider configured, open Settings and tick **Model-written character replies (local server)**. The option is off on every page load, is never saved, and is unavailable on `file://` or when `GET /api/health` reports `configured: no` or provider `off`. Turning it off cancels requests in flight. Details: [overmind-llm.md](overmind-llm.md#browser-client).
+
 ## Hosting
 
 The server already owns the key and the per-day limits, so a hosted edition is the same server behind a rate limiter and a total budget. This is not part of the first milestones. Public deployment and provider access need separate verification, as stated in `PROJECT.md`.

@@ -1,4 +1,6 @@
 // Run with node --test tests/ladder.test.cjs. No browser or network required.
+// LEGACY: these tests exercise the old twelve-stage ladder, which is no longer the consequence engine. A game opts into it with
+// state.engine = 'ladder' (set by play() below); by default advanceTo runs the world model (tests/world/seasons.test.cjs).
 const test = require('node:test');
 const assert = require('node:assert/strict');
 const { load } = require('./helpers/load-game.cjs');
@@ -13,7 +15,9 @@ const campaign = load({suffix: `
 
 function play(saved) {
   const localStorage = { getItem: () => saved, setItem() {} };
-  return campaign.run({localStorage, tutorialDid() {}});
+  const g = campaign.run({localStorage, tutorialDid() {}});
+  g.state.engine = 'ladder';
+  return g;
 }
 // Play one choice per episode: pick(e) returns the wanted kind, or null to skip.
 function choose(game, pick, until = 90) {

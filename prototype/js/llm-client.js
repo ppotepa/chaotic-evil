@@ -1,0 +1,242 @@
+/* Browser-side LLM client for the Overmind (docs/overmind-llm.md, "Browser client").
+ * UMD classic script: module.exports under Node (tests), globals LLM and createLlmClient in a page.
+ * Headless-safe: no DOM at load, fetch / clock / timers / WCL / WORLD / location are injectable.
+ *
+ * The client only POSTs WCL input built by WORLD.buildView + WCL.encode, then validates the raw reply with
+ * WCL.validate(raw, WORLD.buildCtx(...)). Hooks resolve to {ops:[acceptedOp,...]} or null (= use the offline driver).
+ * Opt-in per tab: off on every load, never persisted, never saved. */
+(function (root, factory) {
+  const api = factory(root);
+  if (typeof module === 'object' && module.exports) module.exports = api;
+  else { root.createLlmClient = api.createLlmClient; root.LLM = api.LLM; }
+})(typeof globalThis !== 'undefined' ? globalThis : this, function (root) {
+  'use strict';
+
+  const ENDPOINT = { reply: '/api/npc/reply', classify: '/api/npc/reply', director: '/api/director/day' };
+  const TIMEOUT_MS = 25000;          // a little above the server's RUIN_TIMEOUT_MS (20 s)
+  const PROBE_TIMEOUT_MS = 4000;
+  const FAIL_LIMIT = 3;              // consecutive failures that start the cooldown
+  const COOLDOWN_MS = 5 * 60 * 1000; // wall clock
+
+  // Cheap offline gate for classify: a person's name or a claim-like word (PL/EN). No model call otherwise.
+  const CLAIM_CUES = /ukrad|okrad|kradn|oszuk|k[łl]am|zdrad|donos|wyda[łl]|pije|pijany|alkohol|d[łl]ug|zwolni|wyrzuc|romans|plotk|s[łl]ysz|podobno|pono[ćc]|zrzut|stole|steal|\blies?\b|\blied\b|lying|cheat|betray|snitch|fired|\bdebts?\b|drunk|affair|rumou?r|heard|apparently|supposedly|screenshot/i;
+
+  function pickLocation(deps) {
+    if (deps.location !== undefined) return deps.location;
+    return typeof root.location !== 'undefined' ? root.location : null;
+  }
+
+  function createLlmClient(deps = {}) {
+    const getFetch = () => deps.fetch || (typeof root.fetch === 'function' ? root.fetch.bind(root) : null);
+    const now = () => (deps.now || Date.now)();
+    const setT = (fn, ms) => (deps.setTimeout || root.setTimeout)(fn, ms);
+    const clearT = id => (deps.clearTimeout || root.clearTimeout)(id);
+    const getWCL = () => deps.WCL || (typeof WCL !== 'undefined' ? WCL : root.WCL) || null;
+    const getWORLD = () => deps.WORLD || (typeof WORLD !== 'undefined' ? WORLD : root.WORLD) || null;
+    const timeoutMs = deps.timeoutMs || TIMEOUT_MS;
+    const failLimit = deps.failLimit || FAIL_LIMIT;
+    const cooldownMs = deps.cooldownMs || COOLDOWN_MS;
+
+    let enabled = false, available = false, probed = false, probePromise = null;
+    let session = 0, calls = 0, fallbacks = 0, lastError = null;
+    let failures = 0, coolUntil = 0, busy = 0;
+    const controllers = new Set();
+    let lastKey = { classify: null, reply: null };
+    let directorDay = -1, directorFlight = false;
+
+    const secureContext = () => {
+      const loc = pickLocation(deps);
+      return !!loc && (loc.protocol === 'http:' || loc.protocol === 'https:') && !!loc.host;
+    };
+    const cooling = () => coolUntil > now();
+
+    function abortAll() {
+      for (const c of controllers) c.abort();
+      controllers.clear();
+    }
+
+    /** One fetch with timeout; resolves {ok, status, body, error}. Never throws. */
+    async function send(path, init, token, ms) {
+      const f = getFetch();
+      if (!f) return { error: 'network' };
+      const controller = new AbortController();
+      controllers.add(controller);
+      let timedOut = false;
+      const timer = setT(() => { timedOut = true; controller.abort(); }, ms);
+      try {
+        const res = await f(path, { ...init, credentials: 'omit', redirect: 'error', signal: controller.signal });
+        if (token !== undefined && token !== session) return { stale: true };
+        if (res.status === 204) return { status: 204, error: 'empty' };
+        let body = null;
+        try { body = await res.json(); } catch { /* not JSON */ }
+        if (token !== undefined && token !== session) return { stale: true };
+        if (!res.ok) return { status: res.status, body, error: 'http_' + res.status };
+        return { status: res.status, body };
+      } catch {
+        if (token !== undefined && token !== session) return { stale: true };
+        return { error: timedOut ? 'timeout' : 'network' };
+      } finally {
+        clearT(timer);
+        controllers.delete(controller);
+      }
+    }
+
+    /** GET /api/health once per tab; retried only when the user toggles after a failure. */
+    function probe(force) {
+      if (!secureContext()) { probed = true; available = false; return Promise.resolve(false); }
+      if (probePromise && !force) return probePromise;
+      probePromise = (async () => {
+        const r = await send('/api/health', { method: 'GET', headers: { Accept: 'application/json' } }, undefined, PROBE_TIMEOUT_MS);
+        const b = r.body;
+        available = !!(b && !r.error && b.configured === 'yes' && b.provider && String(b.provider).toLowerCase() !== 'off');
+        probed = true;
+        if (!available) lastError = r.error || 'provider_off';
+        return available;
+      })();
+      return probePromise;
+    }
+
+    function status() {
+      return { available, enabled, lastError, calls, fallbacks, busy: busy > 0, cooling: cooling(), coolUntil: cooling() ? coolUntil : 0, probed };
+    }
+
+    /** Toggle the opt-in. Resolves to status(). Disabling aborts outstanding requests and discards late replies. */
+    async function enable(on) {
+      session++;
+      abortAll();
+      busy = 0;
+      resetContext();
+      if (!on) { enabled = false; return status(); }
+      if (!secureContext()) { enabled = false; available = false; lastError = 'unavailable'; return status(); }
+      const token = session;
+      if (!probed || !available) await probe(true); else await probe();
+      if (token !== session) return status();    // toggled again while probing
+      enabled = available;
+      if (enabled) { lastError = null; failures = 0; coolUntil = 0; install(); }
+      return status();
+    }
+
+    function resetContext() {
+      lastKey = { classify: null, reply: null };
+      directorDay = -1;
+      directorFlight = false;
+    }
+
+    /** New Game / load: forget per-game context and drop in-flight replies (the opt-in stays). */
+    function reset() {
+      session++;
+      abortAll();
+      busy = 0;
+      resetContext();
+    }
+
+    function fail(code) {
+      lastError = code;
+      fallbacks++;
+      if (++failures >= failLimit) { coolUntil = now() + cooldownMs; failures = 0; lastError = 'cooldown'; }
+      return null;
+    }
+    function skip(code) { if (code) lastError = code; fallbacks++; return null; }
+
+    /** Shared pipeline for the three tasks. `view`/`ctx` are built from the live state. */
+    async function run(task, state, npc) {
+      if (!enabled || !available) return null;
+      if (cooling()) return skip('cooldown');
+      const W = getWORLD(), C = getWCL();
+      if (!W || !C || !state) return skip('unavailable');
+      let wcl;
+      try {
+        const view = W.buildView(state, task === 'director' ? null : npc, task);
+        wcl = C.encode(view, task === 'director' ? 'director' : { kind: task, npc });
+      } catch { return skip('encode'); }
+      const token = session;
+      const day = state.day;
+      calls++; busy++;
+      try {
+        const r = await send(ENDPOINT[task], {
+          method: 'POST', headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ task, wcl, day })
+        }, token, timeoutMs);
+        if (r.stale) return null;                       // late reply of an old session: discarded silently
+        if (r.error) return fail(r.error);
+        const raw = r.body && r.body.ok === true && typeof r.body.raw === 'string' ? r.body.raw : null;
+        if (!raw) return fail('bad_response');
+        if (token !== session) return null;
+        let result;
+        try { result = C.validate(raw, W.buildCtx(state, task, task === 'director' ? null : npc)); }
+        catch { return fail('bad_response'); }
+        if (token !== session) return null;
+        if (!result || !result.accepted || !result.accepted.length) return fail('no_valid_ops');
+        failures = 0; lastError = null;
+        return { ops: result.accepted };
+      } finally {
+        busy = Math.max(0, busy - 1);
+      }
+    }
+
+    function messageText(args) {
+      for (const a of args) {
+        if (typeof a === 'string') return a;
+        if (a && typeof a === 'object' && typeof a.text === 'string') return a.text;
+      }
+      return '';
+    }
+    const keyOf = (state, npc, text) => `${state && state.day}|${npc}|${text}`;
+
+    /** True when the message might hold a claim about a person: a known name or a claim-like word. */
+    function mayClaim(state, npc, text) {
+      if (!text || text.length > 600) return false;
+      if (CLAIM_CUES.test(text)) return true;
+      const W = getWORLD();
+      if (!W) return false;
+      let names = [];
+      try { names = W.buildCtx(state, 'classify', npc).names || []; } catch { return false; }
+      const low = text.toLowerCase();
+      return names.some(n => typeof n === 'string' && n.length >= 3 && low.includes(n.toLowerCase()));
+    }
+
+    // Hook signatures (state first, as G1 calls them): reply(state, npc, text?), classify(state, npc, text), director(state).
+    async function reply(state, npc, ...rest) {
+      if (!enabled || !available) return null;
+      const key = keyOf(state, npc, messageText(rest));
+      if (lastKey.reply === key) return skip();          // budget: one reply per player message
+      lastKey.reply = key;
+      return run('reply', state, npc);
+    }
+    async function classify(state, npc, ...rest) {
+      if (!enabled || !available) return null;
+      const text = messageText(rest);
+      if (!mayClaim(state, npc, text)) return null;      // gate: no call, not a failure
+      const key = keyOf(state, npc, text);
+      if (lastKey.classify === key) return skip();       // budget: one classify per player message
+      lastKey.classify = key;
+      return run('classify', state, npc);
+    }
+    /** Once per in-game day, for the landing day only. Earlier or equal days, or an overlapping call, fall back. */
+    async function director(state) {
+      if (!enabled || !available || !state) return null;
+      if (state.day <= directorDay || directorFlight) return null;
+      directorDay = state.day;
+      directorFlight = true;
+      try { return await run('director', state, null); }
+      finally { directorFlight = false; }
+    }
+
+    /** Sets LLMHOOK.reply / classify / director (creating LLMHOOK when the engine has not). Idempotent. */
+    function install() {
+      const hook = deps.hook || (typeof LLMHOOK !== 'undefined' ? LLMHOOK : (root.LLMHOOK = { reply: null, classify: null, director: null }));
+      hook.reply = reply; hook.classify = classify; hook.director = director;
+      return hook;
+    }
+
+    return {
+      enable, status, install, reset, probe,
+      reply, classify, director, mayClaim,
+      get busy() { return busy > 0; },
+      get enabled() { return enabled; }
+    };
+  }
+
+  const LLM = createLlmClient();
+  return { createLlmClient, LLM, ENDPOINT, TIMEOUT_MS, FAIL_LIMIT, COOLDOWN_MS };
+});

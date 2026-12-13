@@ -212,8 +212,9 @@ const mutationChance=(state,teller,listener,subject)=>{
 };
 // spread(state, subject, pred, a, b, {day}) -> {ok, belief, pred, mutated, questioned, chance} | {ok:false, reason}.
 // One hop per belief per day (town-wide per subject|pred), only along the town graph, the teller must hold it at >= 30.
-function spread(state,subject,pred,a,b,opts={}){
-  const w=ensure(state),day=opts.day??state.day,cat=CATALOG[pred];
+// hopCheck: the pre-conditions of a hop, without doing it. {ok:true, src} | {ok:false, reason}. The offline director uses it to propose only hops that will work.
+function hopCheck(state,subject,pred,a,b,day){
+  const w=ensure(state),cat=CATALOG[pred];day??=state.day;
   if(!cat)return {ok:false,reason:'unknown_predicate'};
   if(!known(a)||!known(b)||!known(subject)||a===b)return {ok:false,reason:'unknown_id'};
   if(w.departed[a]||w.departed[b])return {ok:false,reason:'departed'};
@@ -221,9 +222,15 @@ function spread(state,subject,pred,a,b,opts={}){
   if(!src)return {ok:false,reason:'holder_lacks_belief'};
   if(src.c<TH.minHopConf)return {ok:false,reason:'low_confidence'};
   if(!adjacent(a,b))return {ok:false,reason:'not_adjacent'};
-  const keys=hopsOf(w,day),key=subject+'|'+pred;
-  if(keys.includes(key)||src.arr===day)return {ok:false,reason:'hop_limit'};
+  if(hopsOf(w,day).includes(subject+'|'+pred)||src.arr===day)return {ok:false,reason:'hop_limit'};
   if(day-src.day<CATALOG_DATA.SPEED[cat.speed].minAge)return {ok:false,reason:'too_fresh'};
+  return {ok:true,src};
+}
+function spread(state,subject,pred,a,b,opts={}){
+  const w=ensure(state),day=opts.day??state.day,cat=CATALOG[pred];
+  const hc=hopCheck(state,subject,pred,a,b,day);
+  if(!hc.ok)return hc;
+  const src=hc.src,keys=hopsOf(w,day),key=subject+'|'+pred;
   const questioned=awareness(state,b)>CATALOG_DATA.MUTATION.immuneAwareness,chance=mutationChance(state,a,b,subject);
   let outPred=pred,mutated=false;
   if(questioned)note(w,'question',{day,holder:b,from:a,subject,pred});
@@ -464,9 +471,11 @@ function egoStyles(state){
   if(clean)out.push('CLEAN HANDS!');
   // WHITE KNIGHT!: It harmed X (claimed something about X), X reached stage 2, It wrote a consoling line afterwards and X's trust rose.
   if(NPCS.some(x=>itClaims(x)&&consoled(state,x)))out.push('WHITE KNIGHT!');
-  // DOUBLE AGENT!: a conflict that It fed (a weight >= 2 belief of one NPC about the other whose chain contains It), both sides trust It.
+  // DOUBLE AGENT!: a real conflict that It fed on both sides: X holds a belief about Y and Y holds one about X, each of weight >= 2 at conflictConf or more
+  // and each with a chain that contains It; both sides still count It as an ally. (A single one-sided claim is not a conflict.)
   const ok=id=>w.img[id].trust>=TH.doubleAgentTrust&&w.img[id].closeness>=TH.doubleAgentCloseness&&!w.departed[id];
-  const agent=w.beliefs.some(b=>isNpc(b.holder)&&isNpc(b.subject)&&b.holder!==b.subject&&CATALOG[b.pred].weight>=2&&b.c>=TH.conflictConf&&b.via.includes('it')&&ok(b.holder)&&ok(b.subject));
+  const fed=(x,y)=>w.beliefs.some(b=>b.holder===x&&b.subject===y&&CATALOG[b.pred].weight>=2&&b.c>=TH.conflictConf&&b.via.includes('it'));
+  const agent=NPCS.some(x=>NPCS.some(y=>x<y&&ok(x)&&ok(y)&&fed(x,y)&&fed(y,x)));
   if(agent)out.push('DOUBLE AGENT!');
   return out;
 }
@@ -556,8 +565,13 @@ function buildCtx(state,task,addressed){
 }
 
 /* ---------------------------------------------------------------- executing validated ops */
-function pushSay(state,npc,text,mood,day){
-  state.chats[npc].push({who:'npc',at:clockOf(state),day,text,llm:true});
+// Authored (trusted) ops carry both languages in data.pair = [pl, us]; they are the game's own scripted lines (data-ladder-content.js),
+// not model output, so the WCL text heuristics (language, unknown names) are skipped for them. The excluded-content scan and every
+// engine rule still apply. Only the pipeline marks an op trusted (applyOps option), never a hook.
+const pairOk=(p,max)=>Array.isArray(p)&&p.length===2&&p.every(t=>typeof t==='string'&&t.trim()&&Array.from(t).length<=max&&!(typeof WCL!=='undefined'&&WCL.excludedContent(t,null)));
+function pushSay(state,npc,text,mood,day,pair,tag){
+  if(pair)state.chats[npc].push({who:'npc',at:clockOf(state),day,pl:pair[0],us:pair[1],...(tag?{ladder:tag}:{})});
+  else state.chats[npc].push({who:'npc',at:clockOf(state),day,text,llm:true});
   state.unread[npc]=(state.unread[npc]||0)+1;
   if(state.contacts[npc])state.contacts[npc].status='online';
   if(mood){ensure(state).moods[npc]={mood,day}}
@@ -571,10 +585,12 @@ function checkText(text,max){
 }
 const HANDLE={
   SAY(state,w,d,day,o){
+    // o.trusted: see pairOk. A trusted SAY still has to name an NPC and respect the addressee.
     if(!isNpc(d.npc)&&!SIDE_IDS.includes(d.npc))return {ok:false,reason:'unknown_id'};
     if(!isNpc(d.npc))return {ok:false,reason:'wrong_addressee'};
     if(o.addressed&&d.npc!==o.addressed)return {ok:false,reason:'wrong_addressee'};
     if(d.mood&&!D.MOODS.includes(d.mood))return {ok:false,reason:'bad_attr'};
+    if(o.trusted&&d.pair){if(!pairOk(d.pair,400))return {ok:false,reason:'excluded_content'};pushSay(state,d.npc,null,d.mood,day,d.pair,d.tag);return {ok:true}}
     const bad=checkText(d.text,220);if(bad)return {ok:false,reason:bad};
     pushSay(state,d.npc,d.text,d.mood,day);return {ok:true};
   },
@@ -601,22 +617,27 @@ const HANDLE={
     const bad=checkText(d.text,240);if(bad)return {ok:false,reason:bad};
     w.mem[d.npc]=d.text;return {ok:true};
   },
-  POST(state,w,d,day){
+  POST(state,w,d,day,o){
     if(!['forum','paper'].includes(d.channel))return {ok:false,reason:'bad_attr'};
-    for(const [s,m] of [[d.title,80],[d.body,280]]){const bad=checkText(s,m);if(bad)return {ok:false,reason:bad}}
+    const pair=o.trusted&&d.pair&&d.pair.t&&d.pair.p?d.pair:null;
+    if(pair){if(!pairOk(pair.t,120)||!pairOk(pair.p,400))return {ok:false,reason:'excluded_content'}}
+    else for(const [s,m] of [[d.title,80],[d.body,280]]){const bad=checkText(s,m);if(bad)return {ok:false,reason:bad}}
     if(!threads(state).some(t=>t.subject===d.subject&&t.predicate===d.predicate))return {ok:false,reason:'no_open_thread'};
     if(useCount(w,day,'POST')>=TH.maxPostsPerDay)return {ok:false,reason:'daily_limit'};
-    bump(w,day,'POST');(state.street??=[]).push({day,kind:d.channel,t:B(d.title,d.title),p:B(d.body,d.body),re:d.subject+':'+d.predicate,llm:true});
+    bump(w,day,'POST');(state.street??=[]).push(pair?{day,kind:d.channel,t:B(...pair.t),p:B(...pair.p),re:d.subject+':'+d.predicate}:{day,kind:d.channel,t:B(d.title,d.title),p:B(d.body,d.body),re:d.subject+':'+d.predicate,llm:true});
     note(w,'post',{day,channel:d.channel,subject:d.subject,pred:d.predicate});return {ok:true};
   },
   MAIL(state,w,d,day,o){
-    for(const [s,m] of [[d.subject,80],[d.body,400]]){const bad=checkText(s,m);if(bad)return {ok:false,reason:bad}}
+    const pair=o.trusted&&d.pair&&d.pair.s&&d.pair.b?d.pair:null;
+    if(pair){if(!pairOk(pair.s,160)||!pairOk(pair.b,700))return {ok:false,reason:'excluded_content'}}
+    else for(const [s,m] of [[d.subject,80],[d.body,400]]){const bad=checkText(s,m);if(bad)return {ok:false,reason:bad}}
     if(d.sender!=='org'&&d.sender!=='street'&&!known(d.sender))return {ok:false,reason:'unknown_id'};
     if(useCount(w,day,'MAIL')>=TH.maxMailPerDay)return {ok:false,reason:'daily_limit'};
     bump(w,day,'MAIL');
     const anon=d.sender==='street',org=d.sender==='org',side=SIDE_BY[d.sender];
     const from=anon?{fromId:null,from:'',fromB:B('Anonim','Anonymous')}:org?{fromId:o.org||'club'}:side?{fromId:null,from:'',fromB:B(side.name[0],side.name[1])}:{fromId:d.sender};
-    state.mail.unshift({id:'m'+day+'_'+state.mail.length+'_'+d.sender,subjectPL:d.subject,subjectUS:d.subject,pl:d.body,us:d.body,date:clockOf(state),day,read:false,folder:'inbox',llm:true,...from});
+    state.mail.unshift(pair?{id:'m'+day+'_'+state.mail.length+'_'+d.sender,subjectPL:pair.s[0],subjectUS:pair.s[1],pl:pair.b[0],us:pair.b[1],date:clockOf(state),day,read:false,folder:'inbox',...from}
+      :{id:'m'+day+'_'+state.mail.length+'_'+d.sender,subjectPL:d.subject,subjectUS:d.subject,pl:d.body,us:d.body,date:clockOf(state),day,read:false,folder:'inbox',llm:true,...from});
     note(w,'mail',{day,sender:d.sender});return {ok:true};
   },
   NONE(){return {ok:true}}
@@ -640,7 +661,7 @@ const api={TH,CATALOG,GRAPH,NPCS,SIDE_IDS,DOMAIN_LIST,DOMAIN_FINAL,DEFENCES,
   rng,roll,ensure,migrate,emptyWorld,paramsOf,neighbours,adjacent,stageOf,maxStage,
   registerCapture,detect,compare,showCapture,expose,canDetect,imgDelta,
   createBelief,addBelief,holds,claimConf,hopConf,claim,spread,trace,threads,mutationChance,
-  lifeCheck,advanceDomain,reverse,defend,pressure,ruined,depart,dayTick,catchUp,autoSpread,
+  lifeCheck,advanceDomain,reverse,defend,pressure,ruined,depart,dayTick,catchUp,autoSpread,hopCheck,CONSOLE_RE,
   egoStyles,earnEgo,portrait,buildView,buildCtx,applyOps,deriveMood};
 // A v4 save that state.js has just loaded becomes v5 here.
 if(typeof state!=='undefined'&&state&&typeof state==='object')migrate(state);

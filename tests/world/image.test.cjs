@@ -45,9 +45,9 @@ test('CLEAN HANDS! fires only when no belief that carries the outcome ends at It
   const why = clean.s.world.log.filter(e => e.type === 'life' && e.npc === 'adam' && e.stage >= 2).map(e => e.why);
   assert.ok(why.length && why.every(w => w === 'con_artist'), why.join());
   assert.ok(clean.W.egoStyles(clean.s).includes('CLEAN HANDS!'));
-  assert.deepEqual(J(clean.W.earnEgo(clean.s)), ['CLEAN HANDS!', 'DOUBLE AGENT!'], 'It also fed a conflict that both sides trust It in');
+  assert.deepEqual(J(clean.W.earnEgo(clean.s)), ['CLEAN HANDS!'], 'nobody holds a belief about a belief-holder, so no conflict that It fed on both sides');
   assert.deepEqual(J(clean.W.earnEgo(clean.s)), [], 'earned once');
-  assert.deepEqual(J(clean.s.world.ego), ['CLEAN HANDS!', 'DOUBLE AGENT!']);
+  assert.deepEqual(J(clean.s.world.ego), ['CLEAN HANDS!']);
 
   // The direct way: the same weight, told straight, evidence and all. The chain ends at It.
   const dirty = fresh(10);
@@ -106,11 +106,14 @@ test('WHITE KNIGHT! needs words of consolation, in Polish or English, not any me
   assert.equal(mk('Trzymaj się, wszystko będzie dobrze'), true);
 });
 
-test('DOUBLE AGENT!: both sides of a conflict that It fed trust It', () => {
+test('DOUBLE AGENT!: both sides of a conflict that It fed, each told by It about the other, still trust It', () => {
   const { s, W } = fresh(10);
   W.claim(s, 'it', 'marta', 'ania', 'liar');            // marta believes ania lies, told by It
   assert.ok(W.holds(s, 'marta', 'ania', 'liar').c >= 50);
   assert.ok(s.world.img.marta.trust >= 60 && s.world.img.ania.trust >= 60);
+  assert.deepEqual(J(W.egoStyles(s)), [], 'one side only is a rumour, not a conflict');
+  W.claim(s, 'it', 'ania', 'marta', 'liar');            // and ania believes marta lies, told by It
+  assert.ok(W.holds(s, 'ania', 'marta', 'liar').c >= 50);
   assert.deepEqual(J(W.egoStyles(s)), ['DOUBLE AGENT!']);
   s.world.img.ania.trust = 59;
   assert.deepEqual(J(W.egoStyles(s)), [], 'one side no longer counts It as an ally');

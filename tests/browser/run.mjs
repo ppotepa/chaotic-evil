@@ -20,7 +20,7 @@ if (!chromePath) { console.log('browser suite skipped: no Chrome or Edge found (
 mkdirSync(out, { recursive: true });
 const sleep = ms => new Promise(r => setTimeout(r, ms));
 
-async function session(fn) {
+async function session(fn, url = page) {
   const port = 9600 + Math.floor(Math.random() * 300);
   const profile = mkdtempSync(join(tmpdir(), 'ce-chrome-'));
   const chrome = spawn(chromePath, ['--headless=new', `--remote-debugging-port=${port}`, `--user-data-dir=${profile}`,
@@ -50,16 +50,35 @@ async function session(fn) {
     const shot = async name => { const r = await send('Page.captureScreenshot', { format: 'png' }); writeFileSync(join(out, name + '.png'), Buffer.from(r.result.data, 'base64')); };
     await send('Runtime.enable'); await send('Page.enable');
     await send('Emulation.setDeviceMetricsOverride', { width: 1366, height: 800, deviceScaleFactor: 1, mobile: false });
-    await send('Page.navigate', { url: page }); await sleep(1200);
+    await send('Page.navigate', { url }); await sleep(1200);
     await js('localStorage.clear()'); await send('Page.reload'); await sleep(1200);
     const start = async lang => {
       await js(`state.intro=false;document.querySelector('[data-act="language"][data-lang="${lang}"]')?.click()`); await sleep(150);
       await js(`document.querySelector('[data-act="new-game"]').click()`); await sleep(700);
       await js(`document.querySelector('[data-act="skipboot"]')?.click();state.tutorial=6;hideTutorial()`); await sleep(300);
     };
-    return await fn({ js, mouse, key, shot, start, errors });
+    const type = async text => { for (const ch of text) await send('Input.dispatchKeyEvent', { type: 'char', text: ch }); };
+    const press = async (k, code, vk) => { await send('Input.dispatchKeyEvent', { type: 'rawKeyDown', key: k, code, windowsVirtualKeyCode: vk }); await send('Input.dispatchKeyEvent', { type: 'keyUp', key: k, code, windowsVirtualKeyCode: vk }); };
+    return await fn({ js, mouse, key, shot, start, errors, type, press });
   } finally { ws?.close(); chrome.kill(); await sleep(300); try { rmSync(profile, { recursive: true, force: true }); } catch {} }
 }
+
+
+// Starts the local server with the stub provider on a free port; returns {url, stop}.
+async function startServer(stubText) {
+  const port = 9900 + Math.floor(Math.random() * 90);
+  const logDir = mkdtempSync(join(tmpdir(), 'ce-logs-'));
+  const child = spawn(process.execPath, [join(root, 'ruin/server.mjs')], {
+    cwd: root, stdio: 'ignore',
+    env: { ...process.env, RUIN_LLM: LIVE || 'stub', RUIN_STUB_TEXT: stubText, RUIN_PORT: String(port), RUIN_NO_OPEN: '1', RUIN_LOG: logDir, TOKENHARBOR_API_KEY: '' }
+  });
+  const url = `http://127.0.0.1:${port}/`;
+  for (let i = 0; i < 50; i++) { try { if ((await fetch(url + 'api/health')).ok) break; } catch {} await sleep(150); }
+  return { url, stop: () => { child.kill(); try { rmSync(logDir, { recursive: true, force: true }); } catch {} } };
+}
+// RUIN_BROWSER_LLM=opencode|tokenharbor|claude|codex runs chatModel against a real provider (one or two real calls).
+const LIVE = process.env.RUIN_BROWSER_LLM || '';
+const MODEL_LINE = 'no czesc, wlasnie wrocilem z miasta';
 
 const scenarios = {
   // PrtSc tray button, drag over the first message, click a window, Print Screen and Escape.
@@ -80,6 +99,22 @@ const scenarios = {
     await key('keyDown', 'Escape', 'Escape'); await sleep(100);
     if (await js(`!!document.querySelector('.snip-layer')`)) throw new Error('Escape did not close the layer');
     return `crop kept 1, omitted ${a.omitted}`;
+  },
+  // Through the local server with a stub model: opt in under Settings, type to Mark, the reply is the model's line.
+  async chatModel({ js, shot, start, type, press }) {
+    await start('PL');
+    const st = await js(`LLM.enable(true).then(s=>({available:s.available,enabled:s.enabled}))`);
+    if (!st.available || !st.enabled) throw new Error('model not available: ' + JSON.stringify(st));
+    await js(`state.activeNpc='adam';openApp('chat');renderApp('chat')`); await sleep(5200);
+    await js(`document.querySelector('#chatInput').focus()`);
+    await type('hej, co tam u ciebie?'); await press('Enter', 'Enter', 13);
+    for (let i = 0; i < 40 && await js(`pending.has('adam')`); i++) await sleep(150);
+    const last = await js(`(()=>{const m=state.chats.adam.at(-1);return {who:m.who,text:msgtext(m)}})()`);
+    await shot('chat-model');
+    const llm = await js('LLM.status()');
+    if (LIVE) { if (last.who !== 'npc' || llm.calls < 1 || llm.lastError) throw new Error('live reply failed: ' + JSON.stringify({ last, llm })); return `live ${LIVE}: "${last.text}" (calls ${llm.calls}, fallbacks ${llm.fallbacks})`; }
+    if (last.who !== 'npc' || last.text !== MODEL_LINE) throw new Error('reply not from the model: ' + JSON.stringify(last) + ' ' + JSON.stringify(await js('LLM.status()')));
+    return 'reply: ' + last.text;
   },
   // Whole season through the UI path with doubt choices, in one language; checks traces render.
   async seasonPL(ctx) { return season(ctx, 'PL'); },
@@ -110,7 +145,10 @@ for (const [name, fn] of Object.entries(scenarios)) {
   if (only.length && !only.includes(name)) continue;
   const t = Date.now();
   try {
-    const note = await session(async ctx => { const r = await fn(ctx); if (ctx.errors.length) throw new Error('console: ' + ctx.errors.join(' | ')); return r; });
+    const server = name === 'chatModel' ? await startServer(`SAY adam "${MODEL_LINE}"`) : null;
+    let note;
+    try { note = await session(async ctx => { const r = await fn(ctx); if (ctx.errors.length) throw new Error('console: ' + ctx.errors.join(' | ')); return r; }, server ? server.url : page); }
+    finally { server?.stop(); }
     console.log(`✔ ${name} (${Date.now() - t} ms) ${note ?? ''}`);
   } catch (e) { failed++; console.log(`✖ ${name} (${Date.now() - t} ms) ${e.message}`); }
 }

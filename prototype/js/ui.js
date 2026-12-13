@@ -41,16 +41,13 @@ document.addEventListener('submit',e=>{
   if(e.target.id!=='mailCompose')return;
   e.preventDefault();
   const f=new FormData(e.target),id=String(f.get('to')),subject=String(f.get('subject'));
-  const attachment=state.archives.find(a=>a.id===f.get('attachment'));
-  const m={id:'sent'+state.mail.length+'_'+state.day,toId:id,from:'It → '+name(id),
-    subjectPL:subject,subjectUS:subject,text:String(f.get('body')),date:clock(),day:state.day,
-    read:true,folder:'sent',attachment:attachment?{id:attachment.id,filename:attachment.filename}:null};
-  state.mail.unshift(m);
+  // PIPE.sendMail files the letter, shows an attachment to the listener and classifies the words (docs/world-model.md); it returns at once unless a model hook is set.
+  const sent=PIPE.sendMail(state,{toId:id,subject,body:String(f.get('body')),attachmentId:f.get('attachment')||null});
+  const m=state.mail[0],topic=state.contacts[id]&&(topicOf(id,m.text)||topicOf(id,subject));
   soundscape.cue('post');
-  const topic=state.contacts[id] && (topicOf(id,m.text)||topicOf(id,subject));
-  if(topic)rememberTopic(topic,'it',id,'mail',m.id);
   selectedMail=m.id;mailFolder='sent';save();renderApp('mail');
   showToast(L('Wiadomość wysłana w sieci gry.','Message sent in the game network.'));
+  Promise.resolve(sent).then(()=>{PIPE.showEgo();save();refreshIcons();renderApp('chat')});
   const token=sessionToken;
   mailPending++;
   setTimeout(()=>{

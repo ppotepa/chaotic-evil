@@ -76,6 +76,16 @@ The model is configurable and the game works with none.
 
 `RUIN_MODEL` overrides the model where the backend allows it. CLI backends are spawned by the local server, one process per call, with a timeout. The exact flags of each CLI are verified when the adapter is written and recorded in [run-local.md](run-local.md). A hosted edition with a shared quota is possible later: the server already owns the key and the per-day limits, so hosting means putting the same server behind a rate limiter.
 
+## Browser client
+
+`prototype/js/llm-client.js` (UMD, headless-safe) and `prototype/js/llm-settings.js` (the Settings row). Tests: `tests/llm/`.
+
+- **Opt-in per tab.** Off on every page load, never persisted, never in the save. Settings shows one checkbox and a neutral status line; no HUD, no meters. Never available on `file://` or when the page is not `http(s)`. The client probes `GET /api/health` once per tab and enables the option only if `configured` is `yes` and the provider is not `off`; it probes again only when the user toggles after a failure.
+- **API.** `createLlmClient(deps)` (deps: `fetch`, `now`, `setTimeout`, `clearTimeout`, `WCL`, `WORLD`, `location`, `hook`, all optional) and the default instance `LLM`: `LLM.enable(bool)` (async, resolves to status), `LLM.status()` -> `{available, enabled, lastError, calls, fallbacks, busy, cooling, coolUntil, probed}`, `LLM.busy`, `LLM.install()` (sets `LLMHOOK.reply/classify/director`, also done by `enable(true)`), `LLM.reset()` (New Game or load: bumps the session token, aborts requests, clears the per-game budget; the opt-in stays).
+- **Hooks.** `LLMHOOK.reply(state, npc, text?)`, `LLMHOOK.classify(state, npc, text)`, `LLMHOOK.director(state)`; each resolves to `{ops:[acceptedOp,...]}` or `null` (use the offline driver). Flow: `WORLD.buildView` -> `WCL.encode` -> `POST` `{task, wcl, day}` -> `raw` -> `WCL.validate(raw, WORLD.buildCtx(...))`. The body carries nothing else.
+- **Budget.** `classify` runs only when a cheap offline gate sees a person's name or a claim-like word in the message; at most one `classify` and one `reply` per player message; `director` once for the landing day of a day advance (a time skip calls it once for the day you land on, earlier or repeated days and overlapping calls return `null`).
+- **Failure.** 429, 502, 503, 204, timeout (25 s), network error, malformed output or a response in which every line is rejected return `null`. Three consecutive failures pause the model for 5 minutes of wall clock (`status().cooling`); the only surface is the Settings status line. A reply that arrives after `enable(false)`, `reset()` or a newer toggle is discarded.
+
 ## Privacy
 
 Only fictional game text enters a prompt: never the player's name, files, e-mail address or system information. Logs stay on the developer's machine in `ruin/logs/` (ignored by Git) and contain WCL, not player identity.

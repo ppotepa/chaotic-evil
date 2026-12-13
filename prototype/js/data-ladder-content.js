@@ -27,6 +27,7 @@ const LADDER_TOPIC={
   hall:{nom:B("sala numer 2","room 2"),loc:B("sali numer 2","room 2")},
   copies:{nom:B("stare rozmowy","the old conversations"),loc:B("starych rozmowach","the old conversations")},
   last:{nom:B("ostatni piątek","the last Friday"),loc:B("ostatnim piątku","the last Friday")},
+  matter:{nom:B("ta sprawa","this matter"),loc:B("tej sprawie","this matter")},
   after:{nom:B("cisza po tym wszystkim","the quiet afterwards"),loc:B("ciszy po tym wszystkim","the quiet afterwards")}
 };
 

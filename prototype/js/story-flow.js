@@ -2,7 +2,7 @@
 function ego(label){soundscape.announce(label);if(!state.fx)return;let el=$('#ego');el.style.setProperty('--ego-color',EGO_COLORS[label]||'#e4ed89');el.querySelector('b').textContent=label;el.querySelector('b').style.fontSize=label.length>13?'45px':label.length>9?'54px':'72px';el.classList.remove('pop','finale-fx');if(label==='RUINED!!')el.classList.add('finale-fx');void el.offsetWidth;el.classList.add('pop');clearTimeout(fxTimer);fxTimer=setTimeout(()=>el.classList.remove('pop','finale-fx'),label==='RUINED!!'?2200:1750);}
 // The overlay expresses It’s subjective reaction to authored fictional events,
 // never a score or verified judgment about an NPC.
-function episodeEffect(e){let prior=Object.values(state.choices),d=prior.filter(x=>x.kind==='doubt').length,c=prior.filter(x=>x.kind==='context').length;if(e.key==='receipt')return mode('deposit')==='doubt'?'BACKFIRE!':'GREAT!';if(e.key==='rumour')return d>=2?'CHAIN REACTION!':'PLOT TWIST!';if(e.key==='meeting')return d>=3?'WICKED!':c>=4?'GREAT!':'ECHO!';if(e.key==='hall')return d>=4?'CHAOS!':'PLOT TWIST!';if(e.key==='copies')return mode('files')==='doubt'||mode('photo')==='doubt'?'BUSTED!':'ECHO!';if(e.key==='finale')return ladderRuined()?'RUINED!!':state.ending==='fracture'?'CHAOTIC EVIL!':'SEASON END!';return e.effect;}
+function episodeEffect(e){let prior=Object.values(state.choices),d=prior.filter(x=>x.kind==='doubt').length,c=prior.filter(x=>x.kind==='context').length;if(e.key==='receipt')return mode('deposit')==='doubt'?'BACKFIRE!':'GREAT!';if(e.key==='rumour')return d>=2?'CHAIN REACTION!':'PLOT TWIST!';if(e.key==='meeting')return d>=3?'WICKED!':c>=4?'GREAT!':'ECHO!';if(e.key==='hall')return d>=4?'CHAOS!':'PLOT TWIST!';if(e.key==='copies')return mode('files')==='doubt'||mode('photo')==='doubt'?'BUSTED!':'ECHO!';if(e.key==='finale')return (state.engine==='ladder'?ladderRuined():PIPE.anyDeparted(state))?'RUINED!!':state.ending==='fracture'?'CHAOTIC EVIL!':'SEASON END!';return e.effect;}
 function readContact(id){state.unread[id]=0;let e=episode();if(e?.focus===id&&!state.seen[e.key]&&e.day===state.day){state.seen[e.key]=true;ego(episodeEffect(e));}save();}
 function resolveChoice(index){
   const e=episode(),opt=e?.choices[index];
@@ -17,7 +17,7 @@ function resolveChoice(index){
   n.params[5]=Math.max(0,Math.min(100,n.params[5]+(kind==='context'?2:kind==='doubt'?-1:0)));
   state.events.push({type:'choice',id:source,key:e.key,index,day:state.day});
   if(kind!=='wait')rememberTopic(e.key,'it',id,'choice',source);
-  if(kind==='doubt')ladderSeed(e);
+  if(state.engine==='ladder'){if(kind==='doubt')ladderSeed(e)}else PIPE.choice(state,e,kind);
   if(['rumour','meeting','hall'].includes(e.key))state.standing[id]=kind==='doubt'?'contested':'uncertain';
   save();renderApp('chat');refreshIcons();tutorialDid(2);
 }

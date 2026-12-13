@@ -6,7 +6,7 @@ for(const [id,messages] of Object.entries(state.chats)){
   const last=messages.at(-1);
   if(last?.who==='it' && last.awaitingReply && state.contacts[id]){
     delete last.awaitingReply;
-    addMessage(id,freeReply(id,last.text,topicOf(id,last.text)));
+    PIPE.turn(state,'reply',id,last.text,{topic:topicOf(id,last.text),channel:'chat',offline:true});
   }
 }
 async function sendChat(){
@@ -27,8 +27,10 @@ async function sendChat(){
   save();pending.add(id);renderApp('chat');tutorialDid(2);
   const token=sessionToken,region=state.region;
   const online=id==='adam' && marekChat?.enabled;
-  const [line]=await Promise.all([
+  // The words are classified into claims first (PIPE.turn: model hook or the offline keyword gate), then the NPC answers.
+  const [line,cls]=await Promise.all([
     online?marekChat.ask(t):null,
+    PIPE.turn(state,'classify',id,t,{channel:'chat',source}),
     new Promise(resolve=>setTimeout(resolve,650))
   ]);
   if(token!==sessionToken)return;
@@ -37,12 +39,13 @@ async function sendChat(){
     state.chats[id].push({who:'npc',at:clock(),day:state.day,text:line,region});
     state.unread[id]=(state.unread[id]||0)+1;
   }else{
-    addMessage(id,freeReply(id,t,topic));
+    await PIPE.turn(state,'reply',id,t,{topic,channel:'chat',source,claims:cls.applied.filter(a=>a.op==='CLAIM')});
+    if(token!==sessionToken)return;
   }
   soundscape.cue('receive');
   pending.delete(id);
   if(state.activeNpc===id&&activeWin==='chat')state.unread[id]=0;
-  save();renderApp('chat');refreshIcons();
+  save();renderApp('chat');refreshIcons();PIPE.showEgo();
   if(online && !line && marekChat.enabled)showToast(L('Odpowiedź Marka pochodzi z czatu offline.',"Mark's reply came from offline chat."));
   else if(state.activeNpc!==id||activeWin!=='chat')showToast(name(id)+': '+msgtext(state.chats[id].at(-1)));
 }

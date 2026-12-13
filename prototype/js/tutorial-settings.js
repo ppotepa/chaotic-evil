@@ -30,7 +30,7 @@ function advancePlay(target){
   const e=STORY.find(e=>e.day===state.day);
   if(e?.key==='finale'&&!state.egoFinalSeen){
     state.egoFinalSeen=true;state.seen[e.key]=true;save();ego(episodeEffect(e));
-  }else if(ladderEgo&&typeof document!=='undefined')ego(ladderEgo);
+  }else PIPE.showEgo(ladderEgo);
   // Coalesce all deliveries across a skip. The finale has its own announcement.
   const mailArrived=state.mail.length>beforeMail;
   const chatArrived=Object.values(state.chats).some(messages=>messages.at(-1)?.day>start);
@@ -103,6 +103,7 @@ function settingsScreen(){
       'Czat offline. Postacie korzystają z gotowych odpowiedzi.',
       'Offline chat. Characters use scripted replies.'
     )}</div>`}
+    ${typeof LLMSettings!=='undefined'?LLMSettings.row():''}
     <div class="mixer">
       <div class="mix-head">
         <label><input id="soundSetting" type="checkbox" ${state.sound?'checked':''}> ${L('Dźwięk','Sound')}</label>
