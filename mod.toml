@@ -1,7 +1,7 @@
 id = "chaotic-evil"
 name = "Chaotic Evil"
 version = "0.1.0"
-description = "A story of the fight between good and evil. An unnamed protagonist from Poland, 22 when the story begins in 2006, through to the 2026 season finale. 2D with light 2.5D elements."
+description = "You play Chaotic Evil, called It: evil incarnate from Poland with no rules, who treats people and institutions as tools. A story of good versus evil from 2006 to the 2026 season finale. 2D with light 2.5D elements."
 authors = ["Paweł Potępa"]
 dependencies = ["core"]
 capabilities = ["rendering_2d", "camera_2d", "text_2d"]
