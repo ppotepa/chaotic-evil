@@ -78,6 +78,13 @@ function whyOf(state,a){
   return String(t||'player').slice(0,40);
 }
 // What a capture may mean: the topic its lines touch (overmind.js topicOf), else the last topic the person was told, else null.
+// The words of the EGO step that led to the capture, for the archive card ('' when the player did it alone).
+function whyTextOf(state,a){
+  if(a.whyText)return String(a.whyText).slice(0,90);
+  const x=state.hints?.lastAct;if(!x||typeof x!=='object'||!x.text)return '';
+  if(Number.isFinite(x.day)&&x.day!==state.day)return '';
+  return String(x.text).slice(0,90);
+}
 function meansOf(state,a){
   if(typeof a.means==='string'&&a.means)return a.means.slice(0,60);
   const npc=a.npc;if(!npc)return null;
@@ -94,7 +101,7 @@ function registerCapture(state,a){
   const owners=uniq((a.owners&&a.owners.length?a.owners:a.npc?[a.npc,'it']:['it']).filter(o=>o==='it'||known(o)));
   const day=a.day??state.day,lines=(a.messages||[]).map(m=>m.i).filter(Number.isFinite);
   const cap={id:a.id,day,minute:Number.isFinite(a.minute)?a.minute:(state.minute||0),app:slug(a.appKey),npc:a.npc||null,shown:a.shown??(a.messages||[]).length,omitted:a.omitted||0,partial:a.partial||0,owners,
-    lines,why:whyOf(state,a),means:meansOf(state,a)};
+    lines,why:whyOf(state,a),whyText:whyTextOf(state,a),means:meansOf(state,a)};
   w.caps[a.id]=cap;
   a.minute=cap.minute;a.why=cap.why;a.means=cap.means;   // the archive card (Moje dokumenty) shows them
   return cap;

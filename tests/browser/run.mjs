@@ -84,6 +84,20 @@ const LIVE = process.env.RUIN_BROWSER_LLM || '';
 const MODEL_LINE = 'no czesc, wlasnie wrocilem z miasta';
 
 const scenarios = {
+  // Two captures of Marek: the stamps rise (NOTED!, then x2) and the archive card tells when, where, who, why and what it may mean.
+  async archiveCard({ js, start, shot }) {
+    await start('PL');
+    await js(`state.ui={booting:false};for(let i=0;i<400&&!(state.chats.adam||[]).length;i++)CLOCK.tick(state);state.activeNpc='adam';openApp('chat');renderApp('chat')`); await sleep(300);   // Marek has written once
+    await js(`captureWindow(document.querySelector('#win-chat'))`); await sleep(200);
+    await shot('stamp-1-PL');
+    await js(`state.minute+=2;captureWindow(document.querySelector('#win-chat'))`); await sleep(200);
+    await shot('stamp-2-PL');
+    await js(`openApp('archive');renderApp('archive')`); await sleep(400);
+    const txt = await js(`(document.querySelector('#win-archive')||document.body).innerText`);
+    for (const w of ['Kiedy', 'Gdzie', 'Kto', 'Dlaczego', 'Co znaczy']) if (!txt.includes(w)) throw new Error('archive card misses ' + w);
+    await shot('archive-card-PL');
+    return 'archive card with context';
+  },
   // First run (game-model 14a): Model step (no server: offline only), Name step, Losuj changes the name, then the goal card.
   async onboarding({ js, shot, errors }) {
     await js(`state.intro=false;document.querySelector('[data-act="language"][data-lang="PL"]')?.click()`); await sleep(150);
