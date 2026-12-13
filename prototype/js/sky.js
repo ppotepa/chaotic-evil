@@ -36,6 +36,12 @@ const SKY=(()=>{
       else if(y<=skyEnd&&bandAt(y)>=0&&p[0]>90&&(p[2]>150)){kind[i]=2;bandOf[i]=bandAt(y);starPx.push(i)}}
     // moon pixels sit on a band row; take the band of the row for the fill
     const wall=(x,y)=>{for(const [dx,dy] of [[-1,0],[1,0],[0,1],[0,-1]]){const nx=x+dx,ny=y+dy;if(nx<0||ny<0||nx>=w||ny>=h)continue;const i=ny*w+nx;if(!kind[i])return px(nx,ny)}return [68,81,88]};
+    // moon zone: bounding box of the moon colour plus a margin catches halo/outline pixels of other colours
+    let mx0=w,my0=h,mx1=-1,my1=-1;
+    for(let y=0;y<h;y++)for(let x=0;x<w;x++)if(kind[y*w+x]===3){if(x<mx0)mx0=x;if(x>mx1)mx1=x;if(y<my0)my0=y;if(y>my1)my1=y}
+    if(mx1>=0){const M=4;for(let y=Math.max(0,my0-M);y<=Math.min(h-1,my1+M);y++){const b=bandAt(y);if(b<0)continue;
+      for(let x=Math.max(0,mx0-M);x<=Math.min(w-1,mx1+M);x++){const i=y*w+x;if(kind[i]!==1&&kind[i]!==4){kind[i]=3;bandOf[i]=b}}}}
+    for(let n=starPx.length-1;n>=0;n--)if(kind[starPx[n]]!==2)starPx.splice(n,1);
     const out={};
     for(const per of ['afternoon','evening','dusk','night']){
       const cv=document.createElement('canvas');cv.width=w;cv.height=h;const cg=cv.getContext('2d');
@@ -70,7 +76,8 @@ const SKY=(()=>{
     const back=layers[1-front],top=layers[front];
     back.style.backgroundImage='url('+variants[wanted]+')';
     back.classList.add('on');
-    if(!cur){top.classList.remove('on');top.style.transition='none';back.style.transition='none';requestAnimationFrame(()=>{top.style.transition='';back.style.transition=''})}
+    const ORD=['afternoon','evening','dusk','night'],jump=cur&&Math.abs(ORD.indexOf(cur)-ORD.indexOf(wanted))>1;
+    if(!cur||jump){top.classList.remove('on');top.style.transition='none';back.style.transition='none';void back.offsetWidth;requestAnimationFrame(()=>{top.style.transition='';back.style.transition=''})}
     else top.classList.remove('on');
     front=1-front;cur=wanted;
   }

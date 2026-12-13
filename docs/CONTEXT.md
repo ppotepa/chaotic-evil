@@ -7,7 +7,8 @@ One page for agents and contributors. Read this, then only the roadmap node and 
 ## How to work cheaply
 - **Find code with CodeGraph, not by reading files:** `codegraph explore "<symbols or question>"`, `codegraph callers <sym>`, `codegraph impact <sym>`. Run `codegraph sync` if `codegraph status` says the index is stale.
 - **Shell output goes through RTK** (the hook rewrites commands such as `git status` to `rtk git status`). Use `rtk proxy <cmd>` only when you need raw output.
-- **Tests:** `npm test` prints failures and one totals line. `npm run test:verbose` for full output. `npm run test:browser` runs the Chrome smoke suite (one line per scenario, screenshots in `tests/browser/out/`). `npm run check` runs both.
+- **Tests, cheapest first:** `npm run test:one <files>` runs only your suites; `node tests/browser/run.mjs <scenario>` runs one browser scenario (names are the keys of `scenarios` in tests/browser/run.mjs). The coordinator runs the full `npm test` (about 15 s) and `npm run test:browser` (four at once, about 35 s) once per wave.
+- **QA tour:** `npm run qa:tour` (about 60 s) plays a newcomer week with "Zrób to" and an autopilot run, prints warnings (hint loops, stalls, overlaps, raw keys, reckoning contradictions) and writes a contact sheet to `tests/browser/out/tour/sheet-A.png` and `sheet-B.png`. Look at the sheets instead of asking for a QA agent.
 - **Do not** run `git stash`, `git commit`, `git push` or `git checkout -- <file>` in a shared tree. The coordinator commits.
 - **Report** in at most 150 words: files, API changes, deviations, test totals. No questions back; record decisions in the docs.
 

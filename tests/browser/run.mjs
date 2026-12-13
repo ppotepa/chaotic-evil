@@ -83,6 +83,18 @@ const LIVE = process.env.RUIN_BROWSER_LLM || '';
 const MODEL_LINE = 'no czesc, wlasnie wrocilem z miasta';
 
 const scenarios = {
+  // The CRT power animation, frozen at a few moments (the animation is paused with a negative delay), so it can be looked at.
+  async crt({ js, start, shot }) {
+    await start('PL');
+    for (const [cls, dur, stops] of [['crt-off', 0.6, [0.15, 0.33, 0.5]], ['crt-on', 0.8, [0.1, 0.3, 0.6]]]) {
+      for (const t of stops) {
+        await js(`(()=>{const f=document.querySelector('.frame');f.classList.remove('crt-off','crt-on');void f.offsetWidth;f.style.animationDelay='-${t}s';f.style.animationPlayState='paused';f.classList.add('${cls}')})()`);
+        await sleep(120); await shot(`crt-${cls}-${Math.round(t * 100)}`);
+      }
+    }
+    await js(`(()=>{const f=document.querySelector('.frame');f.classList.remove('crt-off','crt-on');f.style.animationDelay='';f.style.animationPlayState=''})()`);
+    return 'frames in tests/browser/out/crt-*';
+  },
   // Tutorial: the card stays outside the chat window, "Skip step" advances one step, virtual typing fills the real input.
   async tutorial({ js, start }) {
     await start('PL');

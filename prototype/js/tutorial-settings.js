@@ -80,7 +80,7 @@ function awayNotice(text){
   const box=$('#presenceToasts'),t=box&&box.lastElementChild;
   if(t){t.classList.add('away');setTimeout(()=>t.remove(),8000)}
 }
-function endBooting(){if(state.ui){state.ui.booting=false;state.ui.hold=0}refreshTimeControls();if(typeof document!=='undefined'){const f=$('.frame');if(f)f.classList.remove('booting','crt-off','crt-on')}if(typeof HINTS!=='undefined'&&HINTS.flush)HINTS.flush(state)}
+function endBooting(){if(state.ui){state.ui.booting=false;state.ui.hold=0}refreshTimeControls();if(typeof SKY!=='undefined')SKY.paint(state);if(typeof document!=='undefined'){const f=$('.frame');if(f)f.classList.remove('booting','crt-off','crt-on')}if(typeof HINTS!=='undefined'&&HINTS.flush)HINTS.flush(state)}
 function playSleep(){
   if(state.over||sleeping||timeLocked())return;
   closeTimeMenus();
