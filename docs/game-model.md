@@ -440,7 +440,7 @@ The demo must be finished by a first-time player within the week, without a manu
    - deterministic from the state and the seed.
 3. **Where:** a balloon fixed in the **bottom right corner**, above the tray; presence and mail notices stack above it. Also on the day summary ("Jutro: …"). Never over the chat text.
    - **Devil or angel.** The balloon's icon shows which voice speaks: the **devil** for the dark game (plant, smear, divide, use a hook, a warning about being caught), the **angel** for the mask (comfort, help, an offer, building trust). Both are It's voices: the angel is the mask, not a conscience.
-4. **History.** An EGO icon in the tray (a small devil-angel mask) opens the log of every hint shown this game, by day and time, with its voice and kind; a dot marks unseen hints; the "Wpisz" line can be used again from the log.
+4. **History.** An EGO icon in the tray (a small devil-angel mask) opens the log of every hint shown this game, by day and time, with its voice and kind; a dot marks unseen hints.
 5. **The voice follows the game.** EGO judges how It is doing from engine signals, never from numbers on screen:
    - **losing:** a talk the person ended on It, suspicion rising, versions colliding, a door closed (blocked, warned circle), Marek not moving by day 4. EGO turns sharp and sarcastic and offers a **way back**: lie low for a day, repair one relation with a mask move, switch the bridge, change the target, let a rumour cool;
    - **winning:** short, cold praise and restraint ("Dobrze. Teraz cisza."), and the next step;
@@ -452,7 +452,7 @@ The demo must be finished by a first-time player within the week, without a manu
    - **wait / sleep:** press "Czekaj" or "Idź spać";
    - **open:** open the app the hint talks about (calendar, mail, Aktówka).
 
-   Rules: one step per click; the step is shown while it runs (windows open, the line types), never done invisibly; it never bypasses the engine (the same pipeline judges the move); every executed step goes into the EGO history with a mark "zrobione za ciebie". "Wpisz" stays for players who want to press send themselves. A setting "Autopilot EGO" (off by default) may repeat this every hint for a hands-off demo.
+   Rules: one step per click; the step is shown while it runs (windows open, the line types), never done invisibly; it never bypasses the engine (the same pipeline judges the move); every executed step goes into the EGO history with a mark "zrobione za ciebie". A setting "Autopilot EGO" (off by default) may repeat this every hint for a hands-off demo.
 7. **The goal is stated once** at the start, in It's voice: "Masz tydzień. Do piątkowego zebrania klubu Marek ma upaść, a miasto ma uwierzyć, że to przewidziałeś."
 
 ## 8. It
@@ -762,6 +762,10 @@ The full reasoning, the evidence and the checks are in [director-review.md](dire
 5. **Fair losing.** A warning comes before the fatal move. The first move that would expose the player is a strike; the second counts. Rudeness closes the talk for the day and costs trust. The reckoning names the cause in the player's acts and says which endings are wins. Every morning is saved, and a lost week can return to one.
 6. **One interface.** One name per thing (director-review 8.1), four kinds of popup (8.2), no dead control. One cast in both languages: the Polish names. The brands on screen stay as they are for now.
 7. **Hidden in the demo:** Phone, the market and the directory of institutions, writing mail to institutions, the two strangers, "Obserwuj", "Aktualizuj wszystko", "Profil" and the second "Idź spać" in the start menu, the engine block of settings (under "Zaawansowane").
+
+8. **One button.** A step of EGO has one button, "Zrób to". There is no "Wpisz". The player either lets EGO act or writes their own line.
+9. **A reply comes before anything else.** After the player's message, the next line from that person is their reply to it. A line that was scheduled for that person (a week event, an agenda line, a follow-up) waits until some minutes after the reply. A follow-up for being ignored is dropped the moment the player writes to that person.
+10. **Notices have a rank.** At most two show; the rest wait in a queue ordered by rank, then by time: (1) a person's reply to the player, (2) a new message from another person, (3) new mail, (4) the result of the player's own act (done, saved), (5) presence and status changes. Notices of rank 5 are merged into one line ("Marta i Ewa są dostępne") and are dropped when they have waited too long or when higher ranks are waiting. Two notices about the same person merge into the newer. Notices wait while a dialog is open.
 
 ## 15. Limits
 

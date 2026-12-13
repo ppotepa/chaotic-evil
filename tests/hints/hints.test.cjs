@@ -144,7 +144,7 @@ test('both languages, words only, and act only on days 0-1 or when stuck', () =>
   for (const [day, h] of seen) {
     assert.ok(h.pl && h.en && h.pl !== h.en, h.id);
     assert.ok(!/\d/.test(h.pl + h.en), 'no numbers: ' + h.id);
-    if (h.act && h.act.line) { assert.ok(h.act.to && h.act.pl && h.act.en, h.id); assert.ok(day <= 1, 'a line offered (Wpisz) only on days 0-1 here: ' + h.id); }
+    if (h.act && h.act.line) { assert.ok(h.act.to && h.act.pl && h.act.en, h.id); assert.ok(day <= 1, 'a line step is flagged only on days 0-1 here: ' + h.id); }
   }
   // stuck: nothing done yesterday nor today -> the line comes back
   const { g, s } = game({ day: 3, minute: 20 * 60 });
@@ -219,7 +219,7 @@ test('side: every hint is the devil (the dark game) or the angel (the mask)', ()
   const b = game({ minute: 20 * 60 }); b.w.suspect.robert = 2;
   assert.equal(b.g.HINTS.next(b.s, {}).side, 'devil');
   // comfort and an offer are angel
-  const c = game({ day: 4, minute: 16 * 60 });
+  const c = game({ day: 4, minute: 15 * 60 + 30 });
   c.s.chats.adam.push({ who: 'npc', at: '15:40', day: 4, pl: 'potrzebuje roboty', us: 'i need work', week: 'w4_1540_adam' });
   const help = c.g.HINTS.next(c.s, {}); assert.equal(help.id, 'okazja:help'); assert.equal(help.side, 'angel');
   // letting a talk go is angel
@@ -376,7 +376,7 @@ test('form: Marek not moving by day 4 turns the voice sharp, with a new bridge',
 });
 
 test('form: a winning state gives short praise and the next step', () => {
-  const { g, s, w } = game({ day: 2, minute: 17 * 60 }); marekLine(s); capture(g, s);
+  const { g, s, w } = game({ day: 2, minute: 15 * 60 + 40 }); marekLine(s); capture(g, s);
   w.log.push({ type: 'agree', day: 2, npc: 'marta' });
   const f = g.HINTS.formOf(s); assert.equal(f.tone, 'winning'); assert.equal(f.strong, false);
   const h = g.HINTS.next(s, {});

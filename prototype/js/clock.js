@@ -79,7 +79,7 @@ function setStatus(st,id,s,minutes=HOLD_MIN){
 }
 // One event at its own time. `label` is the game day it belongs to (the evening it is shown in).
 function deliver(st,e,label){
-  const t=abs(e.day,e.minute),at=hhmm(t%DAY_MIN),toIt=(e.to||'it')==='it';
+  const t=e.held?now(st):abs(e.day,e.minute),at=hhmm(t%DAY_MIN),toIt=(e.to||'it')==='it';
   const rec={id:e.id,kind:e.kind,from:e.from,to:e.to||'it',day:label,minute:t-abs(label,0),at,stop:!!e.stop};
   if(e.kind==='chat'){
     if(toIt&&typeof ensureStranger==='function'&&!st.contacts[e.from])ensureStranger(e.from);
@@ -110,10 +110,31 @@ function deliver(st,e,label){
   return rec;
 }
 // Delivers every queued event due at or before the current minute.
+// A reply comes before anything else (docs/game-model.md 14b.9): a line for a person falls due while It's message to them still waits
+// for the answer, or within REPLY_GAP game minutes after the answer, and is delayed until after it (in its own order). A line more than
+// HOLD_MAX minutes overdue is delivered anyway. Statuses, mails and posts are not lines. The night offstage is not held.
+const REPLY_GAP=3,HOLD_MAX=90;
+function replyHold(st,e,t){
+  if(offstage||e.kind!=='chat'||(e.to||'it')!=='it'||!e.from)return false;
+  const msgs=st.chats&&st.chats[e.from];if(!msgs||!msgs.length||t-abs(e.day,e.minute)>HOLD_MAX)return false;
+  if(st.presence&&st.presence.queue&&st.presence.queue[e.from])return true;
+  let i=msgs.length-1;while(i>=0&&msgs[i].who!=='it')i--;
+  if(i<0)return false;
+  if(msgs[i].awaitingReply&&msgs[i].day===st.day)return true;
+  const r=msgs.slice(i+1).find(m=>m.who!=='it'&&!m.week);
+  return !!r&&Number.isFinite(r.min)&&t-abs(r.day??st.day,r.min)<REPLY_GAP;
+}
+// A follow-up for an ignored message is skipped once the player has written to that person.
+const moot=(st,e)=>/^ig/.test(e.id||'')&&e.kind==='chat'&&typeof WORLD!=='undefined'&&!!WORLD.wroteSince&&WORLD.wroteSince(st,e.from);
 function deliverDue(st,label=st.day){
   ensure(st);
-  const out=[],t=now(st);
-  while(st.queue.length&&abs(st.queue[0].day,st.queue[0].minute)<=t)out.push(deliver(st,st.queue.shift(),label));
+  const out=[],t=now(st),keep=[];
+  while(st.queue.length&&abs(st.queue[0].day,st.queue[0].minute)<=t){
+    const e=st.queue.shift();
+    if(moot(st,e))continue;
+    if(replyHold(st,e,t)){e.held=true;keep.push(e)}else out.push(deliver(st,e,label));
+  }
+  if(keep.length)st.queue.unshift(...keep);
   return out;
 }
 

@@ -40,8 +40,30 @@ document.addEventListener('keydown',e=>{if(e.target.id==='chatInput'&&e.key==='E
 function closeTopWindow(){const ws=[...document.querySelectorAll('.win:not(.minimized)')].sort((a,b)=>Number(b.style.zIndex)-Number(a.style.zIndex));if(!ws[0])return;ws[0].remove();nextFocus()}
 // A disabled "Czekaj" / "Idź spać" ignores the pointer, so the click lands on the bar: find the button under it and say why it is off.
 document.addEventListener('click',e=>{const bar=e.target.closest&&e.target.closest('.time-controls');if(!bar||e.target.closest('button:not(:disabled)'))return;const b=[...bar.querySelectorAll('button:disabled')].find(x=>{const q=x.getBoundingClientRect();return e.clientX>=q.left&&e.clientX<=q.right&&e.clientY>=q.top&&e.clientY<=q.bottom});if(b)showToast(timeReason())});
-// Notices: two at a time, the rest wait their turn (the corner column of docs/director-review.md 8.2).
-if(typeof presenceToast==='function'){const base=presenceToast,wait=[];let timer=0;const up=()=>document.querySelectorAll('#presenceToasts .ptoast').length;const pump=()=>{timer=0;while(wait.length&&up()<2){const[t,s]=wait.shift();base(t,s)}if(wait.length)timer=setTimeout(pump,400)};presenceToast=function(text,st){if(state&&state.over)return;if(!wait.length&&up()<2){base(text,st);return}if(wait.length>=8)wait.shift();wait.push([text,st]);if(!timer)timer=setTimeout(pump,400)}}
+// Notices: one queue with a rank (docs/game-model.md 14b.10). Two show at a time; the rest wait in the order of noticePlan (render-chat.js).
+// Notices wait while the goal card, the diary or the reckoning is open; one about a chat that is open and in view is not shown at all.
+if(typeof presenceToast==='function'){
+  const base=presenceToast;let wait=[],timer=0,seq=0;
+  const up=()=>document.querySelectorAll('#presenceToasts .ptoast').length;
+  const dialogOpen=()=>!!document.querySelector('#goalCard,#daySummary,#ending');
+  const nowMin=()=>(state.day||0)*1440+(state.minute||0);
+  const inView=id=>{const w=id&&document.querySelector('#win-chat');return !!w&&!w.classList.contains('minimized')&&state.activeNpc===id&&activeWin==='chat'};
+  const flush=()=>{
+    timer=0;
+    const r=noticePlan(wait,nowMin(),{free:dialogOpen()?0:2-up(),lang:pl()?'pl':'en'});
+    wait=r.wait;
+    for(const n of r.show)base(n.text,n.st,n.ms);
+    if(wait.length)timer=setTimeout(flush,400);
+  };
+  presenceToast=function(text,st,meta){
+    if(state&&state.over)return;
+    const m=noticeMeta(text,st,meta,state.contacts);
+    if(m.who&&inView(m.who))return;
+    wait.push({text,st,rank:m.rank,who:m.who||null,state:m.state,name:m.name,t:nowMin(),seq:seq++,ms:m.ms});
+    if(!timer)timer=setTimeout(flush,60);   // notices of one moment are ordered together before any shows
+  };
+  presenceToast.pending=()=>wait.slice();
+}
 document.addEventListener('submit',e=>{
   if(e.target.id!=='mailCompose')return;
   e.preventDefault();

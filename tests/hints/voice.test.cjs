@@ -137,7 +137,7 @@ for (const [seed, region] of [['seed-1', 'PL'], ['wierzbin', 'US'], ['demo-3', '
     assert.deepEqual(r.bad, []);
     const t = r.s.hints.tally;
     assert.ok(t.shown > 10 && t.done > 5 && t.harm >= 1 && t.harm <= t.done, JSON.stringify(t));
-    assert.equal(t.typed, 0);
+    assert.equal(t.typed, undefined, 'no typed count any more');
   });
 }
 
@@ -191,7 +191,7 @@ test('fair losing: a strike and the loss of the win are said once, the way back 
   assert.equal(g.HINTS.next(s, {}).id, 'ostrzezenie:outlook:lost');
 });
 
-test('the tally counts shown, done, typed and harmful steps', async () => {
+test('the tally counts shown, done and harmful steps', async () => {
   const { g, s } = game({ day: 1, minute: 20 * 60 });
   marekLine(s); capture(g, s);
   let h; for (let i = 0; i < 10 && !(h && /^okazja:plant:/.test(h.id)); i++) { h = g.HINTS.next(s, {}); if (h) g.HINTS.mark(s, h); s.minute += 20; }
@@ -199,4 +199,17 @@ test('the tally counts shown, done, typed and harmful steps', async () => {
   const n = s.hints.tally.shown; assert.ok(n >= 1);
   assert.equal(await g.HINTS.perform(s, h), true);
   assert.equal(s.hints.tally.done, 1); assert.equal(s.hints.tally.harm, 1);
+});
+
+// Condition 5 of docs/director-review.md section 10: each bad play is warned before the fatal move and the reckoning names the cause.
+test('fair losing: the first insult is warned (once, in "ty"), before the many; the reckoning side is in reckoning.test.cjs', () => {
+  for (const region of ['PL', 'US']) {
+    const { g, s, w } = game({ region, minute: 20 * 60 });
+    assert.ok(!g.HINTS.next(s, { force: true }) || g.HINTS.next(s, { force: true }).id !== 'ostrzezenie:rude');
+    g.PIPE.turn(s, 'classify', 'tomek', region === 'PL' ? 'ty idioto' : 'you idiot', { offline: true, channel: 'chat' });
+    const h = g.HINTS.next(s, {});
+    assert.equal(h.id, 'ostrzezenie:rude'); assert.ok(h.pl && h.en);
+    g.HINTS.mark(s, h); delete s.hints.last; s.hints.shown = {};
+    for (let i = 0; i < 5; i++) { const x = g.HINTS.next(s, {}); assert.ok(!x || x.id !== 'ostrzezenie:rude', 'once'); if (x) g.HINTS.mark(s, x); s.minute += 20; delete s.hints.last; }
+  }
 });

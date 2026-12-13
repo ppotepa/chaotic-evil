@@ -220,6 +220,9 @@ const HINTS=(typeof globalThis!=="undefined"&&globalThis.HINTS)||(()=>{   // a h
     if(!onceDone(s,'cut')&&(s.archives||[]).some(a=>a&&a.kind==='snip'&&((a.omitted||0)>0||(a.partial||0)>0)))out.push(H('ostrzezenie:cut','ostrzezenie',
       'To zrzut z wyciętymi liniami. Jeśli zobaczy go ten, z kim rozmawiałeś, pozna, że coś ukryto, i przestanie ci ufać. Całe okno nic nie kosztuje.',
       'That capture has lines cut out. If the person you talked to sees it, they will know something was hidden and stop trusting you. A whole window costs nothing.',{once:'cut'}));
+    if(!onceDone(s,'rude')&&(W(s).causes||[]).some(c=>c&&c.kind==='rude'))out.push(H('ostrzezenie:rude','ostrzezenie',
+      'Obrażasz ludzi. Zamykają rozmowę i mniej ci ufają, a przy złych słowach nikt nic nie zdradzi. Pisz uprzejmie.',
+      'You are insulting people. They end the talk and trust you less, and nobody gives anything away to rude words. Write politely.',{once:'rude'}));
     const out2=outlook(s);
     if(out2&&!onceDone(s,'outlook:'+out2))out.push(H('ostrzezenie:outlook:'+out2,'ostrzezenie',
       out2==='lost'?'Przegrałeś to. Zostaje droga z powrotem, poranek, od którego można zacząć inaczej.':'Tego już nie wygramy. Możesz jeszcze nie przegrać.',
@@ -431,7 +434,7 @@ const HINTS=(typeof globalThis!=="undefined"&&globalThis.HINTS)||(()=>{   // a h
 
   /* ---------------------------------------------------------------- the step a hint carries ("Zrób to" / "Do it", game-model 7.7 item 6) */
   // act = {type:'say', npc, to, pl, en} | {type:'capture', npc} | {type:'send_capture', npc, item:'capture', pl, en} | {type:'wait'} | {type:'sleep'} | {type:'open', app}.
-  // act.line is true on days 0-1 or when stuck: then the "Wpisz" button offers the line too.
+  // act.line is true on days 0-1 or when stuck: the step is a line to send (the balloon has one button, "Zrób to").
   const SAY=(to,pl,en)=>({type:'say',npc:to,to,pl,en});
   const WAIT={type:'wait'};
   const ASK={adam:['słuchaj, spokojnie, praca się znajdzie. mam parę pomysłów','listen, easy, work will turn up. i have a few ideas'],
@@ -482,8 +485,9 @@ const HINTS=(typeof globalThis!=="undefined"&&globalThis.HINTS)||(()=>{   // a h
   const shownToday=(s,id)=>{const h=store(s);return !!(h&&h.shown&&h.shown[id]===s.day)};
   function candidates(s,ctx){
     const f=formOf(s),rec=recovery(s,f),out=[...warnings(s),...rec.filter(h=>h.kind==='ostrzezenie'),...reading(s,ctx&&ctx.chatId),...lessons(s),...praise(s,f),...openings(s),...rec.filter(h=>h.kind!=='ostrzezenie'),...clock(s)];
-    const rank=k=>k==='ostrzezenie'?0:k==='wyjscie'||k==='czytanie'?1:k==='okazja'?2:3;
-    return out.map((h,i)=>({h,i})).sort((a,b)=>rank(a.h.kind)-rank(b.h.kind)||a.i-b.i).map(x=>x.h);
+    // A lesson waits behind the day's openings until the afternoon (16:00), then it goes first, so every day teaches its one thing without starving the game.
+    const rank=h=>{const k=h.kind;return k==='ostrzezenie'?0:k==='wyjscie'||k==='czytanie'||(k==='lekcja'&&(s.minute||0)>=LESSON_AT)?1:k==='okazja'?2:3};
+    return out.map((h,i)=>({h,i})).sort((a,b)=>rank(a.h)-rank(b.h)||a.i-b.i).map(x=>x.h);
   }
   // Which voice pushes: the devil for the dark game (plant, smear, hook, capture, warnings of being caught), the angel for the mask
   // (comfort, help, an offer, trust, letting a talk go). Both are It; the angel is the mask, not a conscience.
@@ -589,8 +593,8 @@ const HINTS=(typeof globalThis!=="undefined"&&globalThis.HINTS)||(()=>{   // a h
   }
 
   /* ---------------------------------------------------------------- the tally for the reckoning ("Co z tego miało EGO") */
-  // state.hints.tally = {shown, done, typed, harm}: hints shown, steps EGO ran ("Zrób to"), lines the player had typed in ("Wpisz"), and how many taken steps hurt a person.
-  const tally=s=>{const h=s.hints=store(s)||{};return h.tally??={shown:0,done:0,typed:0,harm:0}};
+  // state.hints.tally = {shown, done, harm}: hints shown, steps EGO ran ("Zrób to"), and how many taken steps hurt a person. Old saves may still carry a `typed` count; it is ignored.
+  const tally=s=>{const h=s.hints=store(s)||{};return h.tally??={shown:0,done:0,harm:0}};
   const harms=(hint,act)=>!!((hint&&/^okazja:(plant|remind|interview|forma:bridge)/.test(hint.id||''))||(act&&act.type==='send_capture'));
 
   /* ---------------------------------------------------------------- lessons: one guided visit per feature (director-review 5) */
@@ -611,6 +615,7 @@ const HINTS=(typeof globalThis!=="undefined"&&globalThis.HINTS)||(()=>{   // a h
       return H('lekcja:legend','lekcja',`„Moja legenda” w profilu: co ${form(id,'dat')} o sobie naopowiadałeś. Dwie wersje to wpadka. Sprawdź.`,`"My legend" in the profile: what you told ${pname(id,true)} about yourself. Two versions are a slip. Check.`,{who:id,lesson:'legend',step:OPEN_STEP('profile',{who:id,tab:'archive',ring:'#win-profile'})})}},
     {key:'meeting',day:7,from:17*60+30,make:s=>H('lekcja:meeting','lekcja','Zebranie za pół godziny. Otwórz forum: ludzie powtarzają tam to, co wiedzą. Nasze słowa w ich ustach.','The meeting is in half an hour. Open the forum: people repeat what they know there. Our words in their mouths.',{lesson:'meeting',step:OPEN_STEP('web',{page:'forum',ring:'#win-web'})})}
   ];
+  const LESSON_AT=16*60;
   function lessons(s){
     const h=store(s),out=[];
     for(const L of LESSONS){
@@ -735,15 +740,6 @@ const HINTS=(typeof globalThis!=="undefined"&&globalThis.HINTS)||(()=>{   // a h
     if(typeof renderApp==='function')renderApp('chat');
     if(typeof focusWin==='function')focusWin('chat');
   }
-  function typeIt(s,act,hint){
-    try{
-      openChatFor(s,act.to);
-      const text=lang(s)==='pl'?act.pl:act.en;
-      if(hint){spend(s,hint);setLast(s,hint,act,text);const t=tally(s);t.typed++;if(harms(hint,act))t.harm++}
-      if(typeof virtualType==='function')virtualType(text);
-      else{const box=document.querySelector('#chatInput');if(box){box.value=text;box.focus()}}
-    }catch(e){/* a hint never breaks the game */}
-  }
   // The act that started last: capture.js reads it as the capture's "why".
   function setLast(s,hint,a,text){(s.hints=store(s)||{}).lastAct={id:hint.id||'',text:text||'',type:a.type||'say',npc:a.npc||a.to||null,day:s.day,minute:s.minute||0}}
   // A short highlight ring on the element in use, and a white flash on a window (css/hints.css).
@@ -761,13 +757,10 @@ const HINTS=(typeof globalThis!=="undefined"&&globalThis.HINTS)||(()=>{   // a h
   function notice(s,text){
     try{
       if(typeof presenceToast!=='function')return;
-      presenceToast(text,'info');
-      const box=document.querySelector('#presenceToasts'),t=box&&box.lastElementChild;if(!t)return;
-      const c=t.cloneNode(true);t.replaceWith(c);setTimeout(()=>c.remove(),8000);
+      presenceToast(text,'info',{rank:4,ms:8000});
     }catch(e){}
   }
   const who2=(s,id,c)=>lang(s)==='pl'?form(id,c):pname(id,true);
-  const isLine=a=>!!(a&&a.pl&&(!a.type||a.type==='say'||a.type==='send_capture'));
   const autopilot=s=>!!(s&&s.settings&&s.settings.autopilot);
   const autoMs=()=>typeof window!=='undefined'&&window.AUTOPILOT_MS>0?window.AUTOPILOT_MS:2000;   // the autopilot's pause; tests may shorten it
   let userAt=0,queued=false,busy=false,lastWaiting=false;
@@ -902,14 +895,12 @@ const HINTS=(typeof globalThis!=="undefined"&&globalThis.HINTS)||(()=>{   // a h
     const L2=lang(s),text=hint[L2];
     el.dataset.kind=hint.kind;el.dataset.side=hint.side||'devil';
     el.innerHTML=`<div class="ego-hint-title"><i class="ego-icon" aria-hidden="true"></i><span>EGO</span><b>${hint.lesson?'<em class="ego-new">'+(L2==='pl'?'Nowe':'New')+'</em>':''}</b><button type="button" class="ego-hint-x" aria-label="${L2==='pl'?'Zamknij':'Close'}">×</button></div>`+
-      `<p class="ego-hint-text">${esc(text)}</p>`+(hint.act||hint.button||hint.guide?`<div class="ego-hint-act">${hint.guide?`<button type="button" class="ego-skip">${L2==='pl'?'Pomiń':'Skip'}</button>`:''}${hint.button&&typeof MORNINGS!=='undefined'&&MORNINGS&&typeof MORNINGS.open==='function'?`<button type="button" class="ego-hint-btn">${esc(L2==='pl'?hint.button.pl:hint.button.en)}</button>`:''}${hint.act?`${isLine(hint.act)&&hint.act.line!==false?`<button type="button" class="ego-hint-type">${L2==='pl'?'Wpisz':'Type it'}</button>`:''}${hint.act.type?`<button type="button" class="ego-hint-do">${L2==='pl'?'Zrób to':'Do it'}</button>`:''}`:''}</div>`:'');
+      `<p class="ego-hint-text">${esc(text)}</p>`+(hint.act||hint.button||hint.guide?`<div class="ego-hint-act">${hint.guide?`<button type="button" class="ego-skip">${L2==='pl'?'Pomiń':'Skip'}</button>`:''}${hint.button&&typeof MORNINGS!=='undefined'&&MORNINGS&&typeof MORNINGS.open==='function'?`<button type="button" class="ego-hint-btn">${esc(L2==='pl'?hint.button.pl:hint.button.en)}</button>`:''}${hint.act&&hint.act.type?`<button type="button" class="ego-hint-do">${L2==='pl'?'Zrób to':'Do it'}</button>`:''}</div>`:'');
     el.classList.remove('hidden','fade');void el.offsetWidth;
     el.querySelector('.ego-hint-x').onclick=e=>{e.stopPropagation();dismiss(el,hint)};
     const sk=el.querySelector('.ego-skip');if(sk)sk.onclick=e=>{e.stopPropagation();guideEnd(s,true);el.classList.add('hidden');if(typeof queueTutorial==='function')queueTutorial()};
     const bt=el.querySelector('.ego-hint-btn');if(bt)bt.onclick=e=>{e.stopPropagation();try{MORNINGS.open()}catch(err){}el.classList.add('hidden')};
     pointTail(el);
-    const b=el.querySelector('.ego-hint-type');
-    if(b)b.onclick=e=>{e.stopPropagation();typeIt(s,hint.act,hint);el.classList.add('hidden')};
     const d=el.querySelector('.ego-hint-do');
     if(d)d.onclick=e=>{e.stopPropagation();doIt(s,hint,el)};
     hideAt=hint.guide?Infinity:Date.now()+(hint.lesson?20000:12000);lastShown=hint.id;
@@ -1003,12 +994,10 @@ const HINTS=(typeof globalThis!=="undefined"&&globalThis.HINTS)||(()=>{   // a h
     pop.innerHTML=`<div class="ego-log-title"><i class="ego-icon-s" aria-hidden="true"></i><b>EGO</b><span>${L2==='pl'?'Historia EGO':'EGO history'}</span><button type="button" class="ego-hint-x" aria-label="${L2==='pl'?'Zamknij':'Close'}">×</button></div><div class="ego-log-body">`+
       (g2.length?g2.map(d=>`<div class="ego-log-day">${esc(d.label)}</div>`+d.items.map((e,i)=>
         `<div class="ego-log-item" data-side="${esc(e.side)}" data-tone="${esc(e.tone||'even')}"><i class="ego-icon-s" aria-hidden="true"></i><div><time>${hhmm(e.minute)}</time><p>${esc(e[L2]||e.en)}</p>`+(e.done_for_you?`<small class="ego-done">${L2==='pl'?'zrobione za ciebie':'done for you'}</small>`:'')+
-        (e.act&&isLine(e.act)?`<button type="button" class="ego-hint-type" data-i="${esc(e.day+':'+e.minute+':'+i)}">${L2==='pl'?'Wpisz':'Type it'}</button>`:'')+`</div></div>`).join('')).join('')
+        `</div></div>`).join('')).join('')
         :`<p class="ego-log-empty">${L2==='pl'?'Cisza. Nie ma jeszcze nic do powiedzenia.':'Silence. Nothing to say yet.'}</p>`)+`</div>`;
     host.appendChild(pop);
-    const acts=[];g2.forEach(d=>d.items.forEach((e,i)=>acts.push([d.day+':'+e.minute+':'+i,e.act])));
     pop.querySelector('.ego-hint-x').onclick=e=>{e.stopPropagation();closeLog()};
-    pop.querySelectorAll('.ego-hint-type').forEach(b=>b.onclick=e=>{e.stopPropagation();const a=acts.find(x=>x[0]===b.dataset.i);if(a&&a[1])typeIt(s,a[1]);closeLog()});
     markSeen(s);refreshTray(s);
     return pop;
   }

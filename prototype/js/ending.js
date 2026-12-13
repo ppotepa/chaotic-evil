@@ -244,10 +244,10 @@ const ENDING=(()=>{
     return {state:'no_win',cause:!canFall?'marek_holds':left<2?'late':pool.length<need?'few_followers':'enemies'};
   }
 
-  /* "Co z tego miało EGO": what EGO asked for during the week and what it got, in words. state.hints.tally={shown,done,typed,harm}. */
+  /* "Co z tego miało EGO": what EGO asked for during the week and what it got, in words. state.hints.tally={shown,done,harm}. */
   const often=(n,of)=>n<=0?['ani razu','not once']:n===1?['raz','once']:of>0&&n/of>=0.8?['prawie zawsze','almost every time']:['kilka razy','a few times'];
   function egoTable(state,o){
-    const t=(state.hints&&state.hints.tally)||{},shown=+t.shown||0,took=(+t.done||0)+(+t.typed||0),harm=+t.harm||0;
+    const t=(state.hints&&state.hints.tally)||{},shown=+t.shown||0,took=+t.done||0,harm=+t.harm||0;
     const names=a=>a.length?a.map(firstName).join(', '):null,rows=[];
     const f=often(took,shown),h=often(harm,took);
     rows.push({pl:'Zrobiłeś to, co mówiło EGO',en:'You did what EGO said',vpl:shown?f[0]:'EGO nie miało ci nic do powiedzenia',ven:shown?f[1]:'EGO had nothing to tell you'});

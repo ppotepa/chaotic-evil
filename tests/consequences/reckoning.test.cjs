@@ -215,14 +215,14 @@ test('outlook: open at the start, lost when exposed twice, no_win when the week 
 test('EGO table: how often the player listened, what it cost, what EGO got; words, never numbers', () => {
   for (const region of ['PL', 'US']) {
     const { g, s, w } = game({ region });
-    s.hints = { shown: {}, tally: { shown: 10, done: 5, typed: 4, harm: 2 } };
+    s.hints = { shown: {}, tally: { shown: 10, done: 9, typed: 4, harm: 2 } };
     w.domains.adam.work = 3; w.domains.adam.friends = 2;
     const o = g.ENDING.outcome(s);
     const rows = g.ENDING.egoTable(s, o), text = rows.map(r => (region === 'PL' ? r.pl + r.vpl : r.en + r.ven)).join('|');
     assert.ok(!/\d/.test(text), text);
     assert.match(text, region === 'PL' ? /prawie zawsze/ : /almost every time/);
     assert.match(text, region === 'PL' ? /kilka razy/ : /a few times/);
-    s.hints.tally = { shown: 3, done: 0, typed: 0, harm: 0 };
+    s.hints.tally = { shown: 3, done: 0, harm: 0 };
     const none = g.ENDING.egoTable(s, o).map(r => (region === 'PL' ? r.vpl : r.ven)).join('|');
     assert.match(none, region === 'PL' ? /ani razu/ : /not once/);
     s.hints = {};
@@ -306,4 +306,23 @@ test('mornings: a failing storage is ignored silently, and a full one drops the 
   g.MORNINGS.save(s); s.day = 1; g.MORNINGS.save(s); full = true; s.day = 2; assert.equal(g.MORNINGS.save(s), true);
   assert.ok(g.MORNINGS.list().some(x => x.day === 2));
   s.day = 3; s.minute = 20 * 60; assert.equal(g.MORNINGS.save(s), false, 'only mornings are saved');
+});
+
+// Condition 7 of docs/director-review.md section 10: the last word of EGO and the table "Co z tego miało EGO" show in every ending, in both languages.
+test('every ending page carries its kind, EGO\'s last word and the EGO table, in both languages', () => {
+  for (const region of ['PL', 'US']) for (const id of ['prorok', 'dobry_kolega', 'dziel_i_rzadz', 'cien', 'zdemaskowany']) {
+    const rows = [];
+    const doc = { querySelectorAll: () => [], querySelector: () => null, body: { append() {}, classList: { add() {} } },
+      createElement: () => ({ querySelector: () => ({ addEventListener() {}, focus() {} }), setAttribute() {}, set innerHTML(h) { rows.push(h); }, get innerHTML() { return rows.at(-1); } }) };
+    const g = loader.run({ ...sandbox(), document: doc });
+    const s = g.initial(); s.started = true; s.day = 7; s.region = region; g.WORLD.ensure(s);
+    g.state = s;
+    g.ENDING.show(Object.assign(s, { ending: Object.assign({}, g.ENDING.outcome(s), { id, kind: g.ENDING.KIND[id] }) }));
+    const html = rows.join('');
+    const pl = region === 'PL';
+    assert.ok(html.includes(g.ENDING.KIND[id][pl ? 'pl' : 'en']), id + ' kind');
+    assert.ok(html.includes((pl ? g.ENDING.LAST[id][0] : g.ENDING.LAST[id][1]).replace(/&/g, '&amp;')), id + ' ' + region + ' last word');
+    assert.ok(html.includes(pl ? 'Co z tego miało EGO' : 'What EGO got out of it'), id + ' table');
+    assert.ok(html.includes(pl ? 'Wróć do poranka' : 'Return to a morning'), id + ' way back');
+  }
 });

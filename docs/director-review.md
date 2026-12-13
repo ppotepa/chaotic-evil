@@ -23,10 +23,9 @@ None of this needs new systems. It needs direction: one guide, one voice, one na
 | Way to play | What the player does | Who it is for |
 |---|---|---|
 | **Watch** | clicks "Zrób to" on every step, or turns the autopilot on | a person who wants to see the prototype |
-| **Follow** | clicks "Wpisz", reads the line, presses "Wyślij" | a careful newcomer |
 | **Play** | writes their own lines | a player; this is the only way to lose badly |
 
-The demo is finished when the first two always reach an ending they can be proud of, and the third can fail, understands why, and can try again.
+The demo is finished when the first always reaches an ending they can be proud of, and the second can fail, understands why, and can try again.
 
 ## 2. What is true today
 
@@ -93,7 +92,7 @@ One lesson a day. The lesson is an EGO step marked "Nowe" that opens the right w
 
 | Day | Lesson | What the player sees and does | Content to add or move |
 |---|---|---|---|
-| 0, Fri | **Talk and keep.** Chat, one message then wait, EGO, "Zrób to" and "Wpisz", capture, the capture's card, "Czekaj", sleep. | Marek writes at 15:01. The player answers, waits, gets the line about the company files, captures the whole window, sees NOTED!, opens the capture's card, waits for the evening, goes to sleep. | Marek's opener at 15:01 and the files line in the first hour (today 19:45). During this guided evening the clock waits for each step. |
+| 0, Fri | **Talk and keep.** Chat, one message then wait, EGO, "Zrób to", capture, the capture's card, "Czekaj", sleep. | Marek writes at 15:01. The player answers, waits, gets the line about the company files, captures the whole window, sees NOTED!, opens the capture's card, waits for the evening, goes to sleep. | Marek's opener at 15:01 and the files line in the first hour (today 19:45). During this guided evening the clock waits for each step. |
 | 1, Sat | **Plant.** Profile before writing, sending a capture to a bridge person, the price of not answering. | EGO opens Tomek's profile, then sends him the capture. Robert's Heroes evening waits for an answer. | A Marek beat (status, one line). |
 | 2, Sun | **Read the town.** Mail, the calendar and its diary, the forum. | The dues mail, the hall mail, a forum thread where the plant comes back in other words. | A Marek beat. The forum thread that shows gossip moving. |
 | 3, Mon | **Consequences.** The briefcase: a person's file, what is new, who told whom. | The firm's and Elektrobud's mails, Marek's status "szukam pracy", x2, then WRECKED when he falls. | Nothing; this day is already the strongest. |

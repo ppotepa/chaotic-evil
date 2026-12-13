@@ -568,6 +568,18 @@ function ignoredStep(state,w,day){
     }
   }
 }
+// The player wrote to `id`: that person's follow-up for being ignored is dropped and the unanswered record is closed (settled).
+function playerWrote(state,id){
+  const w=ensure(state);
+  if(Array.isArray(state.queue))state.queue=state.queue.filter(e=>!(/^ig/.test(e.id||'')&&e.from===id));
+  const e=w.unanswered?.[id];
+  if(e&&!e.settled){e.settled=true;e.settledN=(state.chats?.[id]||[]).length;e.days=Math.max(0,state.day-e.since.day)}
+}
+// True when a follow-up for being ignored is moot: the record is closed, or the player wrote to `id` after the unanswered line.
+function wroteSince(state,id){
+  const e=ensure(state).unanswered?.[id];if(!e||e.settled)return true;
+  return (state.chats?.[id]||[]).slice(e.since.i+1).some(m=>m.who==='it');
+}
 // What frameOf shows: the open fact (days, what), or the settled flag once It answered (read once, until the person speaks again).
 function ignoredView(state,id,msgs){
   const w=ensure(state),e=w.unanswered?.[id];if(!e)return null;
@@ -1372,7 +1384,7 @@ const api={TH,CATALOG,GRAPH,NPCS,SIDE_IDS,DOMAIN_LIST,DOMAIN_FINAL,DEFENCES,
   registerCapture,frameOf,egoStyles,holdsOn,holdStamp,detect,compare,showCapture,expose,canDetect,imgDelta,
   createBelief,addBelief,holds,claimConf,hopConf,claim,spread,trace,threads,mutationChance,
   lifeCheck,advanceDomain,reverse,defend,pressure,ruined,depart,dayTick,catchUp,autoSpread,hopCheck,CONSOLE_RE,
-  egoStyles,earnEgo,portrait,buildView,buildCtx,applyOps,deriveMood,planOf,lineFeatures,cleanMem,endedToday,NEEDS,PLAN,STANDING,circleMates,warnOne,agendaMotive,
+  playerWrote,wroteSince,egoStyles,earnEgo,portrait,buildView,buildCtx,applyOps,deriveMood,planOf,lineFeatures,cleanMem,endedToday,NEEDS,PLAN,STANDING,circleMates,warnOne,agendaMotive,
   cause,takeStrike,strikeGuard,rudeAct,LEG,EAR,readBoast,boast,legendPass,legendCompare,legendView,legendLine,legendAbout,inflate,sameValue,impressionable,holdsBoasts};
 // A v4 save that state.js has just loaded becomes v5 here.
 if(typeof state!=='undefined'&&state&&typeof state==='object')migrate(state);

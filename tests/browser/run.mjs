@@ -181,6 +181,7 @@ const scenarios = {
     if (!/^EGO/.test(t) || !/Jestem twoim EGO\. Rób, co mówię, a w piątek będą patrzeć tylko na ciebie\./.test(t)) throw new Error('the intro line: ' + t);
     if (/Okazja|Czytam|Uwaga|Tydzień/.test(t.split('\n')[0])) throw new Error('the header is a kind word: ' + t);
     if (!/Zrób to/.test(t) || !/Pomiń/.test(t)) throw new Error('the balloon lacks Zrób to / Pomiń: ' + t);
+    if (/Wpisz|Type it/.test(t)) throw new Error('the balloon has a second button: ' + t);
     if (!await lit()) throw new Error('the messenger icon is not lit');
     await shot('guide-1-open-PL');
     await js(`document.querySelector('.deskicon[data-open="chat"]').click()`);
@@ -386,8 +387,8 @@ const scenarios = {
     await js(`state.ui={booting:false};state.day=1;state.minute=20*60;state.hints={shown:{}};state.settings={autopilot:false};document.querySelector('#egoHint')?.remove();
       let h=null;for(let i=0;i<14&&!(h&&/^okazja:boast/.test(h.id));i++){state.minute=20*60+i*30;h=HINTS.show(state,{chatId:null})}window.__h=h;!!h`);
     await sleep(500);
-    const hint = await js(`({id:window.__h&&window.__h.id,npc:window.__h&&window.__h.act&&window.__h.act.npc,type:window.__h&&window.__h.act&&window.__h.act.type,btn:!!document.querySelector('#egoHint .ego-hint-do'),wpisz:!!document.querySelector('#egoHint .ego-hint-type'),label:document.querySelector('#egoHint .ego-hint-do')?.textContent})`);
-    if (!hint.btn || hint.label !== 'Zrób to' || !hint.wpisz || hint.type !== 'say') throw new Error('hint without its buttons: ' + JSON.stringify(hint));
+    const hint = await js(`({id:window.__h&&window.__h.id,npc:window.__h&&window.__h.act&&window.__h.act.npc,type:window.__h&&window.__h.act&&window.__h.act.type,btn:!!document.querySelector('#egoHint .ego-hint-do'),wpisz:/Wpisz|Type it/.test(document.querySelector('#egoHint')?.innerText||''),label:document.querySelector('#egoHint .ego-hint-do')?.textContent})`);
+    if (!hint.btn || hint.label !== 'Zrób to' || hint.wpisz || hint.type !== 'say') throw new Error('hint without its one button: ' + JSON.stringify(hint));
     const before = await js(`state.chats['${hint.npc}'].filter(m=>m.who==='it').length`);
     await js(`document.querySelector('#egoHint .ego-hint-do').click()`);
     await sleep(500);
@@ -415,6 +416,48 @@ const scenarios = {
   },
   async weekPL(ctx) { return week(ctx, 'PL'); },
   async weekEN(ctx) { return week(ctx, 'US'); },
+  // Coming back (director-review 7, 10.6): a week lost by a burst of one rumour to everyone; the reckoning names it and shows EGO's word and table;
+  // "Wróć do poranka" lists the mornings, a morning is restored, the week is open again and runs on.
+  async morningReturn({ js, shot, start }) {
+    await start('PL');
+    await js('window.QUICK_BOOT=true');
+    const sleepDay = async () => { await js(`document.querySelector('#daySummary [data-ds="ok"]')?.click();document.querySelector('#nextDayBtn').click()`); await sleep(120); };
+    await sleepDay();   // day 1 morning
+    for (let i = 0; i < 60 && await js('state.day') < 1; i++) await sleep(100);
+    for (let day = 1; day <= 7 && !await js('state.over'); day++) {   // the burst: the same damaging story to five people, every day
+      await js(`for(const to of ['tomek','robert','ania','kasia','piotr'])WORLD.claim(state,'it',to,'adam',${day % 2 ? "'took_files'" : "'shady'"})`);
+      await sleepDay(); await sleepDay();
+    }
+    for (let i = 0; i < 20 && !await js('state.over'); i++) await sleepDay();
+    if (!await js('state.over')) throw new Error('the week did not end');
+    await sleep(300);
+    const end = await js(`({id:state.ending&&state.ending.id,text:document.querySelector('#ending')?.innerText||''})`);
+    if (!end.text) throw new Error('no reckoning on screen');
+    if (!/EGO:/.test(end.text) || !/Co z tego miało EGO/.test(end.text)) throw new Error('the reckoning lacks the last word or the EGO table: ' + end.text.slice(0, 120));
+    if (!/Udało się|Przegrałeś|Nic się nie stało/.test(end.text)) throw new Error('the reckoning does not say what kind of result it is');
+    if (end.id === 'zdemaskowany' && !/Co się stało|Powiedziałeś to samo/.test(end.text)) throw new Error('a lost week without its cause: ' + end.text.slice(0, 200));
+    await shot('reckoning-' + end.id + '-PL');
+    await js(`document.querySelector('[data-end="mornings"]').click()`); await sleep(300);
+    const days = await js(`[...document.querySelectorAll('#mornings [data-morning]')].map(b=>b.dataset.morning).filter(d=>d!=='close')`);
+    if (days.length < 2 || !days.includes('1')) throw new Error('mornings listed: ' + days);
+    await shot('mornings-PL');
+    await js(`document.querySelector('#mornings [data-morning="1"]').click()`); await sleep(500);
+    const back = await js(`({day:state.day,min:state.minute,over:state.over,ending:state.ending,ending_el:!!document.querySelector('#ending'),mor:!!document.querySelector('#mornings'),outlook:ENDING.outlook(state).state,boot:!!(state.ui&&state.ui.booting),
+      wait:!document.querySelector('#waitBtn').disabled,sleep:!document.querySelector('#nextDayBtn').disabled})`);
+    if (back.day !== 1 || back.over || back.ending || back.ending_el || back.mor) throw new Error('not back at the morning of day 1: ' + JSON.stringify(back));
+    if (back.min > 15 * 60 + 60) throw new Error('not a morning: minute ' + back.min);
+    if (back.outlook !== 'open') throw new Error('the week is not open again: ' + back.outlook);
+    if (!back.wait) throw new Error('time controls still off after the return');
+    await shot('morning-back-PL');
+    const m0 = back.min;
+    await js(`document.querySelector('#daySummary [data-ds="ok"]')?.click();document.querySelector('#waitBtn').click()`); await sleep(300);
+    if (await js('state.minute') <= m0) throw new Error('the clock does not run after the return');
+    // and on to a new reckoning without the burst: not lost
+    for (let i = 0; i < 10 && !await js('state.over'); i++) await sleepDay();
+    const fin = await js('state.ending&&state.ending.id');
+    if (!fin || fin === 'zdemaskowany') throw new Error('the second week ended in ' + fin);
+    return 'lost as ' + end.id + ', back at the morning of day 1, second week ended as ' + fin;
+  },
   // Sky: the wallpaper follows the clock (afternoon, evening, dusk, night); one screenshot per period.
   async sky({ js, shot, start }) {
     await start('PL');
@@ -465,6 +508,14 @@ async function minuteZero({ js, shot, start, errors }, lang) {
   if (en && /Teczk|Kim jest|Skąd|Czego|Aktualizuj|Gdzie uderzyć/.test(bc.text)) throw new Error('EN briefcase shows Polish: ' + bc.text.slice(0, 200));
   if (/Aktualizuj|Update all|nie znasz/.test(bc.text)) throw new Error(tag + ': removed control is back');
   await shot('minutezero-briefcase-' + tag);
+  // 5. The calendar and Moje dokumenty (the captures) are not blank: a month with the day marked, and the captures' empty text.
+  await js(`openApp('calendar');renderApp('calendar')`); await sleep(300);
+  const cal = await js(`document.querySelector('#win-calendar').innerText`);
+  if (cal.replace(/\\s+/g, ' ').trim().length < 40) throw new Error(tag + ': the calendar is blank: ' + cal);
+  await js(`openApp('archive');renderApp('archive')`); await sleep(300);
+  const arc = await js(`document.querySelector('#win-archive').innerText`);
+  if (arc.replace(/\\s+/g, ' ').trim().length < 20) throw new Error(tag + ': Moje dokumenty is blank: ' + arc);
+  await shot('minutezero-documents-' + tag);
   if (errors.length) throw new Error('console: ' + errors.join(' | '));
   return tag + ' ok (Marek after ~' + Math.round(at / 4) + ' s)';
 }
@@ -633,6 +684,35 @@ Object.assign(scenarios, {
     const fails = all;
     if (fails.length) throw new Error(fails.join(' | '));
     return 'every window in both languages, the busiest moment, Esc, language button, demo hiding';
+  },
+});
+
+// Notices have a rank (docs/game-model.md 14b.10): six notices of mixed rank at once, two show first, in rank order; a notice about the open chat does not show.
+Object.assign(scenarios, {
+  async noticeRank({ js, start, shot }) {
+    await start('PL');
+    await js(`state.ui={booting:false};for(let i=0;i<300&&!(state.chats.adam||[]).length;i++)CLOCK.tick(state)`); await sleep(300);
+    await js(`document.querySelector('#presenceToasts')?.replaceChildren();document.querySelector('#egoHint')?.classList.add('hidden');
+      presenceToast('Ewa jest teraz dostępny','online',{rank:5,who:'ewa',state:'online',name:'Ewa'});
+      presenceToast('Zapisano','info');
+      presenceToast('Nowa poczta: Urząd','mail');
+      presenceToast('Piotr: sprawdzisz to?',null,{rank:2,who:'piotr'});
+      presenceToast('Ania: dobrze, zrobimy tak',null,{rank:1,who:'ania'});
+      presenceToast('Marta jest teraz dostępny','online',{rank:5,who:'marta',state:'online',name:'Marta'});`);
+    await sleep(400);
+    const first = await js(`[...document.querySelectorAll('#presenceToasts .ptoast')].map(t=>t.innerText.trim())`);
+    await shot('notice-rank-PL');
+    if (first.length !== 2 || !/^Ania: /.test(first[0]) || !/^Piotr: /.test(first[1])) throw new Error('the two first notices are not the reply and the new message: ' + JSON.stringify(first));
+    const waiting = await js(`presenceToast.pending().map(n=>n.rank).sort().join(',')`);
+    if (waiting !== '3,4') throw new Error('the status notices should have been dropped for the two higher ranks, waiting: ' + waiting);
+    await sleep(5200);
+    const next = await js(`[...document.querySelectorAll('#presenceToasts .ptoast')].map(t=>t.innerText.trim())`);
+    if (next.length !== 2 || !/^Nowa poczta/.test(next[0]) || next[1] !== 'Zapisano') throw new Error('the next two are mail then the result of the act: ' + JSON.stringify(next));
+    // a notice about the chat that is open and in view is not shown at all
+    await js(`document.querySelector('#presenceToasts')?.replaceChildren();state.activeNpc='ania';openApp('chat');renderApp('chat');presenceToast('Ania: widzisz mnie?',null,{rank:1,who:'ania'})`);
+    await sleep(400);
+    if (await js(`document.querySelectorAll('#presenceToasts .ptoast').length`) !== 0) throw new Error('a notice about the open chat was shown');
+    return 'reply, then message; mail and the act after; statuses dropped; open chat silent';
   },
 });
 

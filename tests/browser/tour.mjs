@@ -16,7 +16,12 @@ const chromePath = [process.env.CHROME_PATH, 'C:/Program Files/Google/Chrome/App
 if (!chromePath) { console.log('tour skipped: no Chrome or Edge found (set CHROME_PATH)'); process.exit(0); }
 mkdirSync(out, { recursive: true });
 const sleep = ms => new Promise(r => setTimeout(r, ms));
-const BUDGET = Number(process.env.TOUR_BUDGET) || 55000;   // per run, ms of play after the start
+const BUDGET = Number(process.env.TOUR_BUDGET) || 900000;   // per run, ms of play after the start; a run ends at its ending, this is only the cap
+const WINS = ['prorok', 'dobry_kolega', 'dziel_i_rzadz'];
+const LESSONS = { profile: 1, mail: 2, calendar: 2, forum: 2, briefcase: 3, ego: 4, legend: 5, meeting: 7 };   // director-review 5: one guided visit per feature, on its day
+const WPM = 200;   // reading speed of check 12
+const hm = m => String(Math.floor(m / 60)).padStart(2, '0') + ':' + String(m % 60).padStart(2, '0');
+const words = t => (String(t).match(/\S+/g) || []).length;
 const BAD_TEXT = /undefined|NaN|null|\b(city|money|employer|role|it_boasts|trust|suspicion)\s*:/;
 
 let nextPort = Math.floor(Math.random() * 200);
@@ -55,33 +60,49 @@ async function session(fn) {
   } finally { ws?.close(); chrome.kill(); await sleep(300); try { rmSync(profile, { recursive: true, force: true }); } catch {} }
 }
 
-async function tour(mode, { js, shot, errors }) {
-  const lang = mode === 'A' ? 'PL' : 'US';
+async function tour(spec, { js, shot, errors }) {
+  const mode = spec.id, lang = spec.lang;
+  const reading = ms => sleep(ms);
   const W = [], warn = s => { if (!W.includes(s)) W.push(s); };
-  const stats = { acts: 0, hint: {}, ending: null, days: 0 };
+  const stats = { acts: 0, hint: {}, ending: null, days: 0, readMs: 0, secs: 0, hiAt: null };
+  const auto = spec.auto;
   const shots = {};
   const snap = async name => { if (shots[name]) return; shots[name] = 1; await shot(`${mode}-${name}`); };
   await js(`window.QUICK_BOOT=true;state.intro=false;document.querySelector('[data-act="language"][data-lang="${lang}"]')?.click()`); await sleep(150);
-  if (mode === 'B') await js(`(state.settings=state.settings||{}).autopilot=true`);
+  if (auto) await js(`(state.settings=state.settings||{}).autopilot=true`);
   await js(`document.querySelector('[data-act="new-game"]').click()`);
   for (let i = 0; i < 40; i++) { if (await js(`!!document.querySelector('#goalCard')`)) break; await sleep(150); }
+  if (spec.seed) await js(`WORLD.ensure(state).seed=${JSON.stringify(spec.seed)}`);
   await sleep(200); await snap('1-goal');
-  await js('PRESENCE.speed=20');
+  await js(`PRESENCE.speed=${spec.read ? 1 : 20}`);   // reading speed runs at the real pace of the game
+  if (spec.read) { const ms = words(await js(`document.querySelector('#goalCard').innerText`)) / WPM * 60000; stats.readMs += ms; await reading(ms); }
+  const tGo = Date.now();
   await js(`document.querySelector('#goalCard button')?.click()`); await sleep(300);
-  if (mode === 'B') await js(`window.AUTOPILOT_MS=150;(state.settings=state.settings||{}).autopilot=true`);   // a new game starts with fresh settings
+  if (auto) await js(`window.AUTOPILOT_MS=150;(state.settings=state.settings||{}).autopilot=true`);   // a new game starts with fresh settings
   await js(`HINTS.guideEnd(state,true)`); await sleep(200);   // the tour plays on without the guided evening (tests/browser/run.mjs guidedEvening covers it)
 
   const T0 = Date.now(); const seenOv = new Set(), overlaps = []; let last = '', lastMin = '', stuck = 0, idle = 0, loop = 0, midDone = false;
   while (Date.now() - T0 < BUDGET) {
     loop++;
     const s = await js(`(()=>{const q=x=>document.querySelector(x),h=q('#egoHint'),hv=!!h&&!h.classList.contains('hidden'),wb=q('#waitBtn'),u=state.ui||{};
-      return {day:state.day,min:state.minute,end:!!q('#ending'),ds:!!q('#daySummary'),boot:!!u.booting,hold:!!u.hold,hv,htxt:hv?(q('#egoHint .ego-hint-text')?.innerText||''):'',
+      const vis=e=>{const b=e.getBoundingClientRect(),c=getComputedStyle(e);return b.width>0&&c.visibility!=='hidden'&&c.opacity!=='0'},tc=q('#tutorialLayer');
+      return {hi:!!(state.chats.adam||[]).some(m=>m.week==='d0_adam_hi'),toasts:[...document.querySelectorAll('#presenceToasts .ptoast')].filter(vis).length,
+      balloons:(hv?1:0)+(tc&&!tc.classList.contains('hidden')&&q('#tutorialCard')&&vis(q('#tutorialCard'))?1:0),stamps:document.querySelectorAll('#ego.pop').length,
+      day:state.day,min:state.minute,end:!!q('#ending'),ds:!!q('#daySummary'),boot:!!u.booting,hold:!!u.hold,hv,htxt:hv?(q('#egoHint .ego-hint-text')?.innerText||''):'',
       hdo:hv&&!!q('#egoHint .ego-hint-do'),hwork:hv&&h.classList.contains('working'),wbOpen:!!wb&&!wb.disabled&&!wb.classList.contains('locked')}})()`).catch(() => null);
     if (!s) { await sleep(200); continue; }
     stats.days = Math.max(stats.days, s.day);
+    if (s.hi && stats.hiAt == null) stats.hiAt = Date.now() - tGo;
+    if (s.toasts > 2) warn(`9: ${mode} ${s.toasts} notices at once (day ${s.day})`);
+    if (s.balloons > 1) warn(`9: ${mode} ${s.balloons} balloons at once (day ${s.day})`);
+    if (s.stamps > 1) warn(`9: ${mode} ${s.stamps} stamps at once (day ${s.day})`);
     if (s.end) break;
     if (s.boot && !s.hold && s.wbOpen) warn(`${mode}: Czekaj enabled while booting (day ${s.day})`);
-    if (s.hv && s.htxt && s.htxt !== last) { stats.hint[s.htxt] = (stats.hint[s.htxt] || 0) + 1; last = s.htxt; }
+    if (s.hv && s.htxt && s.htxt !== last) {
+      stats.hint[s.htxt] = (stats.hint[s.htxt] || 0) + 1; last = s.htxt;
+      if (process.env.TOUR_DEBUG) console.log(mode, 'day', s.day, hm(s.min), s.hdo ? '[do]' : '[no button]', s.htxt.replace(/\s+/g, ' ').slice(0, 90));
+      if (spec.read) { const ms = words(s.htxt) / WPM * 60000; stats.readMs += ms; await reading(ms); continue; }   // read first, then act
+    }
     if (!s.hv) last = '';
     // overlap of notices with the hint
     if (s.hv) {
@@ -96,10 +117,11 @@ async function tour(mode, { js, shot, errors }) {
     }
     if (s.ds) {
       await snap('2-day1-diary');
+      if (spec.read) { const ms = words(await js(`document.querySelector('#daySummary').innerText`)) / WPM * 60000; stats.readMs += ms; await reading(ms); }
       await js(`document.querySelector('#daySummary [data-ds="ok"]')?.click()`); await sleep(120); continue;
     }
     if (s.boot) { await sleep(120); continue; }
-    if (mode === 'B' && !shots['3-chat-act'] && s.day >= 2) { await js(`state.activeNpc=Object.keys(state.chats).sort((a,b)=>state.chats[b].length-state.chats[a].length)[0]||state.activeNpc;openApp('chat');renderApp('chat')`); await sleep(200); await snap('3-chat-act'); await js(`document.querySelector('#win-chat')?.remove()`); }
+    if (auto && !shots['3-chat-act'] && s.day >= 2) { await js(`state.activeNpc=Object.keys(state.chats).sort((a,b)=>state.chats[b].length-state.chats[a].length)[0]||state.activeNpc;openApp('chat');renderApp('chat')`); await sleep(200); await snap('3-chat-act'); await js(`document.querySelector('#win-chat')?.remove()`); }
     if (!midDone && s.day >= 3 && s.min >= 18 * 60) {
       midDone = true;
       await js(`document.querySelector('#trayEgo').click()`); await sleep(150); await snap('4-ego-history');
@@ -111,7 +133,7 @@ async function tour(mode, { js, shot, errors }) {
     }
     // act: click "Zrób to" (A), else wait
     let acted = false;
-    if (mode === 'A' && s.hv && s.hdo && !s.hwork) {
+    if (!auto && s.hv && s.hdo && !s.hwork) {
       await js(`document.querySelector('#egoHint .ego-hint-do')?.click()`);
       for (let i = 0; i < 40; i++) {
         await sleep(100);
@@ -123,7 +145,7 @@ async function tour(mode, { js, shot, errors }) {
       if (stats.acts === 2) { await js(`state.activeNpc=Object.keys(state.chats).find(k=>state.chats[k].length)||state.activeNpc;openApp('chat');renderApp('chat')`); await sleep(200); await snap('3-chat-act'); await js(`document.querySelector('#win-chat')?.remove()`); }
     } else if (s.wbOpen) {
       idle++;
-      if (mode === 'B' ? idle >= 25 : (!s.hv || idle >= 3)) {   /* B: the autopilot acts and waits by itself; the tour only unsticks it */ await js(`document.querySelector('#waitBtn').click()`); idle = 0; acted = true; await sleep(mode === 'B' ? 150 : 100); }
+      if (auto ? idle >= 25 : (!s.hv || idle >= 3)) {   /* B: the autopilot acts and waits by itself; the tour only unsticks it */ await js(`document.querySelector('#waitBtn').click()`); idle = 0; acted = true; await sleep(auto ? 150 : 1300); }   /* a player lets a hint come after each Czekaj (the balloon ticks once a second) */
       else await sleep(120);
     } else await sleep(120);
     if (acted) {
@@ -132,8 +154,9 @@ async function tour(mode, { js, shot, errors }) {
       if (stuck >= 20) { warn(`${mode}: day ${s.day} stuck at minute ${s.min} for 20 actions`); stuck = 0; }
     }
   }
+  stats.secs = (Date.now() - T0) / 1000;
   await sleep(1200);
-  if (mode === 'B' && !shots['3-chat-act']) {
+  if (auto && !shots['3-chat-act']) {
     // autopilot has no clicks of its own: show the most active chat
     await js(`state.activeNpc=Object.keys(state.chats).sort((a,b)=>state.chats[b].length-state.chats[a].length)[0]||state.activeNpc;openApp('chat');renderApp('chat')`);
   }
@@ -141,37 +164,97 @@ async function tour(mode, { js, shot, errors }) {
     laughs:[...(e?.querySelectorAll('p')||[])].filter(p=>/Śmieją się ze mnie|They laugh at me/.test(p.innerText)).map(p=>p.innerText.replace(/^[^:]*:\\s*/,'').split(/,\\s*/)),
     rows:[...(e?.querySelectorAll('tbody tr')||[])].map(r=>[...r.cells].map(c=>c.innerText.trim()))}})()`);
   stats.ending = fin.end ? (typeof fin.id === 'object' ? JSON.stringify(fin.id) : fin.id) || '?' : null; stats.days = Math.max(stats.days, fin.day);
-  // A must finish the week; B (autopilot, about two days in the budget) must move on by itself. The full autopilot week is covered headless in tests/hints.
-  if (mode === 'A' && !fin.end) warn(`A: no ending reached in ${BUDGET / 1000}s (day ${fin.day})`);
-  if (mode === 'B' && !fin.end && fin.day < 2) warn(`B: the autopilot did not get past day ${fin.day} in ${BUDGET / 1000}s`);
+  // 3: both paths end in a win; 2: every taught feature was opened on its day; 1: Marek writes within 20 real seconds of the goal card (reading run, real pace).
+  if (!fin.end) warn(`3: ${mode} no ending reached in ${BUDGET / 1000}s (day ${fin.day})`);
+  else if (!WINS.includes(stats.ending)) warn(`3: ${mode} ended in ${stats.ending}, not a win`);
+  const les = await js(`JSON.parse(JSON.stringify((state.hints&&state.hints.lessons)||{}))`); stats.lessons = les;
+  if (!auto) for (const [k, d] of Object.entries(LESSONS)) if (les[k] !== d) warn(`2: ${mode} lesson "${k}" ${les[k] === undefined ? 'was never opened' : 'was opened on day ' + les[k]}, expected day ${d}`);
+  if (spec.read && (stats.hiAt == null || stats.hiAt > 20000)) warn(`1: ${mode} Marek's first message came ${stats.hiAt == null ? 'never' : (stats.hiAt / 1000).toFixed(1) + ' s'} after the goal card (limit 20 s)`);
+  if (spec.read) { stats.minutes = (Date.now() - T0 + 0) / 60000; if (stats.minutes > 40) warn(`12: ${mode} the week took ${stats.minutes.toFixed(1)} min at reading speed (limit 40)`); }
   await snap('7-reckoning');
   for (const nm of fin.laughs.flat().filter(x => x && x !== 'nikt' && x !== 'nobody'))
     if (fin.rows.some(r => r[0] === nm && /ufa mi|trusts me/.test(r[2]))) warn(`${mode}: reckoning contradiction: ${nm} laughs yet "trusts me"`);
   if (overlaps.length) warn(`${mode}: notices overlap the EGO hint ${overlaps.length}x, first ${overlaps[0]}`);
   // A spent hint may come back when its situation changed, a few times a week; a loop (the old bug) shows as 5 and more.
-  for (const [t, n] of Object.entries(stats.hint)) if (n > 4) warn(`${mode}: hint shown ${n} times: "${t.slice(0, 70)}"`);
+  for (const [t, n] of Object.entries(stats.hint)) if (n > 4 && !/^(Nic tu po nas|Nothing for us here)/.test(t)) warn(`${mode}: hint shown ${n} times: "${t.slice(0, 70)}"`);
   for (const e of new Set(errors)) warn(`${mode}: ${e}`);
   if (!shots['3-chat-act']) await shot(`${mode}-3-chat-act`);
-  const auto = await js(`(state.hints&&state.hints.log||[]).filter(e=>e.done_for_you).length`);
-  return { W, stats, mode, auto };
+  const autoActs = await js(`(state.hints&&state.hints.log||[]).filter(e=>e.done_for_you).length`);
+  return { W, stats, mode, auto: autoActs, spec };
 }
 
+// ---- Check 10: no dead control. A mid-week state (day 3); every button, menu entry and start-menu item a newcomer can reach, window by window (PL).
+// A click that changes nothing (no DOM change, no state change, no window, no notice) is a WARNING. The clock and the hints are frozen so nothing else changes the page.
+async function deadControls({ js, shot }) {
+  const W = [], warn = s => { if (!W.includes(s)) W.push(s); };
+  await js(`window.QUICK_BOOT=true;state.intro=false;document.querySelector('[data-act="language"][data-lang="PL"]')?.click()`); await sleep(150);
+  await js(`document.querySelector('[data-act="new-game"]').click()`);
+  for (let i = 0; i < 40; i++) { if (await js(`!!document.querySelector('#goalCard')`)) break; await sleep(150); }
+  await js(`document.querySelector('#goalCard button')?.click();HINTS.guideEnd(state,true)`); await sleep(300);
+  for (let i = 0; i < 3; i++) { await js(`document.querySelector('#daySummary [data-ds="ok"]')?.click();document.querySelector('#nextDayBtn').click()`); await sleep(250); }
+  for (let i = 0; i < 40 && !await js(`!!document.querySelector('#daySummary')`); i++) await sleep(100);
+  await js(`document.querySelector('#daySummary [data-ds="ok"]')?.click()`); await sleep(300);
+  await js(`window.clockMinute=()=>{};window.presenceLoop=()=>{};HINTS.setMode(state,'off');document.querySelector('#egoHint')?.classList.add('hidden')`);
+  const day = await js('state.day'); if (day < 3) warn(`10: the probe state is day ${day}, not mid-week`);
+  const SNAP = `(()=>{const h=s=>{let x=5381;for(let i=0;i<s.length;i++)x=((x<<5)+x+s.charCodeAt(i))|0;return x};
+    return [document.querySelectorAll('.win').length,h(document.body.innerHTML),h(JSON.stringify(state)),location.href].join('|')})()`;
+  const CLEAN = `(()=>{document.querySelectorAll('.win,#egoLog,#mornings,.snip-layer,#ending,#daySummary,#goalCard').forEach(e=>e.remove());document.querySelector('#overlay')?.classList.add('hidden');
+    document.querySelector('#startMenu')?.classList.add('hidden');document.querySelector('#timeMenu')?.classList.add('hidden');document.querySelector('#presenceToasts')?.replaceChildren();
+    if(state.region!=='PL'){state.region='PL'}state.ui={booting:false};state.over=false;activeWin=null;refreshAll();renderStart()})()`;
+  const LIST = `(sc)=>[...sc.querySelectorAll('button,[data-act],[data-open],[role=menuitem],.start-item,summary,a[href],.deskicon,.menu-item,[data-ds],[data-end],[data-morning]')].filter(e=>{const b=e.getBoundingClientRect(),c=getComputedStyle(e);return b.width>0&&b.height>0&&c.visibility!=='hidden'&&!e.disabled&&!(e.dataset.folder&&e.dataset.folder===mailFolder)&&!(e.dataset.contact&&e.dataset.contact===state.activeNpc)&&!/\\b(on|active)\\b/.test(e.className)&&!e.closest('.hidden')})`;
+  const label = `(e)=>(e.tagName+(e.id?'#'+e.id:'')+(e.dataset&&Object.keys(e.dataset).length?'['+Object.entries(e.dataset).map(([k,v])=>k+'='+v).join(',')+']':'')+' "'+(e.innerText||e.title||e.getAttribute('aria-label')||'').trim().replace(/\\s+/g,' ').slice(0,28)+'"')`;
+  const keys = await js(`Object.keys(configs).filter(k=>!demoOff(k))`);
+  const scenes = [['desktop', `void 0`, '#desktop,.taskbar'], ['start menu', `document.querySelector('#startBtn').click()`, '#startMenu'],
+    ...keys.map(k => ['window ' + k, `openApp('${k}');renderApp('${k}')`, '#win-' + k]),
+    ['window web (forum)', `openApp('web');webPage='forum';renderApp('web')`, '#win-web'], ['window mail (sent)', `openApp('mail');mailFolder='sent';renderApp('mail')`, '#win-mail'],
+    ['profile', `ProfileWin.open(state.activeNpc,'public')`, '#win-profile']];
+  // clicks that would end the page or only move the day on are not probes of "does nothing"
+  const SKIP = /new-game|tutorial-restart/;
+  let probed = 0;
+  for (const [name, setup, root] of scenes) {
+    await js(CLEAN); await js(setup); await sleep(150);
+    const n = await js(`[...document.querySelectorAll(${JSON.stringify(root)})].flatMap(r=>(${LIST})(r)).length`);
+    for (let i = 0; i < Math.min(n, 60); i++) {
+      await js(CLEAN); await js(setup); await sleep(120);
+      const info = await js(`(()=>{const sc=document.querySelectorAll(${JSON.stringify(root)}),all=[...sc].flatMap(r=>(${LIST})(r)),e=all[${i}];if(!e)return null;
+        return {label:(${label})(e),act:e.dataset&&e.dataset.act||''}})()`);
+      if (!info || SKIP.test(info.act)) continue;
+      const before = await js(SNAP);
+      await js(`(()=>{const all=[...document.querySelectorAll(${JSON.stringify(root)})].flatMap(r=>(${LIST})(r));all[${i}].click()})()`); await sleep(260);
+      const after = await js(SNAP); probed++;
+      if (before === after) warn(`10: dead control in ${name}: ${info.label}`);
+    }
+  }
+  return { W, stats: { acts: probed, hint: {}, ending: null, days: await js('state.day'), probed }, mode: 'D', spec: { id: 'D' } };
+}
+
+const ONLY = (process.env.TOUR_ONLY || '').split(',').filter(Boolean);   // e.g. TOUR_ONLY=R,D
+const SPECS = [
+  { id: 'A', lang: 'PL', main: true }, { id: 'A2', lang: 'PL', seed: 'seed-1' },
+  { id: 'B', lang: 'US', auto: true, main: true }, { id: 'B2', lang: 'US', auto: true, seed: 'demo-3' },
+  ...(process.env.TOUR_READ === '0' ? [] : [{ id: 'R', lang: 'PL', seed: 'demo-3', read: true }]),
+];
 const t0 = Date.now();
-const results = await Promise.all(['A', 'B'].map(m => session(async ctx => {
-  const r = await tour(m, ctx);
-  // 3-chat-act for B was captured late; rebuild the sheet from files now that all exist
-  const names = ['1-goal', '2-day1-diary', '3-chat-act', '4-ego-history', '5-legend', '6-calendar', '7-reckoning'];
-  const tiles = names.map(n => { const f = join(out, `${m}-${n}.png`); return existsSync(f) ? `<figure><img src="data:image/png;base64,${readFileSync(f).toString('base64')}"><figcaption>${n}</figcaption></figure>` : `<figure class=m>${n} MISSING</figure>`; });
-  const html = `<style>body{margin:0;background:#111;color:#ddd;font:12px monospace;display:grid;grid-template-columns:repeat(4,330px);gap:6px;padding:6px}figure{margin:0}img{width:330px;display:block;border:1px solid #444}.m{height:200px;border:1px solid #a33}</style>` + tiles.join('');
-  await ctx.js(`document.open();document.write(${JSON.stringify(html)});document.close()`); await sleep(500);
-  await ctx.shot(`sheet-${m}`);
+const jobs = [...SPECS.filter(s => !ONLY.length || ONLY.includes(s.id)).map(spec => session(async ctx => {
+  const r = await tour(spec, ctx);
+  if (spec.main) {
+    const names = ['1-goal', '2-day1-diary', '3-chat-act', '4-ego-history', '5-legend', '6-calendar', '7-reckoning'];
+    const tiles = names.map(n => { const f = join(out, `${spec.id}-${n}.png`); return existsSync(f) ? `<figure><img src="data:image/png;base64,${readFileSync(f).toString('base64')}"><figcaption>${n}</figcaption></figure>` : `<figure class=m>${n} MISSING</figure>`; });
+    const html = `<style>body{margin:0;background:#111;color:#ddd;font:12px monospace;display:grid;grid-template-columns:repeat(4,330px);gap:6px;padding:6px}figure{margin:0}img{width:330px;display:block;border:1px solid #444}.m{height:200px;border:1px solid #a33}</style>` + tiles.join('');
+    await ctx.js(`document.open();document.write(${JSON.stringify(html)});document.close()`); await sleep(500);
+    await ctx.shot(`sheet-${spec.id}`);
+  }
   return r;
-}).catch(e => ({ W: [`${m}: CRASH ${e.message}`], stats: { acts: 0, hint: {}, ending: null, days: 0 }, mode: m, crashed: true }))));
+}).catch(e => ({ W: [`${spec.id}: CRASH ${e.message}`], stats: { acts: 0, hint: {}, ending: null, days: 0 }, mode: spec.id, spec, crashed: true }))),
+  ...(ONLY.length && !ONLY.includes('D') ? [] : [session(ctx => deadControls(ctx)).catch(e => ({ W: [`D: CRASH ${e.message}`], stats: { acts: 0, hint: {}, ending: null, days: 0 }, mode: 'D', spec: { id: 'D' }, crashed: true }))])];
+const results = await Promise.all(jobs);
 
 for (const r of results) {
+  if (r.mode === 'D') { console.log(`D: ${r.stats.probed ?? 0} controls probed in a day-${r.stats.days} state`); continue; }
   const k = Math.max(0, ...Object.values(r.stats.hint));
-  if (r.mode === 'B' && r.auto != null) r.stats.acts += r.auto;
-  console.log(`${r.mode}: ending ${r.stats.ending ?? 'none'}, ${r.stats.days} days, ${r.stats.acts} acts, max hint repeat ${k}`);
+  if (r.spec.auto && r.auto != null) r.stats.acts += r.auto;
+  const extra = r.spec.read ? `, ${(r.stats.minutes || 0).toFixed(1)} min at ${WPM} words/min (reading ${(r.stats.readMs / 60000).toFixed(1)} min, Marek after ${r.stats.hiAt == null ? '-' : (r.stats.hiAt / 1000).toFixed(1) + ' s'})` : '';
+  console.log(`${r.mode}: ending ${r.stats.ending ?? 'none'}, ${r.stats.days} days, ${r.stats.acts} acts, ${(r.stats.secs || 0).toFixed(0)} s, max hint repeat ${k}${extra}${r.stats.lessons && !r.spec.auto ? ', lessons ' + Object.keys(r.stats.lessons).length + '/8' : ''}`);
 }
 const all = results.flatMap(r => r.W);
 console.log('WARNINGS:' + (all.length ? '' : ' none'));

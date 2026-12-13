@@ -53,3 +53,5 @@
 .messages .dayline.pastline{text-align:center;color:#7a7766;font-style:italic;text-transform:lowercase}
 .messages .msg.past{opacity:.72}
 .messages .msg.past time{color:#8a8672}
+/* an empty "Wyślij" asks for a line: the box flashes */
+#chatInput.need{outline:2px solid #c00;outline-offset:-2px}
