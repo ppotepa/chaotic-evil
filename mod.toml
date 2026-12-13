@@ -1,7 +1,7 @@
 id = "chaotic-evil"
 name = "Chaotic Evil"
 version = "0.1.0"
-description = "2D game with light 2.5D elements (parallax depth layers), developed against the Amigo engine."
+description = "A story of the fight between good and evil. An unnamed protagonist from Poland, 22 when the story begins in 2006, through to the 2026 season finale. 2D with light 2.5D elements."
 authors = ["Paweł Potępa"]
 dependencies = ["core"]
 capabilities = ["rendering_2d", "camera_2d", "text_2d"]
@@ -13,6 +13,6 @@ mod_script_mode = "disabled"
 [[scenes]]
 id = "main"
 label = "Chaotic Evil"
-description = "Starting scene: layered parallax backdrop with a title."
+description = "Starting scene: layered parallax backdrop with the title."
 path = "scenes/main"
 launcher_visible = true
