@@ -58,11 +58,11 @@ function powerScreen(kind,done){
   let fired=false,t=0;
   const go=()=>{
     if(fired)return;fired=true;clearTimeout(t);o.removeEventListener('click',go);
-    if(token!==sessionToken){frame.classList.remove('crt-off','crt-on');return}
-    if(kind==='shutdown'){frame.classList.add('crt-off');setTimeout(()=>{if(token===sessionToken)done()},CRT_OFF_MS)}   // the picture collapses to a dot, then the night runs
+    if(token!==sessionToken){frame.classList.remove('crt-dark');o.classList.remove('crt-off','crt-on');return}
+    if(kind==='shutdown'){frame.classList.add('crt-dark');o.classList.add('crt-off');setTimeout(()=>{o.classList.remove('crt-off');if(token===sessionToken)done()},CRT_OFF_MS)}   // the shutdown screen collapses with the desktop   // the picture collapses to a dot, then the night runs
     else done();
   };
-  if(kind==='boot'){frame.classList.remove('crt-off');frame.classList.add('crt-on');try{soundscape.cue('boot')}catch{}setTimeout(()=>frame.classList.remove('crt-on'),CRT_ON_MS)}
+  if(kind==='boot'){frame.classList.add('crt-dark');o.classList.remove('crt-off');o.classList.add('crt-on');try{soundscape.cue('boot')}catch{}setTimeout(()=>{frame.classList.remove('crt-dark');o.classList.remove('crt-on')},CRT_ON_MS)}   // the desktop stays dark behind the screen while it opens   // the boot screen opens from a dot
   t=setTimeout(go,ms);o.addEventListener('click',go);
 }
 // Every window closed and reset, no selection left over: the desktop as after a fresh start.

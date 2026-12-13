@@ -14,12 +14,13 @@
 .bootbox p{margin:0;font:12px Tahoma,Verdana,sans-serif;color:#cfe0f5}
 /* CRT power: off = collapse to a bright line, then a dot that fades (0.6 s); on = dot, line, the picture opens with a brightness overshoot (0.8 s).
    The individual scale/filter properties compose with the frame's own transform. */
-.frame.crt-off{animation:crt-off .6s ease-in forwards;pointer-events:none}
-.frame.crt-on{animation:crt-on .8s ease-out;pointer-events:none}
-.frame.crt-on::after{content:"";position:absolute;inset:0;z-index:99999;pointer-events:none;background:repeating-linear-gradient(0deg,rgba(0,0,0,.28) 0 1px,transparent 1px 3px);animation:crt-scan .8s ease-out forwards}
+.frame.crt-dark{opacity:0!important;pointer-events:none}   /* only the power screen animates; the desktop is dark behind it */
+.crt-off{animation:crt-off .6s ease-in forwards;pointer-events:none}
+.crt-on{animation:crt-on .8s ease-out;pointer-events:none}
+.crt-on::after{content:"";position:absolute;inset:0;z-index:99999;pointer-events:none;background:repeating-linear-gradient(0deg,rgba(0,0,0,.28) 0 1px,transparent 1px 3px);animation:crt-scan .8s ease-out forwards}
 @keyframes crt-off{0%{scale:1 1;filter:brightness(1)}55%{scale:1 .012;filter:brightness(3)}85%{scale:.02 .012;filter:brightness(4);opacity:1}100%{scale:0 0;filter:brightness(1);opacity:0}}
 @keyframes crt-on{0%{scale:0 0;opacity:0;filter:brightness(4)}15%{scale:.02 .012;opacity:1;filter:brightness(4)}40%{scale:1 .012;filter:brightness(3)}75%{scale:1 1;filter:brightness(1.8) blur(1px)}88%{filter:brightness(.92) blur(.4px)}100%{scale:1 1;filter:brightness(1)}}
 @keyframes crt-scan{0%{opacity:1}100%{opacity:0}}
-@media (prefers-reduced-motion:reduce){.frame.crt-off{animation:crt-fade-off .4s forwards}.frame.crt-on{animation:crt-fade-on .4s}.frame.crt-on::after{display:none}
+@media (prefers-reduced-motion:reduce){.crt-off{animation:crt-fade-off .4s forwards}.crt-on{animation:crt-fade-on .4s}.crt-on::after{display:none}
 @keyframes crt-fade-off{to{opacity:0}}@keyframes crt-fade-on{from{opacity:0}to{opacity:1}}}
 .time-controls button.locked,.time-controls button:disabled{opacity:.4;filter:grayscale(1);cursor:not-allowed}

@@ -83,6 +83,13 @@ const LIVE = process.env.RUIN_BROWSER_LLM || '';
 const MODEL_LINE = 'no czesc, wlasnie wrocilem z miasta';
 
 const scenarios = {
+  // The real night: "Idź spać" without QUICK_BOOT, a frame every ~120 ms through the shutdown, the CRT and the boot.
+  async crtLive({ js, start, shot }) {
+    await start('PL');
+    await js(`window.QUICK_BOOT=false;document.querySelector('#goalCard button')?.click();state.ui={booting:false};document.querySelector('#nextDayBtn').disabled=false;document.querySelector('#nextDayBtn').click()`);
+    for (let i = 0; i < 40; i++) { await shot(`crtlive-${String(i).padStart(2, '0')}`); if (await js(`!!document.querySelector('#daySummary')`)) break; }
+    return 'frames in tests/browser/out/crtlive-*';
+  },
   // The CRT power animation, frozen at a few moments (the animation is paused with a negative delay), so it can be looked at.
   async crt({ js, start, shot }) {
     await start('PL');
