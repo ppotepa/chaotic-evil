@@ -72,7 +72,7 @@ function tutorialPlace(card,R,T,FW,deskB){
 }
 function renderTutorial(){
   const layer=$('#tutorialLayer');
-  if(!state.started||state.tutorial>=6||!$('#overlay').classList.contains('hidden')){hideTutorial();return}
+  if(!state.started||state.tutorial>=6||!$('#overlay').classList.contains('hidden')||$('#goalCard')){hideTutorial();return}   // the goal card comes alone
   if(state.tutorial===3&&$('#win-profile')&&!$('#win-profile').classList.contains('minimized')){tutorialAdvance();return}
   tutorialMaybeType();
   const t=tutorialTarget();if(!t)return hideTutorial();

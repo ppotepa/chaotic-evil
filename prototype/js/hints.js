@@ -435,6 +435,20 @@ const HINTS=(typeof globalThis!=="undefined"&&globalThis.HINTS)||(()=>{   // a h
   const store=s=>(s.hints&&typeof s.hints==='object'?s.hints:null);
   function mode(s){const h=s&&store(s);return h&&MODES.includes(h.mode)?h.mode:'on'}
   function setMode(s,m){if(!s||!MODES.includes(m))return mode(s);(s.hints=store(s)||{}).mode=m;return m}
+  // A hint whose act was done is spent: it stays spent today, and on later days until its condition signature changes
+  // (the person's plan, trust bucket, how much the world logged about them). state.hints.spent[id]={day,sig}.
+  function sigOf(s,who,id){
+    if(!who||/^okazja:(forma|console)/.test(id||'')){const m=marek(s);return 'g|'+formOf(s).tone+'|'+(m.gone?2:m.fell?1:m.shaking?3:0)}
+    let p=null;try{p=has(WORLD)&&WORLD.planOf&&WORLD.planOf(s,who)}catch(e){}
+    return [who,p&&p.stance,p&&p.concede,Math.floor(trust(s,who)/25)].join('|');
+  }
+  function spend(s,hint){
+    if(!s||!hint||!hint.id)return;
+    const h=s.hints=store(s)||{};(h.spent??={})[hint.id]={day:s.day,sig:sigOf(s,hint.who||(hint.act&&(hint.act.to||hint.act.npc)),hint.id)};
+  }
+  const spentNow=(s,c)=>{const h=store(s),r=h&&h.spent&&h.spent[c.id];return !!r&&(r.day===s.day||r.sig===sigOf(s,c.who,c.id))};
+  const lastText=s=>{const l=logOf0(s);return l.length?l[l.length-1].pl:null};
+  const logOf0=s=>(store(s)&&store(s).log)||[];
   const shownToday=(s,id)=>{const h=store(s);return !!(h&&h.shown&&h.shown[id]===s.day)};
   function candidates(s,ctx){
     const f=formOf(s),rec=recovery(s,f),out=[...warnings(s),...rec.filter(h=>h.kind==='ostrzezenie'),...reading(s,ctx&&ctx.chatId),...praise(s,f),...openings(s),...rec.filter(h=>h.kind!=='ostrzezenie'),...clock(s)];
@@ -456,7 +470,7 @@ const HINTS=(typeof globalThis!=="undefined"&&globalThis.HINTS)||(()=>{   // a h
     const h=store(s),cd=COOLDOWN*(mode(s)==='rare'?3:1);
     if(h&&Number.isFinite(h.last)&&nowOf(s)-h.last<cd&&nowOf(s)>=h.last)return null;
     for(const c of candidates(s,ctx)){
-      if(shownToday(s,c.id))continue;
+      if(shownToday(s,c.id)||spentNow(s,c)||c.pl===lastText(s))continue;
       const out={id:c.id,kind:c.kind,side:sideOf(c,s),tone:formOf(s).tone,pl:c.pl,en:c.en};
       const act=defaultAct(c,s);
       if(act){out.act=act;if(act.pl)out.act.line=explicit(s)}
@@ -464,7 +478,13 @@ const HINTS=(typeof globalThis!=="undefined"&&globalThis.HINTS)||(()=>{   // a h
       if(c.warn)out.warn=c.warn;
       return out;
     }
-    return null;
+    // everything is spent or already said: the clock still has a line (wait; late in the night, sleep)
+    const id='zegar:rest:'+s.day+':'+((s.minute||0)>=24*60?'night':'day');
+    const night=(s.minute||0)>=24*60;
+    if(shownToday(s,id))return null;
+    const c=night?H(id,'zegar','Późno. Idź spać.','It is late. Go to sleep.'):H(id,'zegar','Nic tu po mnie. Poczekaj, niech się coś zadzieje.','Nothing for me here. Wait, let something happen.');
+    const lt=lastText(s);if(lt===c.pl)return null;
+    return {id,kind:'zegar',side:'devil',tone:formOf(s).tone,pl:c.pl,en:c.en,act:night?{type:'sleep'}:{type:'wait'}};
   }
   function entryOf(s,hint){
     const e={day:s.day,minute:s.minute||0,kind:hint.kind||'',side:hint.side||'devil',tone:hint.tone||'even',pl:hint.pl||'',en:hint.en||''};
@@ -535,16 +555,18 @@ const HINTS=(typeof globalThis!=="undefined"&&globalThis.HINTS)||(()=>{   // a h
     if(typeof renderApp==='function')renderApp('chat');
     if(typeof focusWin==='function')focusWin('chat');
   }
-  function typeIt(s,act){
+  function typeIt(s,act,hint){
     try{
       openChatFor(s,act.to);
       const text=lang(s)==='pl'?act.pl:act.en;
+      if(hint)spend(s,hint);
       if(typeof virtualType==='function')virtualType(text);
       else{const box=document.querySelector('#chatInput');if(box){box.value=text;box.focus()}}
     }catch(e){/* a hint never breaks the game */}
   }
   const isLine=a=>!!(a&&a.pl&&(!a.type||a.type==='say'||a.type==='send_capture'));
   const autopilot=s=>!!(s&&s.settings&&s.settings.autopilot);
+  const autoMs=()=>typeof window!=='undefined'&&window.AUTOPILOT_MS>0?window.AUTOPILOT_MS:2000;   // the autopilot's pause; tests may shorten it
   let userAt=0,queued=false,busy=false;
   const quick=()=>!doc()||(typeof window!=='undefined'&&!!window.QUICK_BOOT);
   const pause=ms=>new Promise(r=>setTimeout(r,ms));
@@ -615,7 +637,7 @@ const HINTS=(typeof globalThis!=="undefined"&&globalThis.HINTS)||(()=>{   // a h
         if(D&&typeof openApp==='function')openApp(a.app||'chat');
         did=true;
       }
-      if(did)flagDone(s,hint,o.auto);
+      if(did){flagDone(s,hint,o.auto);spend(s,hint)}
       return did;
     }catch(e){return false}
     finally{busy=false}
@@ -623,6 +645,7 @@ const HINTS=(typeof globalThis!=="undefined"&&globalThis.HINTS)||(()=>{   // a h
   const L2=(s,pl,en)=>s&&s.region==='PL'?pl:en;
   // The hint's own entry in the history gets done_for_you (a hint never shown gets one of its own).
   function flagDone(s,hint,auto){
+    if(!hint.pl&&!hint.en)return;
     const h=s.hints=store(s)||{},log=h.log??=[];
     let e=null;for(let i=log.length-1;i>=0;i--)if(log[i].day===s.day&&log[i].pl===hint.pl&&log[i].en===hint.en){e=log[i];break}
     if(!e){e=entryOf(s,hint);log.push(e);h.n=(h.n||0)+1;if(log.length>LOG_CAP)log.splice(0,log.length-LOG_CAP)}
@@ -639,7 +662,8 @@ const HINTS=(typeof globalThis!=="undefined"&&globalThis.HINTS)||(()=>{   // a h
   function render(s,hint){
     const host=document.querySelector('.frame')||document.body;
     let el=document.querySelector('#egoHint');
-    if(!el){el=document.createElement('aside');el.id='egoHint';el.className='ego-hint';el.setAttribute('role','status');el.setAttribute('aria-live','polite');host.appendChild(el)}
+    if(!el){el=document.createElement('aside');el.id='egoHint';el.className='ego-hint';el.setAttribute('role','status');el.setAttribute('aria-live','polite');host.appendChild(el);
+      if(typeof MutationObserver!=='undefined'&&typeof placeToasts==='function')new MutationObserver(()=>placeToasts()).observe(el,{attributes:true,attributeFilter:['class'],childList:true,subtree:true})}   // notices move above the balloon whenever it shows, hides or changes size
     const L2=lang(s),text=hint[L2];
     el.dataset.kind=hint.kind;el.dataset.side=hint.side||'devil';
     const label={ostrzezenie:['Uwaga','Careful'],wyjscie:['Odpuść','Let go'],czytanie:['Czytam','Reading'],okazja:['Okazja','Opening'],zegar:['Tydzień','The week']}[hint.kind]||['EGO','EGO'];
@@ -648,13 +672,13 @@ const HINTS=(typeof globalThis!=="undefined"&&globalThis.HINTS)||(()=>{   // a h
     el.classList.remove('hidden','fade');void el.offsetWidth;
     el.querySelector('.ego-hint-x').onclick=e=>{e.stopPropagation();el.classList.add('hidden')};
     const b=el.querySelector('.ego-hint-type');
-    if(b)b.onclick=e=>{e.stopPropagation();typeIt(s,hint.act);el.classList.add('hidden')};
+    if(b)b.onclick=e=>{e.stopPropagation();typeIt(s,hint.act,hint);el.classList.add('hidden')};
     const d=el.querySelector('.ego-hint-do');
     if(d)d.onclick=e=>{e.stopPropagation();doIt(s,hint,el)};
     hideAt=Date.now()+12000;lastShown=hint.id;
     if(autopilot(s)&&hint.act&&hint.act.type){   // Autopilot EGO: after 2 s, unless the player touches the game meanwhile
       const t0=Date.now(),id=hint.id;
-      setTimeout(()=>{if(userAt>=t0||lastShown!==id||el.classList.contains('hidden')||(s.ui&&s.ui.booting))return;doIt(s,hint,el,true)},2000);
+      setTimeout(()=>{if(userAt>=t0||lastShown!==id||el.classList.contains('hidden')||(s.ui&&s.ui.booting)||(typeof clockHeld==='function'&&clockHeld()))return;doIt(s,hint,el,true)},autoMs());
     }
   }
   // show(state): pick the next hint for the open chat, record it, draw it. Returns the hint (or null). Headless: no drawing.
@@ -678,6 +702,14 @@ const HINTS=(typeof globalThis!=="undefined"&&globalThis.HINTS)||(()=>{   // a h
     if(!queued||!s||(s.ui&&s.ui.booting))return null;
     return show(s);
   }
+  // Autopilot with no fresh act: press Czekaj once per 2 s; after 01:00 sleep. So an autopilot week always reaches the reckoning.
+  let restAt=0;
+  function autoRest(s){
+    if(!autopilot(s)||busy||(s.ui&&s.ui.booting)||(typeof clockHeld==='function'&&clockHeld()))return;
+    if(userAt>=Date.now()-autoMs()||Date.now()-restAt<autoMs())return;
+    restAt=Date.now();
+    perform(s,{id:'auto:rest',kind:'zegar',pl:'',en:'',act:{type:(s.minute||0)>=25*60?'sleep':'wait'}},{auto:true});
+  }
   function loop(){
     try{
       const s=typeof state!=='undefined'?state:null;
@@ -691,7 +723,8 @@ const HINTS=(typeof globalThis!=="undefined"&&globalThis.HINTS)||(()=>{   // a h
       const ov=document.querySelector('#overlay');
       if(ov&&!ov.classList.contains('hidden'))return;
       if(el&&!el.classList.contains('hidden'))return;
-      show(s);
+      const h=show(s);
+      if(!h)autoRest(s);
     }catch(e){/* never throw from the timer */}
   }
   /* ---------------------------------------------------------------- the history: every hint shown, behind the EGO icon in the tray */

@@ -83,6 +83,7 @@ function placeToasts(){
   box.style.bottom=(task+8+ego)+'px';
 }
 function presenceToast(text,st){
+  if(state&&state.over)return;   // the week is over: the reckoning stays clean
   let box=$('#presenceToasts');
   if(!box){box=document.createElement('div');box.id='presenceToasts';(document.querySelector('.frame')||document.body).appendChild(box)}   // inside the desktop frame
   const t=document.createElement('div');t.className='ptoast '+(st||'');t.innerHTML='<i class="dot '+(st||'')+'"></i><span></span>';t.querySelector('span').textContent=text;

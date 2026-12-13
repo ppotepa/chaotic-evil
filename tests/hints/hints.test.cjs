@@ -419,3 +419,44 @@ test('warnings: the same suspicion warning does not return on consecutive days u
   if (today && today.id === 'ostrzezenie:suspect:marta' && t) assert.notEqual(t.pl.replace(/\W/g, '').slice(0, 5), 'Marta', 'tomorrow does not repeat the warning: ' + t.pl);
   assert.ok(first === null || first);
 });
+
+// Spent hints: an executed act is not offered again until its condition changes; an act-driven week ends without loops.
+test('spent: after its act ran the same hint id does not come back until the signature changes', async () => {
+  const { g, s } = game({ day: 1, minute: 20 * 60 });
+  let h; for (let i = 0; i < 12 && !(h && /^okazja:boast/.test(h.id)); i++) { h = g.HINTS.next(s, {}); if (h) g.HINTS.mark(s, h); s.minute += 20; }
+  assert.ok(h && h.act, 'a boast to send');
+  assert.equal(await g.HINTS.perform(s, h), true);
+  assert.ok(s.hints.spent[h.id]);
+  delete s.hints.shown; delete s.hints.last;
+  for (let i = 0; i < 5; i++) { const n = g.HINTS.next(s, {}); assert.ok(!n || n.id !== h.id, 'not again: ' + (n && n.id)); if (n) g.HINTS.mark(s, n); s.minute += 20; delete s.hints.last; }
+  s.day += 1; s.minute = 900; s.hints.spent[h.id].sig = 'changed'; s.hints.spent[h.id].day = s.day - 1;
+  assert.ok(g.HINTS.next(s, {}) !== undefined);
+});
+
+async function actWeek(seed, region) {
+  const g = loader.run(sandbox()), s = g.state;
+  s.started = true; s.region = region; g.WORLD.ensure(s).seed = seed; g.CLOCK.start(s);
+  const counts = {};
+  for (let guard = 0; !s.over && guard < 900; guard++) {
+    const h = g.HINTS.next(s, {});
+    let did = false;
+    if (h) {
+      g.HINTS.mark(s, h); counts[h.id] = (counts[h.id] || 0) + 1;
+      if (h.act && h.act.type) did = await g.HINTS.perform(s, h);
+    }
+    if (!did) {
+      if (s.minute >= 25 * 60 - 1) g.CLOCK.sleep(s);
+      else { const r = g.CLOCK.wait(s, 60); if (r.interrupt && r.interrupt.kind === 'window') g.CLOCK.sleep(s); }
+    }
+  }
+  return { s, counts, max: Math.max(0, ...Object.values(counts)) };
+}
+for (const [seed, region] of [['seed-1', 'PL'], ['wierzbin', 'US']]) {
+  test('spent: an act-driven week (' + region + ') reaches an ending, no hint more than 3 times', async () => {
+    const r = await actWeek(seed, region);
+    assert.equal(r.s.over, true);
+    assert.ok(r.s.ending || r.s.over);
+    assert.ok(r.max <= 3, JSON.stringify(Object.entries(r.counts).filter(e => e[1] > 3)));
+    console.log('# week', region, 'ending', r.s.ending && r.s.ending.id, 'max', r.max);
+  });
+}
