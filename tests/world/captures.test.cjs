@@ -9,7 +9,7 @@ const archive = (over = {}) => ({ id: 'a1', kind: 'snip', npc: 'adam', day: 9, m
 test('registerCapture records shown, omitted, partial and owners (the person in the frame and It)', () => {
   const { s, W } = fresh();
   assert.deepEqual(J(W.registerCapture(s, archive({ omitted: 4, appKey: 'win-chat' }))),
-    { id: 'a1', day: 9, minute: 900, app: 'win_chat', npc: 'adam', shown: 3, omitted: 4, partial: 0, owners: ['adam', 'it'], lines: [0, 1, 2], why: 'player', means: null });
+    { id: 'a1', day: 9, minute: 900, app: 'win_chat', npc: 'adam', shown: 3, omitted: 4, partial: 0, owners: ['adam', 'it'], lines: [0, 1, 2], why: 'player', whyText: '', means: null });
   assert.deepEqual(J(s.world.caps.a1.owners), ['adam', 'it']);
   const desk = W.registerCapture(s, archive({ id: 'a2', npc: null, messages: [] }));
   assert.deepEqual(J(desk.owners), ['it']);
