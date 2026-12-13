@@ -8,3 +8,5 @@
 .main-demo{margin:2px 0 10px;color:#c1ced2;font-size:12px}.main-demo small{display:block;margin-top:3px;color:#8d999d;font-size:11px;line-height:1.4}
 .goal-card{position:absolute;inset:0;z-index:60;display:grid;place-items:center;background:rgba(8,10,13,.8)}.goal-card div{width:min(420px,90vw);padding:22px 26px;background:#1a222b;border:2px solid #6f7a7f;box-shadow:6px 6px #080a0d;text-align:center}.goal-card p{margin:0 0 16px;font-size:15px;line-height:1.45;color:#ddd9c8}
 .ds-gain,.ds-loss{list-style:none}.ds-h{font-weight:700;margin-top:8px}.ds-tomorrow{margin-top:8px;font-style:italic}
+
+.traymodel.thinking i{animation:traymodel .8s ease-in-out infinite;background:#ffd36b}.traymodel.thinking i:nth-child(2){animation-delay:.15s}.traymodel.thinking i:nth-child(3){animation-delay:.3s}

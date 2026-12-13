@@ -438,7 +438,8 @@ The demo must be finished by a first-time player within the week, without a manu
    - day 0–1: more explicit, with a suggested line the player may send through virtual typing (the tutorial cards, D3); from day 2 only the voice;
    - a setting: hints on (default), rare, off;
    - deterministic from the state and the seed.
-3. **Where:** a small EGO line beside the messenger, and on the day summary ("Jutro: …"). Never over the chat text.
+3. **Where:** a balloon fixed in the **bottom right corner**, above the tray; presence and mail notices stack above it. Also on the day summary ("Jutro: …"). Never over the chat text.
+   - **Devil or angel.** The balloon's icon shows which voice speaks: the **devil** for the dark game (plant, smear, divide, use a hook, a warning about being caught), the **angel** for the mask (comfort, help, an offer, building trust). Both are It's voices: the angel is the mask, not a conscience.
 4. **The goal is stated once** at the start, in It's voice: "Masz tydzień. Do piątkowego zebrania klubu Marek ma upaść, a miasto ma uwierzyć, że to przewidziałeś."
 
 ## 8. It
@@ -616,6 +617,21 @@ The function-by-function audit (design, lab, game) is in [gap-review.md](gap-rev
 6. **Documents:** received files, captures, It's notes; forgeries later.
 7. **Settings:** engine, key, speed, text size, EGO effects; difficulty [game; difficulty new].
 8. **Tutorial** cards beside the window, with virtual typing [game; arc new].
+
+### 12.1 The screen is alive [demo]
+
+The desktop must never look frozen while the world or the model works:
+- typing: animated "pisze…" in the chat, in the contact list and in the window title; a typing indicator that stops when the person hesitates;
+- a pulsing model icon in the tray while a model call is in flight;
+- a flashing taskbar button and an unread count in the window title for a new message in a window that is not in front;
+- the clock visibly ticks; people come and go with notices.
+
+### 12.2 The calendar [demo]
+
+The calendar is a diary of the week:
+- **past days:** what happened (who fell, what It planted, who ended a talk, mail that came), from the world log;
+- **today and ahead:** the Friday meeting, plans people mentioned ("jutro 18:00"), Elektrobud's decision;
+- **the real world (IRL):** a short curated list of real events of 1–8 September 2006 (Poland and the world), each checked against a source. People may small-talk about them: the day's headlines reach the model as `@NEWS`, and the model may only mention what is in that record.
 
 ## 13. The spine of Chapter 1: Marek, ruined and returning [new, W6]
 

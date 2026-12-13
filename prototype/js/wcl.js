@@ -40,7 +40,7 @@
   // Over budget, encode drops whole lines, least important first: kinds in this order; within a kind the last line
   // first, except @LAST, which loses its oldest lines and keeps the newest LIM.keepLast. Never dropped:
   // @WCL @D @TASK @NPC @LIFE @IMG @MEM @OPEN @GAP @PLAN @TOWN.
-  const DROP_ORDER = ['@CAP', '@THREAD', '@BEL2', '@KNOWS', '@BEL', '@LAST', '@CHAN', '@NOW', '@WHO'];
+  const DROP_ORDER = ['@NEWS', '@CAP', '@THREAD', '@BEL2', '@KNOWS', '@BEL', '@LAST', '@CHAN', '@NOW', '@WHO'];
   const ENERGY = ['low', 'mid', 'high'];
   const CHANNELS = ['chat', 'mail'];
   const REASONS = [
@@ -298,6 +298,7 @@
       L.push(`@CHAN ${c.channel}` + (c.late != null ? ` late:${encInt(Math.max(0, c.late), 'chan.late')}` : '') +
         (c.unread != null ? ` unread:${encInt(Math.max(0, c.unread), 'chan.unread')}` : ''));
     }
+    L.push(...(v.news || []).slice(0, 2).map((t) => `@NEWS ${encStr(t, 90)}`));
     if (v.open) {
       const o = v.open;
       const why = o.why != null && String(o.why).trim() ? encStr(o.why, LIM.why) : 'none';

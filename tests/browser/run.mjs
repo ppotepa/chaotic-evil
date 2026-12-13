@@ -206,6 +206,16 @@ const scenarios = {
     await sleep(3000);
     if (await js(`state.chats.kasia.at(-1).who`) !== 'it') throw new Error('away person answered at once');
     for (let i = 0; i < 6 && await js(`PRESENCE.status(state,'kasia')!=='online'`); i++) { await js(`document.querySelector('#waitBtn').click()`); await sleep(100); }
+    // Alive screen: unfocused chat flashes its taskbar button and shows the unread count; the typing line is animated.
+    await js(`pending.add('kasia');state.activeNpc='kasia';renderApp('chat');presencePaint()`);
+    const ty = await js(`(()=>{const t=document.querySelector('#win-chat .typing');return {on:t.classList.contains('on'),dots:!!t.querySelector('.dots i'),anim:getComputedStyle(t.querySelector('.dots i')).animationName,title:document.querySelector('#win-chat .titletext').textContent,small:document.querySelector('[data-contact="kasia"] .ct small').textContent}})()`);
+    if (!ty.on || !ty.dots || ty.anim === 'none' || !/pisze/.test(ty.title) || !/pisze/.test(ty.small)) throw new Error('typing indicator not animated: ' + JSON.stringify(ty));
+    await shot('presence-typing');
+    await js(`pending.delete('kasia');openApp('mail');focusWin('mail');state.unread.kasia=2;presencePaint()`);
+    const fl = await js(`(()=>({flash:document.querySelector('[data-task="chat"]').classList.contains('flash'),title:document.querySelector('#win-chat .titletext').textContent}))()`);
+    if (!fl.flash || !/^\(\d+\) /.test(fl.title)) throw new Error('unfocused chat does not flash: ' + JSON.stringify(fl));
+    await shot('presence-flash');
+    await js(`state.unread.kasia=0;focusWin('chat');presencePaint()`);
     for (let i = 0; i < 100 && await js(`state.chats.kasia.at(-1).who!=='npc'`); i++) await sleep(150);
     const last = await js(`(()=>{const m=state.chats.kasia.at(-1);return {who:m.who,at:m.at,text:msgtext(m)}})()`);
     await shot('presence-away');

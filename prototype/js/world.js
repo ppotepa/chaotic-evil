@@ -741,7 +741,7 @@ function buildView(state,npcId,task){
   view.mem=cleanMem(w.mem[npcId]||'').slice(0,240);
   view.last=(state.chats?.[npcId]||[]).slice(-6).map(m=>({who:m.who==='it'?'it':'npc',day:m.day??state.day,
     time:/^\d\d:\d\d$/.test(m.at||'')?m.at:msgMinute(m)!=null?hhmmOf(msgMinute(m)):'00:00',text:textOf(state,m).slice(0,380)}));
-  if(kind==='reply'){Object.assign(view,frameOf(state,npcId,view.npc.mood));view.plan=planOf(state,npcId)}
+  if(kind==='reply'){Object.assign(view,frameOf(state,npcId,view.npc.mood));view.plan=planOf(state,npcId);if(typeof IRL!=='undefined')view.news=IRL.of(state.day).slice(0,2).map(e=>view.lang==='pl'?e.pl:e.en)}
   return typeof WCL!=='undefined'?WCL.boundary(view,[...allowed]):view;
 }
 function namesList(state){

@@ -1,11 +1,11 @@
 'use strict';
 /* Dynamic hints (docs/game-model.md 7.7): It's inner voice (EGO), computed from the live engine state, never from a script, never with numbers.
-   HINTS.next(state, {chatId}) -> {id, kind, pl, en, act?, who?} | null. Pure and deterministic: reads state, never mutates it.
+   HINTS.next(state, {chatId}) -> {id, kind, side: 'devil'|'angel', pl, en, act?, who?} | null. Pure and deterministic: reads state, never mutates it.
      kind: 'ostrzezenie' (risk) > 'wyjscie' / 'czytanie' (the open talk) > 'okazja' (an opening) > 'zegar' (the week).
      act = {to, pl, en}: a line It could send; only on days 0-1, or when the player is stuck (nothing done yesterday nor today).
      who = the person the hint names (extra, optional).
    HINTS.mark(state, hint) records a shown hint (state.hints: shown ids by day, the minute of the last one). HINTS.show(state) = next + mark
-   + the EGO strip beside the messenger (DOM only). Cooldown about 20 game minutes ('rare' triples it); never the same id twice in a day.
+   + the EGO balloon in the bottom right corner (DOM only). Cooldown about 20 game minutes ('rare' triples it); never the same id twice in a day.
    HINTS.tomorrow(state) -> {pl, en} | null (String() of it = the player's language): one line for the day summary, without the "Jutro:" prefix;
      null until Marek's opener has arrived. HINTS.mode / setMode: 'on' | 'rare' | 'off'.
    Globals read when present: WORLD, PRESENCE, PEOPLE, NAME_FORMS, CATALOG_DATA. */
@@ -230,13 +230,22 @@ const HINTS=(typeof globalThis!=="undefined"&&globalThis.HINTS)||(()=>{   // a h
     const rank=k=>k==='ostrzezenie'?0:k==='wyjscie'||k==='czytanie'?1:k==='okazja'?2:3;
     return out.map((h,i)=>({h,i})).sort((a,b)=>rank(a.h.kind)-rank(b.h.kind)||a.i-b.i).map(x=>x.h);
   }
+  // Which voice pushes: the devil for the dark game (plant, smear, hook, capture, warnings of being caught), the angel for the mask
+  // (comfort, help, an offer, trust, letting a talk go). Both are It; the angel is the mask, not a conscience.
+  const ANGEL_ID=/^(okazja:(help|eve|console)|ostrzezenie:(marek|trust:)|zegar:late)/;
+  function sideOf(h,s){
+    if(h.kind==='wyjscie'||h.kind==='czytanie')return 'angel';
+    if(ANGEL_ID.test(h.id))return 'angel';
+    if(h.kind==='zegar'&&/^zegar:(week|eve)/.test(h.id)&&marek(s).fell)return 'angel';
+    return 'devil';
+  }
   function next(s,ctx={}){
     if(!s||!s.started||s.over||mode(s)==='off')return null;
     const h=store(s),cd=COOLDOWN*(mode(s)==='rare'?3:1);
     if(h&&Number.isFinite(h.last)&&nowOf(s)-h.last<cd&&nowOf(s)>=h.last)return null;
     for(const c of candidates(s,ctx)){
       if(shownToday(s,c.id))continue;
-      const out={id:c.id,kind:c.kind,pl:c.pl,en:c.en};
+      const out={id:c.id,kind:c.kind,side:sideOf(c,s),pl:c.pl,en:c.en};
       if(c.act)out.act=c.act;
       if(c.who)out.who=c.who;
       return out;
@@ -285,26 +294,6 @@ const HINTS=(typeof globalThis!=="undefined"&&globalThis.HINTS)||(()=>{   // a h
     const w=document.querySelector('#win-chat');
     return w&&!w.classList.contains('minimized')?s.activeNpc||null:null;
   }
-  function place(el){
-    const frame=document.querySelector('.frame'),win=document.querySelector('#win-chat');
-    if(!frame)return;
-    const sc=(typeof scaleFactor!=='undefined'&&scaleFactor)||1,F=frame.getBoundingClientRect(),fw=F.width/sc;
-    const tb=document.querySelector('.taskbar'),deskB=tb?(tb.getBoundingClientRect().top-F.top)/sc:F.height/sc;
-    const rel=R=>({l:(R.left-F.left)/sc,r:(R.right-F.left)/sc,t:(R.top-F.top)/sc,b:(R.bottom-F.top)/sc});
-    el.style.width='';
-    let ew=el.offsetWidth||250,x=fw-ew-12,y=null;
-    if(win&&!win.classList.contains('minimized')){
-      // beside the messenger: the wider free side; when the window fills the desk, over the foot of the contact list (never the chat text)
-      const R=rel(win.getBoundingClientRect()),right=fw-R.r-14,left=R.l-14,MIN=170;
-      const pane=win.querySelector('.contacts');
-      if(right>=MIN||left>=MIN){const gap=right>=left?right:left;ew=Math.min(ew,gap);el.style.width=ew+'px';x=right>=left?R.r+8:R.l-ew-8;y=R.t+24}
-      else if(pane){const P=rel(pane.getBoundingClientRect());ew=Math.max(140,P.r-P.l-12);el.style.width=ew+'px';x=P.l+6;y=P.b-(el.offsetHeight||60)-36}
-    }
-    const eh=el.offsetHeight||60;
-    // default corner: above the stack of presence and mail toasts at the bottom right
-    y=y==null?deskB-eh-96:Math.max(8,Math.min(deskB-eh-8,y));
-    el.style.left=Math.round(x)+'px';el.style.top=Math.round(y)+'px';
-  }
   function typeIt(s,act){
     try{
       if(act.to&&s.activeNpc!==act.to&&s.contacts&&s.contacts[act.to]){
@@ -324,15 +313,14 @@ const HINTS=(typeof globalThis!=="undefined"&&globalThis.HINTS)||(()=>{   // a h
     let el=document.querySelector('#egoHint');
     if(!el){el=document.createElement('aside');el.id='egoHint';el.className='ego-hint';el.setAttribute('role','status');el.setAttribute('aria-live','polite');host.appendChild(el)}
     const L2=lang(s),text=hint[L2];
-    el.dataset.kind=hint.kind;
+    el.dataset.kind=hint.kind;el.dataset.side=hint.side||'devil';
     const label={ostrzezenie:['Uwaga','Careful'],wyjscie:['Odpuść','Let go'],czytanie:['Czytam','Reading'],okazja:['Okazja','Opening'],zegar:['Tydzień','The week']}[hint.kind]||['EGO','EGO'];
-    el.innerHTML=`<div class="ego-hint-title"><span>EGO</span><b>${esc(L2==='pl'?label[0]:label[1])}</b><button type="button" class="ego-hint-x" aria-label="${L2==='pl'?'Zamknij':'Close'}">×</button></div>`+
+    el.innerHTML=`<div class="ego-hint-title"><i class="ego-icon" aria-hidden="true"></i><span>EGO</span><b>${esc(L2==='pl'?label[0]:label[1])}</b><button type="button" class="ego-hint-x" aria-label="${L2==='pl'?'Zamknij':'Close'}">×</button></div>`+
       `<p class="ego-hint-text">${esc(text)}</p>`+(hint.act?`<div class="ego-hint-act"><button type="button" class="ego-hint-type">${L2==='pl'?'Wpisz':'Type it'}</button></div>`:'');
-    el.classList.remove('hidden','fade');
+    el.classList.remove('hidden','fade');void el.offsetWidth;
     el.querySelector('.ego-hint-x').onclick=e=>{e.stopPropagation();el.classList.add('hidden')};
     const b=el.querySelector('.ego-hint-type');
     if(b)b.onclick=e=>{e.stopPropagation();typeIt(s,hint.act);el.classList.add('hidden')};
-    place(el);
     hideAt=Date.now()+12000;lastShown=hint.id;
   }
   // show(state): pick the next hint for the open chat, record it, draw it. Returns the hint (or null). Headless: no drawing.

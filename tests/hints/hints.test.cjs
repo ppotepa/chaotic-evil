@@ -207,3 +207,29 @@ test('demo: a first-time player guided only by the hints finishes the week with 
     assert.ok(r.kinds.size >= 4, [...r.kinds].join(' '));
   }
 });
+
+test('side: every hint is the devil (the dark game) or the angel (the mask)', () => {
+  // a plant/claim hint and a capture are devil; the goal is devil
+  const a = game({ minute: 20 * 60 }); marekLine(a.s);
+  const cap = a.g.HINTS.next(a.s, {}); assert.equal(cap.id, 'okazja:capture'); assert.equal(cap.side, 'devil');
+  capture(a.g, a.s);
+  const plant = a.g.HINTS.next(a.s, {}); assert.match(plant.id, /^okazja:plant:/); assert.equal(plant.side, 'devil');
+  assert.equal(game().g.HINTS.next(game().s, {}).side, 'devil');
+  // the warning is devil
+  const b = game({ minute: 20 * 60 }); b.w.suspect.robert = 2;
+  assert.equal(b.g.HINTS.next(b.s, {}).side, 'devil');
+  // comfort and an offer are angel
+  const c = game({ day: 4, minute: 16 * 60 });
+  c.s.chats.adam.push({ who: 'npc', at: '15:40', day: 4, pl: 'potrzebuje roboty', us: 'i need work', week: 'w4_1540_adam' });
+  const help = c.g.HINTS.next(c.s, {}); assert.equal(help.id, 'okazja:help'); assert.equal(help.side, 'angel');
+  // letting a talk go is angel
+  const d = game({ day: 2, minute: 17 * 60 });
+  d.s.chats.adam.push({ who: 'npc', at: '16:50', day: 2, pl: 'nie wiem', us: 'dunno' }); itSays(d.s, 'adam', 'hej');
+  d.w.ended.adam = 2;
+  const out = d.g.HINTS.next(d.s, { chatId: 'adam' }); assert.equal(out.id, 'wyjscie:now:adam'); assert.equal(out.side, 'angel');
+});
+
+test('side: every candidate through the week carries a side', () => {
+  const { g, s } = game({ minute: 20 * 60 }); marekLine(s);
+  for (let i = 0; i < 8; i++) { const h = g.HINTS.next(s, { chatId: 'adam' }); if (!h) break; assert.ok(['devil', 'angel'].includes(h.side), h.id); g.HINTS.mark(s, h); s.minute += 30; }
+});

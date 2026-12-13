@@ -91,7 +91,7 @@ test('@GAP only when given; @LAST lines carry day marks (default: the view day)'
 });
 
 test('budget: whole lines are dropped in DROP_ORDER, @LAST keeps the newest lines, the core is never dropped', () => {
-  assert.deepEqual(WCL.DROP_ORDER, ['@CAP', '@THREAD', '@BEL2', '@KNOWS', '@BEL', '@LAST', '@CHAN', '@NOW', '@WHO']);
+  assert.deepEqual(WCL.DROP_ORDER, ['@NEWS', '@CAP', '@THREAD', '@BEL2', '@KNOWS', '@BEL', '@LAST', '@CHAN', '@NOW', '@WHO']);
   const ids = ['adam', 'tomek', 'piotr'];
   const big = view('en', {
     npc: { id: 'adam', params: [76, 66, 79, 63, 67, 65], mood: 'tense', style: 'casual' }, neighbours: ['tomek', 'piotr'],

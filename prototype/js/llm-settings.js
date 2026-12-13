@@ -67,8 +67,9 @@ const LLMSettings = (() => {
     const on = st.loading || st.enabled || st.lastError === 'local_error';
     el.classList.toggle('hidden', !on);
     el.classList.toggle('loading', !!st.loading);
+    el.classList.toggle('thinking', !!st.busy && !st.loading);
     el.classList.toggle('failed', !st.loading && !st.enabled && st.lastError === 'local_error');
-    el.title = st.loading ? t(`Wczytywanie modelu… ${st.loading.seconds} s`, `Loading the model… ${st.loading.seconds} s`)
+    el.title = st.busy && !st.loading ? t('Model myśli…', 'The model is thinking…') : st.loading ? t(`Wczytywanie modelu… ${st.loading.seconds} s`, `Loading the model… ${st.loading.seconds} s`)
       : st.enabled ? t('Model gotowy', 'Model ready') : t('Model nie wystartował', 'The model failed to start');
   }
   const testText = () => {

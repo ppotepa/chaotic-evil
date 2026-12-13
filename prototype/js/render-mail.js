@@ -6,8 +6,10 @@ function archiveHtml(){let a=state.archives.find(x=>x.id===selectedArchive)||sta
 function snapshotImage(a){if(a.kind==='snip')return snipImage(a);let canvas=document.createElement('canvas'),ctx=canvas.getContext('2d');canvas.width=700;ctx.font='14px Tahoma,Arial';let rows=[];for(let m of a.messages){let text=m.text||'',parts=[];for(let para of text.split('\n')){let line='';for(let word of para.split(/\s+/)){if(ctx.measureText(line+' '+word).width>642&&line){parts.push(line);line=word}else line+=(line?' ':'')+word}parts.push(line)}rows.push({m,parts})}canvas.height=Math.min(12000,66+rows.reduce((n,r)=>n+39+18*r.parts.length,0));ctx.fillStyle='#fff';ctx.fillRect(0,0,700,canvas.height);ctx.fillStyle=a.year<2009?'#2459c4':'#39516d';ctx.fillRect(0,0,700,33);ctx.font='bold 15px Tahoma,Arial';ctx.fillStyle='#fff';ctx.fillText(a.app+' — '+a.displayName,15,22);ctx.fillStyle='#eef1f4';ctx.fillRect(0,33,700,25);ctx.fillStyle='#66717d';ctx.font='12px Tahoma,Arial';ctx.fillText(a.created,15,50);let y=79;for(let r of rows){ctx.font='bold 13px Tahoma,Arial';ctx.fillStyle=r.m.who==='it'?'#345e9a':'#396a27';ctx.fillText((r.m.who==='it'?'It':a.displayName)+'  '+r.m.at,15,y);ctx.font='14px Tahoma,Arial';ctx.fillStyle='#20252d';y+=21;for(let t of r.parts){ctx.fillText(t,15,y,670);y+=18}y+=18}return canvas.toDataURL('image/png')}
 
 // A toast for a letter that arrived while It is at the computer: who wrote and the subject (the sound is played by clockNews).
+let mailAttn=false;
 function mailNotice(rec){
   const m=rec&&state.mail.find(x=>x.week===rec.id);
   const who=m?m.from:'',subj=m?L(m.subjectPL,m.subjectUS):'';
-  showToast(L('Nowa poczta','New mail')+(who?': '+who:'')+(subj?' · '+subj:''));
+  if(activeWin!=='mail')mailAttn=true;
+  presenceToast(L('Nowa poczta','New mail')+(who?': '+who:'')+(subj?' · '+subj:''),'mail');
 }

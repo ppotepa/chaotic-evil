@@ -107,3 +107,17 @@ test('buildCtx: the addressed person\'s own lines feed the repeat check, and the
   assert.equal(again.rejected[0].reason, 'repeated_line');
   assert.ok(W.buildCtx(s, 'reply', 'adam').names.includes('Net-SERWIS'));
 });
+
+test('@NEWS: the day\'s real headlines (max 2, short) reach a reply and are dropped first over budget', () => {
+  const { g, s } = game(3, M(15, 47));
+  const text = enc(g, s, 'robert');
+  const news = text.split('\n').filter((l) => l.startsWith('@NEWS '));
+  assert.ok(news.length >= 1 && news.length <= 2);
+  assert.ok(news.every((l) => l.length <= 100));
+  const full = g.WCL.encode(g.WORLD.buildView(s, 'robert', 'reply'), { kind: 'reply', npc: 'robert' });
+  const tight = g.WCL.encode(g.WORLD.buildView(s, 'robert', 'reply'), { kind: 'reply', npc: 'robert' }, { budget: full.length - 1 });
+  assert.ok(!/@NEWS /.test(tight) || tight.split('\n').filter((l) => l.startsWith('@NEWS ')).length < news.length);
+  const tiny = g.WCL.encode(g.WORLD.buildView(s, 'robert', 'reply'), { kind: 'reply', npc: 'robert' }, { budget: full.length - news.join('\n').length - 1 });
+  assert.ok(!/@NEWS /.test(tiny));
+  assert.equal(tiny, full.split('\n').filter((l) => !l.startsWith('@NEWS ')).join('\n'));
+});
