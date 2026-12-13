@@ -10,6 +10,8 @@
     "check": "npm test && npm run test:browser",
     "start": "node ruin/server.mjs",
     "dataset:export": "node ruin/tools/dataset-export.mjs",
-    "llm:bench": "node tools/llm-bench.mjs"
+    "llm:bench": "node tools/llm-bench.mjs",
+    "layers": "node tests/repo/layers-table.cjs",
+    "test:golden": "node --test tests/golden/weeks.test.cjs"
   }
 }

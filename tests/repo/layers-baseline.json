@@ -1,0 +1,170 @@
+{
+ "totals": {
+  "page": 69,
+  "time": 8,
+  "guards": 327,
+  "reassign": 5,
+  "escaper": 8,
+  "twoLang": 3,
+  "big": 7
+ },
+ "files": {
+  "audio.js": {
+   "big": 1
+  },
+  "boot.js": {},
+  "briefcase.js": {
+   "guards": 15,
+   "escaper": 1,
+   "twoLang": 1,
+   "big": 1
+  },
+  "capture.js": {
+   "guards": 1
+  },
+  "clock.js": {
+   "guards": 29
+  },
+  "core.js": {
+   "page": 1
+  },
+  "data-catalog.js": {
+   "guards": 1
+  },
+  "data-driver.js": {},
+  "data-irl.js": {
+   "guards": 1
+  },
+  "data-ladder-content.js": {},
+  "data-names.js": {},
+  "data-past.js": {
+   "guards": 2
+  },
+  "data-people.js": {
+   "guards": 1
+  },
+  "data-story.js": {},
+  "data-week.js": {
+   "guards": 1
+  },
+  "day-summary.js": {
+   "guards": 9,
+   "escaper": 1
+  },
+  "debug-panels.js": {
+   "guards": 6,
+   "reassign": 1,
+   "escaper": 1,
+   "twoLang": 1
+  },
+  "devpanel.js": {
+   "guards": 17,
+   "escaper": 1
+  },
+  "ending.js": {
+   "page": 11,
+   "guards": 13,
+   "escaper": 1,
+   "big": 1
+  },
+  "episode.js": {},
+  "flow.js": {},
+  "hints.js": {
+   "page": 40,
+   "time": 2,
+   "guards": 59,
+   "escaper": 1,
+   "big": 1
+  },
+  "launcher.js": {
+   "guards": 2
+  },
+  "llm-client.js": {
+   "guards": 6
+  },
+  "llm-settings.js": {
+   "guards": 22,
+   "escaper": 1,
+   "twoLang": 1
+  },
+  "main.js": {},
+  "mornings.js": {
+   "page": 11,
+   "guards": 11,
+   "escaper": 1
+  },
+  "offline.js": {
+   "guards": 1
+  },
+  "overmind-bridge.js": {
+   "guards": 10
+  },
+  "overmind-play.js": {
+   "guards": 14,
+   "reassign": 1,
+   "big": 1
+  },
+  "overmind.js": {
+   "guards": 1
+  },
+  "pipeline.js": {
+   "page": 1,
+   "time": 1,
+   "guards": 6
+  },
+  "presence.js": {
+   "time": 1,
+   "guards": 4
+  },
+  "profile.js": {
+   "guards": 9,
+   "reassign": 2
+  },
+  "render-apps.js": {
+   "guards": 6
+  },
+  "render-chat.js": {
+   "guards": 16
+  },
+  "render-mail.js": {
+   "guards": 2
+  },
+  "settings-screen.js": {
+   "guards": 5
+  },
+  "sky.js": {
+   "guards": 2
+  },
+  "state.js": {
+   "page": 3,
+   "time": 2
+  },
+  "story-flow.js": {},
+  "tutorial-settings.js": {
+   "guards": 19
+  },
+  "tutorial.js": {
+   "guards": 6
+  },
+  "ui-config.js": {
+   "guards": 1
+  },
+  "ui.js": {
+   "guards": 1,
+   "reassign": 1
+  },
+  "wcl.js": {
+   "guards": 2,
+   "big": 1
+  },
+  "windows.js": {
+   "guards": 5
+  },
+  "world.js": {
+   "page": 2,
+   "time": 2,
+   "guards": 21,
+   "big": 1
+  }
+ }
+}

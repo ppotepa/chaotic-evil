@@ -1,0 +1,44 @@
+'use strict';
+// The one way to build a headless game in a test.
+//
+//   const { newGame } = require('../helpers/game.cjs');
+//   const t = newGame({ seed: 'demo-3', lang: 'PL', day: 0, minute: 900, model: 'offline' });
+//   t.advance(60); t.say('adam', 'hej'); t.transcript(t);
+//
+// newGame returns { g, s, w, advance, say, transcript }:
+//   g  the game's globals (state getter, WORLD, CLOCK, PIPE, PRESENCE, HINTS, ENDING, ...)
+//   s  the live state (re-read through g.state; newGame does not replace it)
+//   advance(minutes)  moves the game clock minute by minute through CLOCK.wait (delivers due lines and mail)
+//   say(npc, text)    the player's line, through the same path as the chat window's send, offline
+//   transcript(t)     every chat line, in order, as readable text (see tests/golden/weeks.test.cjs for the full dump)
+// Options: seed, lang ('PL'|'EN'), day, minute, model ('offline' = no model hook, the default;
+//   or an object { reply, classify, director } installed into LLMHOOK as a stub model).
+// Standard stubs: localStorage (no storage), tutorialDid, refreshAll=save, renderApp/refreshIcons no-ops.
+const { load } = require('./load-game.cjs');
+
+const loader = load({ suffix: `refreshAll=save; renderApp=refreshIcons=()=>{};
+  ({get state(){return state}, initial, WORLD, WCL, ENDING, HINTS, CLOCK, PIPE, PRESENCE, LLMHOOK, OFFLINE, PEOPLE, save, makeSnipArchive, storeSnip})` });
+
+function newGame({ seed = 'test', lang = 'PL', day = 0, minute = 900, model = 'offline' } = {}) {
+  const g = loader.run({ localStorage: { getItem: () => null, setItem() {} }, tutorialDid() {} });
+  const s = g.state;
+  s.started = true; s.region = lang === 'EN' || lang === 'US' ? 'US' : 'PL';
+  g.WORLD.ensure(s).seed = seed;
+  g.CLOCK.start(s);
+  s.day = day; s.minute = minute;
+  if (model && model !== 'offline') Object.assign(g.LLMHOOK, model);
+  const t = { g, s, w: s.world };
+  t.advance = minutes => { let r; for (let left = minutes; left > 0 && !s.over; left -= 20) r = g.CLOCK.wait(s, Math.min(20, left)); return r; };
+  t.say = (npc, text) => g.PIPE.turn(s, 'classify', npc, text, { offline: true, channel: 'chat' });
+  t.transcript = transcript;
+  return t;
+}
+
+function transcript(t) {
+  const out = [];
+  for (const [id, list] of Object.entries(t.s.chats)) for (const m of list) out.push(line(id, m));
+  return out.join('\n');
+}
+const line = (id, m) => `d${m.day} ${m.at} ${id} ${m.who}: ${m.text ?? m.pl ?? ''}`;
+
+module.exports = { newGame, transcript };
