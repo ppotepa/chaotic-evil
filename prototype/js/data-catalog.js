@@ -151,8 +151,8 @@
     { id: 'shop_irena', role: 'shopkeeper', name: ['Irena', 'Irena'], params: [65, 60, 55, 65, 55, 45], links: ['kasia', 'neighbour_halina'] },
     { id: 'constable_nowak', role: 'local constable', name: ['Nowak', 'Nowak'], params: [55, 40, 80, 75, 75, 25], links: ['editor_wojcik', 'hr_bielak', 'ewa'] },
     { id: 'editor_wojcik', role: 'editor of the Courier', name: ['Wójcik', 'Wojcik'], params: [50, 45, 60, 70, 65, 35], links: ['jacek', 'constable_nowak', 'hr_bielak'] },
-    { id: 'mother_teresa', role: 'Mark’s mother', name: ['Teresa', 'Teresa'], params: [80, 75, 70, 45, 50, 70], links: ['adam'] },
-    { id: 'father_stefan', role: 'Eve’s father', name: ['Stefan', 'Stefan'], params: [80, 60, 70, 50, 60, 60], links: ['ewa', 'priest_henryk'] },
+    { id: 'mother_teresa', role: 'Marek’s mother', name: ['Teresa', 'Teresa'], params: [80, 75, 70, 45, 50, 70], links: ['adam'] },
+    { id: 'father_stefan', role: 'Ewa’s father', name: ['Stefan', 'Stefan'], params: [80, 60, 70, 50, 60, 60], links: ['ewa', 'priest_henryk'] },
     { id: 'hr_bielak', role: 'HR clerk at Net-SERWIS', name: ['Bielak', 'Bielak'], params: [55, 50, 70, 65, 60, 30], links: ['adam', 'tomek', 'constable_nowak'] },
     { id: 'nick_bartek_w', role: 'anonymous forum user', name: ['Bartek', 'Bartek'], params: [45, 35, 40, 50, 50, 20], links: ['jacek', 'robert'] }
   ];

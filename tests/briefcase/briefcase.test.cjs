@@ -6,7 +6,7 @@ const { J } = require('../world/helpers.cjs');
 
 const campaign = load({ suffix: `
   refreshAll=save; renderApp=refreshIcons=()=>{};
-  ({state, initial, WORLD, Briefcase, CATALOG_DATA})
+  ({state, initial, WORLD, Briefcase, CATALOG_DATA, PEOPLE, seedPast})
 ` });
 const game = () => campaign.run({ localStorage: { getItem: () => null, setItem() {} }, tutorialDid() {} });
 
@@ -61,8 +61,7 @@ test('hints come from It\'s copy: weak link, gossip path, untouched', () => {
   const h = B.model(s).hints;
   assert.ok(h.some(x => x.kind === 'weak' && x.ids.join() === 'marta,kasia'));
   assert.ok(h.some(x => x.kind === 'gossip' && x.ids[0] === 'marta'));
-  assert.ok(h.some(x => x.kind === 'untouched' && x.ids[0] === 'jacek'));
-  assert.ok(!h.some(x => x.kind === 'untouched' && x.ids[0] === 'marta'));
+  assert.ok(!h.some(x => x.kind === 'untouched'), 'nothing to act on is not a hint');
 });
 
 test('truth is only returned on request and marks wrong copies', () => {
@@ -87,14 +86,82 @@ test('model is deterministic and does not change the state', () => {
   assert.ok(a.nodes.some(n => n.id === 'it') && a.relations.length > 0);
 });
 
+// ---- the file card (Teczka) and the English game ----
+function started(region, name) {
+  const g = game();
+  Object.assign(g.state, g.initial(), { started: true, day: 0, region });
+  if (name) g.state.playerName = name;
+  const s = g.state;
+  g.WORLD.ensure(s); g.seedPast(s);
+  return { g, s, B: g.Briefcase };
+}
+const POLISH_UI = /Aktualizuj|Gdzie uderzyć|Mapa|Lista|Teczk|Kim jest|Skąd się|Czego chce|Z kim trzyma|Kiedy bywa|Jak pisze|Co na |Co o tobie|Wybierz|Najedź|Powiedziane|Zrzut|Sierota|Aktualny|Wymaga|Osoby|nie znasz/;
+test('every person has a file with at least five filled fields at minute zero', () => {
+  const { g, s, B } = started('PL');
+  for (const id of Object.keys(g.PEOPLE)) {
+    const f = B.fileFields(s, id);
+    assert.ok(f.length >= 5, id + ' has ' + f.length + ' fields');
+    for (const k of ['who', 'knows', 'want', 'circle', 'when', 'style', 'holds', 'image']) assert.ok(f.some(x => x.k === k && x.lines.join('').trim()), id + ' lacks ' + k);
+    const text = f.map(x => x.lines.join(' ')).join(' ');
+    assert.doesNotMatch(text.replace(/\d{1,2}:\d{2}/g, '').replace(/\d+ lat|age \d+/g, ''), /\d{2,3}/, id + ' shows a raw number');
+  }
+  assert.match(B.fileFields(s, 'adam').find(x => x.k === 'holds').lines.join(' '), /Na razie nic/);
+});
+
+test('captures and planted beliefs fill "co na niego masz"; the count and its label are true', () => {
+  const { g, s, B } = started('PL');
+  g.WORLD.claim(s, 'it', 'piotr', 'tomek', 'idiot');
+  s.world.caps.c1 = { id: 'c1', day: 0, npc: 'tomek', owners: ['it', 'tomek'], shown: 2, omitted: 0 };
+  const holds = B.fileFields(s, 'tomek').find(x => x.k === 'holds').lines.join(' ');
+  assert.match(holds, /Zrzuty rozmów: 1/); assert.match(holds, /niezbyt lotny \(Piotr\)/);
+  assert.match(B.countText(B.model(s)), /^Teczki: 9 · zrzuty: 1$/);
+});
+
+test('the player is shown by name and his file is the legend, starting from the boast', () => {
+  const { g, s, B } = started('PL', 'Wojtek');
+  const f = B.fileFields(s, 'it');
+  assert.equal(f.find(x => x.k === 'who').lines[0], 'Wojtek');
+  assert.match(f.find(x => x.k === 'legend').lines[0], /korpo IT/);
+  
+  const html = B.html();
+  assert.match(html, />Wojtek</); assert.doesNotMatch(html, />It</);
+});
+
+test('the English game is fully English and shows the Polish names', () => {
+  const { g, s, B } = started('US');
+  g.WORLD.claim(s, 'it', 'piotr', 'tomek', 'idiot');
+  B.ui.view = 'map'; B.ui.sel = 'ewa';
+  for (const view of ['map', 'list']) {
+    B.ui.view = view;
+    const text = B.html().replace(/<[^>]+>/g, ' ');
+    assert.doesNotMatch(text, POLISH_UI, view + ': ' + (POLISH_UI.exec(text) || [])[0]);
+    assert.doesNotMatch(text, /\b(Eve|Kate|Mark|Martha|Peter|Tom|Anna|Jack)\b/);
+  }
+  assert.match(B.html(), /Ewa/); assert.match(B.html(), /Where they are|File: Ewa|File/);
+  for (const id of Object.keys(g.PEOPLE)) {
+    const text = B.fileFields(s, id).map(x => x.label + ' ' + x.lines.join(' ')).join(' ');
+    assert.doesNotMatch(text, /Skąd|Czego|Kim jest|Kiedy|Jak pisze|\bz tobą\b|\bnie chce\b|Na razie nic/, id);
+    assert.doesNotMatch(text.replace(/“[^”]*”/g, ''), /\bit\b/, id + ' still says "it" for the player: ' + text);
+  }
+});
+
+test('"Gdzie uderzyć" appears only when there is something to act on; no "Aktualizuj wszystko"', () => {
+  const { s, B } = started('PL');
+  B.ui.sel = null; B.ui.view = 'map';
+  const empty = B.html();
+  assert.doesNotMatch(empty, /Gdzie uderzyć/); assert.doesNotMatch(empty, /Aktualizuj/); assert.doesNotMatch(empty, /nie znasz/);
+  B.learn(s, { holder: 'marta', subject: 'kasia', pred: 'took_club_money', c: 70, src: 'heard', day: 0 });
+  assert.match(B.html(), /Gdzie uderzyć/);
+});
+
 test('the window html renders map and list with words, not numbers', () => {
   const g = game();
   g.state.started = true; g.state.day = 12;
   g.WORLD.claim(g.state, 'it', 'piotr', 'tomek', 'idiot');
   const map = g.Briefcase.html();
-  assert.match(map, /<svg/); assert.match(map, /niezbyt lotny/); assert.match(map, /Aktualizuj wszystko/);
+  assert.match(map, /<svg/); assert.match(map, /niezbyt lotny/); assert.doesNotMatch(map, /Aktualizuj wszystko/); assert.doesNotMatch(map, /nie znasz/);
   assert.doesNotMatch(map, /Pokaż prawdę/);
   g.Briefcase.ui.view = 'list';
   const list = g.Briefcase.html();
-  assert.match(list, /<th>Stan<\/th>/); assert.match(list, /Powiedziane przez It/); assert.doesNotMatch(list, /\b55\b/);
+  assert.match(list, /<th>Stan<\/th>/); assert.match(list, /Powiedziane przez ciebie/); assert.doesNotMatch(list, /\b55\b/);
 });

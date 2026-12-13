@@ -35,7 +35,6 @@ function nameIndex(st){
     forms.push(PEOPLE[id].name,PEOPLE[id].en,PEOPLE[id].nick,PEOPLE[id].usNick);
     for(const f of forms){const k=fold(f);if(k&&!(k in NAME_INDEX))NAME_INDEX[k]=id}
   }
-  // English first names that coincide with a Polish form of another person are not ambiguous here: Mark/Marek is adam, Martha/Marta is marta.
   return NAME_INDEX;
 }
 function subjectIn(st,text){
@@ -56,6 +55,7 @@ function claimFor(st,subject){
 // predicates; text that touches an excluded category (rumour-catalog.md#excluded) never produces a claim nor a boast.
 function classify(st,npcId,text,opts={}){
   const to=opts.to||npcId;
+  if(rude(st,npcId,text))return [];   // an insult or plain nonsense is never read as a claim, a rumour or a boast
   if(!to||!(isNpc(to)||CATALOG_DATA.SIDE_IDS.includes(to)))return [];
   const w=WORLD.ensure(st);
   if(w.departed[to])return [];
@@ -86,6 +86,56 @@ function claimOp(st,w,npcId,to,raw,opts){
   }
   const ev=cap&&cap.npc===subject?cap.id:null;
   return {kind:'CLAIM',data:{from:'it',to,subject,predicate:pred,ev,frame:null}};
+}
+
+/* ------------------------------------------------------------------ rudeness */
+// An insult or plain nonsense (docs/director-review.md section 7, rule 4). rude(state, npcId, text) -> 'insult' | 'nonsense' | null.
+// An insult word counts when it is aimed at the person (second person, a vulgar word, or no other name in the line); a line like
+// "Marek to idiota" said about someone else is still a rumour. Nonsense: only symbols, key mashing, runs of one letter, words without a vowel.
+const INSULT=/\b(?:idiot\w*|glup\w*|kretyn\w*|debil\w*|duren|cham\w*|palant\w*|dupek|dupku|dupa|frajer\w*|smiec\w*|szmat\w*|swin\w*|zasrany|zamknij sie|odwal sie|spadaj|spieprzaj|wypad|nienawidze cie|stupid|dumb|moron\w*|loser|jerk|asshole|bastard|shut up|screw you|piss off|get lost|go away|hate you|creep)\b/;
+const VULGAR=/(?:chuj|pierdol|jeb[aeiu]|kurw|spierdal|fuck|shit|bitch)/;
+const GIB_OK=new Set(['lol','xd','xdd','brb','wtf','mhm','hmm','hm','pls','sms','www','tfu','pft','pst','psst','brr','tss','cyt','mgr','dr','pkp','pkt','gg','pc','cd','tv','dvd','usb','ram','irc','gg']);
+const gibberish=t=>{
+  if(GIB_OK.has(t)||/^\d+$/.test(t))return false;
+  if(/(.)\1{2,}/.test(t))return true;                                   // aaaa, hhhhh
+  if(/(?:asdf|sdfg|dfgh|fghj|ghjk|hjkl|qwer|wert|erty|rtyu|tyui|yuio|uiop|zxcv|xcvb|cvbn|vbnm|qaz|wsx)/.test(t))return true;
+  return t.length>=4&&!/[aeiouy]/.test(t);                              // no vowel at all
+};
+function nonsense(raw){
+  const f=fold(raw);
+  if(!f)return /\S{3,}|\?{2,}|!{2,}/.test(String(raw).trim());          // only symbols: "???", "...", "!!!"
+  const tokens=f.split(' ').filter(Boolean);
+  return tokens.length>0&&tokens.every(gibberish);
+}
+function rude(st,npcId,text){
+  const raw=String(text||'');
+  if(!raw.trim())return null;
+  const f=fold(raw);
+  if(VULGAR.test(f)&&(DRIVER.secondPerson.test(f)||!subjectIn(st,raw)))return 'insult';
+  if(INSULT.test(f)){
+    const subj=subjectIn(st,raw);
+    if(DRIVER.secondPerson.test(f)||!subj||subj===npcId)return 'insult';
+  }
+  return nonsense(raw)?'nonsense':null;
+}
+// The short closing line of a person in their own style. [pl, en]; the casual five type without diacritics (LADDER_CASUAL).
+const RUDE_LINES={
+  adam:[['dobra, koniec. nie bede tego sluchal','ok, that is it. i am not listening to this']],
+  marta:[['Tak się ze mną nie rozmawia. Wrócimy do tego, gdy ochłoniesz.','That is not how you talk to me. We will come back to it when you have cooled off.']],
+  robert:[['no to sie nagadalismy. nara','well, that is that. bye']],
+  ania:[['Nie chcę tak rozmawiać. Pa.','I do not want to talk like this. Bye.']],
+  piotr:[['nie ma po co. na razie','no point. later']],
+  kasia:[['Dziękuję, na dziś wystarczy.','Thank you, that is enough for today.']],
+  tomek:[['ok, spadam. odezwij sie, jak ci przejdzie','ok, i am out. write when you have calmed down']],
+  ewa:[['Proszę nie pisać do mnie w ten sposób. Dobranoc.','Please do not write to me like that. Good night.']]
+};
+const RUDE_NONSENSE={casual:[['nie kumam, co piszesz. odezwij sie jak cos wymyslisz','i do not get what you are writing. write when you have something']],
+  formal:[['Nie rozumiem, co piszesz. Wróć, gdy będziesz miał coś do powiedzenia.','I do not understand what you are writing. Come back when you have something to say.']]};
+RUDE_LINES.jacek=[['nie bede tego czytac. do jutra','i will not read this. until tomorrow']];
+function rudeReply(st,npcId,kind){
+  const casual=typeof LADDER_CASUAL!=='undefined'&&LADDER_CASUAL.has(npcId);
+  const pair=kind==='nonsense'?RUDE_NONSENSE[casual?'casual':'formal'][0]:(RUDE_LINES[npcId]||RUDE_LINES.marta)[0];
+  return [sayOp(st,npcId,pair,'rude')];
 }
 
 /* ------------------------------------------------------------------ reply */
@@ -217,5 +267,5 @@ function epilogue(st){
   });
   return ops;
 }
-return {classify,boastOps,reply,director,epilogue,spreadOps,traceOps,sayOp,subjectIn,claimFor,BANK,planned};
+return {rude,rudeReply,classify,boastOps,reply,director,epilogue,spreadOps,traceOps,sayOp,subjectIn,claimFor,BANK,planned};
 })();

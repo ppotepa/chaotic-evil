@@ -92,7 +92,7 @@ test('@WHO comes from data-people in the game language; frame records only in re
   assert.match(pl, /^@WHO robert name:"Robert" age:29 home:"Wierzbin, osiedle przy rynku" work:"Naprawa komputerów \(stoisko przy rynku\)/);
   assert.match(en, /^@WHO robert name:"Robert" age:29 home:"Wierzbin, estate by the market square" work:"PC repair \(a stall on the market square\)/);
   for (const w of [pl, en]) assert.ok(w.length <= g.WCL.LIMITS.who, w);
-  assert.match(rec(enc(g, s, 'adam'), '@WHO'), /name:"Mark" age:22 .*knows_it:"/);
+  assert.match(rec(enc(g, s, 'adam'), '@WHO'), /name:"Marek" age:22 .*knows_it:"/);
   for (const task of ['classify', 'memory']) {
     const text = enc(g, s, 'robert', task);
     for (const k of ['@WHO', '@NOW', '@CHAN', '@OPEN', '@GAP']) assert.equal(rec(text, k), undefined, `${task} ${k}`);

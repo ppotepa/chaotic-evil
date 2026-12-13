@@ -4,7 +4,7 @@ function earlierConsequences(e){
  if(e.key==='ownership' && peerTopic('tomek','files') &&
     state.events.some(event=>event.type==='topic' && event.key==='files' && event.from==='it' && event.to==='tomek')){
    addMessage('tomek',B('Pamiętasz mój spis z lipca? Porównałem go z listą Marka. Brakowało mi całego sierpnia.',
-                        'Remember my July list? I compared it with Mark’s. Mine was missing all of August.'));
+                        'Remember my July list? I compared it with Marek’s. Mine was missing all of August.'));
  }
  if(e.key==='receipt'){if(mode('deposit')==='doubt')addMessage('kasia',B('Pamiętam, że pytałeś o wpis do zestawienia. Teraz jest zamknięte.','I remember you asked about the ledger entry. It’s closed now.'));else if(mode('deposit')==='context')addMessage('kasia',B('Obiecałam dać znać po rozliczeniu, więc piszę.','I promised to let you know when the accounts were ready, so here I am.'));}
  if(e.key==='ownership'){if(mode('files')==='doubt'||mode('handover')==='doubt')addMessage('adam',B('wiem ze sprawa wygladala dziwnie. teraz jest czarno na bialym','i know it looked odd. now it’s in writing'));else if(mode('files')==='context')addMessage('adam',B('pytales kiedys o pliki — juz wszystko zalatwione','you asked about those files once — all sorted now'));}

@@ -126,6 +126,10 @@ const scenarios = {
   async chatTurn({ js, shot, start }) {
     await start('PL');
     await js(`PRESENCE.speed=4;openApp('chat');state.activeNpc='adam';renderApp('chat')`); await sleep(400);
+    // Marek's opener (d0_adam_hi, 15:01) lands first; a line typed before it would not lock the box
+    for (let i = 0; i < 60 && !await js(`(state.chats.adam||[]).some(m=>m.week==='d0_adam_hi')`); i++) await sleep(250);
+    if (!await js(`(state.chats.adam||[]).some(m=>m.week==='d0_adam_hi')`)) throw new Error('the opener never came');
+    await sleep(300);
     await js(`$('#chatInput').value='hej, co slychac?';$('#chatInput').dispatchEvent(new Event('input',{bubbles:true}))`);
     if (!await js(`$('#win-chat [data-act="send"]').classList.contains('ready')`)) throw new Error('Send is not highlighted with text');
     await js(`document.querySelector('[data-contact="adam"]').click()`);
@@ -160,30 +164,82 @@ const scenarios = {
     await js(`(()=>{const f=document.querySelector('.frame');f.classList.remove('crt-off','crt-on');f.style.animationDelay='';f.style.animationPlayState=''})()`);
     return 'frames in tests/browser/out/crt-*';
   },
-  // Tutorial: the card stays outside the chat window, "Skip step" advances one step, virtual typing fills the real input.
-  async tutorial({ js, start }) {
-    await start('PL');
-    await js(`state.tutorial=0;queueTutorial()`); await sleep(300);
-    if (!await js(`!$('#tutorialLayer').classList.contains('hidden')`)) throw new Error('tutorial card not shown');
-    await js(`openApp('chat');renderApp('chat')`); await sleep(500);
-    if (await js('state.tutorial') !== 1) throw new Error('opening the messenger did not advance to step 2');
-    const overlap = () => js(`(()=>{let c=$('#tutorialCard').getBoundingClientRect(),w=$('#win-chat').getBoundingClientRect();return c.left<w.right&&c.right>w.left&&c.top<w.bottom&&c.bottom>w.top})()`);
-    if (await overlap()) throw new Error('card overlaps the chat window at step 2');
-    if (!/Marka/.test(await js(`$('#tutorialCard').textContent`))) throw new Error('card does not name the contact');
-    await js(`window.confirm=()=>false`);
-    await js(`document.querySelector('[data-tut="end"]').click()`); await sleep(100);
-    if (await js('state.tutorial') !== 1) throw new Error('declined confirm still ended the tutorial');
-    await js(`document.querySelector('[data-tut="skip"]').click()`); await sleep(150);
-    if (await js('state.tutorial') !== 2) throw new Error('skip did not advance exactly one step, now ' + await js('state.tutorial'));
-    await sleep(3600);
-    const v = await js(`$('#chatInput').value`);
-    const want = await js(`HINTS.line(state,state.activeNpc)||'hej, co tam u ciebie?'`);   // EGO's line for the person (14a item 3)
-    if (v !== want) throw new Error('virtual typing left: ' + JSON.stringify(v));
-    if (await overlap()) throw new Error('card overlaps the chat window at step 3');
-    await js(`$('#chatInput').closest('.win').querySelector('[data-act="send"]')?.click()||sendChat()`); await sleep(300);
-    if (await js('state.tutorial') !== 3) throw new Error('sending did not complete the typing step');
-    await js(`window.confirm=()=>true;document.querySelector('[data-tut="end"]').click()`); await sleep(100);
-    if (await js('state.tutorial') !== 6) throw new Error('end did not finish the tutorial');
+  // The guided first evening (director-review 4, 5): EGO's balloon leads six steps, the target is lit, the clock waits for each act of the player.
+  async guidedEvening({ js, mouse, shot, errors }) {
+    const until = async (expr, what, ms = 12000) => { for (let t = 0; t < ms; t += 150) { if (await js(expr)) return; await sleep(150); } throw new Error('timeout: ' + what); };
+    const text = () => js(`document.querySelector('#egoHint')?.innerText||''`);
+    const lit = () => js(`(()=>{const l=document.querySelector('#tutorialLayer');return l&&!l.classList.contains('hidden')})()`);
+    const held = async what => { const m = await js('state.minute'); await sleep(3600); if (await js('state.minute') !== m) throw new Error('the clock ran during: ' + what); };
+    await js(`window.SKIP_SETUP=true;state.intro=false;document.querySelector('[data-act="language"][data-lang="PL"]')?.click()`); await sleep(150);
+    await js(`document.querySelector('[data-act="new-game"]').click()`);
+    await until(`(document.querySelector('[data-act="skipboot"]')?.click(),!!document.querySelector('#goalCard'))`, 'goal card');
+    await js('PRESENCE.speed=20'); await shot('guide-0-goal-PL');
+    await js(`document.querySelector('#goalCard button').click()`);
+    // 1. the intro, then the messenger
+    await until(`!!document.querySelector('#egoHint:not(.hidden)')`, 'EGO balloon');
+    let t = await text();
+    if (!/^EGO/.test(t) || !/Jestem twoim EGO\. Rób, co mówię, a w piątek będą patrzeć tylko na ciebie\./.test(t)) throw new Error('the intro line: ' + t);
+    if (/Okazja|Czytam|Uwaga|Tydzień/.test(t.split('\n')[0])) throw new Error('the header is a kind word: ' + t);
+    if (!/Zrób to/.test(t) || !/Pomiń/.test(t)) throw new Error('the balloon lacks Zrób to / Pomiń: ' + t);
+    if (!await lit()) throw new Error('the messenger icon is not lit');
+    await shot('guide-1-open-PL');
+    await js(`document.querySelector('.deskicon[data-open="chat"]').click()`);
+    // 2. answer Marek: the clock waits
+    await until(`/Marek już napisał/.test(document.querySelector('#egoHint')?.innerText||'')`, 'answer step');
+    await held('answering Marek'); await shot('guide-2-answer-PL');
+    if (await js('state.chats.adam.some(m=>m.who==="it")')) throw new Error('answered by itself');
+    await js(`document.querySelector('#egoHint .ego-hint-do').click()`);
+    await until(`state.chats.adam.some(m=>m.who==='it')`, 'EGO sent the answer');
+    // 3. Czekaj until the line about the files
+    await until(`/CZEKAJ/.test(document.querySelector('#egoHint')?.innerText||'')||/Czekaj/.test(document.querySelector('#egoHint')?.innerText||'')`, 'wait step');
+    await shot('guide-3-wait-PL');
+    for (let i = 0; i < 40 && !await js(`state.chats.adam.some(m=>/^w0_\\d+_adam$/.test(m.week||''))`); i++) { await js(`document.querySelector('#waitBtn').click()`); await sleep(500); }
+    // 4. capture the whole window by clicking it
+    await until(`/całego okna/.test(document.querySelector('#egoHint')?.innerText||'')`, 'capture step');
+    await held('the capture step'); await shot('guide-4-capture-PL');
+    const btn = await js(`(()=>{let b=document.querySelector('#traySnap').getBoundingClientRect();return [b.left+b.width/2,b.top+b.height/2]})()`);
+    await mouse('mousePressed', ...btn); await mouse('mouseReleased', ...btn); await sleep(300);
+    if (!await js(`!!document.querySelector('.snip-layer')`)) throw new Error('snip layer did not open');
+    await js('queueTutorial()'); await sleep(200);
+    await shot('guide-4b-click-the-window-PL');
+    const w = await js(`(()=>{let b=document.querySelector('#win-chat').getBoundingClientRect();return [b.left+b.width/2,b.top+b.height/2]})()`);
+    await mouse('mousePressed', ...w); await mouse('mouseReleased', ...w); await sleep(500);
+    const a = await js(`(()=>{let a=state.archives[0];return a&&{npc:a.npc,omitted:a.omitted,partial:a.partial}})()`);
+    if (!a || a.npc !== 'adam' || a.omitted || a.partial) throw new Error('the click did not capture the whole window: ' + JSON.stringify(a));
+    // 5. the capture's card
+    await until(`/Moje dokumenty/.test(document.querySelector('#egoHint')?.innerText||'')`, 'card step');
+    await held('the card step'); await shot('guide-5-card-PL');
+    await js(`document.querySelector('.deskicon[data-open="archive"]').click()`);
+    // 6. Czekaj until the evening; the guide ends and sleep is not offered before 20:00
+    await until(`/do wieczora/.test(document.querySelector('#egoHint')?.innerText||'')`, 'evening step');
+    await shot('guide-6-evening-PL');
+    if (await js('state.minute') >= 20 * 60) throw new Error('already evening');
+    for (let i = 0; i < 80 && await js('state.minute<20*60'); i++) { await js(`document.querySelector('#waitBtn').click()`); await sleep(400); }
+    await sleep(1500);
+    if (await js('state.tutorial') !== 6 || await js('HINTS.guideOn(state)')) throw new Error('the guide did not end at the evening');
+    if (!await js('state.hints.tally.shown>=6')) throw new Error('tally: ' + await js('JSON.stringify(state.hints.tally)'));
+    // Esc closes the balloon
+    await js(`document.querySelector('#egoHint')?.classList.remove('hidden')`);
+    await js(`document.dispatchEvent(new KeyboardEvent('keydown',{key:'Escape'}))`);
+    if (!await js(`document.querySelector('#egoHint').classList.contains('hidden')`)) throw new Error('Esc did not close the balloon');
+    if (errors.length) throw new Error('page errors: ' + errors.join('; '));
+    return 'six guided steps, the clock held on the answer, the capture and the card';
+  },
+  // "Pomiń" ends the guided evening at once; the balloon's tail points at the EGO icon.
+  async guideSkip({ js, shot }) {
+    await js(`window.SKIP_SETUP=true;state.intro=false;document.querySelector('[data-act="language"][data-lang="PL"]')?.click()`); await sleep(150);
+    await js(`document.querySelector('[data-act="new-game"]').click()`);
+    for (let i = 0; i < 40 && !await js(`(document.querySelector('[data-act="skipboot"]')?.click(),!!document.querySelector('#goalCard'))`); i++) await sleep(150);
+    await js(`document.querySelector('#goalCard button').click()`); await sleep(1500);
+    if (!await js(`!!document.querySelector('#egoHint .ego-skip')`)) throw new Error('no Pomiń link');
+    const tail = await js(`(()=>{const b=document.querySelector('#egoHint'),t=document.querySelector('#trayEgo').getBoundingClientRect(),r=b.getBoundingClientRect();return {tail:getComputedStyle(b).getPropertyValue('--tail'),dx:Math.abs((r.right-parseFloat(getComputedStyle(b).getPropertyValue('--tail'))-4.5)-(t.left+t.width/2))}})()`);
+    if (!tail.tail || tail.dx > 14) throw new Error('the tail does not point at the EGO icon: ' + JSON.stringify(tail));
+    await shot('guide-tail-PL');
+    await js(`document.querySelector('#egoHint .ego-skip').click()`); await sleep(300);
+    if (await js('HINTS.guideOn(state)') || await js('state.tutorial') !== 6) throw new Error('Pomiń did not end the guide');
+    const m = await js('state.minute'); await sleep(3600);
+    if (await js('state.minute') === m) throw new Error('the clock does not run after Pomiń');
+    return 'Pomiń ends the guide; tail ' + tail.tail;
   },
   // PrtSc tray button, drag over the first message, click a window, Print Screen and Escape.
   async capture({ js, mouse, key, shot, start }) {
@@ -192,7 +248,9 @@ const scenarios = {
     const btn = await js(`(()=>{let b=$('#traySnap').getBoundingClientRect();return [b.left+b.width/2,b.top+b.height/2]})()`);
     await mouse('mousePressed', ...btn); await mouse('mouseReleased', ...btn); await sleep(150);
     if (!await js(`!!document.querySelector('.snip-layer')`)) throw new Error('snip layer did not open');
-    const m = await js(`[...document.querySelectorAll('#win-chat .msg')].map(x=>{let b=x.getBoundingClientRect();return [b.left,b.top,b.right,b.bottom]})`);
+    // the chat shows the newest line (scrolled to the bottom); the dimmed "wcześniej" history above is not part of this talk
+    if (!await js(`(()=>{const p=document.querySelector('#win-chat .messages'),l=[...p.querySelectorAll('.msg')].at(-1).getBoundingClientRect(),b=p.getBoundingClientRect();return l.bottom<=b.bottom+2&&l.top>=b.top-2})()`)) throw new Error('the chat did not scroll to the newest line');
+    const m = await js(`[...document.querySelectorAll('#win-chat .msg:not(.past)')].map(x=>{let b=x.getBoundingClientRect();return [b.left,b.top,b.right,b.bottom]})`);
     if (m.length < 2) throw new Error('need two messages, got ' + m.length);
     await mouse('mousePressed', m[0][0] - 20, m[0][1] - 30); await mouse('mouseMoved', m[0][2] + 5, m[0][3] + 3);
     await shot('capture-drag'); await mouse('mouseReleased', m[0][2] + 5, m[0][3] + 3); await sleep(500);
@@ -204,7 +262,7 @@ const scenarios = {
     if (await js(`!!document.querySelector('.snip-layer')`)) throw new Error('Escape did not close the layer');
     return `crop kept 1, omitted ${a.omitted}`;
   },
-  // Through the local server with a stub model: opt in under Settings, type to Mark, the reply is the model's line.
+  // Through the local server with a stub model: opt in under Settings, type to Marek, the reply is the model's line.
   // The model is on by default (no Settings click); the call and its verdict land in the dataset.
   async chatModel({ js, shot, start, type, press, server }) {
     await start('PL');
@@ -233,8 +291,9 @@ const scenarios = {
     await start('PL');
     await js('settingsScreen()'); await sleep(900);
     const secs = await js(`[...document.querySelectorAll('.ce-settings .set-sec h3')].map(h=>h.textContent)`);
-    const want = ['Silnik rozmów', 'Język', 'Rozgrywka', 'Dźwięk', 'Samouczek'];
+    const want = ['Język', 'Rozgrywka', 'Dźwięk', 'Silnik rozmów'];   // the engine block sits under a collapsed "Zaawansowane"; no tutorial section in the demo
     if (JSON.stringify(secs) !== JSON.stringify(want)) throw new Error('sections: ' + JSON.stringify(secs));
+    if (await js(`(()=>{const d=document.querySelector('.ce-settings .set-adv');return !d||d.open||!d.querySelector('#llmSource')})()`)) throw new Error('the engine block is not under a collapsed Zaawansowane');
     const text = await js(`document.querySelector('.ce-settings').innerText`);
     if (/Offline chat|Czat offline|Internet i telefon|ruin.logs|provider/i.test(text)) throw new Error('old text left: ' + text.slice(0, 200));
     if (await js(`!!document.querySelector('#llmSetting')`)) throw new Error('model checkbox still there');
@@ -275,12 +334,12 @@ const scenarios = {
     if (!a || a.kind !== 'snip' || a.messages < 1) throw new Error('capture in dev layout: ' + JSON.stringify(a));
     return `frame ${Math.round(geo.fr)}px, panel ${Math.round(geo.pw)}px, capture ok`;
   },
-  // Presence: Kate is away on Monday at 19:00, so a message waits; "Czekaj" runs the clock until she is back and she answers.
+  // Presence: Kasia is away on Monday at 19:00, so a message waits; "Czekaj" runs the clock until she is back and she answers.
   async presenceAway({ js, start, type, press, shot }) {
     await start('PL');
     await js(`state.day=3;state.minute=19*60;PRESENCE.tick(state);state.activeNpc='kasia';openApp('chat');renderApp('chat')`); await sleep(300);
     const dot = await js(`document.querySelector('[data-contact="kasia"] .dot').className`);
-    if (!/away/.test(dot)) throw new Error('Kate not shown away: ' + dot);
+    if (!/away/.test(dot)) throw new Error('Kasia not shown away: ' + dot);
     await js(`document.querySelector('#chatInput').focus()`); await type('kasia, masz chwile?'); await press('Enter', 'Enter', 13);
     await sleep(3000);
     if (await js(`state.chats.kasia.at(-1).who`) !== 'it') throw new Error('away person answered at once');
@@ -310,15 +369,16 @@ const scenarios = {
     if (!await js(`!!document.querySelector('#win-profile .profile')`)) throw new Error('header click did not open the profile');
     await js(`document.querySelector('#win-profile [data-ptab="archive"]').click()`); await sleep(150);
     const txt = await js(`document.querySelector('#win-profile').innerText`);
-    if (!/Archiwum IT/.test(txt) || !/nie prawda/.test(txt)) throw new Error('archive tab: ' + txt.slice(0, 200));
+    if (!/Teczka/.test(txt) || /Archiwum/.test(txt) || !/nie prawda/.test(txt)) throw new Error('file tab: ' + txt.slice(0, 200));
     await shot('profile');
     await js(`document.querySelector('#win-chat [data-contact="marta"]').dispatchEvent(new MouseEvent('contextmenu',{bubbles:true,cancelable:true,clientX:200,clientY:200}))`);
     const n = await js(`document.querySelectorAll('#ctxMenu button').length`);
-    if (n !== 4) throw new Error('context menu entries: ' + n);
+    if (n !== 3) throw new Error('context menu entries (the demo hides the watch entry): ' + n);
     await js(`document.getElementById('ctxMenu')?.remove();state.fx=true;state.egoFx='full';focusWin('chat');ego('INTERESTING!')`); await sleep(400);
-    const hit = await js(`(()=>{const e=document.querySelector('#ego b').getBoundingClientRect();return ['#win-chat .messages','#win-chat .compose'].some(q=>{const r=document.querySelector(q).getBoundingClientRect();return e.left<r.right&&e.right>r.left&&e.top<r.bottom&&e.bottom>r.top})})()`);
-    if (hit) throw new Error('EGO overlay covers the message list or input');
-    return 'profile opens, 2 tabs, menu 4 entries';
+    // the stamp is a notice in the middle of the active window (director-review 8.2): inside that window and never cut by the frame
+    const hit = await js(`(()=>{const e=document.querySelector('#ego b').getBoundingClientRect(),w=document.querySelector('#win-chat').getBoundingClientRect(),f=document.querySelector('.frame').getBoundingClientRect();return !(e.left>=w.left-2&&e.right<=w.right+2&&e.top>=w.top-2&&e.bottom<=w.bottom+2&&e.left>=f.left&&e.right<=f.right&&e.top>=f.top&&e.bottom<=f.bottom)})()`);
+    if (hit) throw new Error('the EGO stamp is not inside the active window and the frame');
+    return 'profile opens, 2 tabs, menu 3 entries';
   },
   // EGO "Zrób to": a hint with a step; one click types the line (visible typing) and sends it through the chat pipeline.
   async egoDoIt({ js, start, shot }) {
@@ -346,6 +406,13 @@ const scenarios = {
     await js(`document.dispatchEvent(new KeyboardEvent('keydown',{key:'Escape'}))`);
     return 'Zrób to typed and sent: ' + String(line).slice(0, 40);
   },
+  // Minute zero (director-review 6): a new game shows no empty screen. Marek writes within 20 real seconds, every chat has a past,
+  // the mail has its two old letters, and a person's file ("Teczka") is open in the briefcase. Runs the Polish and then the English game.
+  async minuteZero(ctx) {
+    const a = await minuteZero(ctx, 'PL');
+    const b = await session(c => minuteZero(c, 'US'));
+    return a + '; ' + b;
+  },
   async weekPL(ctx) { return week(ctx, 'PL'); },
   async weekEN(ctx) { return week(ctx, 'US'); },
   // Sky: the wallpaper follows the clock (afternoon, evening, dusk, night); one screenshot per period.
@@ -364,6 +431,43 @@ const scenarios = {
     return 'four skies';
   }
 };
+
+async function minuteZero({ js, shot, start, errors }, lang) {
+  const en = lang !== 'PL', tag = en ? 'EN' : 'PL';
+  await start(lang);
+  // 1. Marek writes within 20 real seconds of the start.
+  let at = -1;
+  for (let i = 0; i < 80 && at < 0; i++) { if (await js(`!!state.chats.adam.some(m=>m.week==='d0_adam_hi')`)) at = i; else await sleep(250); }
+  if (at < 0) throw new Error(tag + ': no message from Marek within 20 s (minute ' + await js('state.minute') + ', held ' + await js('JSON.stringify(state.ui)') + ')');
+  // 2. No empty chat: every buddy has a past under a divider; Marek's opener comes after it.
+  await js(`state.activeNpc='adam';openApp('chat');renderApp('chat')`); await sleep(400);
+  const divider = en ? 'earlier' : 'wcześniej', empty = en ? /No messages yet/ : /Brak wiadomości/;
+  for (const id of await js('Object.keys(state.contacts)')) {
+    await js(`state.activeNpc=${JSON.stringify(id)};renderApp('chat')`);
+    const t = await js(`document.querySelector('#win-chat .messages').innerText`);
+    if (empty.test(t) || !t.toLowerCase().includes(divider)) throw new Error(tag + ': empty chat or no past for ' + id + ': ' + t.slice(0, 80));
+  }
+  await js(`state.activeNpc='adam';renderApp('chat')`); await sleep(200);
+  const chat = await js(`document.querySelector('#win-chat .messages').innerText`);
+  if (chat.toLowerCase().indexOf(divider) > chat.indexOf(en ? 'hi! got a minute' : 'czesc! masz chwile')) throw new Error(tag + ': the opener is not after the past');
+  if (await js(`document.querySelector('#chatInput').readOnly`)) throw new Error(tag + ': the input is locked by the past');
+  await shot('minutezero-chat-' + tag);
+  // 3. The mail is not empty: two old letters, already read.
+  await js(`openApp('mail');renderApp('mail')`); await sleep(400);
+  const mail = await js(`document.querySelector('#win-mail').innerText`);
+  if (!mail.includes(en ? 'Welcome to the Pixel club' : 'Witamy w klubie Piksel')) throw new Error(tag + ': the welcome letter is missing: ' + mail.slice(0, 160));
+  await shot('minutezero-mail-' + tag);
+  // 4. A person's file is open in the briefcase from minute zero.
+  await js(`Briefcase.open('ewa');renderApp('briefcase')`); await sleep(500);
+  const bc = await js(`({text:document.querySelector('#win-briefcase').innerText,fields:document.querySelectorAll('#win-briefcase .bc-field').length})`);
+  if (bc.fields < 5) throw new Error(tag + ': file with ' + bc.fields + ' fields');
+  if (!bc.text.includes(en ? 'File: Ewa' : 'Teczka: Ewa')) throw new Error(tag + ': no file card: ' + bc.text.slice(0, 160));
+  if (en && /Teczk|Kim jest|Skąd|Czego|Aktualizuj|Gdzie uderzyć/.test(bc.text)) throw new Error('EN briefcase shows Polish: ' + bc.text.slice(0, 200));
+  if (/Aktualizuj|Update all|nie znasz/.test(bc.text)) throw new Error(tag + ': removed control is back');
+  await shot('minutezero-briefcase-' + tag);
+  if (errors.length) throw new Error('console: ' + errors.join(' | '));
+  return tag + ' ok (Marek after ~' + Math.round(at / 4) + ' s)';
+}
 
 // The whole week through the UI path, in one language: "Czekaj" on the first evening, then "Idź spać" each night (the day summary
 // opens), up to the club meeting on day 7 at 18:00; the reckoning ends the week and the time controls switch off.
@@ -408,6 +512,129 @@ async function week({ js, shot, start }, lang) {
   const street = await js('(state.street||[]).length');
   return `ending ${end.ending}, ${end.week} week events, street ${street}`;
 }
+
+// ---- One interface (docs/director-review.md 8): the words of every window, and the layout of the busiest moment.
+// Visible text of the page, without people's own lines (chat, mail bodies, forum posts, profile lists, real-world events), plus labels and tooltips.
+const SEE_TEXT = `(()=>{const skip='.messages,.mailread,.mail-list,.forum-entry,.cal-irl,.profile-body li,.archive-context td,.ctx-skip,#presenceToasts .chat';
+  const out=[],w=document.createTreeWalker(document.body,NodeFilter.SHOW_TEXT);
+  for(let n=w.nextNode();n;n=w.nextNode()){const p=n.parentElement,t=n.data.trim();if(!t||!p||/^(SCRIPT|STYLE|NOSCRIPT)$/.test(p.tagName)||p.closest(skip)||(p.checkVisibility&&!p.checkVisibility()))continue;out.push(t)}
+  for(const e of document.querySelectorAll('[aria-label],[title],[placeholder],[alt]')){if(e.closest(skip)||(e.checkVisibility&&!e.checkVisibility()))continue;for(const a of ['aria-label','title','placeholder','alt']){const v=e.getAttribute(a);if(v)out.push(v)}}
+  return out})()`;
+const WORDS_PL_OUT = [   // the "Not used any more" column (8.1), and English interface words in the Polish game
+  [/\bIta?\b/, 'It / Ita'], [/Komunikator/i, 'Komunikator'], [/Messenger/i, 'Messenger'], [/Obrazy|Moje obrazy/, 'Obrazy'], [/Archiwum/i, 'Archiwum'], [/\bKopie\b/, 'Kopie'],
+  [/screenshot/i, 'screenshot'], [/Data i godzina/, 'Data i godzina'], [/Historia podpowiedzi/, 'Historia podpowiedzi'], [/\bobraz\b(?! tej osoby)/i, 'obraz'], [/zrzut\w* ekran/i, 'zrzut ekranu'], [/capture_\d|\.png\b/, 'plik capture_NNNN.png'],
+  [/\b(Settings|Send|Reply|Inbox|Folders?|Briefcase|Calendar|Captures?|Continue|Skip|Back|Close|Minimi[sz]e|Maximi[sz]e|Delete|Save as|Wait|Go to sleep|Hints?|Sound|Language|Advanced|Loading|Ready|Connected|Mailbox|Empty|Pictures|Copies|People|Cancel|Reply speed|Text size)\b/, 'English UI word'],
+];
+const WORDS_EN_OUT = [
+  [/\bIt (thinks|knows|saw|archive)\b|It’s picture|\bIta\b/, 'It / Ita'], [/Komunikator/i, 'Komunikator'], [/Messenger/i, 'Messenger'], [/\bPictures\b|My pictures/, 'Pictures'], [/\bArchive\b/, 'Archive'], [/\bCopies\b/, 'Copies'],
+  [/screenshot/i, 'screenshot'], [/Date and Time/, 'Date and Time'], [/Hint history/, 'Hint history'], [/capture_\d|\.png\b/, 'plik capture_NNNN.png'],
+  [/\b(Wyślij|Zamknij|Odpowiedz|Ustawienia|Poczta|Kalendarz|Aktówka|Zrzuty?|Dalej|Wróć|Czekaj|Idź|spać|Brak|Zaawansowane|Samouczek|Gotowe|Połączono|Moje dokumenty|Usuń|Zapisz|Folder|Skrzynka|Odebrane|Wysłane|Nowa|Temat|Treść)\b/, 'Polish UI word'],
+  [/[ąćęłńóśźżĄĆĘŁŃÓŚŹŻ]/, 'Polish letters'],
+];
+// Plays two days like a newcomer (EGO's "Zrób to", Czekaj, Idź spać) and keeps every line of text it sees.
+async function playTwoDays({ js }, seen) {
+  const take = async () => { for (const t of await js(SEE_TEXT)) seen.add(t); };
+  const t0 = Date.now();
+  while (Date.now() - t0 < 120000) {
+    const s = await js(`({day:state.day,min:state.minute,over:!!state.over,ds:!!document.querySelector('#daySummary'),goal:!!document.querySelector('#goalCard'),hdo:!!document.querySelector('#egoHint:not(.hidden) .ego-hint-do'),wait:(b=>!!b&&!b.disabled)(document.querySelector('#waitBtn')),sleep:(b=>!!b&&!b.disabled)(document.querySelector('#nextDayBtn'))})`);
+    await take();
+    if (s.day >= 2 || s.over) break;
+    if (s.ds) { await js(`document.querySelector('#daySummary [data-ds="ok"]')?.click()`); await sleep(150); continue; }
+    if (s.goal) { await js(`document.querySelector('#goalCard button')?.click()`); await sleep(150); continue; }
+    if (s.hdo) { await js(`document.querySelector('#egoHint .ego-hint-do')?.click()`); await sleep(700); continue; }
+    if (s.min >= 20 * 60 && s.sleep) { await js(`document.querySelector('#nextDayBtn').click()`); await sleep(500); continue; }
+    if (s.wait) { await js(`document.querySelector('#waitBtn').click()`); await sleep(350); continue; }
+    await sleep(250);
+  }
+  await take();
+}
+async function seeEverything(ctx, seen) {
+  const { js } = ctx, take = async () => { for (const t of await js(SEE_TEXT)) seen.add(t); };
+  await js(`document.querySelectorAll('#daySummary,#goalCard,#ending').forEach(e=>e.remove());document.querySelector('#overlay').classList.add('hidden');state.ui={booting:false}`);
+  await js(`state.activeNpc=Object.keys(state.chats).find(k=>state.chats[k].length)||state.activeNpc;openApp('chat');renderApp('chat')`); await sleep(150);
+  await js(`captureWindow(document.querySelector('#win-chat'))`); await sleep(200); await take();
+  for (const k of ['mail', 'web', 'archive', 'briefcase', 'calendar']) { await js(`openApp('${k}');renderApp('${k}')`); await sleep(150); await take(); }
+  await js(`composeMail(false)`); await take();
+  await js(`mailFolder='sent';renderApp('mail')`); await take();
+  await js(`ProfileWin.open(state.activeNpc,'archive')`); await sleep(150); await take();
+  await js(`ProfileWin.open(state.activeNpc,'public')`); await sleep(150); await take();
+  await js(`document.querySelector('#startBtn').click()`); await sleep(100); await take(); await js(`document.querySelector('#startMenu').classList.add('hidden')`);
+  await js(`document.querySelector('#trayEgo').click()`); await sleep(200); await take(); await js(`document.querySelector('#egoLog')?.remove()`);
+  await js(`settingsScreen();document.querySelectorAll('.set-adv').forEach(d=>d.open=true)`); await sleep(150); await take();
+  await js(`launcher()`); await sleep(150); await take();
+}
+const seenWords = async (ctx, lang) => {
+  const seen = new Set();
+  await ctx.start(lang);
+  await ctx.js(`window.QUICK_BOOT=true;state.settings=state.settings||{};`);
+  await playTwoDays(ctx, seen);
+  await seeEverything(ctx, seen);
+  return [...seen];
+};
+Object.assign(scenarios, {
+  // Two days of play and every window in both languages: no word of the old names, no English interface word in the Polish game, no Polish one in the English.
+  async words(ctx) {
+    const bad = [];
+    for (const [lang, rules] of [['PL', WORDS_PL_OUT], ['US', WORDS_EN_OUT]]) {
+      const lines = await session(async c => seenWords(c, lang));
+      for (const t of lines) for (const [re, label] of rules) { const m = re.exec(t); if (m) bad.push(`${lang} ${label}: "${t.slice(Math.max(0, m.index - 30), m.index + 40)}"`); }
+    }
+    if (bad.length) throw new Error(`${bad.length} offenders: ` + [...new Set(bad)].slice(0, 40).join(' | '));
+    return 'no old name, no wrong-language interface word in two days of both games';
+  },
+  // The layout of the busiest moment and of every window in both languages, at 1366x800 and at the scale of a 1024x700 window.
+  async interface() {
+    const all = [];
+    for (const lang of ['PL', 'US']) all.push(...await session(async ({ js, start, shot }) => {
+      const fails = [];
+      await start(lang);
+      await js(`state.ui={booting:false};for(let i=0;i<300&&!(state.chats.adam||[]).length;i++)CLOCK.tick(state)`);
+      const keys = await js(`Object.keys(configs).filter(k=>!demoOff(k))`);
+      for (const k of keys) { await js(`document.querySelectorAll('.win').forEach(w=>w.remove());openApp('${k}');renderApp('${k}')`); await sleep(250); await shot(`interface-${k}-${lang}`); }
+      await js(`document.querySelectorAll('.win').forEach(w=>w.remove());activeWin=null`);
+      // the busiest moment: every window, notices, a stamp
+      for (const k of keys) { await js(`openApp('${k}')`); }
+      await js(`ego('NOTED!')`); await sleep(450);
+      const stamp = await js(`(()=>{const fr=document.querySelector('.frame').getBoundingClientRect(),eg=document.querySelector('#ego b').getBoundingClientRect();return {shown:document.querySelector('#ego').classList.contains('pop'),inside:eg.left>=fr.left&&eg.right<=fr.right&&eg.top>=fr.top&&eg.bottom<=fr.bottom}})()`);
+      await js(`for(const t of ['Marek: tekst jeden','Ania: tekst dwa','Nowa poczta: trzy','Piotr: cztery','Ewa: pięć'])presenceToast(t,'info')`); await sleep(300);
+      await shot(`interface-busy-${lang}`);
+      const lay = await js(`(()=>{const d=document.querySelector('#desktop'),DW=d.clientWidth,DH=d.clientHeight,ws=[...document.querySelectorAll('.win')].map(w=>({k:w.dataset.key,x:w.offsetLeft,y:w.offsetTop,w:w.offsetWidth,h:w.offsetHeight,z:+w.style.zIndex||0})),o=[];
+        for(const a of ws)for(const b of ws){if(a===b||b.z<=a.z)continue;if(b.x<a.x+a.w&&b.x+b.w>a.x&&b.y<a.y+26&&b.y+b.h>a.y)o.push(b.k+' covers the title bar of '+a.k)}
+        const corner=ws.filter(w=>w.x+w.w>DW-275&&w.y+w.h>DH-128).map(w=>w.k);
+        const fr=document.querySelector('.frame').getBoundingClientRect(),eg=document.querySelector('#ego b').getBoundingClientRect();
+        return {n:ws.length,o,corner,toasts:document.querySelectorAll('#presenceToasts .ptoast').length,compact:document.querySelector('#tasks').classList.contains('compact'),
+          egoIn:eg.left>=fr.left&&eg.right<=fr.right&&eg.top>=fr.top&&eg.bottom<=fr.bottom,egoShown:document.querySelector('#ego').classList.contains('pop')}})()`);
+      if (lay.o.length) fails.push(`${lang}: ${lay.o.join(', ')}`);
+      if (lay.corner.length) fails.push(`${lang}: windows in EGO's corner: ${lay.corner.join(', ')}`);
+      if (lay.toasts > 2) fails.push(`${lang}: ${lay.toasts} notices at once`);
+      if (lay.n > 5 && !lay.compact) fails.push(`${lang}: the taskbar is not compact with ${lay.n} windows`);
+      if (!stamp.shown || !stamp.inside) fails.push(`${lang}: the stamp is missing or cut by the frame`);
+      // the scale of a 1024x700 window: the frame is the same 960x720 world, only smaller
+      await js(`document.documentElement.style.setProperty('--scale',Math.min((1024-24)/960,(700-24)/720))`); await sleep(300);
+      await shot(`interface-busy-1024-${lang}`);
+      await js(`resizeFrame()`);
+      // Esc closes the top window
+      const before = await js(`document.querySelectorAll('.win').length`);
+      await js(`document.querySelector('#presenceToasts')?.replaceChildren();document.dispatchEvent(new KeyboardEvent('keydown',{key:'Escape',bubbles:true}))`);
+      if (await js(`document.querySelectorAll('.win').length`) !== before - 1) fails.push(`${lang}: Esc did not close the top window`);
+      // the language button in the tray switches the language at once
+      const had = await js(`state.region`);
+      await js(`document.querySelector('#trayRegion').click()`); await sleep(200);
+      if (await js(`state.region`) === had) fails.push(`${lang}: the tray language button did not switch`);
+      // a disabled time button says why
+      await js(`state.over=true;refreshTimeControls();decorateControls()`); await sleep(100);
+      if (!await js(`document.querySelector('#waitBtn').disabled&&document.querySelector('#waitBtn').title.length>8`)) fails.push(`${lang}: a disabled Czekaj gives no reason`);
+      // the demo: no Phone, no Profil, no Samouczek, one Idź spać in the start menu
+      await js(`state.over=false;refreshAll();renderStart()`);
+      const menu = await js(`document.querySelector('#startMenu').innerText+'|'+document.querySelectorAll('#startMenu [data-act="nextday"]').length+'|'+document.querySelectorAll('#icons [data-open="phone"]').length`);
+      if (/Telefon|Phone|Samouczek|Tutorial|Profil|Profile/.test(menu.split('|')[0]) || menu.split('|')[1] !== '0' || menu.split('|')[2] !== '0') fails.push(`${lang}: the demo still shows hidden items: ${menu.replace(/\s+/g, ' ')}`);
+      return fails;
+    }));
+    const fails = all;
+    if (fails.length) throw new Error(fails.join(' | '));
+    return 'every window in both languages, the busiest moment, Esc, language button, demo hiding';
+  },
+});
 
 const only = process.argv.slice(2).filter(a => !a.startsWith('--'));
 const jobs = process.argv.includes('--serial') ? 1 : Number((process.argv.find(a => a.startsWith('--jobs=')) || '--jobs=4').slice(7)) || 4;

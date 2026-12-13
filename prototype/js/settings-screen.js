@@ -30,8 +30,6 @@ const SettingsScreen = (() => {
     const ego = EGO.includes(state.egoFx) ? state.egoFx : 'full';
     o.innerHTML = `<div class="launcher ce-settings"><form class="set-form" onsubmit="return false">
       <h2>${L('Ustawienia', 'Settings')}</h2>
-      <section class="set-sec"><h3>${L('Silnik rozmów', 'Conversation engine')}</h3>
-        <div class="set-grid">${typeof LLMSettings !== 'undefined' ? LLMSettings.rows() : ''}</div></section>
       <section class="set-sec"><h3>${L('Język', 'Language')}</h3>
         <div class="set-grid"><span class="set-l">${L('Język i region', 'Language and region')}</span>
           <div class="set-c main-language">
@@ -65,7 +63,10 @@ const SettingsScreen = (() => {
           ${mixerRow('desktop', L('Pulpit', 'Desktop'))}
           ${mixerRow('voice', L('Głos EGO', 'EGO voice'))}
         </div></section>
-      ${state.started ? `<section class="set-sec"><h3>${L('Samouczek', 'Tutorial')}</h3>
+      <details class="set-adv"><summary>${L('Zaawansowane', 'Advanced')}</summary>
+      <section class="set-sec"><h3>${L('Silnik rozmów', 'Conversation engine')}</h3>
+        <div class="set-grid">${typeof LLMSettings !== 'undefined' ? LLMSettings.rows() : ''}</div></section></details>
+      ${state.started && !DEMO_HIDE ? `<section class="set-sec"><h3>${L('Samouczek', 'Tutorial')}</h3>
         <div class="set-grid"><span class="set-l">${L('Samouczek', 'Tutorial')}</span><div class="set-c"><button type="button" data-act="tutorial-restart">${L('Uruchom samouczek', 'Replay tutorial')}</button></div></div></section>` : ''}
       ${!storageOK ? `<div class="launcher-note">${L('Uwaga: zapis niedostępny.', 'Warning: save unavailable.')}</div>` : ''}
       <div class="settings-actions"><button type="button" data-act="settings-back">${L('Wróć', 'Back')} ↩</button></div>

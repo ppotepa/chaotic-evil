@@ -29,7 +29,7 @@ SAY adam "same as always, you?" mood:calm
 SAY adam "no idea, nobody told me anything" mood:puzzled
 MEM adam "It asked about Z; I know nothing yet"
 
-PERSONA adam (Mark), former company technician, tinkerer, out of work.
+PERSONA adam (Marek), former company technician, tinkerer, out of work.
 Style casual: mostly lowercase, short, 2006 chat slang, at most one emoticon.
 Speech: plain and a bit dry, short sentences, tech talk, jokes to hide worry, 1-2 short sentences.
 Cares about: his own notes, finding a job, not being blamed unfairly.

@@ -192,7 +192,10 @@ const SetupScreen = (() => {
   }
   const esc = x => String(x).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
   const box = () => { const o = document.getElementById('overlay'); o.classList.remove('hidden'); document.querySelector('.frame').inert = true; return o; };
-  const label = (list, id) => id === OFF || !list ? t('Offline (bez modelu)', 'Offline (no model)') : ((list.find(p => p.id === id) || {}).label || id);
+  // The server names the sources in Polish; the game language decides what the player reads.
+  const NAMES = { tokenharbor: () => t('API (klucz)', 'API (key)'), local: () => t('Model lokalny', 'Local model'), stub: () => t('Silnik testowy', 'Test engine') };
+  const provName = p => (p && NAMES[p.id] ? NAMES[p.id]() : (p && p.label) || (p && p.id) || '');
+  const label = (list, id) => id === OFF || !list ? t('Offline (bez modelu)', 'Offline (no model)') : provName(list.find(p => p.id === id) || { id });
 
   function modelStep(list, done) {
     const o = box();
@@ -200,7 +203,7 @@ const SetupScreen = (() => {
     const notes = {};
     const draw = () => {
       const rows = (list || []).map(p => `<div class="set-sec" data-src="${p.id}"><div class="set-grid">
-        <label class="set-l"><input type="radio" name="srcPick" value="${p.id}"${pick === p.id ? ' checked' : ''}${p.ready ? '' : ' disabled'}> ${esc(p.label)}</label>
+        <label class="set-l"><input type="radio" name="srcPick" value="${p.id}"${pick === p.id ? ' checked' : ''}${p.ready ? '' : ' disabled'}> ${esc(provName(p))}</label>
         <div class="set-c"><span class="set-out" data-why="${p.why}">${whyText(p.why)}</span>
           ${p.ready ? `<button type="button" data-setup="test" data-id="${p.id}">${t('Test', 'Test')}</button>` : ''}
           ${p.needsKey && !p.ready ? `<input type="password" data-key autocomplete="off" spellcheck="false" maxlength="200" aria-label="${t('Klucz API', 'API key')}"> <button type="button" data-setup="key" data-id="${p.id}">${t('Zapisz klucz', 'Save key')}</button>` : ''}

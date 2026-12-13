@@ -155,7 +155,7 @@ test('buildPrompt: persona from the option, style from the @NPC record, language
   assert.equal(npcOf('@TASK director\n'), null);
   const proper = ins.reply.replace('style:casual', 'style:proper');
   assert.match(buildPrompt('reply', proper).system, /Style proper/);
-  assert.match(buildPrompt('reply', ins.reply, { lang: 'en' }).system, /PERSONA adam \(Mark\)/);
+  assert.match(buildPrompt('reply', ins.reply, { lang: 'en' }).system, /PERSONA adam \(Marek\)/);
   assert.match(buildPrompt('reply', ins.reply, { lang: 'en' }).system, /in English \(lang:en\)/);
 });
 

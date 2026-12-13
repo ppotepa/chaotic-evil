@@ -171,6 +171,7 @@ test('applyOps drops stale or invalid ops one by one and never throws', () => {
 
 test('claims, posts, mail and exposure through applyOps', () => {
   const { s, W, g } = adamWorld();
+  s.world.strike = { day: 0, minute: 0, why: 'earlier' };   // the first exposure is only a strike; this test is about the one that counts
   W.registerCapture(s, { id: 'c1', kind: 'snip', npc: 'adam', day: 30, messages: [{}], omitted: 3 });
   const ops = [
     { kind: 'CLAIM', data: { from: 'it', to: 'tomek', subject: 'adam', predicate: 'thief', ev: 'c1', frame: null } },

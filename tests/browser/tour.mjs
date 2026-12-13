@@ -69,7 +69,7 @@ async function tour(mode, { js, shot, errors }) {
   await js('PRESENCE.speed=20');
   await js(`document.querySelector('#goalCard button')?.click()`); await sleep(300);
   if (mode === 'B') await js(`window.AUTOPILOT_MS=150;(state.settings=state.settings||{}).autopilot=true`);   // a new game starts with fresh settings
-  await js(`window.confirm=()=>true;document.querySelector('[data-tut="end"]')?.click()`); await sleep(200);
+  await js(`HINTS.guideEnd(state,true)`); await sleep(200);   // the tour plays on without the guided evening (tests/browser/run.mjs guidedEvening covers it)
 
   const T0 = Date.now(); const seenOv = new Set(), overlaps = []; let last = '', lastMin = '', stuck = 0, idle = 0, loop = 0, midDone = false;
   while (Date.now() - T0 < BUDGET) {

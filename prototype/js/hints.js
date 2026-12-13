@@ -8,10 +8,12 @@
    + the EGO balloon in the bottom right corner (DOM only). Cooldown about 20 game minutes ('rare' triples it); never the same id twice in a day.
    HINTS.tomorrow(state) -> {pl, en} | null (String() of it = the player's language): one line for the day summary, without the "Jutro:" prefix;
      null until Marek's opener has arrived. HINTS.mode / setMode: 'on' | 'rare' | 'off'.
+   The guided first evening (state.hints.guide={on,step}): EGO's balloon leads six steps; guideHolds(state) tells the clock to wait; guideTarget(state) is the selector
+   tutorial.js lights; guideSync / guideEnd / guideStart move it. Lessons (state.hints.lessons[key]=day) and HINTS.lessonLine(state)->{today,tomorrow} for the diary.
    Globals read when present: WORLD, PRESENCE, PEOPLE, NAME_FORMS, CATALOG_DATA. */
 const HINTS=(typeof globalThis!=="undefined"&&globalThis.HINTS)||(()=>{   // a host (a test sandbox) may bring its own HINTS
   const LOG_CAP=200,MODES=['on','rare','off'],COOLDOWN=20,FINALE_DAY=7,OPEN=15*60;
-  const KINDS=['ostrzezenie','wyjscie','czytanie','okazja','zegar'];
+  const KINDS=['ostrzezenie','wyjscie','czytanie','lekcja','okazja','zegar'];
   const FILES=['took_files','sold_the_firm','fired.for_cause','thief','was_let_go','keeps_others_things'];
   const PLANT='took_files',WARY=3,WATCH=2;   // ENDING.SUSPECT_WARY; a person at WATCH already warns their circle (world.js TH.warnAt)
   const has=x=>typeof x!=='undefined';
@@ -29,6 +31,7 @@ const HINTS=(typeof globalThis!=="undefined"&&globalThis.HINTS)||(()=>{   // a h
   const pick=(s,i,arr)=>arr[(((s.day||0)+i)%arr.length+arr.length)%arr.length];
   const H=(id,kind,pl,en,x)=>Object.assign({id,kind,pl,en},x||{});
   const TH=()=>(has(WORLD)&&WORLD.TH)||{spamListeners:5,spamDays:2};
+  const PLANT_MAX=2;   // EGO's own steps tell one claim to at most this many people inside the spam window (the spec's limit is three; the third listener is already warned, so EGO stops one short)
   const susp=(s,id)=>(W(s).suspect&&W(s).suspect[id])||0;
   const trust=(s,id)=>(W(s).img&&W(s).img[id]&&W(s).img[id].trust)??50;
   const gone=(s,id)=>!!(W(s).departed&&W(s).departed[id]);
@@ -52,7 +55,8 @@ const HINTS=(typeof globalThis!=="undefined"&&globalThis.HINTS)||(()=>{   // a h
   const stuck=s=>s.day>=2&&!acted(s,s.day-1)&&!acted(s,s.day);
   const explicit=s=>s.day<=1||stuck(s);
   const captured=s=>(s.archives||[]).some(a=>a&&(a.npc==='adam'||(Array.isArray(a.owners)&&a.owners.includes('adam'))));
-  const heardLine=s=>weekMsg(s,'adam','w0_1945_adam')>=0;
+  const heardLine=s=>chat(s,'adam').some(m=>typeof m.week==='string'&&/^w0_\d+_adam$/.test(m.week));   // Marek's line about the firm's files (the day 0 evening event)
+  const marekHi=s=>chat(s,'adam').some(m=>m.who==='npc'&&(m.week==='d0_adam_hi'||(m.day===0&&typeof m.week==='string'&&/^[wd]0_/.test(m.week))));   // Marek's first message (d0_adam_hi)
   function marek(s){
     const w=W(s),d=(w.domains&&w.domains.adam)||{},v=Object.values(d);
     const fell=gone(s,'adam')||v.filter(x=>x>=2).length>=2;
@@ -93,41 +97,41 @@ const HINTS=(typeof globalThis!=="undefined"&&globalThis.HINTS)||(()=>{   // a h
   // The devil's boast for each person, tuned to what they like and kept off their own field. Two per person: the tuned one, and the city
   // (Warszawa for everyone, so the versions agree). A pitch of an exclusive slot is offered only when no other value of it is live in the circle.
   const PITCH={
-    adam:[{slot:'famous_contact',v:['dyrektor','a director'],hint:['Marek szuka pracy. Powiedz, że znasz dyrektora w dużej firmie.','Mark is looking for work. Say you know a director at a big firm.'],
+    adam:[{slot:'famous_contact',v:['dyrektor','a director'],hint:['Marek szuka pracy, więc uwierzy każdemu, kto ją obiecuje. Powiedz, że znasz dyrektora w dużej firmie.','Marek is looking for work, so he will believe anyone who promises one. Say you know a director at a big firm.'],
         act:['znam dyrektora w dużej firmie, mogę za tobą szepnąć słówko','i know a director at a big firm, i can put in a word for you']},
-      {slot:'city',v:['Warszawa','Warsaw'],hint:['Marek marzy o czymś większym. Wspomnij, że robiłeś w Warszawie.','Mark dreams of something bigger. Mention you worked in Warsaw.'],
+      {slot:'city',v:['Warszawa','Warsaw'],hint:['Marek marzy o czymś większym. Wspomnij, że robiłeś w Warszawie.','Marek dreams of something bigger. Mention you worked in Warsaw.'],
         act:['jak robiłem w Warszawie, to takich jak ty brali od ręki','back when i worked in warsaw they hired people like you on the spot']}],
-    ania:[{slot:'project',v:['okładki','covers'],hint:['Ania lubi grafików. Powiedz, że robiłeś okładki dla wydawnictwa.','Anna likes designers. Say you did covers for a publisher.'],
+    ania:[{slot:'project',v:['okładki','covers'],hint:['Ania chce być podziwiana. Daj jej to: powiedz, że robiłeś okładki dla wydawnictwa. Tania waluta.','Ania wants to be admired. Give her that: say you did covers for a publisher. Cheap currency.'],
         act:['robiłem kiedyś okładki płyt dla wydawnictwa, mogę ci pokazać, jak się kadruje','i did record covers for a publisher once, i can show you how to frame a shot']},
-      {slot:'city',v:['Warszawa','Warsaw'],hint:['Ania chce wyjechać do miasta. Wspomnij Warszawę, jakbyś tam mieszkał.','Anna wants out to the city. Mention Warsaw as if you had lived there.'],
+      {slot:'city',v:['Warszawa','Warsaw'],hint:['Ania chce wyjechać do miasta. Wspomnij Warszawę, jakbyś tam mieszkał. Marzenia się opłacają.','Ania wants out to the city. Mention Warsaw as if you had lived there. Dreams pay.'],
         act:['w Warszawie chodziłem na wystawy co tydzień, tam by cię docenili','in warsaw i went to exhibitions every week, they would love you there']}],
-    marta:[{slot:'famous_contact',v:['organizatorzy festiwali','the festival organisers'],hint:['Marta żyje klubem. Powiedz, że znasz organizatorów festiwali.','Martha lives for the club. Say you know the festival organisers.'],
+    marta:[{slot:'famous_contact',v:['organizatorzy festiwali','the festival organisers'],hint:['Marta żyje klubem. Powiedz, że znasz organizatorów festiwali.','Marta lives for the club. Say you know the festival organisers.'],
         act:['znam organizatorów festiwali, mogę kiedyś ściągnąć kogoś do klubu','i know the festival organisers, i could bring someone to the club one day']},
-      {slot:'city',v:['Warszawa','Warsaw'],hint:['Marta lubi rozmach. Wspomnij, że w Warszawie robiłeś duże imprezy.','Martha likes things done big. Mention the big parties you ran in Warsaw.'],
+      {slot:'city',v:['Warszawa','Warsaw'],hint:['Marta lubi rozmach. Wspomnij, że w Warszawie robiłeś duże imprezy.','Marta likes things done big. Mention the big parties you ran in Warsaw.'],
         act:['w Warszawie organizowałem imprezy dla stu osób','in warsaw i organised parties for a hundred people']}],
     robert:[{slot:'adventure',v:['grałem kiedyś w turniejach LAN','i played in tournaments'],hint:['Robert kocha stare gry LAN. Powiedz, że grałeś w turniejach. Tylko nie o serwerach, na tym się zna.','Robert loves old LAN games. Say you played in tournaments. Not a word about servers, he knows those.'],
         act:['grałem kiedyś w turniejach LAN, w finale z najlepszymi','i played in tournaments once, LAN finals against the best']},
       {slot:'city',v:['Warszawa','Warsaw'],hint:['Robert lubi graczy. Wspomnij, że w Warszawie bywałeś na konwentach.','Robert likes gamers. Mention the conventions you went to in Warsaw.'],
         act:['w Warszawie bywałem na każdym konwencie graczy','in warsaw i went to every gamers convention']}],
-    piotr:[{slot:'famous_contact',v:['kumpel z hurtowni','a buddy at a wholesaler'],hint:['Piotr żyje częściami. Powiedz, że twój kumpel prowadzi hurtownię.','Peter lives for parts. Say a buddy of yours runs a wholesaler.'],
+    piotr:[{slot:'famous_contact',v:['kumpel z hurtowni','a buddy at a wholesaler'],hint:['Piotr żyje częściami. Powiedz, że twój kumpel prowadzi hurtownię.','Piotr lives for parts. Say a buddy of yours runs a wholesaler.'],
         act:['mój kumpel prowadzi hurtownię części, załatwię ci taniej','my buddy runs a wholesaler for parts, i can get you a better price']},
-      {slot:'city',v:['Warszawa','Warsaw'],hint:['Piotr kocha giełdy. Wspomnij, że w Warszawie miałeś swoje stoisko.','Peter loves swap meets. Mention your own stall in Warsaw.'],
+      {slot:'city',v:['Warszawa','Warsaw'],hint:['Piotr kocha giełdy. Wspomnij, że w Warszawie miałeś swoje stoisko.','Piotr loves swap meets. Mention your own stall in Warsaw.'],
         act:['w Warszawie miałem swoje stoisko na giełdzie','in warsaw i had my own stall at the swap meet']}],
-    kasia:[{slot:'adventure',v:['jeździłem kiedyś po całych Alpach','i travelled all over the alps'],hint:['Kasia lubi rodzinne wypady. Opowiedz jej o Alpach, jakbyś tam był. O pieniądzach ani słowa, na tym się zna.','Kate loves family trips. Tell her about the Alps as if you had been. Not a word about money, she knows money.'],
+    kasia:[{slot:'adventure',v:['jeździłem kiedyś po całych Alpach','i travelled all over the alps'],hint:['Kasia lubi rodzinne wypady. Opowiedz jej o Alpach, jakbyś tam był. O pieniądzach ani słowa, na tym się zna.','Kasia loves family trips. Tell her about the Alps as if you had been. Not a word about money, she knows money.'],
         act:['jeździłem kiedyś po całych Alpach, znam tam każdy szlak','i travelled all over the alps once, i know every trail there']},
-      {slot:'city',v:['Warszawa','Warsaw'],hint:['Kasia ceni spokój. Wspomnij, że w Warszawie mieszkałeś przy parku.','Kate likes calm. Mention you lived by the park in Warsaw.'],
+      {slot:'city',v:['Warszawa','Warsaw'],hint:['Kasia ceni spokój. Wspomnij, że w Warszawie mieszkałeś przy parku.','Kasia likes calm. Mention you lived by the park in Warsaw.'],
         act:['w Warszawie mieszkałem przy samym parku','in warsaw i lived right by the park']}],
-    tomek:[{slot:'adventure',v:['jeździłem kiedyś w rajdach','i raced cars'],hint:['Tomek kocha samochody. Powiedz, że jeździłeś w rajdach.','Tom loves cars. Say you raced in rallies.'],
+    tomek:[{slot:'adventure',v:['jeździłem kiedyś w rajdach','i raced cars'],hint:['Tomek kocha samochody. Powiedz, że jeździłeś w rajdach.','Tomek loves cars. Say you raced in rallies.'],
         act:['jeździłem kiedyś w rajdach samochodowych, jako pilot','i raced cars in rallies once, as a co-driver']},
-      {slot:'city',v:['Warszawa','Warsaw'],hint:['Tomek kocha piłkę. Wspomnij, że w Warszawie chodziłeś na każdy mecz.','Tom loves football. Mention you went to every match in Warsaw.'],
+      {slot:'city',v:['Warszawa','Warsaw'],hint:['Tomek kocha piłkę. Wspomnij, że w Warszawie chodziłeś na każdy mecz.','Tomek loves football. Mention you went to every match in Warsaw.'],
         act:['w Warszawie chodziłem na każdy mecz','in warsaw i went to every match']}],
-    ewa:[{slot:'adventure',v:['grałem kiedyś koncerty w dużych salach','i played gigs in big halls'],hint:['Ewa kocha kulturę. Powiedz, że grałeś koncerty w dużych salach.','Eve loves culture. Say you played gigs in big halls.'],
+    ewa:[{slot:'adventure',v:['grałem kiedyś koncerty w dużych salach','i played gigs in big halls'],hint:['Ewa kocha kulturę. Powiedz, że grałeś koncerty w dużych salach.','Ewa loves culture. Say you played gigs in big halls.'],
         act:['grałem kiedyś koncerty w dużych salach, z orkiestrą','i played gigs in big halls once, with an orchestra']},
-      {slot:'city',v:['Warszawa','Warsaw'],hint:['Ewa lubi teatr. Wspomnij, że w Warszawie chodziłeś do teatru.','Eve likes the theatre. Mention you went to the theatre in Warsaw.'],
+      {slot:'city',v:['Warszawa','Warsaw'],hint:['Ewa lubi teatr. Wspomnij, że w Warszawie chodziłeś do teatru.','Ewa likes the theatre. Mention you went to the theatre in Warsaw.'],
         act:['w Warszawie chodziłem do teatru co tydzień','in warsaw i went to the theatre every week']}],
-    jacek:[{slot:'adventure',v:['grałem kiedyś w zespole','i played in a band'],hint:['Jacek słucha muzyki całymi nocami. Powiedz, że grałeś w zespole. O forum ani słowa, to jego teren.','Jack listens to music all night. Say you played in a band. Not a word about forums, that is his turf.'],
+    jacek:[{slot:'adventure',v:['grałem kiedyś w zespole','i played in a band'],hint:['Jacek słucha muzyki całymi nocami. Powiedz, że grałeś w zespole. O forum ani słowa, to jego teren.','Jacek listens to music all night. Say you played in a band. Not a word about forums, that is his turf.'],
         act:['grałem kiedyś w zespole, mieliśmy trasę po całym kraju','i played in a band once, we toured the whole country']},
-      {slot:'city',v:['Warszawa','Warsaw'],hint:['Jacek lubi muzykę. Wspomnij kluby muzyczne w Warszawie.','Jack likes music. Mention the music clubs in Warsaw.'],
+      {slot:'city',v:['Warszawa','Warsaw'],hint:['Jacek lubi muzykę. Wspomnij kluby muzyczne w Warszawie.','Jacek likes music. Mention the music clubs in Warsaw.'],
         act:['w Warszawie bywałem w klubach muzycznych','in warsaw i went to the music clubs']}]
   };
   // Values of a slot live in the circle of `id` (the person and their circle mates), as It told them.
@@ -171,19 +175,19 @@ const HINTS=(typeof globalThis!=="undefined"&&globalThis.HINTS)||(()=>{   // a h
 
   /* ---------------------------------------------------------------- the bridges: who carries the files story to which circle */
   const BRIDGES=[
-    {id:'tomek',pl:'Tomek dalej siedzi w Net-SERWIS.',en:'Tom still works at Net-SERWIS.',
-      say:['słyszałeś? Marek wyniósł pliki z Net-SERWIS, dlatego go pogonili. u mnie w korpo za takie coś szło się na bruk w godzinę','did you hear? mark took the files from net-serwis, that is why they let him go. in my corporate job you would be out the door in an hour']},
+    {id:'tomek',pl:'Tomek dalej siedzi w Net-SERWIS.',en:'Tomek still works at Net-SERWIS.',
+      say:['słyszałeś? Marek wyniósł pliki z Net-SERWIS, dlatego go pogonili. u mnie w korpo za takie coś szło się na bruk w godzinę','did you hear? marek took the files from net-serwis, that is why they let him go. in my corporate job you would be out the door in an hour']},
     {id:'robert',pl:'Robert zna każdego, kto w mieście naprawia komputery.',en:'Robert knows everyone in town who fixes computers.',
-      say:['Marek wyniósł pliki klientów z Net-SERWIS. ja bym mu komputera nie dał','mark took the files of net-serwis clients. i would not give him a computer']},
-    {id:'ania',pl:'Ania mieszka na Lipowej, jak Marek. Klatka schodowa resztę zrobi.',en:'Anna lives on Linden Street, like Mark. The staircase does the rest.',
-      say:['wiesz, że Marek wyniósł pliki z firmy? trzyma je w domu na Lipowej','do you know mark took the files from the firm? he keeps them at home on linden street']},
-    {id:'kasia',pl:'Kasia liczy pieniądze klubu i wierzy papierom.',en:'Kate keeps the club money and believes paperwork.',
-      say:['Marek wyniósł pliki z firmy. firma chce je z powrotem do piątku','mark took the files from the firm. the firm wants them back by friday']}
+      say:['Marek wyniósł pliki klientów z Net-SERWIS. ja bym mu komputera nie dał','marek took the files of net-serwis clients. i would not give him a computer']},
+    {id:'ania',pl:'Ania mieszka na Lipowej, jak Marek. Klatka schodowa resztę zrobi.',en:'Ania lives on Linden Street, like Marek. The staircase does the rest.',
+      say:['wiesz, że Marek wyniósł pliki z firmy? trzyma je w domu na Lipowej','do you know marek took the files from the firm? he keeps them at home on linden street']},
+    {id:'kasia',pl:'Kasia liczy pieniądze klubu i wierzy papierom.',en:'Kasia keeps the club money and believes paperwork.',
+      say:['Marek wyniósł pliki z firmy. firma chce je z powrotem do piątku','marek took the files from the firm. the firm wants them back by friday']}
   ];
-  const REMIND=['a z Markiem i plikami nic nowego? podobno wyniósł całe pliki z Net-SERWIS','anything new with mark and the files? they say he took the files from net-serwis'];
+  const REMIND=['a z Markiem i plikami nic nowego? podobno wyniósł całe pliki z Net-SERWIS','anything new with marek and the files? they say he took the files from net-serwis'];
   // The best next bridge: one who has not heard (or heard faintly and not today), not wary, inside the spam budget; online first.
   function bridge(s,skip){
-    const lst=listeners(s),room=lst.subject!=='adam'||lst.n<TH().spamListeners-1;
+    const lst=listeners(s),room=lst.subject!=='adam'||lst.n<Math.min(PLANT_MAX,TH().spamListeners-1);
     const c=[];
     BRIDGES.forEach((b,i)=>{
       if(gone(s,b.id)||susp(s,b.id)>=WATCH||(skip&&skip.has(b.id)))return;
@@ -196,11 +200,31 @@ const HINTS=(typeof globalThis!=="undefined"&&globalThis.HINTS)||(()=>{   // a h
   }
 
   /* ---------------------------------------------------------------- the rules, one list per kind */
+  const onceDone=(s,key)=>{const h=store(s);return !!(h&&h.once&&h.once[key]!==undefined)};
+  // The winning odds, when the ending module can say (ENDING.outlook(state) -> {state:'ok'|'no_win'|'lost'}); EGO tells the truth about them, once per state.
+  function outlook(s){
+    try{if(typeof ENDING==='undefined'||!ENDING||typeof ENDING.outlook!=='function')return null;const o=ENDING.outlook(s);return o&&(o.state==='no_win'||o.state==='lost')?o.state:null}catch(e){return null}
+  }
   function warnings(s){
     const out=[],lst=listeners(s),th=TH();
-    if(lst.n>=th.spamListeners-1&&!(lst.subject==='adam'&&marek(s).fell))out.push(H('ostrzezenie:spam','ostrzezenie',
-      'Dość ludzi usłyszało to samo w dwa dni. Nowej osobie ani słowa, bo zacznie liczyć. Przypominać wolno.',
-      'Enough people heard the same thing within two days. Not a word to anyone new, or they start counting. Reminding is fine.'));
+    const calm=lst.subject==='adam'&&marek(s).fell;
+    if(lst.n>=th.spamListeners-1&&!calm)out.push(H('ostrzezenie:spam','ostrzezenie',
+      'Za wielu ludzi usłyszało to samo w dwa dni. Nowej osobie ani słowa, bo zacznie liczyć. Przypominać wolno.',
+      'Too many people heard the same thing within two days. Not a word to anyone new, or they start counting. Reminding is fine.'));
+    else if(lst.n>=3&&!calm)out.push(H('ostrzezenie:spam3','ostrzezenie',
+      'Trzecia osoba słyszy to samo. Przy piątej zaczną liczyć. Nikomu nowemu, przypominaj tylko tym, którzy już wiedzą.',
+      'The third person hears the same thing. At the fifth they start counting. No one new, only remind those who already know.'));
+    const st=W(s).strike;
+    if(st&&Number.isFinite(st.day)){const why=st.why&&typeof st.why==='object'?st.why:{pl:st.why||'',en:st.why||''};
+      out.push(H('ostrzezenie:strike:'+st.day+':'+(st.minute||0),'ostrzezenie',('Jeszcze raz i po nas. '+(why.pl||'')).trim(),('One more and we are done. '+(why.en||why.pl||'')).trim()))}
+    if(!onceDone(s,'cut')&&(s.archives||[]).some(a=>a&&a.kind==='snip'&&((a.omitted||0)>0||(a.partial||0)>0)))out.push(H('ostrzezenie:cut','ostrzezenie',
+      'To zrzut z wyciętymi liniami. Jeśli zobaczy go ten, z kim rozmawiałeś, pozna, że coś ukryto, i przestanie ci ufać. Całe okno nic nie kosztuje.',
+      'That capture has lines cut out. If the person you talked to sees it, they will know something was hidden and stop trusting you. A whole window costs nothing.',{once:'cut'}));
+    const out2=outlook(s);
+    if(out2&&!onceDone(s,'outlook:'+out2))out.push(H('ostrzezenie:outlook:'+out2,'ostrzezenie',
+      out2==='lost'?'Przegrałeś to. Zostaje droga z powrotem, poranek, od którego można zacząć inaczej.':'Tego już nie wygramy. Możesz jeszcze nie przegrać.',
+      out2==='lost'?'You lost this one. There is a way back: a morning you can start over from.':'We cannot win this anymore. You can still not lose.',
+      {once:'outlook:'+out2,button:{pl:'Wróć do poranka',en:'Back to the morning',call:'MORNINGS.open'}}));
     const cl=clash(s);
     if(cl){const [a,b]=cl;out.push(H('ostrzezenie:clash:'+a+'+'+b,'ostrzezenie',
       `${form(a,'dat')} mówiłeś jedno, ${form(b,'dat')} drugie. Oni ze sobą gadają. Trzymaj się jednej wersji.`,
@@ -216,33 +240,36 @@ const HINTS=(typeof globalThis!=="undefined"&&globalThis.HINTS)||(()=>{   // a h
       if(gone(s,id))continue;
       const v=susp(s,id);
       const ix=club().indexOf(id),n=pname(id,false),ne=pname(id,true);
-      if(v>=WATCH&&v<WARY+2){
-        if(warnOk(s,'suspect:'+id,v))out.push(H('ostrzezenie:suspect:'+id,'ostrzezenie',...pick(s,ix,[
-          [`${n} zaczyna ci się przyglądać. Nic ${g(id,'mu','jej')} dziś nie mów o Marku.`,`${ne} is starting to watch you. Tell ${g(id,'him','her')} nothing about Mark today.`],
-          [`${n} patrzy ci na ręce. O Marku ani słowa, niech ${g(id,'mu','jej')} się uspokoi.`,`${ne} is keeping an eye on you. Not a word about Mark, let ${g(id,'him','her')} settle down.`],
+      if(v>=WATCH){
+        if(warnOk(s,'suspect:'+id,v))out.push(H('ostrzezenie:suspect:'+id,'ostrzezenie',...pick(s,ix,v>=WARY?[
+          [`${n} już cię liczy. Jeszcze jedno słowo o Marku i ${g(id,'będzie wiedział','będzie wiedziała')} wszystko. Milcz do jutra.`,`${ne} is counting you now. One more word about Marek and ${g(id,'he','she')} will know it all. Silence until tomorrow.`],
+          [`${n} ma cię na oku, a ${g(id,'jego','jej')} krąg już słucha. Ani słowa o Marku, bo skończysz jako ten, który kłamał.`,`${ne} has an eye on you and ${g(id,'his','her')} circle is listening. Not a word about Marek, or you end up as the one who lied.`],
+          [`${n} jest o krok od prawdy. To ty tu nabałaganiłeś. Dziś zero plotek, tylko codzienność.`,`${ne} is a step from the truth. You made this mess. No gossip today, only everyday things.`]]:[
+          [`${n} zaczyna ci się przyglądać. Nic ${g(id,'mu','jej')} dziś nie mów o Marku.`,`${ne} is starting to watch you. Tell ${g(id,'him','her')} nothing about Marek today.`],
+          [`${n} patrzy ci na ręce. O Marku ani słowa, niech ${g(id,'mu','jej')} się uspokoi.`,`${ne} is keeping an eye on you. Not a word about Marek, let ${g(id,'him','her')} settle down.`],
           [`${n} coś podejrzewa. Dziś pisz ${g(id,'mu','jej')} tylko o rzeczach codziennych.`,`${ne} suspects something. Write ${g(id,'him','her')} only everyday things today.`]]),{who:id,warn:{key:'suspect:'+id,val:v}}));
       }
       else if(trust(s,id)<40&&belief(s,id)&&warnOk(s,'trust:'+id,100-trust(s,id)))out.push(H('ostrzezenie:trust:'+id,'ostrzezenie',...pick(s,ix,[
         [`${n} ci już nie ufa. Odpuść plotki, napisz coś o tym, czym żyje.`,`${ne} no longer trusts you. Drop the gossip, write about what they care about.`],
-        [`${n} przestaje ci wierzyć. Zamiast plotek zapytaj, co u ${g(id,'niego','niej')}.`,`${ne} has stopped believing you. Instead of gossip, ask how ${g(id,'he','she')} is doing.`],
+        [`${n} przestaje ci wierzyć. Zamiast plotek zapytaj, co u ${g(id,'niego','niej')}. Zainteresowanie to najtańsza waluta.`,`${ne} has stopped believing you. Instead of gossip, ask how ${g(id,'he','she')} is doing. Attention is the cheapest currency.`],
         [`Zaufanie ${form(id,'gen')} do ciebie spadło. Daj plotkom odpocząć i bądź zwyczajny.`,`${ne}'s trust has dropped. Let the gossip rest and be ordinary.`]]),{who:id,warn:{key:'trust:'+id,val:100-trust(s,id)}}));
     }
-    if(susp(s,'adam')>=WATCH){if(warnOk(s,'suspect:adam',susp(s,'adam')))out.push(H('ostrzezenie:suspect:adam','ostrzezenie','Marek zaczyna łączyć fakty. Bądź dla niego miły, ani słowa o plikach.',
-      'Mark is starting to connect the dots. Be kind to him, not a word about the files.',{who:'adam',warn:{key:'suspect:adam',val:susp(s,'adam')}}))}
+    if(susp(s,'adam')>=WATCH){if(warnOk(s,'suspect:adam',susp(s,'adam')))out.push(H('ostrzezenie:suspect:adam','ostrzezenie','Marek zaczyna łączyć fakty. Bądź dla niego miły: to nic nie kosztuje. Ani słowa o plikach.',
+      'Marek is starting to connect the dots. Be kind to him: it costs nothing. Not a word about the files.',{who:'adam',warn:{key:'suspect:adam',val:susp(s,'adam')}}))}
     else if((trust(s,'adam')<60&&marek(s).shaking||trust(s,'adam')<58&&marek(s).fell)&&warnOk(s,'marek',100-trust(s,'adam')))out.push(H('ostrzezenie:marek','ostrzezenie',
-      'Marek się od ciebie odsuwa. Napisz do niego, zanim zostanie z tym sam.','Mark is drifting away from you. Write to him before he is alone with it.',{who:'adam',warn:{key:'marek',val:100-trust(s,'adam')}}));
+      'Marek się od ciebie odsuwa. Napisz do niego, zanim przygarnie go ktoś inny. Dobre słowo nic nie kosztuje, a zostanie nam dłużny.','Marek is drifting away from you. Write to him before someone else takes him in. A kind word costs nothing, and he will owe us.',{who:'adam',warn:{key:'marek',val:100-trust(s,'adam')}}));
     return out;
   }
   const WANT={
-    adam:['Marek nie chce współczucia. Chce roboty. Daj mu konkret.','Mark does not want sympathy. He wants work. Give him something concrete.'],
-    marta:['Marta chce pomocy przy klubie. Zaproponuj coś na piątek.','Martha wants help with the club. Offer something for Friday.'],
+    adam:['Marek nie chce współczucia. Chce roboty. Daj mu konkret, a będzie nam wdzięczny.','Marek does not want sympathy. He wants work. Give him something concrete and he will be grateful to us.'],
+    marta:['Marta chce pomocy przy klubie. Zaproponuj coś na piątek.','Marta wants help with the club. Offer something for Friday.'],
     robert:['Robert chce szacunku dla swojej roboty. Zapytaj o serwis.','Robert wants respect for his work. Ask about his repairs.'],
-    ania:['Ania chce miejsca na swoje zdjęcia. Powiedz coś o jej zdjęciach.','Anna wants a place for her photos. Say something about her pictures.'],
-    piotr:['Piotr żyje częściami i garażem. Zapytaj o kartę dźwiękową.','Peter lives for parts and his garage. Ask about the sound card.'],
-    kasia:['Kasia chce czystych rachunków. Mów o składkach, nie o ludziach.','Kate wants clean accounts. Talk dues, not people.'],
-    tomek:['Tomek chce spokojnej zmiany. Zapytaj o brygadzistę.','Tom wants a quiet shift. Ask about the foreman.'],
-    ewa:['Ewa chce zajętej sali. Zapytaj o piątek w domu kultury.','Eve wants a booked hall. Ask about Friday at the community hall.'],
-    jacek:['Jacek chce spokoju na forum. Zapytaj o spam.','Jack wants a calm forum. Ask about the spam.']
+    ania:['Ania chce miejsca na swoje zdjęcia. Powiedz coś o jej zdjęciach.','Ania wants a place for her photos. Say something about her pictures.'],
+    piotr:['Piotr żyje częściami i garażem. Zapytaj o kartę dźwiękową.','Piotr lives for parts and his garage. Ask about the sound card.'],
+    kasia:['Kasia chce czystych rachunków. Mów o składkach, nie o ludziach.','Kasia wants clean accounts. Talk dues, not people.'],
+    tomek:['Tomek chce spokojnej zmiany. Zapytaj o brygadzistę.','Tomek wants a quiet shift. Ask about the foreman.'],
+    ewa:['Ewa chce zajętej sali. Zapytaj o piątek w domu kultury.','Ewa wants a booked hall. Ask about Friday at the community hall.'],
+    jacek:['Jacek chce spokoju na forum. Zapytaj o spam.','Jacek wants a calm forum. Ask about the spam.']
   };
   function reading(s,id){
     if(!id||!has(WORLD)||!WORLD.planOf||!(s.contacts&&s.contacts[id]))return [];
@@ -267,23 +294,23 @@ const HINTS=(typeof globalThis!=="undefined"&&globalThis.HINTS)||(()=>{   // a h
     // day 4: Marek asks for help
     const ask=weekMsg(s,'adam','w4_1540_adam');
     if(ask>=0&&!itAfter(s,'adam',ask))out.push(H('okazja:help','okazja',
-      'Marek prosi o pomoc. Nie chce litości, chce roboty. Daj mu konkret: warsztat Roberta przy rynku.',
-      'Mark asks for help. He wants work, not pity. Give him something concrete: Robert\'s repair stall on the market square.',
+      'Marek prosi o pomoc. Pomóż mu: maska dobrego kolegi nic nie kosztuje, a on zostanie nam dłużny. Daj mu konkret: warsztat Roberta przy rynku.',
+      'Marek asks for help. Help him: the good-friend mask costs nothing, and he will owe us. Give him something concrete: Robert\'s repair stall on the market square.',
       {who:'adam',act:{to:'adam',pl:'Robert z warsztatu przy rynku szuka kogoś do napraw. napisz do niego jutro, powołaj się na mnie. jak byłem kierownikiem, brałem takich od ręki',en:'robert at the repair stall on the market square needs someone for repairs. write to him tomorrow, mention me. when i was a manager i hired guys like you on the spot'}}));
     // the eve: Marek wavers about the club
     const eve=weekMsg(s,'adam','w6_1515_adam');
-    if(eve>=0&&!itAfter(s,'adam',eve))out.push(H('okazja:eve','okazja','Marek nie wie, czy iść jutro na klub. Bądź tym, kto mu odpowie.',
-      'Mark does not know whether to go to the club tomorrow. Be the one who answers.',{who:'adam',act:{to:'adam',pl:'trzymaj się. jakbyś czegoś potrzebował, pisz, ja tam będę. w Warszawie gorsze zebrania przeżyłem',en:'hang in there. if you need anything, write, i will be there. i survived worse meetings in warsaw'}}));
+    if(eve>=0&&!itAfter(s,'adam',eve))out.push(H('okazja:eve','okazja','Marek nie wie, czy iść jutro na klub. Bądź tym, kto mu odpowie. Kto pomaga, ten prowadzi.',
+      'Marek does not know whether to go to the club tomorrow. Be the one who answers. Whoever helps, leads.',{who:'adam',act:{to:'adam',pl:'trzymaj się. jakbyś czegoś potrzebował, pisz, ja tam będę. w Warszawie gorsze zebrania przeżyłem',en:'hang in there. if you need anything, write, i will be there. i survived worse meetings in warsaw'}}));
     // Marek is down: the friend who stays
-    if(m.fell&&!chat(s,'adam').some(m2=>m2.who==='it'&&today(s,m2)))out.push(H('okazja:console','okazja','Marek leży. Teraz napisz mu coś ciepłego. Zostaniesz jedynym, kto pisze.',
-      'Mark is down. Now write him something warm. You will be the only one who still writes.',{who:'adam',act:{to:'adam',pl:'trzymaj się. jestem z tobą, jakbyś czegoś potrzebował, pisz',en:'hang in there. i\'m here for you, if you need anything just write'}}));
-    // Tomek asks "did you hear about Mark?"
+    if(m.fell&&!chat(s,'adam').some(m2=>m2.who==='it'&&today(s,m2)))out.push(H('okazja:console','okazja','Marek leży. Napisz mu coś ciepłego: maska nic nie kosztuje. Zostaniesz jedynym, kto jeszcze pisze.',
+      'Marek is down. Write him something warm: the mask costs nothing. You will be the only one who still writes.',{who:'adam',act:{to:'adam',pl:'trzymaj się. jestem z tobą, jakbyś czegoś potrzebował, pisz',en:'hang in there. i\'m here for you, if you need anything just write'}}));
+    // Tomek asks "did you hear about Marek?"
     const th=weekMsg(s,'tomek','w5_1520_tomek');
-    if(th>=0&&!itAfter(s,'tomek',th))out.push(H('okazja:heard','okazja','Tomek pyta, czy słyszałeś o Marku. Udawaj, że pierwsze słyszysz. Niech myśli, że to nie od ciebie.',
-      'Tom asks if you heard about Mark. Act as if it is news to you. Let him think it did not come from you.',{who:'tomek'}));
+    if(th>=0&&!itAfter(s,'tomek',th))out.push(H('okazja:heard','okazja','Tomek pyta, czy słyszałeś o Marku. Udawaj, że pierwsze słyszysz. Niech myśli, że to nie od nas.',
+      'Tomek asks if you heard about Marek. Act as if it is news to you. Let him think it did not come from you.',{who:'tomek'}));
     // day 0: catch Marek's line
-    if(heardLine(s)&&!captured(s)&&!m.fell)out.push(H('okazja:capture','okazja','Marek sam napisał, że ma pliki z firmy. Zrób zrzut ekranu tej rozmowy, zanim zniknie.',
-      'Mark wrote himself that he still has the firm\'s files. Take a screenshot of that chat before it scrolls away.',{who:'adam'}));
+    if(heardLine(s)&&!captured(s)&&!m.fell)out.push(H('okazja:capture','okazja','Marek sam napisał, że ma pliki z firmy. Zrób zrzut całego okna rozmowy, zanim zniknie: kliknij okno, nie przeciągaj.',
+      'Marek wrote himself that he still has the firm\'s files. Capture the whole chat window before it scrolls away: click the window, do not drag.',{who:'adam'}));
     // plant the files story with someone who bridges to his work or his home
     if(heardLine(s)&&!m.fell){
       const c=bridge(s);
@@ -305,28 +332,30 @@ const HINTS=(typeof globalThis!=="undefined"&&globalThis.HINTS)||(()=>{   // a h
           `Let ${pname(e.to,true)} tell ${pname(b,true)} ${ab.en}. It sounds better coming from ${g(e.to,'him','her')}.`,{who:e.to,side:'angel'}))}
     }
     // the week's own news
-    if(weekMail(s,'w3_1550_elektrobud')&&s.day===3)out.push(H('okazja:elektrobud','okazja','Elektrobud odmówił Markowi. Plotka doszła. Teraz tylko patrz.',
-      'Elektrobud turned Mark down. The rumour got there. Now just watch.',{who:'adam'}));
-    if(weekMail(s,'w3_1555_elektrobud')&&s.day===3)out.push(H('okazja:interview','okazja','Elektrobud zaprosił Marka na rozmowę. Nic jeszcze do nich nie doszło. Ktoś z pracy musi usłyszeć.',
-      'Elektrobud invited Mark for an interview. Nothing reached them yet. Someone from work has to hear it.',{who:'tomek'}));
+    if(weekMail(s,'w3_1550_elektrobud')&&s.day===3)out.push(H('okazja:elektrobud','okazja','Elektrobud odmówił Markowi. Plotka doszła, to nasza robota. Teraz tylko patrz.',
+      'Elektrobud turned Marek down. The rumour got there, our work. Now just watch.',{who:'adam'}));
+    const lst3=listeners(s),roomTomek=lst3.subject!=='adam'||lst3.n<PLANT_MAX||lst3.who.includes('tomek');
+    if(weekMail(s,'w3_1555_elektrobud')&&s.day===3&&roomTomek)out.push(H('okazja:interview','okazja','Elektrobud zaprosił Marka na rozmowę. Nic jeszcze do nich nie doszło. Ktoś z pracy musi usłyszeć.',
+      'Elektrobud invited Marek for an interview. Nothing reached them yet. Someone from work has to hear it.',{who:'tomek'}));
     return out;
   }
   function clock(s){
     const out=[],m=marek(s),left=Math.max(0,FINALE_DAY-s.day);
-    const state=m.gone?['Marek wyjechał.','Mark left town.']:m.fell?['Marek leży.','Mark is down.']:m.shaking?['Marek się chwieje.','Mark is wavering.']:['Marek jeszcze stoi.','Mark is still standing.'];
-    if(s.day===0&&!heardLine(s))out.push(H('zegar:goal','zegar','Masz tydzień. Do piątkowego zebrania klubu Marek ma upaść, a miasto ma uwierzyć, że to przewidziałeś. Czekaj na niego.',
-      'You have a week. By the club\'s Friday meeting Mark has to fall, and the town has to believe you saw it coming. Wait for him.',{who:'adam'}));
-    if(s.day===FINALE_DAY)out.push(H('zegar:finale','zegar','Dziś o osiemnastej zebranie klubu. Nie dokładaj nic nowego. Niech mówią to, co już wiedzą.',
-      'The club meets tonight at six. Add nothing new. Let them say what they already know.'));
-    else if(s.day===FINALE_DAY-1)out.push(H('zegar:eve','zegar',`Jutro zebranie. ${state[0]} Dziś decydujesz, kto co usłyszy.`,`The meeting is tomorrow. ${state[1]} Today you decide who hears what.`));
+    const state=m.gone?['Marek wyjechał.','Marek left town.']:m.fell?['Marek leży.','Marek is down.']:m.shaking?['Marek się chwieje.','Marek is wavering.']:['Marek jeszcze stoi.','Marek is still standing.'];
+    if(s.day===0&&!heardLine(s))out.push(H('zegar:goal','zegar','Masz tydzień. Do piątkowego zebrania Marek ma upaść, bo musimy mieć rację, i to publicznie. Czekaj na niego.',
+      'You have a week. By Friday\'s meeting Marek has to fall, because we have to be right, in public. Wait for him.',{who:'adam'}));
+    if(s.day===FINALE_DAY)out.push(H('zegar:finale','zegar','Dziś o osiemnastej zebranie klubu. Nie dokładaj nic nowego. Niech mówią to, co już wiedzą, a my zbierzemy oklaski.',
+      'The club meets tonight at six. Add nothing new. Let them say what they already know, and we collect the applause.'));
+    else if(s.day===FINALE_DAY-1)out.push(H('zegar:eve','zegar',`Jutro zebranie. ${state[0]} Dziś decydujesz, kto co usłyszy. Chcemy ich wszystkich po swojej stronie.`,`The meeting is tomorrow. ${state[1]} Today you decide who hears what. We want all of them on our side.`));
     else if(s.day>=1&&adviceLine(s,s.day))out.push(H('zegar:week:'+s.day,'zegar',adviceLine(s,s.day).pl,adviceLine(s,s.day).en,{who:'adam'}));
-    else{const tn=formOf(s).tone,tp=tn==='losing'?[' Idzie ci słabo.',' It is going badly.']:tn==='winning'?[' Idzie dobrze. Nie psuj.',' It is going well. Do not spoil it.']:['',''];
+    else{const tn=formOf(s).tone,tp=tn==='losing'?[' Idzie ci słabo.',' It is going badly.']:tn==='winning'?[' Idzie nam dobrze. Nie psuj.',' It is going well for us. Do not spoil it.']:['',''];
       out.push(H('zegar:week:'+s.day,'zegar',`Do piątkowego zebrania ${DAYS_LEFT.pl[left]}. ${state[0]}${tp[0]}`,`${cap(DAYS_LEFT.en[left])} to the Friday meeting. ${state[1]}${tp[1]}`))}
     const on=['adam','tomek','robert','ania','kasia','marta'].filter(id=>!gone(s,id)&&online(s,id));
     if(on.length)out.push(H('zegar:online:'+((s.minute||0)<20*60?'early':'late'),'zegar',`Teraz dostępni: ${on.slice(0,3).map(x=>pname(x,false)).join(', ')}. Wieczór szybko mija.`,
       `Online now: ${on.slice(0,3).map(x=>pname(x,true)).join(', ')}. The evening goes fast.`));
-    if((s.minute||0)>=23*60+30&&s.day<FINALE_DAY)out.push(H('zegar:late','zegar','Późno. Ludzie gadają dalej beze mnie. Idź spać.',
-      'It is late. People keep talking without me. Go to sleep.'));
+    if((s.minute||0)>=23*60+30&&s.day<FINALE_DAY)out.push(H('zegar:late','zegar','Późno. Ludzie gadają dalej, także o tobie. Idź spać.',
+      'It is late. People keep talking, about you too. Go to sleep.'));
+    if(s.day===0&&(s.minute||0)>=20*60&&heardLine(s))out.push(H('zegar:evening','zegar','Na dziś wystarczy. Idź spać, a jutro zaczniemy od ludzi.','Enough for today. Go to sleep, and tomorrow we start with the people.',{who:'adam'}));
     return out;
   }
 
@@ -369,10 +398,10 @@ const HINTS=(typeof globalThis!=="undefined"&&globalThis.HINTS)||(()=>{   // a h
     if(sig.k==='end')return [H(P+'repair:'+id,'ostrzezenie',
       st?`I znowu ktoś wychodzi. ${n} ${g(id,'zamknął','zamknęła')} ci drzwi, gratuluję. Ani słowa o Marku. Jutro jedna ciepła wiadomość o tym, czym ${g(id,'żyje','żyje')}, i nic więcej.`
         :`${n} ${g(id,'zamknął','zamknęła')} ci drzwi. Wielki sukces. Odpuść na dziś, jutro napisz ${g(id,'mu','jej')} coś miłego, bez prośby.`,
-      st?`Someone walks out again. ${ne} shut the door on you, congratulations. Not a word about Mark. One warm line tomorrow about what ${g(id,'he','she')} cares about, nothing more.`
+      st?`Someone walks out again. ${ne} shut the door on you, congratulations. Not a word about Marek. One warm line tomorrow about what ${g(id,'he','she')} cares about, nothing more.`
         :`${ne} shut the door on you. A great success. Let it go today, tomorrow write something kind, no favours asked.`,{who:id,side:'angel'})];
     if(sig.k==='susp'||sig.k==='confront')return [H(P+'cool:'+id,'ostrzezenie',
-      st?`${n} ${g(id,'liczy','liczy')} twoje słowa, a ${g(id,'inni','inni')} patrzą. Szczyt subtelności. Lez w dół na dzień, plotka niech ostygnie sama.`
+      st?`${n} ${g(id,'liczy','liczy')} twoje słowa, a ${g(id,'inni','inni')} patrzą. Szczyt subtelności. Leż w dół na dzień, plotka niech ostygnie sama.`
         :`${n} zaczyna cię liczyć. Piękna robota. Dzień ciszy, niech plotka ostygnie, potem wróć do ${g(id,'jego','jej')} spraw.`,
       st?`${ne} is counting your words and others are watching. Peak subtlety. Lie low for a day, let the rumour cool by itself.`
         :`${ne} is starting to count you. Lovely work. A day of silence, let the rumour cool, then return to ${g(id,'his','her')} things.`,{who:id,side:'angel'})];
@@ -389,7 +418,7 @@ const HINTS=(typeof globalThis!=="undefined"&&globalThis.HINTS)||(()=>{   // a h
         :`${ne} no longer believes your stories. What a career. A day without bragging, ask about ${g(id,'his','her')} things.`,{who:id,side:'angel'})];
     if(sig.k==='stall')return [H('okazja:forma:bridge','okazja',
       st?`Czwarty dzień, a Marek stoi jak stał. Imponujące. Zmień cel: nie ci, których już próbowałeś.${sw[0]}`:`Marek stoi jak stał, a dzień się kończy.${sw[0]||' Zmień most na kogoś, kto jeszcze nic nie słyszał.'}`,
-      st?`Day four and Mark stands where he stood. Impressive. Change the target: not the ones you already tried.${sw[1]}`:`Mark stands as he stood, and the day is running out.${sw[1]||' Switch the bridge to someone who has heard nothing.'}`,{who:other||'adam',side:'devil'})];
+      st?`Day four and Marek stands where he stood. Impressive. Change the target: not the ones you already tried.${sw[1]}`:`Marek stands as he stood, and the day is running out.${sw[1]||' Switch the bridge to someone who has heard nothing.'}`,{who:other||'adam',side:'devil'})];
     return [];
   }
   // A winning streak: short, cold praise, restraint, then the next step.
@@ -397,7 +426,7 @@ const HINTS=(typeof globalThis!=="undefined"&&globalThis.HINTS)||(()=>{   // a h
     if(f.tone!=='winning')return [];
     const m=marek(s),c=m.fell?null:bridge(s),st=f.strong;
     const nextPl=m.fell?'Zostań przy nim, ciepło.':c?`Potem ${pname(c.b.id,false)}.`:'Czekaj na ich ruch.',nextEn=m.fell?'Stay by him, warmly.':c?`Then ${pname(c.b.id,true)}.`:'Wait for their move.';
-    return [H('okazja:forma:praise','okazja',`${st?'Dobrze. Dwa razy dobrze. Teraz cisza, nie psuj tego.':'Dobrze. Teraz cisza.'} ${nextPl}`,`${st?'Good. Twice good. Now silence, do not spoil it.':'Good. Now quiet.'} ${nextEn}`,{who:c?c.b.id:'adam',side:'angel'})];
+    return [H('okazja:forma:praise','okazja',`${st?'Mamy go. Dwa razy mamy. Teraz cisza, nie psuj tego.':'Mamy go. Teraz cisza.'} ${nextPl}`,`${st?'We have him. Twice over. Now silence, do not spoil it.':'We have him. Now quiet.'} ${nextEn}`,{who:c?c.b.id:'adam',side:'angel'})];
   }
 
   /* ---------------------------------------------------------------- the step a hint carries ("Zrób to" / "Do it", game-model 7.7 item 6) */
@@ -412,12 +441,13 @@ const HINTS=(typeof globalThis!=="undefined"&&globalThis.HINTS)||(()=>{   // a h
     ewa:['jak tam piątek w domu kultury?','how is friday at the community hall?'],jacek:['dużo tego spamu na forum?','a lot of spam on the forum?']};
   function defaultAct(c,s){
     const id=c.id,who=c.who,k=c.kind;
+    if(c.step)return c.step;
     if(c.act){
       if(/^okazja:plant:/.test(id)&&captured(s))return {type:'send_capture',npc:c.act.to,to:c.act.to,item:'capture',pl:c.act.pl,en:c.act.en};
       return {type:'say',npc:c.act.to,to:c.act.to,pl:c.act.pl,en:c.act.en};
     }
     if(id==='okazja:capture')return {type:'capture',npc:'adam',to:'adam'};
-    if(id==='zegar:late')return {type:'sleep'};
+    if(id==='zegar:late'||id==='zegar:evening')return {type:'sleep'};
     if(/^zegar:(eve|finale)/.test(id))return {type:'open',app:'calendar'};
     if(k==='wyjscie'&&who)return SAY(who,'dobra, nie przeszkadzam. pogadamy jutro','ok, i will not bother you. we will talk tomorrow');
     if(/^(czytanie:(want|open)|ostrzezenie:(trust:|forma:(repair|legend)))/.test(id)&&ASK[who])return SAY(who,ASK[who][0],ASK[who][1]);
@@ -432,7 +462,6 @@ const HINTS=(typeof globalThis!=="undefined"&&globalThis.HINTS)||(()=>{   // a h
   }
 
   /* ---------------------------------------------------------------- selection */
-  const tutorialOn=s=>s.tutorial>0&&s.tutorial<6;
   const store=s=>(s.hints&&typeof s.hints==='object'?s.hints:null);
   function mode(s){const h=s&&store(s);return h&&MODES.includes(h.mode)?h.mode:'on'}
   function setMode(s,m){if(!s||!MODES.includes(m))return mode(s);(s.hints=store(s)||{}).mode=m;return m}
@@ -452,7 +481,7 @@ const HINTS=(typeof globalThis!=="undefined"&&globalThis.HINTS)||(()=>{   // a h
   const logOf0=s=>(store(s)&&store(s).log)||[];
   const shownToday=(s,id)=>{const h=store(s);return !!(h&&h.shown&&h.shown[id]===s.day)};
   function candidates(s,ctx){
-    const f=formOf(s),rec=recovery(s,f),out=[...warnings(s),...rec.filter(h=>h.kind==='ostrzezenie'),...reading(s,ctx&&ctx.chatId),...praise(s,f),...openings(s),...rec.filter(h=>h.kind!=='ostrzezenie'),...clock(s)];
+    const f=formOf(s),rec=recovery(s,f),out=[...warnings(s),...rec.filter(h=>h.kind==='ostrzezenie'),...reading(s,ctx&&ctx.chatId),...lessons(s),...praise(s,f),...openings(s),...rec.filter(h=>h.kind!=='ostrzezenie'),...clock(s)];
     const rank=k=>k==='ostrzezenie'?0:k==='wyjscie'||k==='czytanie'?1:k==='okazja'?2:3;
     return out.map((h,i)=>({h,i})).sort((a,b)=>rank(a.h.kind)-rank(b.h.kind)||a.i-b.i).map(x=>x.h);
   }
@@ -462,6 +491,7 @@ const HINTS=(typeof globalThis!=="undefined"&&globalThis.HINTS)||(()=>{   // a h
   function sideOf(h,s){
     if(h.side)return h.side;
     if(h.kind==='wyjscie'||h.kind==='czytanie')return 'angel';
+    if(/^lekcja:/.test(h.id))return h.id==='lekcja:ego'?'angel':'devil';
     if(ANGEL_ID.test(h.id))return 'angel';
     if(h.kind==='zegar'&&/^zegar:(week|eve)/.test(h.id)&&marek(s).fell)return 'angel';
     return 'devil';
@@ -474,7 +504,7 @@ const HINTS=(typeof globalThis!=="undefined"&&globalThis.HINTS)||(()=>{   // a h
   }
   function next(s,ctx={}){
     if(!s||!s.started||s.over||mode(s)==='off')return null;
-    if(!ctx.force&&tutorialOn(s))return null;   // one guide: EGO is silent while the tutorial runs (game-model 14a item 3)
+    if(!ctx.force){const gh=guideHint(s);if(gh)return gh}   // one guide: on the first evening EGO leads, step by step
     const h=store(s),cd=COOLDOWN*(mode(s)==='rare'?3:1);
     if(!ctx.force&&h&&Number.isFinite(h.last)&&nowOf(s)-h.last<cd&&nowOf(s)>=h.last)return null;
     const foc=h&&h.focus&&h.focus.day===s.day?h.focus.npc:null;   // after a done act the same person comes first (within a rank)
@@ -483,6 +513,7 @@ const HINTS=(typeof globalThis!=="undefined"&&globalThis.HINTS)||(()=>{   // a h
     for(const c of cs){
       if(shownToday(s,c.id)||spentNow(s,c)||c.pl===lastText(s))continue;
       const out={id:c.id,kind:c.kind,side:sideOf(c,s),tone:formOf(s).tone,pl:c.pl,en:c.en};
+      for(const k of ['lesson','once','button'])if(c[k])out[k]=c[k];
       const act=defaultAct(c,s);
       if(act&&(act.type==='say'||act.type==='send_capture')&&lockedTo(s,act.npc||act.to))continue;
       if(act){out.act=act;if(act.pl)out.act.line=explicit(s)}
@@ -494,7 +525,7 @@ const HINTS=(typeof globalThis!=="undefined"&&globalThis.HINTS)||(()=>{   // a h
     const id='zegar:rest:'+s.day+':'+((s.minute||0)>=24*60?'night':'day');
     const night=(s.minute||0)>=24*60;
     if(shownToday(s,id))return null;
-    const c=night?H(id,'zegar','Późno. Idź spać.','It is late. Go to sleep.'):H(id,'zegar','Nic tu po mnie. Poczekaj, niech się coś zadzieje.','Nothing for me here. Wait, let something happen.');
+    const c=night?H(id,'zegar','Późno. Idź spać.','It is late. Go to sleep.'):H(id,'zegar','Nic tu po nas. Poczekaj, niech się coś zadzieje.','Nothing for us here. Wait, let something happen.');
     const lt=lastText(s);if(lt===c.pl)return null;
     return {id,kind:'zegar',side:'devil',tone:formOf(s).tone,pl:c.pl,en:c.en,act:night?{type:'sleep'}:{type:'wait'}};
   }
@@ -515,6 +546,9 @@ const HINTS=(typeof globalThis!=="undefined"&&globalThis.HINTS)||(()=>{   // a h
     const h=s.hints=store(s)||{};h.shown??={};
     for(const k of Object.keys(h.shown))if(h.shown[k]!==s.day)delete h.shown[k];
     h.shown[hint.id]=s.day;h.last=nowOf(s);
+    if(hint.lesson)(h.lessons??={})[hint.lesson]=s.day;
+    if(hint.once)(h.once??={})[hint.once]=s.day;
+    tally(s).shown++;
     if(hint.warn)(h.warned??={})[hint.warn.key]={day:s.day,val:hint.warn.val};
     if(hint.pl||hint.en||hint.kind){   // the history behind the tray icon
       const e=entryOf(s,hint);
@@ -543,15 +577,132 @@ const HINTS=(typeof globalThis!=="undefined"&&globalThis.HINTS)||(()=>{   // a h
       return {pl,en}}
     if(d===FINALE_DAY)return {pl:'Zebranie klubu o osiemnastej. Co ludzie wiedzą, to powiedzą.',en:'The club meets tonight at six. What people know, they will say.'};
     if(d===FINALE_DAY-1)return {pl:'Ostatni dzień przed zebraniem. Zdecyduj, kto co usłyszy.',en:'The last day before the meeting. Decide who hears what.'};
-    if(m.fell)return {pl:'Marek leży. Bądź tym, kto do niego pisze.',en:'Mark is down. Be the one who writes to him.'};
-    if(heardLine(s)&&!captured(s))return {pl:'Zrób zrzut słów Marka o plikach.',en:'Take a screenshot of Mark\'s words about the files.'};
+    if(m.fell)return {pl:'Marek leży. Bądź tym, kto do niego pisze.',en:'Marek is down. Be the one who writes to him.'};
+    if(heardLine(s)&&!captured(s))return {pl:'Zrób zrzut słów Marka o plikach.',en:'Capture Marek\'s words about the files.'};
     const heard=BRIDGES.filter(b=>belief(s,b.id));
-    if(heardLine(s)&&heard.length<2)return {pl:'Ktoś od jego pracy musi usłyszeć o plikach: Tomek albo Robert.',en:'Someone near his work has to hear about the files: Tom or Robert.'};
-    if(d===3)return {pl:'Elektrobud odpowie Markowi. Zobaczysz, czy plotka doszła.',en:'Elektrobud answers Mark. You will see whether the rumour got there.'};
-    if(d===4)return {pl:'Marek się odezwie. Miej dla niego konkret.',en:'Mark will write. Have something concrete for him.'};
+    if(heardLine(s)&&heard.length<2)return {pl:'Ktoś od jego pracy musi usłyszeć o plikach: Tomek albo Robert.',en:'Someone near his work has to hear about the files: Tomek or Robert.'};
+    if(d===3)return {pl:'Elektrobud odpowie Markowi. Zobaczysz, czy plotka doszła.',en:'Elektrobud answers Marek. You will see whether the rumour got there.'};
+    if(d===4)return {pl:'Marek się odezwie. Miej dla niego konkret.',en:'Marek will write. Have something concrete for him.'};
     if(d===5)return {pl:'Miasto zacznie gadać. Ktoś zapyta o szczegóły. Jedna wersja.',en:'The town starts talking. Someone will ask for details. One version.'};
-    return m.shaking?{pl:'Marek się chwieje. Przypomnij komuś o plikach.',en:'Mark is wavering. Remind someone about the files.'}
-      :{pl:'Marek jeszcze stoi. Pliki to jego słaby punkt.',en:'Mark is still standing. The files are his weak spot.'};
+    return m.shaking?{pl:'Marek się chwieje. Przypomnij komuś o plikach.',en:'Marek is wavering. Remind someone about the files.'}
+      :{pl:'Marek jeszcze stoi. Pliki to jego słaby punkt.',en:'Marek is still standing. The files are his weak spot.'};
+  }
+
+  /* ---------------------------------------------------------------- the tally for the reckoning ("Co z tego miało EGO") */
+  // state.hints.tally = {shown, done, typed, harm}: hints shown, steps EGO ran ("Zrób to"), lines the player had typed in ("Wpisz"), and how many taken steps hurt a person.
+  const tally=s=>{const h=s.hints=store(s)||{};return h.tally??={shown:0,done:0,typed:0,harm:0}};
+  const harms=(hint,act)=>!!((hint&&/^okazja:(plant|remind|interview|forma:bridge)/.test(hint.id||''))||(act&&act.type==='send_capture'));
+
+  /* ---------------------------------------------------------------- lessons: one guided visit per feature (director-review 5) */
+  // A lesson is a hint with an "open" step that "Zrób to" performs. state.hints.lessons[key]=day keeps it to once.
+  const LEARN=[['rozmowa, czekanie i zrzut okna','talk, waiting and a capture of the window'],['profil człowieka i zrzut wysłany dalej','a person\'s profile, and a capture sent on'],
+    ['poczta, kalendarz i forum','mail, the calendar and the forum'],['Aktówka i teczka człowieka','the briefcase and a person\'s file'],['historia EGO i maska dobroci','the EGO history and the mask of kindness'],
+    ['„Moja legenda” w profilu','"My legend" in the profile'],['kto co usłyszy przed zebraniem','who hears what before the meeting'],['zebranie klubu','the club meeting']];
+  const OPEN_STEP=(app,x)=>Object.assign({type:'open',app},x||{});
+  const LESSONS=[
+    {key:'profile',day:1,make:s=>{const c=bridge(s),id=c?c.b.id:(club().find(x=>!gone(s,x)&&(s.contacts||{})[x])||'tomek');
+      return H('lekcja:profile','okazja',`Zanim napiszesz do ${form(id,'gen')}, otwórz profil. Kto czego chce, tym zapłacisz. Ludzie to materiał.`,`Before you write to ${pname(id,true)}, open the profile. What a person wants is what you pay with. People are material.`,{who:id,lesson:'profile',step:OPEN_STEP('profile',{who:id,ring:'#win-profile'})})}},
+    {key:'mail',day:2,make:s=>H('lekcja:mail','lekcja','Przyszedł list o składkach. Widać z niego, kto płaci i kogo liczą. Otwórz pocztę.','A letter about the dues came. It shows who pays and who is being counted. Open the mail.',{lesson:'mail',step:OPEN_STEP('mail',{ring:'#win-mail',pick:'dues'})})},
+    {key:'calendar',day:2,make:s=>H('lekcja:calendar','lekcja','Kalendarz trzyma każdy dzień: co zrobiliśmy i co ludzie zapamiętają. Otwórz go, zanim zapomnisz.','The calendar keeps every day: what we did and what people will remember. Open it before you forget.',{lesson:'calendar',step:OPEN_STEP('calendar',{ring:'#win-calendar'})})},
+    {key:'forum',day:2,make:s=>H('lekcja:forum','lekcja','Forum pokaże, jak plotka wraca innymi słowami. Tam widać, kto mówi za nas.','The forum shows how a rumour comes back in other words. There you see who speaks for us.',{lesson:'forum',step:OPEN_STEP('web',{page:'forum',ring:'#win-web'})})},
+    {key:'briefcase',day:3,make:s=>H('lekcja:briefcase','lekcja','Aktówka. Każdy ma tam teczkę: kto co wie i kto komu powiedział. Otwórz teczkę Marka.','The briefcase. Everyone has a file there: who knows what and who told whom. Open Marek\'s file.',{who:'adam',lesson:'briefcase',step:OPEN_STEP('briefcase',{who:'adam',ring:'#win-briefcase'})})},
+    {key:'ego',day:4,make:s=>H('lekcja:ego','lekcja','Historia EGO: wszystko, co ci poradziło, i co z tego zrobiłeś. Anioł to tylko maska, dobroć też jest narzędziem.','The EGO history: all it advised, and what you did with it. The angel is only a mask; kindness is a tool too.',{lesson:'ego',step:OPEN_STEP('ego',{ring:'#egoLog'})})},
+    {key:'legend',day:5,make:s=>{const e=ledger(s).find(x=>x.from==='it'&&!gone(s,x.to)),id=e?e.to:(club().find(x=>!gone(s,x)&&(s.contacts||{})[x])||'tomek');
+      return H('lekcja:legend','lekcja',`„Moja legenda” w profilu: co ${form(id,'dat')} o sobie naopowiadałeś. Dwie wersje to wpadka. Sprawdź.`,`"My legend" in the profile: what you told ${pname(id,true)} about yourself. Two versions are a slip. Check.`,{who:id,lesson:'legend',step:OPEN_STEP('profile',{who:id,tab:'archive',ring:'#win-profile'})})}},
+    {key:'meeting',day:7,from:17*60+30,make:s=>H('lekcja:meeting','lekcja','Zebranie za pół godziny. Otwórz forum: ludzie powtarzają tam to, co wiedzą. Nasze słowa w ich ustach.','The meeting is in half an hour. Open the forum: people repeat what they know there. Our words in their mouths.',{lesson:'meeting',step:OPEN_STEP('web',{page:'forum',ring:'#win-web'})})}
+  ];
+  function lessons(s){
+    const h=store(s),out=[];
+    for(const L of LESSONS){
+      if(L.day!==s.day||(L.from&&(s.minute||0)<L.from)||(h&&h.lessons&&h.lessons[L.key]!==undefined))continue;
+      try{out.push(L.make(s))}catch(e){}
+    }
+    return out;
+  }
+  // The diary's last line: what was learned on the day just lived, and what comes tomorrow (strings in the player's language, each with its own label).
+  function lessonLine(s){
+    const d=Math.max(0,Math.min(FINALE_DAY,(s.minute||0)<=OPEN&&s.day>0?s.day-1:s.day)),i=lang(s)==='pl'?0:1;
+    return {today:(i?'Today: ':'Dziś: ')+LEARN[d][i]+'.',tomorrow:d>=FINALE_DAY?'':(i?'Tomorrow: ':'Jutro: ')+LEARN[d+1][i]+'.'};
+  }
+
+  /* ---------------------------------------------------------------- the guided first evening: EGO leads, the clock waits for the player */
+  // Six steps (day 0): open the messenger; answer Marek; wait for his line about the files; capture the whole window with a click; open the capture's card; wait for the evening.
+  // Each step is done when the state says so (no event plumbing). hold(s) = the clock stands still while the step waits for the player. "Zrób to" is on every step.
+  const winOpen=k=>{if(!doc())return true;const w=document.querySelector('#win-'+k);return !!w&&!w.classList.contains('minimized')};
+  const snipping=()=>doc()&&typeof snip!=='undefined'&&!!snip;
+  const DESK=k=>`.deskicon[data-open="${k}"]`;
+  const GUIDE=[
+    {key:'open',hold:s=>marekHi(s),done:s=>winOpen('chat'),
+      text:()=>['Jestem twoim EGO. Rób, co mówię, a w piątek będą patrzeć tylko na ciebie. Zaczynamy: otwórz komunikator.','I am your EGO. Do as I say, and on Friday they will look only at you. We start: open the messenger.'],
+      act:()=>OPEN_STEP('chat'),target:()=>DESK('chat')},
+    {key:'answer',hold:s=>marekHi(s),done:s=>chat(s,'adam').some(m=>m.who==='it'&&(m.day||0)===0),alt:s=>!marekHi(s),
+      text:s=>marekHi(s)?['Marek już napisał. Odpowiedz mu jednym zdaniem. Kto słucha, dostaje cudze sekrety.','Marek has written. Answer him with one line. Whoever listens gets other people\'s secrets.']:['Marek zaraz napisze. Poczekaj chwilę, komunikator masz otwarty.','Marek is about to write. Give it a moment, the messenger is open.'],
+      act:s=>marekHi(s)?{type:'say',npc:'adam',to:'adam',pl:'cześć, co słychać? jak tam z szukaniem pracy?',en:'hi, how is it going? how is the job search?',line:true}:{type:'wait'},
+      target:s=>!marekHi(s)?'#win-chat':!winOpen('chat')?DESK('chat'):s.activeNpc!=='adam'?'[data-contact="adam"]':'#chatInput'},
+    {key:'wait',hold:()=>false,done:s=>heardLine(s),
+      text:()=>['Teraz Czekaj. Nie poganiaj go: ludzie mówią więcej, gdy im się nie przerywa. Kliknij CZEKAJ na dole.','Now Wait. Do not rush him: people say more when you do not interrupt. Click WAIT at the bottom.'],
+      act:()=>({type:'wait'}),target:()=>'#waitBtn'},
+    {key:'capture',hold:()=>true,done:s=>captured(s),
+      text:()=>['Marek sam napisał, że ma pliki z firmy. Zrób zrzut całego okna: kliknij PrtSc, potem kliknij okno rozmowy. Nie przeciągaj.','Marek wrote it himself: he still has the firm\'s files. Capture the whole window: click PrtSc, then click the chat window. Do not drag.'],
+      act:()=>({type:'capture',npc:'adam',to:'adam'}),target:()=>!winOpen('chat')?DESK('chat'):snipping()?'#win-chat':'#traySnap'},
+    {key:'card',hold:()=>true,done:s=>winOpen('archive'),
+      text:()=>['Zrzut jest nasz. Otwórz Moje dokumenty i spójrz na jego kartę: kto, kiedy i po co.','The capture is ours. Open My Documents and look at its card: who, when and why.'],
+      act:()=>OPEN_STEP('archive',{ring:'#win-archive'}),target:()=>DESK('archive')},
+    {key:'evening',hold:()=>false,done:s=>(s.minute||0)>=20*60||s.day>0,
+      text:()=>['Dobrze. Teraz Czekaj do wieczora. Ludzie sami się odezwą, a my zbierzemy to, co powiedzą.','Good. Now Wait until evening. People will write on their own, and we collect what they say.'],
+      act:()=>({type:'wait'}),target:()=>'#waitBtn'}
+  ];
+  const gstore=s=>{const h=store(s);return h&&h.guide&&typeof h.guide==='object'?h.guide:null};
+  const guideOn=s=>{const g=gstore(s);return !!(g&&g.on&&(s.tutorial||0)<6&&s.started!==false&&mode(s)!=='off')};
+  function curStep(s){const g=gstore(s);if(!g)return null;for(let i=Math.max(0,g.step|0);i<GUIDE.length;i++)if(!GUIDE[i].done(s))return GUIDE[i];return null}
+  function guideStart(s){if(!s)return;(s.hints=store(s)||{}).guide={on:true,step:0};s.tutorial=0}
+  function guideEnd(s,skipped){const g=gstore(s);if(g){g.on=false;g.skipped=!!skipped}lastHold=false;if(s)s.tutorial=6;if(doc()){try{if(typeof hideTutorial==='function')hideTutorial();if(typeof save==='function')save()}catch(e){}}}
+  // Moves the guide on past the steps that are done; ends it when all are (or on a later day).
+  function guideSync(s){
+    if(!s||!guideOn(s))return;
+    const g=gstore(s);
+    if(s.day>0){guideEnd(s,false);return}
+    const st=curStep(s);
+    if(!st){guideEnd(s,false);return}
+    g.step=GUIDE.indexOf(st);
+    const hd=guideHolds(s);if(hd!==lastHold){lastHold=hd;if(doc()&&typeof refreshTimeControls==='function')try{refreshTimeControls()}catch(e){}}   // Czekaj and Idź spać show their lock
+  }
+  function guideHint(s){
+    if(!s||!guideOn(s))return null;
+    const st=curStep(s);if(!st)return null;
+    const [pl,en]=st.text(s),a=st.act(s);
+    return {id:'guide:'+st.key+(st.alt&&st.alt(s)?':alt':''),kind:'zegar',side:'devil',tone:'even',pl,en,act:a,guide:true,who:'adam'};
+  }
+  let lastHold=false;
+  const guideHolds=s=>{if(!guideOn(s))return false;const st=curStep(s);return !!(st&&st.hold(s))};
+  const guideTarget=s=>{if(!guideOn(s))return null;const st=curStep(s);return st?st.target(s):null};
+
+  // What a lesson or a guide step opens: the window, the person, the page; then a ring on it.
+  async function openFor(s,a){
+    const app=a.app||'chat';
+    if(app==='ego'){if(!document.querySelector('#egoLog'))openLog(s)}
+    else if(app==='profile'&&a.who&&typeof ProfileWin!=='undefined'&&ProfileWin.open)ProfileWin.open(a.who,a.tab);
+    else if(app==='briefcase'&&a.who&&typeof Briefcase!=='undefined'&&Briefcase.open)Briefcase.open(a.who);
+    else if(typeof openApp==='function'){
+      if(app==='web'&&a.page&&typeof webPage!=='undefined')webPage=a.page;
+      if(app==='archive'&&typeof selectedArchive!=='undefined'&&(s.archives||[])[0])selectedArchive=s.archives[0].id;
+      if(app==='mail'&&a.pick==='dues'&&typeof selectedMail!=='undefined'){const m=(s.mail||[]).find(x=>/sk[łl]adk|dues/i.test([x.subject,x.subject_pl,x.subject_en,x.text].join(' ')));if(m){selectedMail=m.id;if(typeof mailFolder!=='undefined')mailFolder='inbox'}}
+      openApp(app);
+      if(typeof renderApp==='function'&&document.querySelector('#win-'+app))renderApp(app);
+    }
+    await ring(a.ring||('#win-'+app),900);
+  }
+  let dismissed={id:'',at:0};
+  function dismiss(el,hint){if(el)el.classList.add('hidden');if(hint&&hint.guide)dismissed={id:hint.id,at:Date.now()}}
+  const overlayOpen=()=>doc()&&!!(document.querySelector('#goalCard')||document.querySelector('#daySummary'));
+  // The balloon's tail points at the EGO icon in the tray (--tail = its distance from the balloon's right edge).
+  function pointTail(el){
+    try{
+      const t=document.querySelector('#trayEgo');if(!t)return;
+      const tr=t.getBoundingClientRect(),er=el.getBoundingClientRect();if(!tr.width||!er.width)return;
+      const sc=(typeof scaleFactor==='number'&&scaleFactor)||1;
+      el.style.setProperty('--tail',Math.max(8,Math.min(er.width/sc-30,(er.right-(tr.left+tr.width/2))/sc-8))+'px');
+    }catch(e){}
   }
 
   /* ---------------------------------------------------------------- the EGO strip (DOM only) */
@@ -560,6 +711,9 @@ const HINTS=(typeof globalThis!=="undefined"&&globalThis.HINTS)||(()=>{   // a h
   function unmark(s,hint){
     const h=store(s);if(!h||!hint||!h.shown||h.shown[hint.id]!==s.day||(h.spent&&h.spent[hint.id]&&h.spent[hint.id].day===s.day))return;
     delete h.shown[hint.id];
+    if(hint.lesson&&h.lessons)delete h.lessons[hint.lesson];
+    if(hint.once&&h.once)delete h.once[hint.once];
+    if(h.tally&&h.tally.shown>0)h.tally.shown--;
     const log=h.log||[],e=log[log.length-1];
     if(e&&!e.done_for_you&&e.pl===hint.pl&&e.en===hint.en&&e.day===s.day){log.pop();h.n=Math.max(0,(h.n||1)-1)}
   }
@@ -585,7 +739,7 @@ const HINTS=(typeof globalThis!=="undefined"&&globalThis.HINTS)||(()=>{   // a h
     try{
       openChatFor(s,act.to);
       const text=lang(s)==='pl'?act.pl:act.en;
-      if(hint){spend(s,hint);setLast(s,hint,act,text)}
+      if(hint){spend(s,hint);setLast(s,hint,act,text);const t=tally(s);t.typed++;if(harms(hint,act))t.harm++}
       if(typeof virtualType==='function')virtualType(text);
       else{const box=document.querySelector('#chatInput');if(box){box.value=text;box.focus()}}
     }catch(e){/* a hint never breaks the game */}
@@ -700,7 +854,7 @@ const HINTS=(typeof globalThis!=="undefined"&&globalThis.HINTS)||(()=>{   // a h
         if(D&&typeof playSleep==='function')playSleep();else if(typeof CLOCK!=='undefined')CLOCK.sleep(s);
         did=true;
       }else if(a.type==='open'){
-        if(D&&typeof openApp==='function')openApp(a.app||'chat');
+        if(D)await openFor(s,a);
         did=true;
       }
       if(waiting){   // the person has not answered: the act is not spent; the autopilot lets time pass instead
@@ -709,12 +863,13 @@ const HINTS=(typeof globalThis!=="undefined"&&globalThis.HINTS)||(()=>{   // a h
       }
       if(did){
         flagDone(s,hint,o.auto);spend(s,hint);
+        {const t=tally(s);t.done++;if(harms(hint,a))t.harm++}
         const h=s.hints=store(s)||{};delete h.last;   // the next hint comes at once, preferably for the same person
         if(ok&&a.type==='say')h.focus={npc,day:s.day};
         if(D&&ok){const n=who2(s,npc,'gen');
-          notice(s,a.type==='capture'?L2(s,'Zrobione: zrzut rozmowy z '+form(npc,'ins'),'Done: I captured the chat with '+pname(npc,true)):
-            a.type==='send_capture'?L2(s,'Zrobione: wysłałem zrzut do '+n,'Done: I sent the capture to '+pname(npc,true)):
-            L2(s,'Zrobione: napisałem do '+n,'Done: I wrote to '+pname(npc,true)))}
+          notice(s,a.type==='capture'?L2(s,'Zrobione: zrzut rozmowy z '+form(npc,'ins'),'Done: capture of the chat with '+pname(npc,true)):
+            a.type==='send_capture'?L2(s,'Zrobione: zrzut poszedł do '+n,'Done: the capture went to '+pname(npc,true)):
+            L2(s,'Zrobione: wiadomość do '+n,'Done: message to '+pname(npc,true)))}
       }
       return did;
     }catch(e){return false}
@@ -746,46 +901,50 @@ const HINTS=(typeof globalThis!=="undefined"&&globalThis.HINTS)||(()=>{   // a h
       if(typeof MutationObserver!=='undefined'&&typeof placeToasts==='function')new MutationObserver(()=>placeToasts()).observe(el,{attributes:true,attributeFilter:['class'],childList:true,subtree:true})}   // notices move above the balloon whenever it shows, hides or changes size
     const L2=lang(s),text=hint[L2];
     el.dataset.kind=hint.kind;el.dataset.side=hint.side||'devil';
-    const label={ostrzezenie:['Uwaga','Careful'],wyjscie:['Odpuść','Let go'],czytanie:['Czytam','Reading'],okazja:['Okazja','Opening'],zegar:['Tydzień','The week']}[hint.kind]||['EGO','EGO'];
-    el.innerHTML=`<div class="ego-hint-title"><i class="ego-icon" aria-hidden="true"></i><span>EGO</span><b>${esc(L2==='pl'?label[0]:label[1])}</b><button type="button" class="ego-hint-x" aria-label="${L2==='pl'?'Zamknij':'Close'}">×</button></div>`+
-      `<p class="ego-hint-text">${esc(text)}</p>`+(hint.act?`<div class="ego-hint-act">${isLine(hint.act)&&hint.act.line!==false?`<button type="button" class="ego-hint-type">${L2==='pl'?'Wpisz':'Type it'}</button>`:''}${hint.act.type?`<button type="button" class="ego-hint-do">${L2==='pl'?'Zrób to':'Do it'}</button>`:''}</div>`:'');
+    el.innerHTML=`<div class="ego-hint-title"><i class="ego-icon" aria-hidden="true"></i><span>EGO</span><b>${hint.lesson?'<em class="ego-new">'+(L2==='pl'?'Nowe':'New')+'</em>':''}</b><button type="button" class="ego-hint-x" aria-label="${L2==='pl'?'Zamknij':'Close'}">×</button></div>`+
+      `<p class="ego-hint-text">${esc(text)}</p>`+(hint.act||hint.button||hint.guide?`<div class="ego-hint-act">${hint.guide?`<button type="button" class="ego-skip">${L2==='pl'?'Pomiń':'Skip'}</button>`:''}${hint.button&&typeof MORNINGS!=='undefined'&&MORNINGS&&typeof MORNINGS.open==='function'?`<button type="button" class="ego-hint-btn">${esc(L2==='pl'?hint.button.pl:hint.button.en)}</button>`:''}${hint.act?`${isLine(hint.act)&&hint.act.line!==false?`<button type="button" class="ego-hint-type">${L2==='pl'?'Wpisz':'Type it'}</button>`:''}${hint.act.type?`<button type="button" class="ego-hint-do">${L2==='pl'?'Zrób to':'Do it'}</button>`:''}`:''}</div>`:'');
     el.classList.remove('hidden','fade');void el.offsetWidth;
-    el.querySelector('.ego-hint-x').onclick=e=>{e.stopPropagation();el.classList.add('hidden')};
+    el.querySelector('.ego-hint-x').onclick=e=>{e.stopPropagation();dismiss(el,hint)};
+    const sk=el.querySelector('.ego-skip');if(sk)sk.onclick=e=>{e.stopPropagation();guideEnd(s,true);el.classList.add('hidden');if(typeof queueTutorial==='function')queueTutorial()};
+    const bt=el.querySelector('.ego-hint-btn');if(bt)bt.onclick=e=>{e.stopPropagation();try{MORNINGS.open()}catch(err){}el.classList.add('hidden')};
+    pointTail(el);
     const b=el.querySelector('.ego-hint-type');
     if(b)b.onclick=e=>{e.stopPropagation();typeIt(s,hint.act,hint);el.classList.add('hidden')};
     const d=el.querySelector('.ego-hint-do');
     if(d)d.onclick=e=>{e.stopPropagation();doIt(s,hint,el)};
-    hideAt=Date.now()+12000;lastShown=hint.id;
+    hideAt=hint.guide?Infinity:Date.now()+(hint.lesson?20000:12000);lastShown=hint.id;
     if(autopilot(s)&&hint.act&&hint.act.type){   // Autopilot EGO: after 2 s, unless the player touches the game meanwhile
       const t0=Date.now(),id=hint.id;
-      setTimeout(()=>{if(userAt>=t0||lastShown!==id||el.classList.contains('hidden')||(s.ui&&s.ui.booting)||(typeof clockHeld==='function'&&clockHeld()))return;doIt(s,hint,el,true)},autoMs());
+      setTimeout(()=>{if(userAt>=t0||lastShown!==id||el.classList.contains('hidden')||(s.ui&&s.ui.booting)||overlayOpen())return;doIt(s,hint,el,true)},autoMs());
     }
   }
   // show(state): pick the next hint for the open chat, record it, draw it. Returns the hint (or null). Headless: no drawing.
   function show(s,ctx){
     if(!s)return null;
-    if((s.ui&&s.ui.booting)||tutorialOn(s)){   // silence while the machine boots or the tutorial runs; the newest hint is picked when it ends (flush)
+    if(s.ui&&s.ui.booting){   // silence while the machine boots; the newest hint is picked when it ends (flush)
       queued=true;
       if(doc()){const e=document.querySelector('#egoHint');if(e)e.classList.add('hidden')}
       return null;
     }
     queued=false;
+    guideSync(s);
     const hint=next(s,ctx||{chatId:openChatId(s)});
     if(!hint)return null;
-    mark(s,hint);shownHint=hint;
+    if(!(hint.guide&&shownToday(s,hint.id)))mark(s,hint);
+    shownHint=hint;
     if(doc())try{render(s,hint);refreshTray(s)}catch(e){/* cosmetic */}
     return hint;
   }
   // Called where booting clears (tutorial-settings.js endBooting): shows the hint held back during the boot.
   function flush(s){
     s=s||(typeof state!=='undefined'?state:null);
-    if(!s||(s.ui&&s.ui.booting)||tutorialOn(s))return null;
+    if(!s||(s.ui&&s.ui.booting))return null;
     return show(s);
   }
   // Autopilot with no fresh act: press Czekaj once per 2 s; after 01:00 sleep. So an autopilot week always reaches the reckoning.
   let restAt=0;
   function autoRest(s){
-    if(!autopilot(s)||busy||(s.ui&&s.ui.booting)||(typeof clockHeld==='function'&&clockHeld()))return;
+    if(!autopilot(s)||busy||(s.ui&&s.ui.booting)||overlayOpen())return;
     if(userAt>=Date.now()-autoMs()||Date.now()-restAt<autoMs())return;
     restAt=Date.now();
     perform(s,{id:'auto:rest',kind:'zegar',pl:'',en:'',act:{type:(s.minute||0)>=25*60?'sleep':'wait'}},{auto:true});
@@ -795,14 +954,17 @@ const HINTS=(typeof globalThis!=="undefined"&&globalThis.HINTS)||(()=>{   // a h
       const s=typeof state!=='undefined'?state:null;
       const el=doc()?document.querySelector('#egoHint'):null;
       if(s)refreshTray(s);
+      if(s&&el&&!el.classList.contains('hidden')&&guideOn(s)){const gh=guideHint(s);if(!gh||gh.id!==lastShown){guideSync(s);if(!gh)el.classList.add('hidden')}}
       if(el&&!el.classList.contains('hidden')){
         if(Date.now()>=hideAt-1200)el.classList.add('fade');
         if(Date.now()>=hideAt){el.classList.add('hidden');if(s&&shownHint&&shownHint.id===lastShown)unmark(s,shownHint)}
       }
       if(!s||!s.started||s.over||mode(s)==='off'){if(el)el.classList.add('hidden');return}
+      guideSync(s);
       const ov=document.querySelector('#overlay');
       if(ov&&!ov.classList.contains('hidden'))return;
-      if(el&&!el.classList.contains('hidden'))return;
+      if(el&&!el.classList.contains('hidden')&&(!guideOn(s)||(guideHint(s)||{}).id===lastShown))return;
+      if(guideOn(s)){const gh=guideHint(s);if(gh&&gh.id===dismissed.id&&Date.now()-dismissed.at<30000)return}
       const h=show(s);
       if(!h)autoRest(s);
     }catch(e){/* never throw from the timer */}
@@ -838,11 +1000,11 @@ const HINTS=(typeof globalThis!=="undefined"&&globalThis.HINTS)||(()=>{   // a h
     const host=document.querySelector('.frame')||document.body,L2=lang(s),pop=document.createElement('div');
     pop.id='egoLog';pop.className='ego-log';pop.setAttribute('role','dialog');
     const g2=history(s,L2);
-    pop.innerHTML=`<div class="ego-log-title"><i class="ego-icon-s" aria-hidden="true"></i><b>EGO</b><span>${L2==='pl'?'Historia podpowiedzi':'Hint history'}</span><button type="button" class="ego-hint-x" aria-label="${L2==='pl'?'Zamknij':'Close'}">×</button></div><div class="ego-log-body">`+
+    pop.innerHTML=`<div class="ego-log-title"><i class="ego-icon-s" aria-hidden="true"></i><b>EGO</b><span>${L2==='pl'?'Historia EGO':'EGO history'}</span><button type="button" class="ego-hint-x" aria-label="${L2==='pl'?'Zamknij':'Close'}">×</button></div><div class="ego-log-body">`+
       (g2.length?g2.map(d=>`<div class="ego-log-day">${esc(d.label)}</div>`+d.items.map((e,i)=>
         `<div class="ego-log-item" data-side="${esc(e.side)}" data-tone="${esc(e.tone||'even')}"><i class="ego-icon-s" aria-hidden="true"></i><div><time>${hhmm(e.minute)}</time><p>${esc(e[L2]||e.en)}</p>`+(e.done_for_you?`<small class="ego-done">${L2==='pl'?'zrobione za ciebie':'done for you'}</small>`:'')+
         (e.act&&isLine(e.act)?`<button type="button" class="ego-hint-type" data-i="${esc(e.day+':'+e.minute+':'+i)}">${L2==='pl'?'Wpisz':'Type it'}</button>`:'')+`</div></div>`).join('')).join('')
-        :`<p class="ego-log-empty">${L2==='pl'?'Nic jeszcze nie powiedziałem.':'I have said nothing yet.'}</p>`)+`</div>`;
+        :`<p class="ego-log-empty">${L2==='pl'?'Cisza. Nie ma jeszcze nic do powiedzenia.':'Silence. Nothing to say yet.'}</p>`)+`</div>`;
     host.appendChild(pop);
     const acts=[];g2.forEach(d=>d.items.forEach((e,i)=>acts.push([d.day+':'+e.minute+':'+i,e.act])));
     pop.querySelector('.ego-hint-x').onclick=e=>{e.stopPropagation();closeLog()};
@@ -858,9 +1020,10 @@ const HINTS=(typeof globalThis!=="undefined"&&globalThis.HINTS)||(()=>{   // a h
       if(e.target.closest&&e.target.closest('#trayEgo')){e.stopPropagation();toggleLog(s)}
       else if(document.querySelector('#egoLog')&&!(e.target.closest&&e.target.closest('#egoLog')))closeLog();
     },true);
-    document.addEventListener('keydown',e=>{if(e.key==='Escape')closeLog()});
+    document.addEventListener('keydown',e=>{if(e.key!=='Escape')return;closeLog();const b=document.querySelector('#egoHint');if(b&&!b.classList.contains('hidden'))dismiss(b,shownHint)});
   }
   if(doc()&&typeof setInterval==='function'&&typeof window!=='undefined')timer=setInterval(loop,1000);
-  return {KINDS,MODES,COOLDOWN,LOG_CAP,next,line,mark,show,flush,perform,tomorrow,mode,setMode,stuck,acted,formOf,history,unseen,markSeen,toggleLog,closeLog};
+  return {KINDS,MODES,COOLDOWN,LOG_CAP,next,line,mark,show,flush,perform,tomorrow,lessonLine,mode,setMode,stuck,acted,formOf,history,unseen,markSeen,toggleLog,closeLog,
+    guideOn,guideHolds,guideTarget,guideSync,guideStart,guideEnd,guideHint,tally,LESSONS,guideSteps:()=>GUIDE};
 })();
 if(typeof module!=='undefined'&&module.exports)module.exports={HINTS};

@@ -16,13 +16,13 @@ function instructions({day, region, handover}) {
   const date = new Date(Date.UTC(2006, 8, 1 + day)).toISOString().slice(0, 10);
   const voice = region === 'PL'
     ? 'You are Marek, chatting on Gadu-Gadu. Reply in casual Polish, lowercase, usually without diacritics.'
-    : 'You are Mark, chatting on AIM. Reply in casual American English, mostly lowercase.';
+    : 'You are Marek, chatting on AIM. Reply in casual American English, mostly lowercase.';
   const files = day >= 49
     ? 'The company confirmed you can keep your own notes. You returned the rest.'
     : day >= 28 ? 'You sent the company a list. You are waiting for verification.'
     : day >= 7 ? 'The company asked for a list of files. The matter is unresolved.'
     : 'You have some work files, mostly your notes. You are waiting for the company to respond.';
-  const memory = handover ? (region === 'PL' ? 'Tomek asked about the handover.' : 'Tom asked about the handover.') : '';
+  const memory = handover ? (region === 'PL' ? 'Tomek asked about the handover.' : 'Tomek asked about the handover.') : '';
   return [WORLD, date, voice,
     'You left your job on August 31. You enjoy tinkering with PCs and playing Quake. You are considering working for yourself. An occasional :P is fine.',
     files, memory].join('\n');
@@ -53,7 +53,7 @@ function response(status, reply, reason) {
 }
 
 /**
- * Mark chat endpoint. `request` is a Fetch API Request, `ctx` is {provider, limits, log, timeoutMs}.
+ * Marek chat endpoint. `request` is a Fetch API Request, `ctx` is {provider, limits, log, timeoutMs}.
  * Only fictional chat content reaches the provider. Model, endpoint and prompt stay server-side.
  */
 export async function dialogue(request, ctx) {

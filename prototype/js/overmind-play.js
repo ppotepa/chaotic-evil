@@ -105,7 +105,7 @@ const DOMAIN_WORD={work:['w pracy','at work'],money:['z pieniędzmi','with money
 // Each person's own small news (no claims about anyone): what fills their week.
 const OWN_NEWS={
   adam:[['przeglądam ogłoszenia w kurierze. może coś się trafi','going through the ads in the Courier. maybe something turns up'],['posprzątałem wreszcie piwnicę, same stare płyty główne','finally cleaned the basement, nothing but old motherboards']],
-  marta:[['ewa jeszcze raz potwierdziła salę na piątek. będzie nas chyba dziesięcioro','Eve confirmed the room for Friday again. there might be ten of us'],['drukuję listę obecności na piątek, dopisać cię?','printing the attendance list for Friday, shall I add you?']],
+  marta:[['ewa jeszcze raz potwierdziła salę na piątek. będzie nas chyba dziesięcioro','Ewa confirmed the room for Friday again. there might be ten of us'],['drukuję listę obecności na piątek, dopisać cię?','printing the attendance list for Friday, shall I add you?']],
   robert:[['dwa laptopy dziś w serwisie, jeden zalany herbatą','two laptops in the shop today, one drowned in tea'],['postawiłem nowy serwer pod forum, chodzi jak złoto','set up a new box for the forum, runs like a dream']],
   ania:[['wywołałam zdjęcia z ostatniego spotkania, wyszły lepiej niż myślałam','got the prints from the last meeting, better than I thought'],['kupiłam nowy film do aparatu, w piątek robię zdjęcia','bought a new roll of film, taking pictures on Friday']],
   piotr:[['trafiłem na giełdzie zasilacz za grosze','found a power supply at the swap meet for peanuts'],['skręcam komputer dla kuzyna z części, które leżały w garażu','building my cousin a PC out of parts from the garage']],
@@ -287,7 +287,7 @@ const POOL=[
     subject:['[Forum Piksel] Giełda części: co macie na zbyciu?','[Pixel Forum] Parts swap: what have you got to spare?'],
     text:['Zbieram listę na sobotnią giełdę. Wpisujcie, co oddacie albo sprzedacie. J.','Collecting a list for the Saturday swap. Post what you will give away or sell. J.']},
   {id:'forum_quiet',fit:st=>fallen(st,'adam'),kind:'post',from:'jacek',channel:'forum',
-    subject:['[Forum Piksel] Ktoś ma kontakt z marek_84?','[Pixel Forum] Anyone in touch with mark84?'],
+    subject:['[Forum Piksel] Ktoś ma kontakt z marek_84?','[Pixel Forum] Anyone in touch with marek84?'],
     text:['Nie loguje się od paru dni, a miał oddać mi płytę. Jak ktoś go widzi, niech da znać. J.','He has not logged in for days and still has my CD. If anyone sees him, let me know. J.']},
   {id:'elektrobud_offer',fit:st=>!fallen(st,'adam'),kind:'mail',from:'elektrobud',
     subject:['Promocja wrześniowa','September offer'],

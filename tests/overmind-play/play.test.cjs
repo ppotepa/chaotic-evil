@@ -107,10 +107,17 @@ test('a suspicious person warns or verifies within a day', () => {
 });
 
 test('a trusting person brings It news; a passive week still ends as the shadow with no fall', () => {
-  const g = play(), st = week(g);
-  const news = agenda(st).filter(e => e.act === 'write_it' && e.kind === 'news');
-  assert.ok(news.length >= 1);
-  assert.ok(news.every(e => st.world.img[e.npc].trust >= 65));
+  // trust is read at the moment of writing (a quiet week lets it drift afterwards)
+  const g = play(), st = g.state, seenNews = new Map();
+  for (let guard = 0; !st.over && guard < 40; guard++) {
+    const d = st.day;
+    while (!st.over && st.day === d) {
+      g.CLOCK.tick(st);
+      for (const e of agenda(st)) if (e.act === 'write_it' && e.kind === 'news' && !seenNews.has(e.id)) seenNews.set(e.id, st.world.img[e.npc].trust);
+    }
+  }
+  assert.ok(seenNews.size >= 1);
+  assert.ok([...seenNews.values()].every(t => t >= 65), JSON.stringify([...seenNews]));
   assert.equal(st.over, true);
   assert.equal(st.ending.id ?? st.ending, 'cien');
   assert.equal(g.ENDING.outcome(st).marek.fell, false);
@@ -143,14 +150,18 @@ test('the reply frame of an agenda message names its motive; with the model on t
   g.CLOCK.modelOn = () => true;
   g.LLMHOOK.reply = async (s, npc) => { seen.push(g.WORLD.buildView(s, npc, 'reply').open); return { ops: [{ kind: 'SAY', data: { text: 'marek tu. pogadamy?' } }] }; };
   let e = null;
-  for (let i = 0; i < 600 && !e; i++) { g.CLOCK.tick(st); e = agenda(st).find(x => x.act === 'write_it'); }
+  // a message that opens its own talk: the week's d0_adam_hi opener (day 0) would otherwise be the first line of the talk
+  for (let i = 0; i < 6000 && !e; i++) { g.CLOCK.tick(st); e = agenda(st).find(x => x.act === 'write_it' && x.day >= 1); }
   assert.ok(e, 'someone wrote');
   await new Promise(r => setImmediate(r));
-  assert.equal(seen[0].by, e.npc);
-  assert.equal(seen[0].why, e.motive);
+  // the week's own opener (d0_adam_hi) is voiced through the same hook; pick the reply frame of this agenda message
+  const open = seen.find(o => o.by === e.npc && o.why === e.motive);
+  assert.ok(open, 'the reply frame of the agenda message carries its motive: ' + JSON.stringify(seen.map(o => o.why)));
   const q = st.queue.find(x => x.id === e.id);
   assert.ok(q && q.pl === 'marek tu. pogadamy?' && q.voiced);
   while (st.queue.some(x => x.id === e.id)) g.CLOCK.tick(st);
+  // the talk's first line is the frame's opener: keep only this message, so that it opens the talk
+  st.chats[e.npc] = st.chats[e.npc].filter(m => m.week === e.id);
   assert.equal(g.WORLD.buildView(st, e.npc, 'reply').open.why, e.motive);
   assert.equal(st.opening, undefined, 'the real state never carries the opening');
 });

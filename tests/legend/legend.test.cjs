@@ -227,7 +227,8 @@ test('EGO: the devil suggests a tuned boast (a line on days 0-1), warns on two v
   assert.equal(s.world.legend.at(-1).take, 'impressed', 'tuned: believed by this person');
   // every pitch is believed by its person and keeps the versions of exclusive slots consistent
   const src = require('node:fs').readFileSync(require('node:path').join(__dirname, '../../prototype/js/hints.js'), 'utf8');
-  assert.match(src, /Ania lubi grafików\. Powiedz, że robiłeś okładki dla wydawnictwa\./);
+  assert.ok(h.act.pl.length > 8 && h.pl.length > 8 && h.en.length > 8, 'the boast comes with its own words for the line and a voiced hint');
+  assert.ok(!/undefined|\[object/.test(h.pl + h.en + h.act.pl), 'no unfilled template');
   // two versions of one slot in one circle: a warning, then a losing line once they meet
   const b = game({ day: 2, minute: 17 * 60 });
   b.s.chats.jacek.push({ who: 'it', at: '16:00', day: 2, text: 'hej' });

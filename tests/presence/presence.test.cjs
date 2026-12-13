@@ -20,7 +20,7 @@ test('routines are deterministic and differ by person and time', () => {
   s.minute = 21 * 60 + 30; assert.equal(P.status(s, 'ewa'), 'online');
 });
 
-test('Mark is online when the game starts (tutorial)', () => {
+test('Marek is online when the game starts (tutorial)', () => {
   const { g, P } = fresh();
   const s = g.initial(); g.WORLD.ensure(s);
   assert.equal(P.status(s, 'adam'), 'online');

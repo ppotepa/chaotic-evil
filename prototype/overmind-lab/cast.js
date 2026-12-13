@@ -245,7 +245,7 @@ kasia-tomek low distant|kasia-ewa solid acquainted|kasia-jacek fair distant|tome
     ania: [20, 'studentka, fotografuje', 'student, photographer', 'warm', [0.4, 0.5, 0.7, 0.3, 0.3], ['get_ahead', 'make_up'], 'hobby family plans club place home love past'],
     piotr: [26, 'pozycza sprzet, zbiera podzespoly', 'lends equipment, collects parts', 'calm', [0.4, 0.2, 0.4, 0.6, 0.3], ['keep_club', 'find_source'], 'hobby money home work place club past'],
     kasia: [33, 'prowadzi finanse klubu', "keeps the club's accounts", 'tense', [0.5, 0.3, 0.4, 0.7, 0.6], ['protect', 'keep_club'], 'work club money family home place'],
-    tomek: [28, 'dawny kolega Marka, nadal w firmie', "Mark's former coworker, still at the firm", 'wary', [0.6, 0.3, 0.3, 0.5, 0.4], ['move_away', 'get_ahead'], 'work money past home plans place'],
+    tomek: [28, 'dawny kolega Marka, nadal w firmie', "Marek's former coworker, still at the firm", 'wary', [0.6, 0.3, 0.3, 0.5, 0.4], ['move_away', 'get_ahead'], 'work money past home plans place'],
     ewa: [41, 'koordynuje dom kultury', 'coordinates the community hall', 'calm', [0.3, 0.5, 0.4, 0.5, 0.6], ['protect', 'find_source', 'keep_club'], 'work place club past family home plans'],
     jacek: [30, 'moderator forum, pracuje zmianowo', 'forum moderator, shift worker', 'tense', [0.4, 0.4, 0.3, 0.6, 0.6], ['win_argument', 'find_source'], 'forum work hobby it home past place plans']
   };

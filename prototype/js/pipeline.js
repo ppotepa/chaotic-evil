@@ -60,7 +60,8 @@ function pushEgo(w,label){if(!w.ego.includes(label))w.ego.push(label);if(w.ego.l
 function postStep(st,from,to){
   const w=WORLD.ensure(st);
   for(const e of w.log.slice(from,to)){
-    if(e.type==='exposed')pushEgo(w,'BUSTED!');
+    if(e.type==='exposed')pushEgo(w,e.strike?'STRIKE!':'BUSTED!');
+    else if(e.type==='strike'&&!w.ego.includes('STRIKE!'))pushEgo(w,'STRIKE!');   // the first move that would expose It: a visible strike, not the end
     else if(e.type==='reversal'&&e.domains&&e.domains.length)pushEgo(w,'BACKFIRE!');
     else if(e.type==='life'){
       const rule=DRIVER.trace.find(r=>r.domain===e.domain&&r.stage===e.stage&&r.ego);
@@ -179,6 +180,19 @@ function report(callId,res){if(callId&&typeof LLMHOOK.done==='function'){try{LLM
 function turn(st,task,npcId,text,opts={}){
   // opts.answer: the hook's answer fetched earlier (PRESENCE asks the model when the person notices the message); null means offline.
   // A person who ended the talk (END) does not answer again today.
+  // Rudeness first (an insult or nonsense): never a claim, never answered by the model; the person closes the talk with one line and trust drops.
+  if((task==='classify'||task==='reply')&&NPCS.includes(npcId)){
+    const kind=OFFLINE.rude(st,npcId,text);
+    if(kind){
+      const w=WORLD.ensure(st),first=w.closed[npcId]!==st.day;
+      if(first)WORLD.rudeAct(st,npcId,kind);
+      if(task==='classify')return {ops:[],applied:[],dropped:[],via:'rude'};
+      if(WORLD.endedToday(st,npcId))return {ops:[],applied:[],dropped:[],via:'ended'};
+      const r=apply(st,OFFLINE.rudeReply(st,npcId,kind),{task,addressed:npcId});
+      w.ended[npcId]=st.day;
+      return {ops:[],applied:r.applied,dropped:r.dropped,via:'rude'};
+    }
+  }
   if(task==='reply'&&WORLD.endedToday(st,npcId))return {ops:[],applied:[],dropped:[],via:'ended'};
   const hook=!opts.offline&&('answer' in opts?()=>opts.answer:LLMHOOK[task]),lang=st.region==='PL'?0:1;
   const offline=()=>task==='classify'?OFFLINE.classify(st,npcId,text,opts):OFFLINE.reply(st,npcId,text,opts);

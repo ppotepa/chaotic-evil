@@ -49,3 +49,7 @@
 .waitline{min-height:14px;margin-top:3px;font-size:10px;font-style:italic;color:#6b7482}
 .compose-actions .classic.primary.ready{background:linear-gradient(#ffe9a0,#f3b53c);border:2px solid #b3740f;color:#3b2500;font-weight:bold;box-shadow:inset 1px 1px #fff8d8,0 0 0 1px #fff,0 0 5px #f0b23f}
 .compose-actions .classic.primary:disabled{opacity:.5;cursor:not-allowed;box-shadow:none}
+/* the weeks before 1 Sep: a divider "wcześniej" and quieter lines */
+.messages .dayline.pastline{text-align:center;color:#7a7766;font-style:italic;text-transform:lowercase}
+.messages .msg.past{opacity:.72}
+.messages .msg.past time{color:#8a8672}

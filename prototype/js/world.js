@@ -36,7 +36,7 @@ function roll(state,day,subject,pred,from,to,purpose){return rng([ensure(state).
 
 /* ---------------------------------------------------------------- state */
 const emptyWorld=()=>({v:1,seed:'wierzbin',beliefs:[],beliefs2:[],img:{},domains:{},caps:{},suspect:{},departed:{},log:[],mem:{},moods:{},
-  reversed:{},seen:{},ended:{},facts:[],legend:[],compared:{},exposed:{},checked:{},marks:{},ego:[],egoDone:[],used:{day:-1,counts:{}},hops:{day:-1,keys:[]},tick:-1});
+  reversed:{},seen:{},ended:{},facts:[],legend:[],compared:{},exposed:{},checked:{},marks:{},ego:[],egoDone:[],strike:null,causes:[],closed:{},used:{day:-1,counts:{}},hops:{day:-1,keys:[]},tick:-1});
 const paramsOf=(state,id)=>state.contacts?.[id]?.params||SIDE_BY[id]?.params||[50,50,50,50,50,50];
 const faith=(s,id)=>paramsOf(s,id)[0],trustP=(s,id)=>paramsOf(s,id)[1],integrity=(s,id)=>paramsOf(s,id)[2],awareness=(s,id)=>paramsOf(s,id)[3],resilience=(s,id)=>paramsOf(s,id)[4];
 const initImg=(state,id)=>({trust:trustP(state,id),clean_hands:90,usefulness:50,closeness:paramsOf(state,id)[5]});
@@ -121,6 +121,44 @@ function imgDelta(state,npc,dim,delta,day){
   const done=w.img[npc][dim]-before;bump(w,day,key,Math.abs(sized));return done;
 }
 function bumpSuspect(w,npc,delta){if(!isNpc(npc))return 0;w.suspect[npc]=clamp((w.suspect[npc]||0)+delta,0,TH.suspectMax);return w.suspect[npc]}
+/* Causes and the strike (docs/director-review.md section 7). A cause is what the player did when suspicion or a strike arose:
+   {day, kind, who:[ids], ...}; kinds: spam (the same story to many), clash (two versions of one story to people who compare notes),
+   legend (two versions of his own past), cut (a cut capture shown to its owner), rude (an insult or nonsense), check (a detail failed a check).
+   The first move that would expose the player is a strike, not the end: w.strike={day,minute,why}; the second counts. */
+function cause(w,c){
+  const a=(w.causes??=[]),who=[].concat(c.who||[]).sort(),same=x=>x.day===c.day&&x.kind===c.kind&&(x.who||[]).join()===who.join();
+  if(a.some(same))return false;
+  a.push({...c,who:[].concat(c.who||[])});if(a.length>60)a.splice(0,a.length-60);return true;
+}
+function takeStrike(state,w,why,day){
+  if(w.strike)return false;
+  w.strike={day:day??state.day,minute:state.minute||0,why:why||'suspicion'};
+  note(w,'strike',{day:w.strike.day,why:w.strike.why});
+  return true;
+}
+// After a step that may have made the outcome "zdemaskowany": the first time it is a strike. The whole town cools off (suspicion at most one step), so the week stays recoverable.
+function strikeGuard(state,w,day){
+  if(w.strike||typeof ENDING==='undefined'||!ENDING.outcome)return false;
+  const high=NPCS.filter(n=>(w.suspect[n]||0)>=5).length;
+  if(!high&&!Object.values(w.exposed).some(a=>a.length))return false;
+  if(ENDING.outcome(state).id!=='zdemaskowany')return false;
+  const last=(w.causes||[]).at(-1);
+  takeStrike(state,w,last?last.kind:'suspicion',day);
+  for(const n of NPCS)if((w.suspect[n]||0)>1)w.suspect[n]=1;   // the town cools off: nobody stays at the level where suspicion spreads (TH.warnAt)
+  return true;
+}
+// Rudeness (an insult or plain nonsense, see OFFLINE.rude): the person closes the talk for the day, trust and closeness fall, and it is a cause.
+// w.closed[id]=day is read by the chat (the talk is locked until tomorrow); PIPE.turn sets w.ended after the closing line.
+function rudeAct(state,npc,how,opts={}){
+  const w=ensure(state),day=opts.day??state.day;
+  if(!isNpc(npc))return {ok:false,reason:'unknown_id'};
+  if(w.closed[npc]===day)return {ok:false,already:true};
+  w.closed[npc]=day;
+  imgDelta(state,npc,'trust',-6,day);imgDelta(state,npc,'closeness',-4,day);
+  note(w,'rude',{day,npc,how:how||'insult'});
+  cause(w,{day,kind:'rude',who:[npc],how:how||'insult'});
+  return {ok:true};
+}
 // Live holds on one person: captures of their words It keeps (not exposed) and beliefs about them planted through It (not exposed, still believed).
 function holdsOn(state,npc){
   const w=ensure(state);
@@ -140,6 +178,12 @@ function holdStamp(state,npc){
 // What an exposure does: the holder suspects It, the holder's trust and clean_hands fall, the person framed feels it.
 function exposeEffects(state,w,npc,capId,how,day){
   const cap=w.caps[capId];
+  cause(w,{day,kind:'cut',who:[npc],subject:cap&&cap.npc||null,how});
+  if(takeStrike(state,w,'cut',day)){   // the first time is a strike: the person noticed, but it does not count against It yet
+    note(w,'exposed',{day,npc,cap:capId,how,strike:true});
+    bumpSuspect(w,npc,1);imgDelta(state,npc,'trust',-5,day);
+    return;
+  }
   (w.exposed[capId]??=[]).push(npc);
   note(w,'exposed',{day,npc,cap:capId,how});
   bumpSuspect(w,npc,2);
@@ -464,12 +508,14 @@ function suspicionStep(state,w,day){
   for(const e of told)if(CATALOG[e.pred].weight>=TH.gossipMinWeight)(groups[e.subject+'|'+e.pred]??=new Set()).add(e.to);
   for(const k of Object.keys(groups).sort()){
     if(groups[k].size<TH.spamListeners)continue;
+    {const days=told.filter(e=>e.subject+'|'+e.pred===k).map(e=>e.day);cause(w,{day,kind:'spam',who:[...groups[k]],subject:k.split('|')[0],n:groups[k].size,span:Math.max(...days)-Math.min(...days)+1})}
     for(const n of [...groups[k]].sort())if(once('spam:'+day+':'+k+':'+n)){bumpSuspect(w,n,1);note(w,'alarm',{day,npc:n,why:'spam'})}
   }
   const claims=told.filter(e=>CATALOG[e.pred].weight>=TH.gossipMinWeight);
   for(let i=0;i<claims.length;i++)for(let j=i+1;j<claims.length;j++){
     const x=claims[i],y=claims[j];
     if(x.subject!==y.subject||x.to===y.to||CATALOG[x.pred].category===CATALOG[y.pred].category||x.pred===y.pred||!circleMates(x.to,y.to))continue;
+    cause(w,{day,kind:'clash',who:[x.to,y.to],subject:x.subject});
     for(const n of [x.to,y.to])if(once('clash:'+[x.to,y.to].sort().join('+')+':'+x.subject+':'+n)){bumpSuspect(w,n,1);note(w,'alarm',{day,npc:n,why:'clash'})}
   }
   const snap={};for(const n of NPCS)snap[n]=w.suspect[n]||0;
@@ -565,6 +611,7 @@ function dayTick(state,day){
     if(ruined(state,npc))depart(state,npc,day);
   }
   ignoredStep(state,w,day);
+  strikeGuard(state,w,day);
   w.tick=day;
   return w;
 }
@@ -980,7 +1027,9 @@ const impressionable=(state,id)=>faith(state,id)>=LEG.faith&&awareness(state,id)
 function doubtOnce(w,npc,day,why){
   const done=(w.alarm??={}),k='legend:'+day+':'+npc;
   if(done[k]||!isNpc(npc))return false;
-  done[k]=day;bumpSuspect(w,npc,1);note(w,'alarm',{day,npc,why});return true;
+  done[k]=day;bumpSuspect(w,npc,1);note(w,'alarm',{day,npc,why});
+  if(why!=='legend_clash')cause(w,{day,kind:'check',who:[npc],why});
+  return true;
 }
 const legendOf=(w)=>{if(!Array.isArray(w.legend))w.legend=[];return w.legend};
 // boast(state, to, {slot, value, size, claim, lang}, {day, minute}) -> {ok, entry, take} | {ok:false, reason}. It tells `to` a value of a slot.
@@ -1040,6 +1089,10 @@ function third(slot,v,lang){
     adventure:String(v).replace(/łem\b/g,'ł').replace(/lem\b/g,'l')}[slot];
 }
 function legendLine(e,kind){
+  const r=legendLine2(e,kind);
+  return e.lang==='en'?{pl:r.en,en:r.en}:r;   // a boast told in English is retold in English in both texts (never half Polish)
+}
+function legendLine2(e,kind){
   const v=e.value,lang=e.lang==='en'?'en':'pl',t=third(e.slot,v,lang);
   if(kind==='proof'){
     const pl={city:`naprawdę robiłeś w ${formOf(v,'loc')}? masz jakieś zdjęcie stamtąd?`,employer:`naprawdę robiłeś w ${formOf(v,'loc')}? pokażesz coś stamtąd?`,role:`serio byłeś ${formOf(v,'ins')}? opowiedz, co dokładnie robiłeś`,
@@ -1102,6 +1155,7 @@ function legendCompare(state,a,b,opts={}){
       for(const e of L)if(e.to===x&&e.slot===slot)e.take='doubtful';
     }
     note(w,'legend_clash',{day,a,b,slot,va:hit[0].base,vb:hit[1].base,via:opts.via||null});
+    cause(w,{day,kind:'legend',who:[a,b],slot});
   }
   return {ok:slots.length>0,slots};
 }
@@ -1309,6 +1363,7 @@ function applyOps(state,accepted,opts={}){
     if(r&&r.ok)out.applied.push({op:kind,data:op.data||{}});
     else out.dropped.push({op:kind,reason:(r&&r.reason)||'bad_attr',...(r&&r.detail?{detail:r.detail}:{})});
   }
+  strikeGuard(state,w,day);
   return out;
 }
 
@@ -1318,7 +1373,7 @@ const api={TH,CATALOG,GRAPH,NPCS,SIDE_IDS,DOMAIN_LIST,DOMAIN_FINAL,DEFENCES,
   createBelief,addBelief,holds,claimConf,hopConf,claim,spread,trace,threads,mutationChance,
   lifeCheck,advanceDomain,reverse,defend,pressure,ruined,depart,dayTick,catchUp,autoSpread,hopCheck,CONSOLE_RE,
   egoStyles,earnEgo,portrait,buildView,buildCtx,applyOps,deriveMood,planOf,lineFeatures,cleanMem,endedToday,NEEDS,PLAN,STANDING,circleMates,warnOne,agendaMotive,
-  LEG,EAR,readBoast,boast,legendPass,legendCompare,legendView,legendLine,legendAbout,inflate,sameValue,impressionable,holdsBoasts};
+  cause,takeStrike,strikeGuard,rudeAct,LEG,EAR,readBoast,boast,legendPass,legendCompare,legendView,legendLine,legendAbout,inflate,sameValue,impressionable,holdsBoasts};
 // A v4 save that state.js has just loaded becomes v5 here.
 if(typeof state!=='undefined'&&state&&typeof state==='object')migrate(state);
 return api;

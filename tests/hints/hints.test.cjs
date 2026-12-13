@@ -169,7 +169,7 @@ function firstTimer(seed, region) {
   s.started = true; s.region = region; g.WORLD.ensure(s).seed = seed; g.CLOCK.start(s);
   const lang = region === 'PL' ? 'pl' : 'en';
   const OWN = {
-    files: ['pamiętasz, co mówiłem o Marku? wyniósł pliki z firmy', 'remember what i said about mark? he took the files from the firm'],
+    files: ['pamiętasz, co mówiłem o Marku? wyniósł pliki z firmy', 'remember what i said about marek? he took the files from the firm'],
     warm: ['trzymaj się. Robert z warsztatu przy rynku szuka kogoś do napraw, napisz do niego', 'hang in there. robert at the repair stall needs someone for repairs, write to him'],
     hello: ['hej, co tam u ciebie?', 'hey, how are you?']
   };
@@ -381,11 +381,11 @@ test('form: a winning state gives short praise and the next step', () => {
   const f = g.HINTS.formOf(s); assert.equal(f.tone, 'winning'); assert.equal(f.strong, false);
   const h = g.HINTS.next(s, {});
   assert.equal(h.id, 'okazja:forma:praise'); assert.equal(h.tone, 'winning'); assert.equal(h.side, 'angel');
-  assert.match(h.pl, /^Dobrze\. Teraz cisza\./); assert.match(h.pl, /Potem /);
+  assert.match(h.pl, /^Mamy go\. Teraz cisza\./); assert.match(h.pl, /Potem /);
   // a streak changes the tone more than one event
   w.log.push({ type: 'give', day: 2, npc: 'ania', item: 'photo' });
   const h2 = g.HINTS.next(s, {});
-  assert.equal(g.HINTS.formOf(s).strong, true); assert.match(h2.pl, /Dwa razy dobrze/);
+  assert.equal(g.HINTS.formOf(s).strong, true); assert.match(h2.pl, /Dwa razy mamy/);
 });
 
 test('form: deterministic, and the same state tells the same story', () => {
@@ -462,14 +462,40 @@ for (const [seed, region] of [['seed-1', 'PL'], ['wierzbin', 'US']]) {
 }
 
 // ---- game-model 14a items 3-5: one guide, the life of a hint
-test('tutorial: EGO is silent while it runs, speaks the moment it ends', () => {
+test('guide: EGO leads the first evening in six steps, the clock waits for the player, then EGO speaks as usual', () => {
   const { g, s } = game();
-  s.tutorial = 2;
-  assert.equal(g.HINTS.next(s, {}), null);
-  assert.equal(g.HINTS.show(s), null);
-  assert.ok(g.HINTS.line(s, 'adam'), 'the tutorial can still ask for a line');
-  s.tutorial = 6;
-  assert.ok(g.HINTS.next(s, {}), 'speaks once the tutorial is over or skipped');
+  const H = g.HINTS;
+  assert.equal(H.guideOn(s), false, 'off until the goal card starts it');
+  H.guideStart(s);
+  let h = H.next(s, {});
+  assert.equal(h.guide, true); assert.equal(h.id, 'guide:answer:alt'); assert.ok(h.act && h.act.type === 'wait', 'Zrób to on every step');
+  assert.equal(H.guideHolds(s), false, 'Marek has not written: time runs');
+  s.chats.adam.push({ who: 'npc', at: '15:01', day: 0, pl: 'czesc', us: 'hi', week: 'd0_adam_hi' });
+  h = H.next(s, {});
+  assert.equal(h.id, 'guide:answer'); assert.equal(h.act.type, 'say'); assert.ok(h.act.pl && h.act.en && h.act.line);
+  assert.equal(H.guideHolds(s), true, 'the clock waits for the answer');
+  itSays(s, 'adam', 'cześć');
+  h = H.next(s, {});
+  assert.equal(h.id, 'guide:wait'); assert.equal(H.guideHolds(s), false, 'a wait step runs the clock');
+  marekLine(s);
+  h = H.next(s, {});
+  assert.equal(h.id, 'guide:capture'); assert.equal(h.act.type, 'capture'); assert.equal(H.guideHolds(s), true);
+  capture(g, s);
+  H.guideSync(s);
+  assert.equal(H.next(s, {}).id, 'guide:evening'); assert.equal(H.guideHolds(s), false);
+  s.minute = 20 * 60; H.guideSync(s);
+  assert.equal(H.guideOn(s), false); assert.equal(s.tutorial, 6);
+  assert.ok(H.next(s, {}) && !H.next(s, {}).guide, 'speaks as usual once the evening is led');
+});
+
+test('guide: a skipped guide, the tests\' skip and a later day all end it', () => {
+  for (const how of ['skip', 'tutorial6', 'day']) {
+    const { g, s } = game(); g.HINTS.guideStart(s);
+    assert.equal(g.HINTS.guideOn(s), true);
+    if (how === 'skip') g.HINTS.guideEnd(s, true); else if (how === 'tutorial6') s.tutorial = 6; else { s.day = 1; g.HINTS.guideSync(s); }
+    assert.equal(g.HINTS.guideOn(s), false, how); assert.equal(g.HINTS.guideHolds(s), false, how);
+    assert.ok(!g.HINTS.next(s, { force: true }).guide, how);
+  }
 });
 
 test('life: a hint that faded unused is offered again; an act resets the cooldown and sets lastAct', async () => {
@@ -481,7 +507,7 @@ test('life: a hint that faded unused is offered again; an act resets the cooldow
   const h2 = g.HINTS.next(s, {});
   assert.ok(h2 && h2.id !== h.id, 'a shown hint is not repeated while it counts as shown');
   // the act: headless say (a person from the club) sets lastAct, clears the cooldown, puts the same person first
-  const act = { type: 'say', npc: 'marta', to: 'marta', pl: 'cześć Marta', en: 'hi Martha' };
+  const act = { type: 'say', npc: 'marta', to: 'marta', pl: 'cześć Marta', en: 'hi Marta' };
   const did = await g.HINTS.perform(s, { id: 'test:act', kind: 'okazja', pl: 'x', en: 'x', act });
   assert.equal(did, true);
   assert.equal(s.hints.lastAct.npc, 'marta');

@@ -1,7 +1,7 @@
 /* The EGO balloon (hints.js): It's inner voice, fixed in the bottom right corner above the tray. The icon is the voice: devil (the dark game) or angel (the mask). */
 .ego-hint{position:absolute;z-index:9300;right:12px;bottom:calc(var(--task,34px) + 8px);width:260px;max-height:120px;overflow:visible;background:#ffffe1;border:1px solid #000;box-shadow:2px 2px 0 rgba(0,0,0,.35);font:11px Tahoma,Verdana,sans-serif;color:#000;opacity:1;transition:opacity 1.2s linear;animation:ego-in .35s ease-out}
-.ego-hint::after{content:"";position:absolute;right:22px;bottom:-9px;width:0;height:0;border-left:9px solid transparent;border-top:9px solid #000;transform:skewX(-35deg)}
-.ego-hint::before{content:"";position:absolute;right:23px;bottom:-7px;width:0;height:0;border-left:7px solid transparent;border-top:7px solid #ffffe1;transform:skewX(-35deg);z-index:1}
+.ego-hint::after{content:"";position:absolute;right:var(--tail,22px);bottom:-9px;width:0;height:0;border-left:9px solid transparent;border-top:9px solid #000;transform:skewX(-35deg)}
+.ego-hint::before{content:"";position:absolute;right:calc(var(--tail,22px) + 1px);bottom:-7px;width:0;height:0;border-left:7px solid transparent;border-top:7px solid #ffffe1;transform:skewX(-35deg);z-index:1}
 @keyframes ego-in{from{opacity:0;transform:translateY(14px)}to{opacity:1;transform:none}}
 .ego-hint.hidden{display:none}
 .ego-hint.fade{opacity:0}
@@ -15,7 +15,7 @@
 .ego-hint-title span{letter-spacing:1px;color:#ffcc33}
 .ego-hint-title b{flex:1;font-weight:normal}
 .ego-hint-x{border:1px solid #fff;background:#c0c0c0;color:#000;font:bold 10px/1 Tahoma,sans-serif;width:15px;height:14px;padding:0;cursor:pointer}
-.ego-hint-text{margin:0;padding:6px 8px 6px;line-height:1.3;max-height:62px;overflow:hidden}
+.ego-hint-text{margin:0;padding:6px 8px 6px;line-height:1.3;max-height:92px;overflow:hidden}
 .ego-hint-act{display:flex;justify-content:flex-end;padding:0 8px 6px}
 .ego-hint-type{font:11px Tahoma,Verdana,sans-serif;padding:2px 12px;background:#ece9d8;border:1px solid #003c74;border-radius:3px;cursor:pointer}
 .ego-hint-type:hover{background:#fff}
@@ -53,3 +53,12 @@
 .ego-flash{position:relative}
 .ego-flash::after{content:"";position:absolute;inset:0;background:#fff;opacity:0;pointer-events:none;z-index:9000;animation:ego-flash .35s ease-out}
 @keyframes ego-flash{0%{opacity:.9}100%{opacity:0}}
+
+/* the guide and lessons */
+.ego-new{font:bold 9px Tahoma,Verdana,sans-serif;font-style:normal;letter-spacing:.5px;text-transform:uppercase;background:#ffcc33;color:#3a0606;padding:0 4px;border:1px solid #000}
+.ego-skip{margin-right:auto;border:0;background:none;color:#555;font:10px Tahoma,Verdana,sans-serif;text-decoration:underline;cursor:pointer;padding:2px 0}
+.ego-skip:hover{color:#000}
+.ego-hint-btn{font:bold 11px Tahoma,Verdana,sans-serif;padding:2px 12px;background:#ece9d8;border:1px solid #000;cursor:pointer}
+.ego-hint-btn:hover{background:#fff}
+.ego-hint-text{max-height:none}
+.ego-hint{max-height:none}

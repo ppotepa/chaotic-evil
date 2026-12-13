@@ -98,18 +98,18 @@ const ProfileWin=(()=>{
     const a=archiveData(s,id),li=(w,t)=>`<li><span class="conf ${w}">${esc(wl(w))}</span> ${t}</li>`;
     let h='';
     h+=`<h4>${L('Tematy','Topics')}</h4><ul>`+(a.topics.map(t=>li(t.word,`${esc(t.topic)} · ${esc(L(...chan(t.src)))}, ${L('dzień','day')} ${t.day}`)).join('')||`<li class="muted">${L('Nic jeszcze.','Nothing yet.')}</li>`)+'</ul>';
-    h+=`<h4>${L('Przekonania','Beliefs')}</h4><ul>`+(a.beliefs.map(b=>li(b.word,`${b.kind==='holds'?esc(L('It sądzi','It thinks')):esc(L('Powiedziałeś: ','You told ')+who(b.holder))}: ${esc(b.pred)} · ${esc(L('źródło','source'))}: ${esc(who(b.src))}, ${L('dzień','day')} ${b.day}`)).join('')||`<li class="muted">${L('Nic jeszcze.','Nothing yet.')}</li>`)+'</ul>';
+    h+=`<h4>${L('Przekonania','Beliefs')}</h4><ul>`+(a.beliefs.map(b=>li(b.word,`${b.kind==='holds'?esc(L(itName()+' sądzi',itName()+' thinks')):esc(L('Powiedziałeś: ','You told ')+who(b.holder))}: ${esc(b.pred)} · ${esc(L('źródło','source'))}: ${esc(who(b.src))}, ${L('dzień','day')} ${b.day}`)).join('')||`<li class="muted">${L('Nic jeszcze.','Nothing yet.')}</li>`)+'</ul>';
     h+=`<h4>${L('Fakty','Facts')}</h4><ul>`+(a.facts.map(f=>li(f.word,`${esc(f.what)} · ${esc(L('źródło','source'))}: ${esc(who(f.src))}, ${L('dzień','day')} ${f.day}`)).join('')||`<li class="muted">${L('Nic jeszcze.','Nothing yet.')}</li>`)+'</ul>';
     h+=`<h4>${L('Moja legenda','My legend')}</h4><ul>`+(a.legend.map(x=>`<li class="legend-${x.take}">${esc(legendSentence(id,x))}</li>`).join('')||`<li class="muted">${L('Nic mu jeszcze o sobie nie opowiedziałeś.','You have told them nothing about yourself yet.')}</li>`)+'</ul>';
-    h+=`<h4>${L('Zrzuty ekranu','Screenshots')}</h4><ul>`+(a.caps.map(c=>li(c.word,`${esc(c.app)} · ${esc(L('zrzut ekranu','screenshot'))}, ${L('dzień','day')} ${c.day}`)).join('')||`<li class="muted">${L('Brak.','None.')}</li>`)+'</ul>';
+    h+=`<h4>${L('Zrzuty','Captures')}</h4><ul>`+(a.caps.map(c=>li(c.word,`${esc(c.app)} · ${esc(L('zrzut','capture'))}, ${L('dzień','day')} ${c.day}`)).join('')||`<li class="muted">${L('Brak.','None.')}</li>`)+'</ul>';
     return h;
   }
   function html(){
     const s=st(),id=target&&s.contacts[target]?target:s.activeNpc,n=s.contacts[id];
     return `<div class="profile"><div class="profile-head"><div class="avatar">${esc(n.initial)}</div><div><b>${esc(name(id))}</b><br><span class="muted">${esc(pl()?n.nick:n.usNick)} · ${esc(contactStatus(id))}</span></div></div>`+
-      `<div class="profile-tabs"><button data-ptab="public" class="${tab==='public'?'on':''}">${L('Profil','Profile')}</button><button data-ptab="archive" class="${tab==='archive'?'on':''}">${L('Archiwum IT','It archive')}</button></div>`+
+      `<div class="profile-tabs"><button data-ptab="public" class="${tab==='public'?'on':''}">${L('Profil','Profile')}</button><button data-ptab="archive" class="${tab==='archive'?'on':''}">${L('Teczka','File')}</button></div>`+
       `<div class="profile-body">${tab==='public'?publicHtml(s,id):archiveHtml(s,id)}</div>`+
-      `<div class="profile-foot">${L('To obraz Ita, nie prawda.','It’s picture, not the truth.')}</div></div>`;
+      `<div class="profile-foot">${L('To tylko Twój obraz tej osoby, nie prawda.','This is only your picture of this person, not the truth.')}</div></div>`;
   }
   function open(id,t){target=id;tab=t||'public';openApp('profile')}
   function render(){
@@ -121,7 +121,7 @@ const ProfileWin=(()=>{
   function menu(e,id){
     closeMenu();
     const m=document.createElement('div');m.className='ctxmenu';m.id='ctxMenu';
-    const items=[['profile',L('Profil','Profile')],['briefcase',L('Pokaż w Aktówce','Show in Briefcase')],['capture',L('Zrzut rozmowy','Conversation screenshot')],['watch',(state.watch||[]).includes(id)?L('Przestań obserwować','Unwatch'):L('Obserwuj','Watch')]];
+    const items=[['profile',L('Profil','Profile')],['briefcase',L('Pokaż w Aktówce','Show in Briefcase')],['capture',L('Zrzut rozmowy','Capture the chat')],...(DEMO_HIDE?[]:[['watch',(state.watch||[]).includes(id)?L('Przestań obserwować','Unwatch'):L('Obserwuj','Watch')]])];
     m.innerHTML=items.map(i=>`<button data-cmenu="${i[0]}" data-id="${id}">${esc(i[1])}</button>`).join('');
     m.style.left=e.clientX+'px';m.style.top=e.clientY+'px';document.body.appendChild(m);
   }

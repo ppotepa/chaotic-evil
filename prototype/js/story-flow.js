@@ -1,9 +1,19 @@
 'use strict';
+// A stamp (NOTED!, x2, WRECKED...) is a large notice in the middle of the active window: one at a time, never cut by the frame,
+// and it waits while two notices are up (docs/director-review.md 8.2).
+const stampQueue=[];let stampBusy=false;
 function ego(label){
-  soundscape.announce(label);
   const mode=state.egoFx||'full';
-  if(!state.fx||mode==='off')return;
-  const el=$('#ego'),reduced=mode==='reduced',b=el.querySelector('b');
+  if(!state.fx||mode==='off'){soundscape.announce(label);return}
+  if(stampQueue.length>=4)stampQueue.shift();
+  stampQueue.push(label);pumpStamps();
+}
+function pumpStamps(){
+  if(stampBusy||!stampQueue.length)return;
+  if(document.querySelectorAll('#presenceToasts .ptoast').length>=2){setTimeout(pumpStamps,400);return}
+  const label=stampQueue.shift();stampBusy=true;
+  soundscape.announce(label);
+  const mode=state.egoFx||'full',el=$('#ego'),reduced=mode==='reduced',b=el.querySelector('b');
   el.style.setProperty('--ego-color',EGO_COLORS[label]||'#e4ed89');
   b.textContent=label;
   b.style.fontSize=label.length>13?'45px':label.length>9?'54px':'72px';
@@ -13,23 +23,19 @@ function ego(label){
   el.classList.add('pop');
   egoPlace(el,b,reduced);
   void el.offsetWidth;el.classList.remove('pop');void el.offsetWidth;el.classList.add('pop');
-  clearTimeout(fxTimer);fxTimer=setTimeout(()=>el.classList.remove('pop','finale-fx'),reduced?900:label==='RUINED!!'?2200:1750);
+  const ms=reduced?900:label==='RUINED!!'?2200:1750;
+  clearTimeout(fxTimer);fxTimer=setTimeout(()=>{el.classList.remove('pop','finale-fx');stampBusy=false;pumpStamps()},ms);
 }
-// The overlay never covers text: it goes to the larger free strip of the desktop beside the active window, or, when there is none, onto the window's title bar edge.
+// The stamp sits in the middle of the active window (the desktop when no window is open), shrunk to fit and moved in so no edge cuts it.
 function egoPlace(el,b,reduced){
   const d=$('#desktop'),w=activeWin&&$('#win-'+activeWin);
   const natW=Math.max(b.scrollWidth+60,200),natH=reduced?110:200,k=reduced?.6:1;
-  if(!d||!w||w.classList.contains('minimized')){el.style.zoom=k;return}
-  const L0=w.offsetLeft,T0=w.offsetTop,R0=L0+w.offsetWidth,B0=T0+w.offsetHeight,DW=d.clientWidth,DH=d.clientHeight;
-  const zones=[[0,0,L0,DH],[R0,0,DW-R0,DH],[0,0,DW,T0],[0,B0,DW,DH-B0]].map(z=>({z,s:Math.min(k,z[2]/natW,z[3]/natH)})).sort((a,c)=>c.s-a.s);
-  let best=zones[0];
-  if(best.s>=.3){
-    const[x,y,zw,zh]=best.z;el.style.zoom=best.s;
-    el.style.left=(x+zw/2)/best.s+'px';el.style.top=(y+zh/2)/best.s+'px';
-  }else{
-    const s=.3;el.style.zoom=s;
-    el.style.left=(L0+w.offsetWidth/2)/s+'px';el.style.top=(T0+10)/s+'px';
-  }
+  const DW=d?d.clientWidth:960,DH=d?d.clientHeight:686,win=w&&!w.classList.contains('minimized');
+  const box=win?{x:w.offsetLeft,y:w.offsetTop,w:w.offsetWidth,h:w.offsetHeight}:{x:0,y:0,w:DW,h:DH};
+  const s=Math.max(.3,Math.min(k,(DW-12)/natW,(DH-12)/natH,win?Math.max(.45,(box.w-16)/natW):k));
+  const hw=natW*s/2+6,hh=natH*s/2+6;
+  const cx=Math.max(hw,Math.min(DW-hw,box.x+box.w/2)),cy=Math.max(hh,Math.min(DH-hh,box.y+box.h/2));
+  el.style.zoom=s;el.style.left=cx/s+'px';el.style.top=cy/s+'px';
 }
 function readContact(id){state.unread[id]=0;save()}
 function freeReply(id,t,topic){

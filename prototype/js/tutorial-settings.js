@@ -17,9 +17,10 @@ function clockNews(delivered,quiet){
 // The clock stands still while the goal card or a day summary is open (the overlay rule is in main.js).
 // Shutdown, boot and the diary (state.ui.booting) or a card: Czekaj and Idź spać do nothing. The hint hold after the goal card is no lock.
 function timeLocked(){return clockHeld()||!!(state.ui&&state.ui.booting&&!state.ui.hold)}
-// After the goal card the tutorial card comes first; EGO stays silent (booting) until its first step or 2 game minutes.
+// The hold set while the goal card is open (state.ui.hold) is lifted when the card closes; kept for saves that still carry it.
 function releaseHold(){const u=state.ui;if(!u||!u.hold)return;if(state.minute>=u.hold){u.hold=0;endBooting()}}
-function clockHeld(){return typeof document!=='undefined'&&!!(document.querySelector('#goalCard')||document.querySelector('#daySummary'))}
+// The clock also stands still while a guided step of EGO waits for the player's act (HINTS.guideHolds); it runs on a "wait" step.
+function clockHeld(){return typeof document!=='undefined'&&(!!(document.querySelector('#goalCard')||document.querySelector('#daySummary'))||(typeof HINTS!=='undefined'&&!!HINTS.guideHolds&&HINTS.guideHolds(state)))}
 // The live minute (main.js, every CLOCK.MIN_MS while no overlay is open). At 01:00 the window end puts It to sleep.
 function clockMinute(){
   if(!state.started||state.over||sleeping||timeLocked())return;
@@ -80,11 +81,10 @@ function awayNotice(text){
   const box=$('#presenceToasts'),t=box&&box.lastElementChild;
   if(t){t.classList.add('away');setTimeout(()=>t.remove(),8000)}
 }
-function endBooting(){if(state.ui){state.ui.booting=false;state.ui.hold=0}refreshTimeControls();if(typeof SKY!=='undefined')SKY.paint(state);if(typeof document!=='undefined'){const f=$('.frame');if(f)f.classList.remove('booting','crt-off','crt-on')}if(typeof HINTS!=='undefined'&&HINTS.flush)HINTS.flush(state)}
+function endBooting(){if(typeof MORNINGS!=='undefined')MORNINGS.save(state);/* MORNINGS: the morning snapshot, where the boot finishes (js/mornings.js) */if(state.ui){state.ui.booting=false;state.ui.hold=0}refreshTimeControls();if(typeof SKY!=='undefined')SKY.paint(state);if(typeof document!=='undefined'){const f=$('.frame');if(f)f.classList.remove('booting','crt-off','crt-on')}if(typeof HINTS!=='undefined'&&HINTS.flush)HINTS.flush(state)}
 function playSleep(){
   if(state.over||sleeping||timeLocked())return;
   closeTimeMenus();
-  tutorialDid(5);
   sleeping=true;state.ui={booting:true};refreshTimeControls();
   const token=sessionToken;
   powerScreen('shutdown',()=>{
@@ -122,13 +122,13 @@ function endWeek(){
   if(typeof ENDING==='undefined')showToast(L('Piątek, 18:00: spotkanie klubu. Koniec tygodnia.','Friday, 6 pm: the club meeting. The week is over.'));
 }
 function enterDesktop(){$('.frame').inert=false;soundscape.enter('desktop');$('#overlay').classList.add('hidden');$('#overlay').innerHTML='';state.started=true;refreshAll();if(!goalCard())queueTutorial()}
-// The goal of the week, once per game, before the tutorial.
-function goalCard(){if(state.goalShown||state.over||typeof document==='undefined')return false;state.goalShown=true;save();state.ui=Object.assign(state.ui||{},{booting:true,hold:1e9});refreshTimeControls();const c=document.createElement('div');c.className='goal-card';c.id='goalCard';c.setAttribute('role','dialog');c.innerHTML=`<div><p>${esc(L('Masz tydzień. Do piątkowego zebrania klubu Marek ma upaść, a miasto ma uwierzyć, że to przewidziałeś.','You have a week. By the club meeting on Friday, Mark must fall, and the town must believe you saw it coming.'))}</p><button class="classic" data-goal="ok">${L('Zaczynamy','Let\'s go')}</button></div>`;($('.frame')||document.body).append(c);const b=c.querySelector('button');b.addEventListener('click',e=>{e.stopPropagation();c.remove();if(state.tutorial===0&&state.ui){state.ui.hold=state.minute+2;state.ui.booting=true;refreshTimeControls()}else endBooting();queueTutorial()});b.focus();return true}
+// The goal of the week, once per game; then EGO introduces itself and leads the first evening.
+function goalCard(){if(state.goalShown||state.over||typeof document==='undefined')return false;state.goalShown=true;save();state.ui=Object.assign(state.ui||{},{booting:true,hold:1e9});refreshTimeControls();const c=document.createElement('div');c.className='goal-card';c.id='goalCard';c.setAttribute('role','dialog');c.innerHTML=`<div><p>${esc(L('Masz tydzień. Do piątkowego zebrania klubu Marek ma upaść, a miasto ma uwierzyć, że to przewidziałeś.','You have a week. By the club meeting on Friday, Marek must fall, and the town must believe you saw it coming.'))}</p><button class="classic" data-goal="ok">${L('Zaczynamy','Let\'s go')}</button></div>`;($('.frame')||document.body).append(c);const b=c.querySelector('button');b.addEventListener('click',e=>{e.stopPropagation();c.remove();if(state.tutorial===0&&typeof HINTS!=='undefined'&&HINTS.guideStart)HINTS.guideStart(state);endBooting();queueTutorial()});b.focus();return true}
 // Drops queued presence replies and in-flight model turns of the previous game (new game and continue).
 function resetRuntime(){if(typeof PRESENCE!=='undefined')PRESENCE.reset();if(typeof LLM!=='undefined')LLM.reset()}
 // A fresh timeline per game (F12): world.seed is random base36; a fixed value can be passed (tests, headless runs).
 function newSeed(seed){const w=WORLD.ensure(state);w.seed=seed||(()=>{try{const a=new Uint32Array(2);crypto.getRandomValues(a);return a[0].toString(36)+a[1].toString(36)}catch{return Math.random().toString(36).slice(2,12)}})();return w.seed}
-function newGame(seed){if(state.started&&!confirm(L('Rozpocząć nową grę? Bieżący zapis zostanie zastąpiony.','Start a new game? The current save will be replaced.')))return;let prefs={region:state.region,fx:state.fx,...soundPrefs(),intro:state.intro,replySpeed:state.replySpeed,textSize:state.textSize,egoFx:state.egoFx,playerName:state.playerName};sessionToken++;resetRuntime();state={...initial(),...prefs,started:true};newSeed(typeof seed==='string'?seed:undefined);pending.clear();mailPending=0;document.querySelectorAll('.win').forEach(w=>w.remove());activeWin=null;selectedArchive=null;selectedMail=null;mailFolder='inbox';phoneNumber='';phoneText='';webPage='home';CLOCK.start(state);save();refreshAll();const next=()=>{if(state.intro)boot();else enterDesktop()};if(typeof SetupScreen!=='undefined')SetupScreen.run(next);else next()}
+function newGame(seed){if(state.started&&!confirm(L('Rozpocząć nową grę? Bieżący zapis zostanie zastąpiony.','Start a new game? The current save will be replaced.')))return;let prefs={region:state.region,fx:state.fx,...soundPrefs(),intro:state.intro,replySpeed:state.replySpeed,textSize:state.textSize,egoFx:state.egoFx,playerName:state.playerName};sessionToken++;resetRuntime();state={...initial(),...prefs,started:true};if(typeof seedPast==='function')seedPast(state);newSeed(typeof seed==='string'?seed:undefined);pending.clear();mailPending=0;document.querySelectorAll('.win').forEach(w=>w.remove());activeWin=null;selectedArchive=null;selectedMail=null;mailFolder='inbox';phoneNumber='';phoneText='';webPage='home';CLOCK.start(state);save();refreshAll();const next=()=>{if(state.intro)boot();else enterDesktop()};if(typeof SetupScreen!=='undefined')SetupScreen.run(next);else next()}
 function updateSpeaker(){
   const button=$('#traySound');
   button.setAttribute('aria-pressed',String(state.sound));

@@ -1,5 +1,5 @@
 // One model call: per-day/total limit, timeout (AbortController), no retry, one log line.
-// Both the Mark chat and the WCL endpoints go through here.
+// Both the Marek chat and the WCL endpoints go through here.
 import { performance } from 'node:perf_hooks';
 
 export const OUTCOME_STATUS = { ok: 200, limited: 429, unavailable: 503, error: 502 };

@@ -1,0 +1,38 @@
+/* One interface (docs/director-review.md 8.2 and 8.3): the dialog look, the full-screen look, notices, stamps, taskbar icons, the demo's hidden parts. */
+
+/* The dialog: the goal card, the diary, the first-run model and name screens. One look, centred, the main button marked. */
+.goal-card>div,.ds-win,#setupModel,#setupName{background:#1a222b;border:2px solid #6f7a7f;box-shadow:6px 6px #080a0d;color:#ddd9c8;font-family:Tahoma,Arial,sans-serif}
+.ds-win{width:min(420px,90vw)}
+.ds-title{background:#27323d;color:#e4b471;padding:7px 12px;font-weight:700;letter-spacing:.03em}
+.ds-body{padding:14px 20px;line-height:1.45}
+.ds-actions{text-align:center;margin-top:10px}
+#setupModel,#setupName{width:min(460px,92vw);max-height:min(640px,92dvh);padding:22px 26px;text-align:center}
+#setupModel .set-grid,#setupName .set-grid{text-align:left}
+#setupModel h2,#setupName h2{margin:0 0 12px;text-align:center}
+#setupModel .set-c,#setupName .set-c{justify-content:center}
+#setupName input[type=text]{flex:1 1 180px;min-width:0;padding:8px;background:#0f161d;border:1px solid #536872;color:#e8e9e9;text-align:center}
+.overlay:has(#setupModel),.overlay:has(#setupName){background:rgba(8,10,13,.82)}
+.goal-card button,.ds-actions button,.ce-settings [data-setup="next"],[data-setup="next"],.classic.primary,.mail-send{background:#f4ae22;color:#241a05;border:2px solid #fff0b8;font-weight:700;padding:7px 20px;box-shadow:2px 2px 0 #080a0d}
+.goal-card button:hover,.ds-actions button:hover,[data-setup="next"]:hover,.mail-send:hover:not(:disabled){filter:brightness(1.1)}
+.mail-send{margin-left:auto;padding:4px 14px}.mail-send:disabled{opacity:.45;filter:grayscale(.6);cursor:not-allowed}
+
+/* The full screen: the menu, the settings and the reckoning share the panel and the backdrop. */
+.end-win{background:#1a222b;color:#ddd9c8;border:2px solid #6f7a7f}
+.end-title{background:#27323d;color:#e4b471;padding:7px 12px;letter-spacing:.03em}
+.end-table th,.end-table td{border-color:#394955}
+.end-win .end-demo{color:#8d999d}
+.set-adv{margin:0 0 14px;border-top:1px solid #394955;padding-top:8px}
+.set-adv summary{cursor:pointer;color:#e4b471;font:700 12px Tahoma,Arial;letter-spacing:.08em;text-transform:uppercase;padding:4px 0}
+.set-adv[open] summary{margin-bottom:10px}
+
+/* Notices (the corner column) and the capture hint share one look. */
+.snip-hint{left:auto;right:12px;top:auto;bottom:48px;transform:none;max-width:300px;text-align:left;background:#ffffe1;color:#000;border:1px solid #000;border-radius:0;box-shadow:2px 2px 0 rgba(0,0,0,.35);font:11px/1.4 Tahoma,Verdana,sans-serif;padding:6px 10px}
+.ptoast{max-width:300px;line-height:1.4}
+
+/* The taskbar: past five windows only the icons, the name in the tooltip. */
+.tasks.compact .taskbtn{flex:0 0 36px;min-width:36px;max-width:36px;padding:0;text-align:center}
+.tasks.compact .tb-l{display:none}
+/* A greyed time button ignores the pointer; the click lands on the bar, which says why. */
+.time-controls button:disabled{pointer-events:none}
+.mailrow{grid-template-columns:minmax(60px,.7fr) minmax(80px,1.4fr) 84px}
+

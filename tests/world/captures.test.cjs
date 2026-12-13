@@ -50,6 +50,7 @@ test('a cropped capture is detected by an owner with Awareness 60 or more, and b
 
 test('detection: an exposed event, a SUSPECT bump and an image penalty, once', () => {
   const { s, W } = fresh(20);
+  s.world.strike = { day: 0, minute: 0, why: 'earlier' };   // the first exposure is only a strike; this test is about the one that counts
   W.registerCapture(s, archive({ omitted: 2 }));
   W.addBelief(s, { holder: 'adam', subject: 'adam', pred: 'gossip', c: 60, via: [], day: 20 });   // unrelated belief survives
   W.addBelief(s, { holder: 'kasia', subject: 'adam', pred: 'thief', c: 80, via: ['it'], ev: 'a1', day: 20 });
@@ -72,6 +73,7 @@ test('detection: an exposed event, a SUSPECT bump and an image penalty, once', (
 
 test('the person in the frame loses closeness when a capture of them is exposed to someone else', () => {
   const { s, W } = fresh(20);
+  s.world.strike = { day: 0, minute: 0, why: 'earlier' };   // the first exposure is only a strike; this test is about the one that counts
   W.registerCapture(s, archive({ id: 'a1', omitted: 2, owners: ['adam', 'marta', 'it'] }));
   const before = s.world.img.adam.closeness;
   assert.equal(W.detect(s, 'a1', 'marta').detected, true);
@@ -80,6 +82,7 @@ test('the person in the frame loses closeness when a capture of them is exposed 
 
 test('two captures with inconsistent days expose each other when shown to one NPC', () => {
   const { s, W } = fresh(20);
+  s.world.strike = { day: 0, minute: 0, why: 'earlier' };   // the first exposure is only a strike; this test is about the one that counts
   W.registerCapture(s, archive({ id: 'x1', day: 5, omitted: 0, owners: ['adam', 'it'] }));
   W.registerCapture(s, archive({ id: 'x2', day: 12, omitted: 0, owners: ['adam', 'it'] }));
   W.registerCapture(s, archive({ id: 'x3', day: 12, omitted: 0, owners: ['adam', 'it'] }));
@@ -120,6 +123,7 @@ test('showCapture to the original owner runs detection and comparison together',
 
 test('evidence from an exposed capture no longer adds confidence for that listener', () => {
   const { s, W } = fresh(20);
+  s.world.strike = { day: 0, minute: 0, why: 'earlier' };   // the first exposure is only a strike; this test is about the one that counts
   W.registerCapture(s, archive({ id: 'a1', omitted: 3, owners: ['adam', 'kasia', 'it'] }));
   const trust = s.world.img.kasia.trust;
   assert.equal(W.claimConf(s, 'it', 'kasia', 'adam', 'thief', 'a1'), W.claimConf(s, 'it', 'kasia', 'adam', 'thief', null) + 20);

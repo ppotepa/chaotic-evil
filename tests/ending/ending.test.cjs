@@ -119,7 +119,7 @@ test('reckoning: nobody both laughs and trusts; likes is not on your side', () =
 for (const region of ['PL', 'US']) {
   test(`reckoning (${region}): rendered rows never show the placeholder and match the category`, () => {
     const rows = [];
-    const doc = { querySelectorAll: () => [], querySelector: () => null, body: { append() {} },
+    const doc = { querySelectorAll: () => [], querySelector: () => null, body: { append() {}, classList: { add() {}, remove() {} } },
       createElement: () => ({ querySelector: () => ({ addEventListener() {}, focus() {} }), setAttribute() {}, set innerHTML(h) { rows.push(h); }, get innerHTML() { return rows.at(-1); } }) };
     const g = campaign.run({ localStorage: { getItem: () => null, setItem() {} }, tutorialDid() {}, document: doc });
     g.state.region = region;

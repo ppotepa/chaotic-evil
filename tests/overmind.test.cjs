@@ -6,7 +6,7 @@ const { load } = require('./helpers/load-game.cjs');
 const campaign = load({suffix: `
   refreshAll=save;
   renderApp=refreshIcons=()=>{};
-  ({state,advanceTo,addMessage,STRANGERS,rememberTopic,topicOf,freeReply,advanceOvermind,OVERMIND,STORY})
+  ({state,advanceTo,addMessage,STRANGERS,demoHide:v=>{DEMO_HIDE=v},rememberTopic,topicOf,freeReply,advanceOvermind,OVERMIND,STORY})
 `});
 
 function play(saved) {
@@ -25,7 +25,7 @@ test('local introductions use the contact’s localized name, even during a stor
       assert.deepEqual([...freeReply(id, text)], ['Tu ' + contact.name + ' :)', "I'm " + contact.en + ' :)']);
     }
   }
-  assert.notEqual(freeReply('adam', 'what is your name doing on that receipt?')[1], "I'm Mark :)");
+  assert.notEqual(freeReply('adam', 'what is your name doing on that receipt?')[1], "I'm Marek :)");
   assert.equal(freeReply('adam', 'Cześć!')[1], 'Hey! How are you?');
 });
 
@@ -66,12 +66,16 @@ test('only the peer can recall the conversation, and topics open on their day of
   assert.equal(topicOf('jacek', 'Wątek?'), 'rumour');
 });
 
-test('a stranger joins the contact list on the first message, marked as one', () => {
+test('a stranger joins the contact list on the first message, marked as one (not in the demo: DEMO_HIDE)', () => {
   const game = play();
+  game.addMessage('stranger_2', ['x', 'x']);
+  assert.equal(game.state.contacts.stranger_2, undefined, 'the demo keeps strangers out');
+  game.demoHide(false);
   assert.equal(game.state.contacts.stranger_1, undefined);
   game.addMessage('stranger_1', [game.STRANGERS.stranger_1.about[0], game.STRANGERS.stranger_1.about[1]]);
   const s = game.state.contacts.stranger_1;
   assert.deepEqual([...s.desc], ['nieznajomy', 'stranger']);
   assert.equal(game.state.chats.stranger_1.length, 1);
   assert.equal(game.state.unread.stranger_1, 1);
+  game.demoHide(true);
 });

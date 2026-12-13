@@ -58,7 +58,7 @@ test('the server owns the world prompt, knowledge windows and model settings', a
   await dialogue(request({region:'US',day:49,handover:true}), env);
   const later = JSON.parse(call.mock.calls[1].arguments[1].body).messages[0].content;
   assert.match(later,/2006-10-20/);
-  assert.match(later,/Tom asked/);
+  assert.match(later,/Tomek asked/);
   assert.match(later,/confirmed/);
 });
 

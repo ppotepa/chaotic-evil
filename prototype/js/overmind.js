@@ -8,7 +8,7 @@ const OVERMIND = {
       adam:{
         to:'tomek',
         news:B('Marek pytał mnie, gdzie jest spis plików. Mam tylko swoją kopię z lipca.',
-               'Mark asked me about the file list. All I have is my July copy.'),
+               'Marek asked me about the file list. All I have is my July copy.'),
         reply:B('Na mojej liście nie ma daty przekazania. O to musiałbym zapytać kadry.',
                 'My list has no handover date. I’d have to ask HR about that.')
       }
@@ -20,16 +20,16 @@ const OVERMIND = {
       kasia:{
         to:'marta',
         news:B('Kasia pytała o kwit za salę. Mam go w teczce z planami spotkań. Sprawdzę jeszcze datę z Ewą.',
-               'Kate asked about the hall receipt. It’s in my meeting folder. I’ll check the date with Eve.'),
+               'Kasia asked about the hall receipt. It’s in my meeting folder. I’ll check the date with Ewa.'),
         reply:B('Mam kwit z dnia rezerwacji. Data przelewu może być inna.',
                 'My receipt is from the day we booked the hall. The payment date could be different.')
       },
       marta:{
         to:'ewa',
         news:B('Marta poprosiła o datę rezerwacji. W kalendarzu mam piątek. Przelewy widzi tylko księgowość.',
-               'Martha asked when the booking was made. My calendar says Friday. Only accounting can see the transfers.'),
+               'Marta asked when the booking was made. My calendar says Friday. Only accounting can see the transfers.'),
         reply:B('Mogę potwierdzić termin z kalendarza. O datę wpłaty zapytaj Kasię.',
-                'I can confirm the date in my calendar. Ask Kate about the payment date.')
+                'I can confirm the date in my calendar. Ask Kasia about the payment date.')
       }
     }
   },
@@ -51,9 +51,9 @@ const OVERMIND = {
       ania:{
         to:'jacek',
         news:B('ania zapytala czy miniaturka tez zniknela z forum. sprawdzilem, juz jej nie ma',
-               'anna asked if the thumbnail was gone from the forum too. just checked, it’s gone'),
+               'ania asked if the thumbnail was gone from the forum too. just checked, it’s gone'),
         reply:B('wiem tylko ze ania chciala zdjac fotke. o powod nie pytalem',
-                'all i know is anna wanted the photo taken down. i didn’t ask why')
+                'all i know is ania wanted the photo taken down. i didn’t ask why')
       }
     }
   },
@@ -63,7 +63,7 @@ const OVERMIND = {
       tomek:{
         to:'adam',
         news:B('tomek pytal o protokol. firma ma juz liste, teraz czekam na wynik sprawdzenia',
-               'tom asked about the handover. the company has the list, waiting for them to check it'),
+               'tomek asked about the handover. the company has the list, waiting for them to check it'),
         reply:B('jak dostane odpowiedz z kadr to dam znac. na razie mam tylko swoja kopie',
                 'i’ll let you know when HR gets back to me. just my own copy for now')
       }
@@ -75,7 +75,7 @@ const OVERMIND = {
       jacek:{
         to:'robert',
         news:B('jacek poprosil zebym sprawdzil kopie forum. watek jest caly, razem z poprawkami',
-               'jack asked me to check the forum backup. the whole thread’s there, edits and all'),
+               'jacek asked me to check the forum backup. the whole thread’s there, edits and all'),
         reply:B('moge potwierdzic ze kopia jest kompletna. nie wiem kto ma racje',
                 'i can confirm the backup is complete. i don’t know who’s right')
       }
@@ -87,7 +87,7 @@ const OVERMIND = {
       marta:{
         to:'ewa',
         news:B('Marta pytała o ustawienie stołów na spotkanie. Możemy zrobić jeden długi stół, jeśli zechcecie.',
-               'Martha asked about seating for the meeting. We can make one long table if you like.'),
+               'Marta asked about seating for the meeting. We can make one long table if you like.'),
         reply:B('Salę przygotuję. To, gdzie ludzie usiądą, zależy od nich.',
                 'I’ll set up the room. People can choose where to sit.')
       }
@@ -99,9 +99,9 @@ const OVERMIND = {
       ewa:{
         to:'marta',
         news:B('Ewa poprosiła o jedną listę terminów. Wyślę ją po zajęciach, żeby nikt nie jechał na próżno.',
-               'Eve asked for a single list of dates. I’ll send it after class to save everyone a wasted trip.'),
+               'Ewa asked for a single list of dates. I’ll send it after class to save everyone a wasted trip.'),
         reply:B('W sprawie sali trzymam się tego, co potwierdzi Ewa. Resztę omówimy w klubie.',
-                'I’m going by the bookings Eve confirms. We’ll talk about the rest at the club.')
+                'I’m going by the bookings Ewa confirms. We’ll talk about the rest at the club.')
       }
     }
   }
@@ -151,6 +151,7 @@ function peerTopic(id,key){
 function ensureStranger(id){
   const s=STRANGERS[id];
   if(!s||state.contacts[id])return !!state.contacts[id];
+  if(typeof DEMO_HIDE!=='undefined'&&DEMO_HIDE)return false;   // the demo's town has no strangers: they never enter the contact list
   state.contacts[id]={...s,status:'online',params:[50,50,50,50,50,50],desc:B('nieznajomy','stranger'),stranger:true};
   state.chats[id]??=[];state.unread[id]??=0;
   return true;
@@ -160,7 +161,7 @@ const atMinute=at=>{const m=/^(\d\d?):(\d\d)$/.exec(String(at||''));if(!m)return
 const lineKey=m=>(m.day??0)*10000+(Number.isFinite(m.min)?m.min:atMinute(m.at));
 // A scheduled or offline line (extra.week) that is older than the last lines slides back to its place; an answer to It (no week id) never
 // goes before It's own line, and It's own lines are always appended.
-function addMessage(id,pair,who='npc',at=clock(),extra={}){ensureStranger(id);const list=state.chats[id],m={who,at,day:state.day,min:state.minute,pl:pair[0],us:pair[1],...extra};
+function addMessage(id,pair,who='npc',at=clock(),extra={}){ensureStranger(id);if(!state.chats[id])return;const list=state.chats[id],m={who,at,day:state.day,min:state.minute,pl:pair[0],us:pair[1],...extra};
   let i=list.length;
   if(who==='npc'&&extra.week)while(i>0&&lineKey(list[i-1])>lineKey(m))i--;
   list.splice(i,0,m);if(who==='npc')state.unread[id]=(state.unread[id]||0)+1;}
