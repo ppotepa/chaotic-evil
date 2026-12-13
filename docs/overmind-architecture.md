@@ -1,6 +1,8 @@
 # Overmind architecture: engine, micro-model, language model, WCL
 
-Summary of the design agreed on 2026-12-13. It supersedes the "who does what" parts of [overmind-llm.md](overmind-llm.md) and builds on [core-review.md](core-review.md), [messenger-presence.md](messenger-presence.md) and [game-structure.md](game-structure.md).
+Summary of the design agreed on 2026-12-13.
+
+**Scope for now.** Documents first, then only the browser prototype is implemented. WCL (the project's context language, called MCL in discussion) describes **only the game world and its universe**: people, places, facts, beliefs, events, plans. It is not a general-purpose format and carries nothing outside the fiction. It supersedes the "who does what" parts of [overmind-llm.md](overmind-llm.md) and builds on [core-review.md](core-review.md), [messenger-presence.md](messenger-presence.md) and [game-structure.md](game-structure.md).
 
 ## 1. Four roles
 
@@ -72,11 +74,11 @@ The field also carries a daily budget, so the Overmind spends model calls where 
 5. **Classification by the LLM only when the rules and the small text classifier are unsure.**
 6. **A failure costs nothing.** Timeout, limit or rejection gives the bank line of the **same plan**. The world never depends on the model.
 
-### Phone (real time)
+### Phone (real time, parked: section 10)
 - **Ringing.** The Overmind decides whether the person answers, rings back or lets it ring.
 - **Opening line.** It is generated while the phone rings, which hides the latency. If the line is not ready, a filler from the bank ("halo? … no czesc") buys a few seconds.
 - **The call.** The call is short and turn-based: It picks or types, the person answers.
-- **Voice.** The existing synthesised voice reads the line.
+- **Voice.** Speech synthesis reads the line (decided; the phone itself is parked, section 10).
 - **The plan sets the length:** a shut stance is one line and the person hangs up.
 
 ## 5. WCL v1: the project's own context language
@@ -141,12 +143,27 @@ The game runs from `file://` with the same plans, only with simpler words.
 | C2 | character sheets for the nine (owner review), `@BIO` |
 | C3 | tactics and topics recognised by rules; **`decide()` with the rules implementation**; `@PLAN`; bank lines per stance × topic; the `voice` field |
 | C3b | **micro Overmind**: trained in Node on the rules (no dependencies, weights as JSON), switch and comparison in the dev panel |
-| C4 | `BIO` op, facts in `fact_pending` (SQLite), review tool |
+| C4 | `BIO` op: facts created in play live in the timeline's save; also recorded on the server (SQLite) for review and training; good ones can be promoted to the starting canon |
 | C5 | dataset v2 (plan + outcome), `teach` task, export of the three kinds of pairs |
 | C6 | NPC↔NPC talk on the hour tick, group knowledge; presence waves 3–5; phone calls in real time |
 
-## 9. Open decisions (owner)
-- **Fact canon:** shared by all playthroughs (recommended) or per save.
-- **Range of years:** 52 turns end in 2032; the canon says 2006–2026.
+## 9. Timelines
+
+Decided 2026-12-13.
+
+- **Every new game is a new timeline.** Facts created in play (`BIO`), beliefs, relations and memories belong to that timeline and live in its save. Authored character sheets are the shared starting canon.
+- **Each new game gets its own seed.** The engine stays deterministic *within* a timeline: the same seed and the same inputs give the same result, so tests, replays and dataset lines remain reproducible. Different games diverge.
+- **For now the nine characters stay the same** in every timeline, because we are testing. Later, starting conditions vary per timeline:
+  - which facts each person starts with (drawn from pools);
+  - who knows whom and how well;
+  - routines and secrets.
+- **Goal: as little linearity as possible.** The fixed story schedule of turn 1 (`STORY`, 13 episodes on fixed days) is a prototype scaffold. The direction is event pools with conditions: the Overmind picks what happens from the state of the timeline, not from a calendar.
+- **The dataset records the timeline seed** with every line, so training data from many timelines can be told apart.
+
+## 10. Phone
+
+Parked: its role in the game is not decided. When it comes back, it uses **speech synthesis** (the synthesised voice reads the lines), with the real-time rules of section 4.
+
+## 11. Open decisions (owner)
+- **Range of years.** "52 turns of half a year" is 26 years (2006–2032). "20 years" is 40 turns (2006–2026, matching the canon in PROJECT.md). One of the two numbers has to change.
 - **Turn 1:** 90 days or half a year.
-- **Phone voice:** the synthesised voice reading model lines, or text on the handset display only.

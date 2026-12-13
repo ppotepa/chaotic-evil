@@ -30,9 +30,13 @@ Review of 2026-12-13. It checks that the plan and the code match, lists what the
    - ruin means leaving town;
    - no visible meters.
 
+**Decided 2026-12-13:**
+- **Timelines.** Every new game is a new timeline with its own seed. Facts created in play live in that timeline's save; authored sheets are the shared starting canon. See [overmind-architecture.md](overmind-architecture.md#9-timelines).
+- **Process.** Documents first; only the browser prototype is implemented.
+- **Phone.** Parked; when it returns, it uses speech synthesis.
+
 **Open decisions** (owner):
-- **Fact canon.** Are facts created in play shared by all playthroughs, or kept per save? Recommendation: shared canon in the repo, with every new fact reviewed before it becomes canon.
-- **Range of years.** 52 turns end in 2032; the canon says 2006–2026.
+- **Range of years.** 52 half-year turns are 26 years; "20 years" are 40 turns.
 - **Length of turn 1.** 90 days, or a half year.
 
 ## 2. What exists (verified 2026-12-13)
@@ -174,7 +178,7 @@ Options considered and rejected for now:
 | **C1** | Graph schema in code: fact and relation edges, group membership, save v6 with migration, snapshot per turn; `docs/world-graph.md` | world tests on the new edges; v5 saves load |
 | **C2** | Character sheets for the nine (owner review), compiled bundle, `@BIO` in WCL | the model answers about family and home from the sheet; a test checks consistency over repeated questions |
 | **C3** | Tactics catalog and recognition (rules), stance matrix, consequences (thread closed, pried mark, warning), `@ASK` in WCL; offline line banks per stance × topic | unit tests per tactic × person type; a browser scenario where prying twice closes the thread |
-| **C4** | `BIO` op: facts created in play, checked, stored in `fact_pending` (SQLite); `npm run characters:review` | a new fact is reused in the next answer; review promotes it to canon |
+| **C4** | `BIO` op: facts created in play, checked, kept in the timeline's save; on the server they are also recorded (SQLite) for review and for training; `npm run characters:review` can promote good ones into the shared starting canon | a new fact is reused in the next answer in the same timeline; a new game does not know it |
 | **C5** | Dataset v2 with the engine's decision; dev panel shows tactic → stance → facts → line | export yields decision → line pairs |
 | **C6** | NPC↔NPC conversations on the clock and group knowledge; presence waves 3–5 | a lie told to one member comes back from another within a turn |
 

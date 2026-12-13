@@ -18,6 +18,9 @@ Decided 2026-12-13. The game takes place in one fictional town, [Wierzbin](docs/
 ## Direction: turns and real time
 Decided 2026-12-13. The game has 52 turns of half a year each, every one bringing something new; inside a turn the town runs in real time: people come online and go away, answer late or not at all, and talk to each other with shared group knowledge. See [game-structure.md](docs/game-structure.md) and [messenger-presence.md](docs/messenger-presence.md). Turn 1 (Autumn 2006) stays the vertical slice. The model is on by default and every call is recorded for a future offline game model ([run-local.md](docs/run-local.md#dataset-training-data-for-the-offline-model)).
 
+## Process and timelines
+Decided 2026-12-13. Documents come first; only the browser prototype is implemented until the design documents are agreed. The architecture is in [overmind-architecture.md](docs/overmind-architecture.md): the engine decides, the Overmind policy (rules, later a micro neural model) plans, the language model only voices and labels, and WCL describes only the game world. Every new game is a new timeline with its own seed; the goal is a game as little linear as possible.
+
 ## Success criterion
 A player can start immediately, learn through interaction, follow a coherent multi-week narrative and reach an ending using only diegetic apps and minimal time controls. NPCs retain independent agency and uncertainty; authentic screenshots do not prove allegations.
 
