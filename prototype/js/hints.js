@@ -425,7 +425,7 @@ const HINTS=(typeof globalThis!=="undefined"&&globalThis.HINTS)||(()=>{   // a h
     if(id==='ostrzezenie:check:robert')return SAY('robert','słyszałem to na mieście, nie pamiętam od kogo ani kiedy','i heard it around town, i do not remember from whom or when');
     if(id==='okazja:heard')return SAY('tomek','serio? nic nie słyszałem. co z nim?','really? i have not heard anything. what about him?');
     if(id==='okazja:interview'){const b=BRIDGES.find(x=>x.id==='tomek');return SAY('tomek',b.say[0],b.say[1])}
-    if(/^okazja:endorse:/.test(id)){const b=id.split(':')[2].split('+')[1];return SAY(who,`opowiedz proszę ${form(b,'dat')} to, co mi mówiłeś o mnie`,`please tell ${pname(b,true)} what you told me about me`)}
+    if(/^okazja:endorse:/.test(id)){const b=id.split(':')[2].split('+')[1];return SAY(who,`opowiedz proszę ${form(b,'dat')}, co o mnie myślisz`,`could you tell ${pname(b,true)} what you think of me`)}
     if(id==='okazja:forma:bridge'){const b=BRIDGES.find(x=>x.id===who);return b?SAY(who,b.say[0],b.say[1]):WAIT}
     if(who||k==='zegar'||id==='okazja:forma:praise')return k==='zegar'&&!who?{type:'open',app:'chat'}:WAIT;
     return null;
