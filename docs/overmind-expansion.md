@@ -1,6 +1,6 @@
 # Overmind expansion: the full scope
 
-Status: **proposed** 2026-12-13, for the owner's review. This document lists everything that extends the Overmind beyond the first lab: what It can do, how people defend themselves and live their own lives, how knowledge and lies work, what It wants, and how the game shows it. Once agreed, [world-vocabulary.md](world-vocabulary.md), [tactics.md](tactics.md), [world-graph.md](world-graph.md) and [overmind-policy.md](overmind-policy.md) are updated from it.
+Status: **agreed** 2026-12-13 (decisions in section 16). This document lists everything that extends the Overmind beyond the first lab: what It can do, how people defend themselves and live their own lives, how knowledge and lies work, what It wants, and how the game shows it. Once agreed, [world-vocabulary.md](world-vocabulary.md), [tactics.md](tactics.md), [world-graph.md](world-graph.md) and [overmind-policy.md](overmind-policy.md) are updated from it.
 
 Ids follow the vocabulary rules. Content boundaries are unchanged (section 14).
 
@@ -263,7 +263,7 @@ This is where the game says what it is about, and it produces the best labels fo
 - **Paranoia.** It never knows for sure who believes. Testing it (a test bluff, a trick question) costs trust.
 
 ## 9. Winning and losing
-**The full-control condition** (the reward): every person still in town is held by It (8.1), and no person attributes harm to It with suspicion ≥ 3.
+**Reputation** (the reward, decision 3): grows with every person held by It (8.1), weighted by standing. **Full control:** every person still in town is held, and no person attributes harm to It with suspicion ≥ 3.
 
 | Ending | Condition |
 |---|---|
@@ -366,9 +366,9 @@ Events come from **pools with preconditions and weights**, not a calendar. The d
 | E4 | the game: the board, the diary, the reckoning (from the true and observed states) | yes |
 | E5 | the game: deeds, groups, eras | yes |
 
-## 16. Open decisions (owner)
-1. **The visible view.** It's biased picture (board, diary, feeling), with the truth at the reckoning. Recommended, and consistent with "no visible meters". The alternative is an honest meter.
-2. **Impulses at low ego:** only suggestions (recommended), or It sometimes acts on its own.
-3. **Full-control threshold:** every person in town, or a share (for example 80%) for a larger cast.
-4. **Is redemption an ending?** It turns honest and stays loved. Currently not on the list, because the reward is only for manipulation.
-5. **Fake captures:** in the game (recommended, with detection) or not at all.
+## 16. Decisions (owner, 2026-12-13)
+1. **The visible view:** It's biased picture (board, diary, feeling); the truth at the turn reckoning. No honest meter.
+2. **Impulses at low ego:** suggestions only; the player decides.
+3. **Reputation grows with every person It has manipulated.** There is no all-or-nothing threshold: `reputation = Σ standing(p) × control(p)` over the people in town, so each held person adds to it, and the important ones add more. `eminence` is the top of that scale (everyone held, mask intact), not the only reward.
+4. **No redemption ending.** It cannot turn honest and win; sincere moves exist only as capital for manipulation.
+5. **Forged captures are in the game,** with detection (5.3).
