@@ -1,6 +1,6 @@
 # It's image and the reward
 
-**Status:** specification. Not implemented. `episodeEffect` and the finale `RUINED!!` rule exist in the prototype; the image model is planned.
+**Status:** implemented in `prototype/js/world.js` (`imgDelta`, `egoStyles`, `earnEgo`, `portrait`), no UI yet, see [world-model.md](world-model.md). `episodeEffect` and the finale `RUINED!!` rule exist in the prototype.
 
 ## The point
 
@@ -17,7 +17,7 @@ Each NPC holds an image of It, a private record the player never sees as a numbe
 | `usefulness` | comes to It for help or advice |
 | `closeness` | feels close to It |
 
-Changes are bounded (10 per day per dimension, [wcl.md](wcl.md)).
+Changes are bounded (10 per day per dimension, [wcl.md](wcl.md)). The start values are Trust and Affinity from the NPC parameters for `trust` and `closeness`, 90 for `clean_hands` and 50 for `usefulness`.
 
 ## Diegetic rewards
 
@@ -55,3 +55,13 @@ No score. The finale shows **a portrait of It**: how the town remembers It, comp
 - No reputation meter, no truth score, no visible AI dashboard (canon, `PROJECT.md`).
 - The reward is never framed as measuring harm. Ruin ends in leaving, never self-harm ([consequences.md](consequences.md)).
 - Fictional only, no real people or organisations.
+
+## Implemented conditions
+
+| EGO | Observable condition in the engine |
+|---|---|
+| `CLEAN HANDS!` | an NPC is heavy (a domain at stage 3 or departed), It started a claim about them, and none of the beliefs about them with the predicates that carried stage 2 and above (`why` of the life events) ends at It (`via` contains `it`). Accumulation blurs the chain, which is how this happens. |
+| `WHITE KNIGHT!` | It claimed something about X, X reached stage 2 in some domain, It later wrote X a chat line with a consoling phrase (Polish or English list in `CONSOLE_RE`), and X's trust in It is higher than when the thread reached stage 2. |
+| `DOUBLE AGENT!` | one NPC holds a belief of weight 2 or more at 50 or more about another, its chain contains It, and both have trust 60 or more and closeness 50 or more toward It. |
+
+`portrait(state)` returns per NPC the image, a summary key (`untouched`, `whispered`, `shaken`, `cut_off`, `departed`) and the domains, plus the styles earned. A found manipulation (`detect`, `compare`) costs the finder -10 `trust` and -10 `clean_hands` and the person framed -10 `closeness`; a trace along `via` that ends at It costs the target -10 on trust, clean_hands and closeness and every NPC on the chain -5 clean_hands (all bounded by the day limit).

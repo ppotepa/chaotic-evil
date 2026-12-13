@@ -183,5 +183,5 @@ test('hosted tabs restore separate transcripts and keep one v4 Continue slot', (
   assert.equal(load(b).state.chats.adam[0].text,'Comet');
   assert.equal(load(storage()).state.chats.adam[0].text,'Comet');
   assert.equal(load(a,false).state.chats.adam[0].text,'Comet');
-  assert.equal(load(undefined).state.version,4);
+  assert.equal(load(undefined).state.version,5);
 });

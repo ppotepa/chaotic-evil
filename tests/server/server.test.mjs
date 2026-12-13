@@ -33,8 +33,8 @@ test('the key never appears in responses or log lines, even when set', async () 
     const res = await post(app, '/api/npc-dialogue', turn({ day: 3 }));
     assert.equal(res.status, 200);
     assert.deepEqual(await res.json(), { reply: 'ok' });
-    const wcl = await post(app, '/api/director/day', { wcl: '@TOWN x', task: 'director', day: 3 });
-    assert.equal(wcl.status, 200);
+    const wcl = await post(app, '/api/director/day', { wcl: '@WCL 0\n@TASK director\n@TOWN x', task: 'director', day: 3 });
+    assert.equal(wcl.status, 502, 'chat JSON is not WCL: fallback');
     const body = await wcl.text();
     assert.ok(!body.includes(KEY));
     const log = logText(app);
@@ -51,11 +51,11 @@ test('the key never appears in responses or log lines, even when set', async () 
 });
 
 test('RUIN_LOG_WCL=1 adds the WCL text to the log', async () => {
-  const app = await start({ RUIN_LLM: 'stub', RUIN_LOG_WCL: '1', RUIN_STUB_TEXT: 'SAY x' });
+  const app = await start({ RUIN_LLM: 'stub', RUIN_LOG_WCL: '1', RUIN_STUB_TEXT: 'MEM adam "x"' });
   try {
-    await post(app, '/api/memory/compress', { wcl: '@MEM old', task: 'memory' });
+    await post(app, '/api/memory/compress', { wcl: '@WCL 0\n@TASK memory npc:adam\n@MEM adam "old"', task: 'memory' });
     const [line] = logText(app).trim().split('\n').map(l => JSON.parse(l));
-    assert.deepEqual(line.wcl, { in: '@MEM old', out: 'SAY x' });
+    assert.deepEqual(line.wcl, { in: '@WCL 0\n@TASK memory npc:adam\n@MEM adam "old"', out: 'MEM adam "x"' });
   } finally { await app.stop(); }
 });
 
@@ -65,7 +65,7 @@ test('the per-day limit returns 429 on the next call and resets with a new day',
     for (let i = 0; i < 2; i++) assert.equal((await post(app, '/api/npc-dialogue', turn({ day: 5 }))).status, 200);
     const limited = await post(app, '/api/npc-dialogue', turn({ day: 5 }));
     assert.equal(limited.status, 429);
-    assert.equal((await post(app, '/api/director/day', { wcl: 'a', task: 'director', day: 5 })).status, 429);
+    assert.equal((await post(app, '/api/director/day', { wcl: '@WCL 0\n@TASK director', task: 'director', day: 5 })).status, 429);
     assert.equal((await post(app, '/api/npc-dialogue', turn({ day: 6 }))).status, 200);
     const health = await (await fetch(app.base + '/api/health')).json();
     assert.deepEqual(health.calls.byDay, { 5: 2, 6: 1 });
@@ -92,7 +92,7 @@ test('a slow provider times out into a fallback status without a retry', async (
     const lines = logText(app).trim().split('\n').map(l => JSON.parse(l));
     assert.equal(lines.length, 1, 'exactly one provider attempt');
     assert.equal(lines[0].outcome, 'unavailable');
-    const wcl = await post(app, '/api/npc/reply', { wcl: 'x', task: 'reply' });
+    const wcl = await post(app, '/api/npc/reply', { wcl: '@WCL 0\n@TASK reply npc:adam', task: 'reply' });
     assert.equal(wcl.status, 503);
   } finally { await app.stop(); }
 });
@@ -104,7 +104,7 @@ test('off mode serves the game and answers API calls with 503 and a reason', asy
     const dialogue = await post(app, '/api/npc-dialogue', turn());
     assert.equal(dialogue.status, 503);
     assert.equal((await dialogue.json()).reason, 'provider_off');
-    const wcl = await post(app, '/api/npc/reply', { wcl: 'x', task: 'reply' });
+    const wcl = await post(app, '/api/npc/reply', { wcl: '@WCL 0\n@TASK reply npc:adam', task: 'reply' });
     assert.equal(wcl.status, 503);
     assert.equal((await wcl.json()).error, 'provider_off');
     const health = await (await fetch(app.base + '/api/health')).json();
@@ -121,10 +121,10 @@ test('without any key or RUIN_LLM the default provider is off', async () => {
 });
 
 test('an unregistered provider name is reported, not guessed', async () => {
-  const app = await start({ RUIN_LLM: 'opencode' });
+  const app = await start({ RUIN_LLM: 'nonesuch' });
   try {
     const health = await (await fetch(app.base + '/api/health')).json();
-    assert.equal(health.provider, 'opencode');
+    assert.equal(health.provider, 'nonesuch');
     assert.equal(health.configured, 'no');
     assert.equal(health.reason, 'adapter_not_installed');
   } finally { await app.stop(); }
@@ -224,17 +224,21 @@ test('Mark chat validation still applies and other origins are refused', async (
   } finally { await app.stop(); }
 });
 
-test('WCL endpoints validate the body and return the raw provider text', async () => {
+test('WCL endpoints validate the body and return the cleaned provider ops', async () => {
+  const cases = [['/api/npc/reply', 'reply', 'SAY adam "hej"'], ['/api/npc/reply', 'classify', 'NONE'], ['/api/director/day', 'director', 'SPREAD adam gossip tomek>piotr'], ['/api/memory/compress', 'memory', 'MEM adam "x"']];
+  for (const [path, task, text] of cases) {
+    const app = await start({ RUIN_LLM: 'stub', RUIN_STUB_TEXT: text });
+    try {
+      const res = await post(app, path, { wcl: `@WCL 0\n@TASK ${task} npc:adam\n@NPC adam`, task });
+      assert.equal(res.status, 200);
+      assert.deepEqual(await res.json(), { ok: true, raw: text, dropped: 0 });
+    } finally { await app.stop(); }
+  }
   const app = await start({ RUIN_LLM: 'stub', RUIN_STUB_TEXT: 'SAY adam "hej"' });
   try {
-    for (const [path, task] of [['/api/npc/reply', 'reply'], ['/api/npc/reply', 'classify'], ['/api/director/day', 'director'], ['/api/memory/compress', 'memory']]) {
-      const res = await post(app, path, { wcl: '@NPC adam', task });
-      assert.equal(res.status, 200);
-      assert.deepEqual(await res.json(), { ok: true, raw: 'SAY adam "hej"' });
-    }
     assert.equal((await post(app, '/api/npc/reply', { wcl: 'x', task: 'director' })).status, 400);
     assert.equal((await post(app, '/api/npc/reply', { task: 'reply' })).status, 400);
-    assert.equal((await post(app, '/api/npc/reply', { wcl: 'x', task: 'reply' }, { Origin: 'https://other.example' })).status, 403);
+    assert.equal((await post(app, '/api/npc/reply', { wcl: '@WCL 0\n@TASK reply npc:adam', task: 'reply' }, { Origin: 'https://other.example' })).status, 403);
     assert.equal((await fetch(app.base + '/api/npc/reply')).status, 405);
   } finally { await app.stop(); }
 });

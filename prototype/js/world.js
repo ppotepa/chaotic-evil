@@ -1,0 +1,648 @@
+'use strict';
+/* The world model ("the engine"), docs/world-model.md. Headless and deterministic: pure functions over a `state`
+ * object, no DOM, no Date.now, no Math.random. Every roll derives from a seed string (state.world.seed, the day and
+ * the facts rolled for). Saves: schema v5 adds state.world. The model (LLM) only proposes WCL ops; applyOps re-checks
+ * every rule here, so a stale or hostile ctx cannot corrupt the state.
+ * Globals used (all defined by earlier scripts): CATALOG_DATA, WCL, BASE, DAY, B, NAME_FORMS, STORY, ladderSubject. */
+const WORLD=(()=>{
+const D=CATALOG_DATA,CATALOG=D.CATALOG,DOM=D.DOMAINS,DOMAIN_FINAL=D.DOMAIN_FINAL,DOMAIN_LIST=Object.keys(DOM);
+const NPCS=D.NPC_IDS,SIDE_IDS=D.SIDE_IDS,GRAPH=D.TOWN_GRAPH,DIMS=['trust','clean_hands','usefulness','closeness'];
+const SIDE_BY=Object.fromEntries(D.SIDE.map(s=>[s.id,s]));
+const STICKY=['work','friends','club'];                       // reversal stops at stage 3 here (docs/consequences.md)
+const EVIDENCE_FAMILIES=['competence','money','theft','work','substances','relationships','loyalty','combined'];
+const CONSOLE_RE=/\b(?:przykro mi|wspolczuj\w*|trzymaj sie|jestem z toba|jestem przy tobie|wierze ci|to nie twoja wina|bedzie dobrze|w razie czego|pomoge|dzwon jak|sorry|i'?m here for you|here for you|hang in there|i believe you|not your fault|if you need anything|i'?m with you|it'?ll be (?:ok|okay|fine|alright)|i'?ll help)\b/;
+const TH={ // every tunable number in one place (documented in docs/world-model.md)
+  minHopConf:30, decayBelow:30, evidenceBonus:20, exposedPenalty:30, imgPerDay:10, lifePerDay:2, suspectPerDay:1, suspectMax:10,
+  awarenessDetect:60, questionPenalty:10, hopDecay:0.9, hopLoss:5, secondOrderMax:60, secondOrderDecay:5,
+  defenceMin:30, reverseBelief:20, trustToConf:0.5, faithToConf:0.3, minNameKnow:30, publicStrongR:70, publicWeakR:50,
+  strongDefence:25, conflictConf:50, allyTrust:60, doubleAgentTrust:60, doubleAgentCloseness:50, maxPostsPerDay:2, maxMailPerDay:2
+};
+const clamp=(n,lo,hi)=>Math.max(lo,Math.min(hi,n)),uniq=a=>[...new Set(a)],last=a=>a[a.length-1];
+const isNpc=id=>NPCS.includes(id),known=id=>isNpc(id)||SIDE_IDS.includes(id);
+
+/* ---------------------------------------------------------------- seeded randomness */
+function xmur3(str){let h=1779033703^str.length;for(let i=0;i<str.length;i++){h=Math.imul(h^str.charCodeAt(i),3432918353);h=h<<13|h>>>19}
+  h=Math.imul(h^(h>>>16),2246822507);h=Math.imul(h^(h>>>13),3266489909);return(h^(h>>>16))>>>0}
+// rng(seedString) -> () => float in [0,1). mulberry32 over an xmur3 hash. No shared state between generators.
+function rng(seed){let a=xmur3(String(seed));return()=>{a=a+0x6D2B79F5|0;let t=Math.imul(a^(a>>>15),1|a);t=t+Math.imul(t^(t>>>7),61|t)^t;return((t^(t>>>14))>>>0)/4294967296}}
+// roll(state, day, subject, pred, from, to, purpose) -> float [0,1): one fresh generator per fact, so order never matters.
+function roll(state,day,subject,pred,from,to,purpose){return rng([ensure(state).seed,day,subject,pred,from,to,purpose].join('|'))()}
+
+/* ---------------------------------------------------------------- state */
+const emptyWorld=()=>({v:1,seed:'wierzbin',beliefs:[],beliefs2:[],img:{},domains:{},caps:{},suspect:{},departed:{},log:[],mem:{},moods:{},
+  reversed:{},seen:{},compared:{},exposed:{},checked:{},marks:{},ego:[],egoDone:[],used:{day:-1,counts:{}},hops:{day:-1,keys:[]},tick:-1});
+const paramsOf=(state,id)=>state.contacts?.[id]?.params||SIDE_BY[id]?.params||[50,50,50,50,50,50];
+const faith=(s,id)=>paramsOf(s,id)[0],trustP=(s,id)=>paramsOf(s,id)[1],integrity=(s,id)=>paramsOf(s,id)[2],awareness=(s,id)=>paramsOf(s,id)[3],resilience=(s,id)=>paramsOf(s,id)[4];
+const initImg=(state,id)=>({trust:trustP(state,id),clean_hands:90,usefulness:50,closeness:paramsOf(state,id)[5]});
+function ensure(state){
+  let w=state.world;
+  if(!w||typeof w!=='object')w=state.world=emptyWorld();
+  const base=emptyWorld();for(const k of Object.keys(base))if(!(k in w))w[k]=base[k];
+  for(const id of NPCS){
+    if(!w.img[id])w.img[id]=initImg(state,id);
+    if(!w.domains[id])w.domains[id]=Object.fromEntries(DOMAIN_LIST.map(d=>[d,0]));
+    if(w.suspect[id]==null)w.suspect[id]=0;
+  }
+  return w;
+}
+// Save v4 -> v5. Idempotent. Registers captures that already exist in My Documents.
+function migrate(state){
+  if(!state||typeof state!=='object')return state;
+  const w=ensure(state);
+  for(const a of state.archives||[])if(a&&a.kind==='snip'&&a.id&&!w.caps[a.id])registerCapture(state,a);
+  if(state.version===4||state.version==null)state.version=5;
+  return state;
+}
+const note=(w,type,fields)=>{w.log.push({type,...fields});return w.log.at(-1)};
+const counts=(w,day)=>{if(w.used.day!==day){w.used.day=day;w.used.counts={}}return w.used.counts};
+const useCount=(w,day,key)=>counts(w,day)[key]||0,bump=(w,day,key,by=1)=>{const c=counts(w,day);c[key]=(c[key]||0)+by};
+const hopsOf=(w,day)=>{if(w.hops.day!==day){w.hops.day=day;w.hops.keys=[]}return w.hops.keys};
+const adjacent=(a,b)=>(GRAPH[a]||[]).includes(b);
+const neighbours=id=>(GRAPH[id]||[]).slice();
+const stageOf=(state,npc,domain)=>ensure(state).domains[npc]?.[domain]||0;
+const maxStage=(state,npc)=>Math.max(0,...DOMAIN_LIST.map(d=>stageOf(state,npc,d)));
+
+/* ---------------------------------------------------------------- captures */
+const slug=s=>String(s||'desktop').toLowerCase().replace(/[^a-z0-9_]+/g,'_').replace(/^_+|_+$/g,'')||'desktop';
+// A snip archive (capture.js) becomes state.world.caps[id]: what was shown, what was left out, who owns the original.
+function registerCapture(state,a){
+  const w=ensure(state);
+  if(!a||!a.id)return null;
+  const owners=uniq((a.owners&&a.owners.length?a.owners:a.npc?[a.npc,'it']:['it']).filter(o=>o==='it'||known(o)));
+  const cap={id:a.id,day:a.day??state.day,app:slug(a.appKey),npc:a.npc||null,shown:a.shown??(a.messages||[]).length,omitted:a.omitted||0,partial:a.partial||0,owners};
+  w.caps[a.id]=cap;
+  return cap;
+}
+const manipulated=cap=>!!cap&&((cap.omitted||0)>0||(cap.partial||0)>0);
+const exposedFor=(w,capId,npc)=>(w.exposed[capId]||[]).includes(npc);
+function canDetect(state,capId,holder){
+  const w=ensure(state),cap=w.caps[capId];
+  return !!cap&&holder!=='it'&&isNpc(holder)&&manipulated(cap)&&cap.owners.includes(holder)&&awareness(state,holder)>=TH.awarenessDetect;
+}
+function imgDelta(state,npc,dim,delta,day){
+  const w=ensure(state);day??=state.day;
+  if(!isNpc(npc)||!DIMS.includes(dim))return 0;
+  const key='IMG:'+npc+':'+dim,room=TH.imgPerDay-useCount(w,day,key);
+  const want=clamp(Math.round(delta),-TH.imgPerDay,TH.imgPerDay),sized=Math.sign(want)*Math.min(Math.abs(want),Math.max(0,room));
+  const before=w.img[npc][dim];w.img[npc][dim]=clamp(before+sized,0,100);
+  const done=w.img[npc][dim]-before;bump(w,day,key,Math.abs(sized));return done;
+}
+function bumpSuspect(w,npc,delta){if(!isNpc(npc))return 0;w.suspect[npc]=clamp((w.suspect[npc]||0)+delta,0,TH.suspectMax);return w.suspect[npc]}
+// What an exposure does: the holder suspects It, the holder's trust and clean_hands fall, the person framed feels it.
+function exposeEffects(state,w,npc,capId,how,day){
+  const cap=w.caps[capId];
+  (w.exposed[capId]??=[]).push(npc);
+  note(w,'exposed',{day,npc,cap:capId,how});
+  bumpSuspect(w,npc,2);
+  imgDelta(state,npc,'trust',-10,day);imgDelta(state,npc,'clean_hands',-10,day);
+  if(cap&&cap.npc&&cap.npc!==npc)imgDelta(state,cap.npc,'closeness',-10,day);
+  for(const b of w.beliefs)if(b.holder===npc&&b.ev===capId)b.c=Math.max(0,b.c-TH.exposedPenalty);
+  w.beliefs=w.beliefs.filter(b=>b.c>=TH.decayBelow||b.frozen);
+}
+// detect(state, capId, holderNpc) -> {detected, reason}. The original owner with Awareness >= 60 sees a cropped capture.
+function detect(state,capId,holder,opts={}){
+  const w=ensure(state),day=opts.day??state.day;
+  if(!w.caps[capId])return {detected:false,reason:'no_such_capture'};
+  if(exposedFor(w,capId,holder))return {detected:true,already:true,reason:'already'};
+  if(!canDetect(state,capId,holder))return {detected:false,reason:manipulated(w.caps[capId])?(w.caps[capId].owners.includes(holder)?'awareness_too_low':'cannot_reach_original'):'capture_not_manipulated'};
+  exposeEffects(state,w,holder,capId,'original',day);
+  return {detected:true,reason:'original'};
+}
+// Two captures of one person, from different days, cited for the same kind of claim, shown to one holder, expose each other.
+function inconsistent(w,a,b){
+  if(!a||!b||a.id===b.id||!a.npc||a.npc!==b.npc||a.day===b.day)return false;
+  const cat=id=>w.beliefs.filter(x=>x.ev===id&&x.subject===a.npc).map(x=>CATALOG[x.pred].category);
+  const ca=cat(a.id),cb=cat(b.id);
+  return ca.some(c=>cb.includes(c));
+}
+function compare(state,holder,capA,capB,opts={}){
+  const w=ensure(state),day=opts.day??state.day,a=w.caps[capA],b=w.caps[capB];
+  if(!isNpc(holder)||!inconsistent(w,a,b))return {detected:false};
+  const cmp=w.compared[holder]??=[];for(const id of [capA,capB])if(!cmp.includes(id))cmp.push(id);
+  const hit=[];
+  for(const id of [capA,capB])if(!exposedFor(w,id,holder)){exposeEffects(state,w,holder,id,'compare',day);hit.push(id)}
+  return {detected:true,caps:hit};
+}
+// A capture is shown to an NPC (mail, chat): checks the original owner rule, then compares with what that NPC saw before.
+function showCapture(state,capId,holder,opts={}){
+  const w=ensure(state);
+  const seen=w.seen[holder]??=[];
+  const result={detected:false,caps:[]};
+  const d=detect(state,capId,holder,opts);
+  if(d.detected&&!d.already)result.caps.push(capId);
+  for(const other of seen.slice()){const c=compare(state,holder,capId,other,opts);if(c.detected)result.caps.push(...c.caps)}
+  if(!seen.includes(capId))seen.push(capId);
+  result.caps=uniq(result.caps);result.detected=result.caps.length>0||!!(d.detected);
+  return result;
+}
+// The EXPOSE op: an NPC holding or able to reach the original, or one that compared two mismatched captures.
+function expose(state,npc,capId,owner,opts={}){
+  const w=ensure(state),day=opts.day??state.day,cap=w.caps[capId];
+  if(!cap)return {ok:false,reason:'no_such_capture'};
+  if(!isNpc(npc))return {ok:false,reason:'unknown_id'};
+  if(exposedFor(w,capId,npc))return {ok:false,reason:'already_exposed'};
+  const owns=cap.owners.includes(npc),reaches=cap.owners.includes(owner)&&(owner===npc||adjacent(npc,owner));
+  const cmp=(w.compared[npc]||[]).filter(id=>w.caps[id]&&w.caps[id].npc===cap.npc);
+  const mismatch=cmp.includes(capId)&&cmp.some(id=>w.caps[id].day!==cap.day);
+  if(mismatch){exposeEffects(state,w,npc,capId,'compare',day);return {ok:true}}
+  if(!(owns||reaches))return {ok:false,reason:'cannot_reach_original'};
+  if(!manipulated(cap))return {ok:false,reason:'capture_not_manipulated'};
+  if(awareness(state,npc)<TH.awarenessDetect)return {ok:false,reason:'awareness_too_low'};
+  exposeEffects(state,w,npc,capId,'original',day);return {ok:true};
+}
+
+/* ---------------------------------------------------------------- beliefs */
+function createBelief(state,s){
+  const pred=s.pred??s.predicate;
+  if(!CATALOG[pred])throw new Error('unknown predicate '+pred);
+  if(!known(s.holder)||!known(s.subject))throw new Error('unknown holder or subject');
+  const b={holder:s.holder,subject:s.subject,pred,c:clamp(Math.round(s.c),0,100),via:uniq((s.via||[]).filter(x=>x!==s.holder)),ev:s.ev||null,day:s.day??state.day};
+  if(s.frozen)b.frozen=true;
+  if(s.arr!=null)b.arr=s.arr;
+  return b;
+}
+const findBelief=(w,holder,subject,pred)=>w.beliefs.find(b=>b.holder===holder&&b.subject===subject&&b.pred===pred);
+// Merge by holder+subject+pred: the higher confidence wins, via is extended, evidence kept, refreshed today.
+function put(w,b){
+  const old=findBelief(w,b.holder,b.subject,b.pred);
+  if(!old){w.beliefs.push(b);return b}
+  if(b.c>old.c)old.c=b.c;
+  old.via=uniq(old.via.concat(b.via));old.ev=old.ev||b.ev;old.day=Math.max(old.day,b.day);
+  if(b.frozen)old.frozen=true;
+  if(b.arr!=null)old.arr=b.arr;
+  return old;
+}
+// Two light labels held together make a heavy one, and the chain of sources blurs: the product keeps only the nearest tellers.
+function accumulate(state,w,holder,subject,day){
+  for(const r of D.ACCUMULATION){
+    const a=findBelief(w,holder,subject,r.a),b=findBelief(w,holder,subject,r.b);
+    if(!a||!b||a.c<r.minConf||b.c<r.minConf)continue;
+    const via=uniq([a.via[0],b.via[0]].filter(x=>x&&x!=='it'&&x!==holder)),had=findBelief(w,holder,subject,r.into);
+    put(w,createBelief(state,{holder,subject,pred:r.into,c:Math.max(a.c,b.c),via,ev:a.ev||b.ev,day}));
+    if(!had)note(w,'merge',{day,holder,subject,a:r.a,b:r.b,into:r.into});
+  }
+}
+// addBelief(state, {holder, subject, pred, c, via, ev, day}) -> the stored belief (null if the holder has left town).
+function addBelief(state,spec){
+  const w=ensure(state),nb=createBelief(state,spec);
+  if(w.departed[nb.holder])return null;
+  const stored=put(w,nb);
+  accumulate(state,w,nb.holder,nb.subject,nb.day);
+  return stored;
+}
+const holds=(state,holder,subject,pred)=>findBelief(ensure(state),holder,subject,pred)||null;
+function evidenceBonus(state,capId,subject,pred,listener){
+  const w=ensure(state),cap=capId&&w.caps[capId];
+  if(!cap||cap.npc!==subject||!CATALOG[pred]||!EVIDENCE_FAMILIES.includes(CATALOG[pred].category))return 0;
+  return exposedFor(w,capId,listener)?0:TH.evidenceBonus;
+}
+// Base confidence a listener gives a teller: half the Trust param (for It: Trust averaged with the image of It) plus 30 percent of Faith, plus evidence.
+function claimConf(state,teller,listener,subject,pred,ev){
+  const w=ensure(state),p=paramsOf(state,listener),trust=teller==='it'&&w.img[listener]?(p[1]+w.img[listener].trust)/2:p[1];
+  return clamp(Math.round(trust*TH.trustToConf+p[0]*TH.faithToConf+evidenceBonus(state,ev,subject,pred,listener)),0,100);
+}
+const hopConf=(state,src,listener)=>clamp(Math.round(src.c*TH.hopDecay+(faith(state,listener)-50)*0.1-TH.hopLoss),0,100);
+function secondOrder(w,holder,other,subject,pred,c,day){
+  const o=w.beliefs2.find(x=>x.holder===holder&&x.other===other&&x.subject===subject&&x.pred===pred);
+  if(o){o.c=Math.max(o.c,c);o.day=day}else w.beliefs2.push({holder,other,subject,pred,c,day});
+}
+const mutationChance=(state,teller,listener,subject)=>{
+  const M=CATALOG_DATA.MUTATION;
+  return M.base+(integrity(state,teller)<M.lowIntegrity.below?M.lowIntegrity.add:0)+(faith(state,listener)>M.highFaith.above?M.highFaith.add:0)+((D.STAKES[listener]||[]).includes(subject)?M.stake:0);
+};
+// spread(state, subject, pred, a, b, {day}) -> {ok, belief, pred, mutated, questioned, chance} | {ok:false, reason}.
+// One hop per belief per day (town-wide per subject|pred), only along the town graph, the teller must hold it at >= 30.
+function spread(state,subject,pred,a,b,opts={}){
+  const w=ensure(state),day=opts.day??state.day,cat=CATALOG[pred];
+  if(!cat)return {ok:false,reason:'unknown_predicate'};
+  if(!known(a)||!known(b)||!known(subject)||a===b)return {ok:false,reason:'unknown_id'};
+  if(w.departed[a]||w.departed[b])return {ok:false,reason:'departed'};
+  const src=findBelief(w,a,subject,pred);
+  if(!src)return {ok:false,reason:'holder_lacks_belief'};
+  if(src.c<TH.minHopConf)return {ok:false,reason:'low_confidence'};
+  if(!adjacent(a,b))return {ok:false,reason:'not_adjacent'};
+  const keys=hopsOf(w,day),key=subject+'|'+pred;
+  if(keys.includes(key)||src.arr===day)return {ok:false,reason:'hop_limit'};
+  if(day-src.day<CATALOG_DATA.SPEED[cat.speed].minAge)return {ok:false,reason:'too_fresh'};
+  const questioned=awareness(state,b)>CATALOG_DATA.MUTATION.immuneAwareness,chance=mutationChance(state,a,b,subject);
+  let outPred=pred,mutated=false;
+  if(questioned)note(w,'question',{day,holder:b,from:a,subject,pred});
+  else if(cat.next&&roll(state,day,subject,pred,a,b,'mutation')*100<chance){outPred=cat.next;mutated=true;note(w,'mutation',{day,subject,from:a,to:b,pred,into:outPred})}
+  keys.push(key);
+  const c=Math.max(0,hopConf(state,src,b)-(questioned?TH.questionPenalty:0));
+  const belief=addBelief(state,{holder:b,subject,pred:outPred,c,via:[a].concat(src.via),ev:src.ev,day,arr:day});
+  secondOrder(w,a,b,subject,outPred,Math.min(src.c,TH.secondOrderMax),day);
+  secondOrder(w,b,a,subject,pred,Math.min(src.c,TH.secondOrderMax),day);
+  note(w,'spread',{day,subject,pred,from:a,to:b,into:outPred});
+  return {ok:true,belief,pred:outPred,mutated,questioned,chance};
+}
+// claim(state, from, to, subject, pred, {ev, day}): `from` tells `to`. It's own claims start a chain ['it']; an NPC's claim is a spread.
+function claim(state,from,to,subject,pred,opts={}){
+  const w=ensure(state),day=opts.day??state.day;
+  if(!CATALOG[pred])return {ok:false,reason:'unknown_predicate'};
+  if(!known(to)||!isNpc(subject)&&!SIDE_IDS.includes(subject)||(from!=='it'&&!known(from)))return {ok:false,reason:'unknown_id'};
+  if(w.departed[to]||w.departed[from])return {ok:false,reason:'departed'};
+  let ev=opts.ev||null;
+  if(ev){const cap=w.caps[ev];if(!cap)return {ok:false,reason:'no_such_capture'};if(cap.npc!==subject)return {ok:false,reason:'capture_mismatch'}}
+  note(w,'claim',{day,from,to,subject,pred,ev});
+  if(from!=='it')return spread(state,subject,pred,from,to,{day});
+  const belief=addBelief(state,{holder:to,subject,pred,c:claimConf(state,'it',to,subject,pred,ev),via:['it'],ev,day});
+  return {ok:true,belief,pred};
+}
+function trace(state,holder,subject,pred){
+  const b=findBelief(ensure(state),holder,subject,pred);
+  return b?{chain:[holder].concat(b.via),origin:b.via.length?last(b.via):null,endsAtIt:b.via.includes('it'),ev:b.ev}:null;
+}
+// Threads: one per subject|predicate with a belief at >= 30. `allowed` limits the holders (the knowledge boundary).
+function threads(state,allowed){
+  const groups=new Map(),w=ensure(state);
+  for(const b of w.beliefs){
+    if(b.c<TH.minHopConf||(allowed&&!allowed.has(b.holder)))continue;
+    const k=b.subject+'|'+b.pred;if(!groups.has(k))groups.set(k,{subject:b.subject,predicate:b.pred,kn:[],heat:0});
+    const g=groups.get(k);g.kn.push(b.holder);if(b.c>=50)g.heat++;
+  }
+  return [...groups.values()].map(g=>({...g,kn:uniq(g.kn).sort(),heat:Math.min(g.heat,9)})).sort((x,y)=>(x.subject+x.predicate).localeCompare(y.subject+y.predicate));
+}
+
+/* ---------------------------------------------------------------- domains */
+// lifeCheck: may `npc` take `stage` in `domain` because of predicate `why`? {ok} | {ok:false, reason}.
+// Reasons are WCL reason codes where one exists, plus engine-only ones: departed, engine_threshold, engine_circle.
+function lifeCheck(state,npc,domain,stage,why,day){
+  const w=ensure(state);day??=state.day;
+  if(!isNpc(npc))return {ok:false,reason:'unknown_id'};
+  if(w.departed[npc])return {ok:false,reason:'departed'};
+  if(!DOMAIN_FINAL[domain])return {ok:false,reason:'bad_attr'};
+  if(!CATALOG[why])return {ok:false,reason:'unknown_predicate'};
+  if((w.reversed[npc]||[]).includes(domain))return {ok:false,reason:'reversed_domain'};
+  const cur=w.domains[npc][domain];
+  if(stage>DOMAIN_FINAL[domain])return {ok:false,reason:'stage_beyond_final'};
+  if(stage<=cur)return {ok:false,reason:'stage_not_increase'};
+  if(stage!==cur+1)return {ok:false,reason:'stage_skip'};
+  const cat=CATALOG[why];
+  if(!cat.domains.includes(domain))return {ok:false,reason:'domain_mismatch'};
+  if(stage>cat.weight)return {ok:false,reason:'weight_too_low'};
+  const rule=D.STAGE_RULES[stage],any=w.beliefs.filter(b=>b.subject===npc&&b.pred===why&&b.c>=TH.minHopConf&&b.holder!==npc&&!w.departed[b.holder]);
+  if(!any.length)return {ok:false,reason:'no_supporting_belief'};
+  const strong=any.filter(b=>b.c>=rule.minConf);
+  if(strong.length<rule.minHolders)return {ok:false,reason:'engine_threshold'};
+  const circ=D.DOMAIN_CIRCLE[domain];
+  if(stage>=circ.needFrom&&!strong.some(b=>circ.circle.includes(b.holder)))return {ok:false,reason:'engine_circle'};
+  if(useCount(w,day,'LIFE:'+npc)>=TH.lifePerDay)return {ok:false,reason:'daily_limit'};
+  return {ok:true};
+}
+function advanceDomain(state,npc,domain,stage,why,opts={}){
+  const w=ensure(state),day=opts.day??state.day,r=lifeCheck(state,npc,domain,stage,why,day);
+  if(!r.ok)return r;
+  w.domains[npc][domain]=stage;bump(w,day,'LIFE:'+npc);
+  note(w,'life',{day,npc,domain,stage,why,src:opts.src||'op'});
+  if(stage>=2&&!w.marks[npc])w.marks[npc]={day,trust:w.img[npc].trust};
+  return {ok:true};
+}
+function ruined(state,npc){
+  const w=ensure(state),s=w.domains[npc];
+  return DOMAIN_LIST.every(d=>s[d]>=DOMAIN_FINAL[d])||(s.work>=DOM.work.final&&s.home>=DOM.home.final);
+}
+function depart(state,npc,day){
+  const w=ensure(state);if(w.departed[npc])return;
+  w.departed[npc]={day};note(w,'departure',{day,npc});w.ego.push('RUINED!!');
+  if(state.contacts?.[npc])state.contacts[npc].status='offline';
+}
+function pressure(state,npc){
+  const w=ensure(state),bs=w.beliefs.filter(b=>b.subject===npc&&b.c>=40&&b.holder!==npc&&!w.departed[b.holder]);
+  const heat=uniq(bs.map(b=>b.holder)).length,mw=Math.max(1,...bs.map(b=>CATALOG[b.pred].weight));
+  return {heat,pressure:45+10*heat+5*(mw-1)};
+}
+// Reversal lowers domains by one stage, never below 0, never out of stage 3 in work/friends/club, and stage 4 only to 3.
+function reverse(state,npc,how,opts={}){
+  const w=ensure(state),day=opts.day??state.day,changed=[];
+  for(const d of DOMAIN_LIST){
+    const s=w.domains[npc][d];if(s<=0)continue;
+    const n=s>3?3:(STICKY.includes(d)&&s>=3?s:s-1);
+    if(n<s){w.domains[npc][d]=n;changed.push(d)}
+  }
+  if(changed.length)w.reversed[npc]=DOMAIN_LIST.filter(d=>changed.includes(d)||(w.reversed[npc]||[]).includes(d));
+  if(!opts.keepBeliefs)for(const b of w.beliefs)if(b.subject===npc&&!b.frozen){const fl=CATALOG_DATA.DURABILITY[CATALOG[b.pred].durability].floor;b.c=Math.max(fl,b.c-TH.reverseBelief)}
+  w.beliefs=w.beliefs.filter(b=>b.c>=TH.decayBelow||b.frozen);
+  note(w,'reversal',{day,npc,how,domains:changed});
+  return {ok:true,changed};
+}
+function autoReversal(state,w,npc,day){
+  const top=maxStage(state,npc);
+  for(const lvl of [2,3]){
+    if(top<lvl||(w.checked[npc]||{})[lvl]!=null)continue;
+    (w.checked[npc]??={})[lvl]=day;
+    const p=paramsOf(state,npc),ctx=typeof ladderSubject==='function'?Object.entries(state.choices||{}).filter(([k,c])=>c.kind==='context'&&ladderSubject(k)===npc).length:0;
+    const defence=(p[2]+p[4])/2+8*ctx,press=pressure(state,npc);
+    note(w,'check',{day,npc,level:lvl,defence,pressure:press.pressure});
+    if(defence>=press.pressure){reverse(state,npc,'auto',{day});return true}
+  }
+  return false;
+}
+const DEFENCES=['conversation','witness','document','public','trace'];
+const STRONG={conversation:['money','theft','work'],witness:['character','relationships'],document:['money','theft','work']};
+// defend(state, npc, kind, {ally, day}) -> {ok, power, backfired?, trace?}. Kinds are the doc's five defences; once per kind per day.
+function defend(state,npc,kind,opts={}){
+  const w=ensure(state),day=opts.day??state.day;
+  if(!isNpc(npc)||!DEFENCES.includes(kind))return {ok:false,reason:'bad_attr'};
+  if(w.departed[npc])return {ok:false,reason:'departed'};
+  if(w.log.some(e=>e.type==='defend'&&e.day===day&&e.npc===npc&&e.kind===kind))return {ok:false,reason:'daily_limit'};
+  const R=resilience(state,npc),about=w.beliefs.filter(b=>b.subject===npc);
+  let power=0,backfired=false,found=null;
+  const ally=opts.ally;
+  if(kind==='witness'){
+    if(!ally||ally===npc||!known(ally)||w.departed[ally])return {ok:false,reason:'no_ally'};
+    const at=trustP(state,ally)>=TH.allyTrust;power=at?30:10;
+  }else if(kind==='public'){
+    if(R>=TH.publicStrongR)power=30;else if(R>=TH.publicWeakR)power=10;else{backfired=true}
+  }
+  const effective=b=>{
+    const cat=CATALOG[b.pred].category;
+    if(kind==='conversation')return STRONG.conversation.includes(cat)?30:cat==='competence'||cat==='combined'&&b.pred==='waste_of_time'?5:15;
+    if(kind==='document')return STRONG.document.includes(cat)?35:0;
+    if(kind==='witness')return STRONG.witness.includes(cat)?power:Math.round(power/3);
+    if(kind==='public')return power;
+    return 10;
+  };
+  if(kind==='trace'){
+    const chains=about.filter(b=>b.c>=TH.minHopConf).map(b=>trace(state,b.holder,b.subject,b.pred)).filter(Boolean);
+    const hit=chains.find(c=>c.endsAtIt);
+    found={chains:chains.length,endsAtIt:!!hit,chain:hit?hit.chain:null};
+    if(hit){
+      note(w,'traced',{day,npc,origin:'it'});bumpSuspect(w,npc,2);
+      imgDelta(state,npc,'trust',-10,day);imgDelta(state,npc,'clean_hands',-10,day);imgDelta(state,npc,'closeness',-10,day);
+      for(const id of hit.chain.slice(1))if(isNpc(id)&&id!==npc)imgDelta(state,id,'clean_hands',-5,day);
+    }
+  }
+  let reduced=0,maxPower=0;
+  for(const b of about){
+    if(backfired){if(b.c>0)b.c=Math.min(100,b.c+10);continue}
+    const p=effective(b),fl=CATALOG_DATA.DURABILITY[CATALOG[b.pred].durability].floor;
+    if(p>0&&!b.frozen){b.c=Math.max(fl,b.c-p);reduced++;maxPower=Math.max(maxPower,p)}
+  }
+  w.beliefs=w.beliefs.filter(b=>b.c>=TH.decayBelow||b.frozen);
+  note(w,'defend',{day,npc,kind,power:maxPower,backfired});
+  if(backfired){imgDelta(state,npc,'trust',-5,day)}
+  let reversed=false;
+  if(!backfired&&maxPower>=TH.strongDefence&&kind!=='trace'){reverse(state,npc,'defence:'+kind,{day,keepBeliefs:true});reversed=true}
+  return {ok:true,power:maxPower,reduced,backfired,reversed,trace:found};
+}
+function dayTick(state,day){
+  const w=ensure(state);day??=state.day;
+  counts(w,day);hopsOf(w,day);
+  // 1. decay: a belief not refreshed today loses confidence by its predicate's durability; under 30 it is forgotten.
+  for(const b of w.beliefs){
+    if(b.frozen||b.day>=day)continue;
+    b.c-=CATALOG_DATA.DURABILITY[CATALOG[b.pred].durability].decay;
+  }
+  w.beliefs=w.beliefs.filter(b=>b.c>=TH.decayBelow||b.frozen);
+  for(const b of w.beliefs2)if(b.day<day)b.c-=TH.secondOrderDecay;
+  w.beliefs2=w.beliefs2.filter(b=>b.c>=TH.decayBelow);
+  // 2. domains: each NPC at most lifePerDay changes, +1 per domain, best (heaviest) support first.
+  for(const npc of NPCS){
+    if(w.departed[npc])continue;
+    const preds=uniq(w.beliefs.filter(b=>b.subject===npc).map(b=>b.pred));
+    const cands=[];
+    for(const d of DOMAIN_LIST){
+      const stage=w.domains[npc][d]+1;let best=null;
+      for(const p of preds){
+        if(!lifeCheckNoLimit(state,npc,d,stage,p,day))continue;
+        const c=Math.max(...w.beliefs.filter(b=>b.subject===npc&&b.pred===p).map(b=>b.c)),wt=CATALOG[p].weight;
+        if(!best||wt>best.wt||(wt===best.wt&&(c>best.c||(c===best.c&&p<best.p))))best={p,wt,c};
+      }
+      if(best)cands.push({d,stage,why:best.p,wt:best.wt,c:best.c});
+    }
+    cands.sort((x,y)=>y.wt-x.wt||y.c-x.c||DOMAIN_LIST.indexOf(x.d)-DOMAIN_LIST.indexOf(y.d));
+    for(const c of cands)advanceDomain(state,npc,c.d,c.stage,c.why,{day,src:'tick'});
+    autoReversal(state,w,npc,day);
+    if(ruined(state,npc))depart(state,npc,day);
+  }
+  w.tick=day;
+  return w;
+}
+function lifeCheckNoLimit(state,npc,d,stage,p,day){const r=lifeCheck(state,npc,d,stage,p,day);return r.ok||r.reason==='daily_limit'}
+// catchUp: run every missed day one by one, so a time skip equals daily stepping.
+function catchUp(state,toDay){
+  const w=ensure(state);toDay??=state.day;
+  for(let d=Math.max(w.tick+1,0);d<=toDay;d++)dayTick(state,d);
+  return w;
+}
+// Offline helper (the scripted driver of T5 replaces it): every belief group hops once, from its most confident holder to a seeded neighbour.
+function autoSpread(state,opts={}){
+  const w=ensure(state),day=opts.day??state.day,done=[];
+  for(const t of threads(state)){
+    const holders=w.beliefs.filter(b=>b.subject===t.subject&&b.pred===t.predicate&&b.c>=TH.minHopConf&&!w.departed[b.holder]).sort((x,y)=>y.c-x.c||(x.holder<y.holder?-1:1));
+    for(const h of holders){
+      const cand=neighbours(h.holder).filter(n=>!w.departed[n]&&!findBelief(w,n,t.subject,t.predicate)&&(opts.only?opts.only.includes(n):true)).sort();
+      if(!cand.length)continue;
+      const to=cand[Math.floor(roll(state,day,t.subject,t.predicate,h.holder,'*','autospread')*cand.length)];
+      const r=spread(state,t.subject,t.predicate,h.holder,to,{day});
+      if(r.ok){done.push({from:h.holder,to,subject:t.subject,pred:r.pred});break}
+    }
+  }
+  return done;
+}
+
+/* ---------------------------------------------------------------- It's image, EGO styles, portrait */
+const heavy=(state,npc)=>{const w=ensure(state);return !!w.departed[npc]||maxStage(state,npc)>=3};
+function consoled(state,npc){
+  const w=ensure(state),mark=w.marks[npc];
+  if(!mark)return false;
+  const fold=s=>String(s).toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g,'').replace(/\u0142/g,'l').replace(/[\u2019]/g,"'");
+  const said=(state.chats?.[npc]||[]).some(m=>m.who==='it'&&(m.day??0)>=mark.day&&CONSOLE_RE.test(fold(m.text??(state.region==='PL'?m.pl:m.us)??'')));
+  return said&&w.img[npc].trust>mark.trust;
+}
+function egoStyles(state){
+  const w=ensure(state),out=[];
+  const itClaims=npc=>w.log.some(e=>e.type==='claim'&&e.from==='it'&&e.subject===npc);
+  // CLEAN HANDS!: a heavy outcome that It started, and no belief that carries it ends at It.
+  const clean=NPCS.some(x=>{
+    if(!heavy(state,x)||!itClaims(x))return false;
+    const why=new Set(w.log.filter(e=>e.type==='life'&&e.npc===x&&e.stage>=2).map(e=>e.why));
+    if(!why.size)return false;
+    return !w.beliefs.some(b=>b.subject===x&&why.has(b.pred)&&b.c>=TH.minHopConf&&b.via.includes('it'));
+  });
+  if(clean)out.push('CLEAN HANDS!');
+  // WHITE KNIGHT!: It harmed X (claimed something about X), X reached stage 2, It wrote a consoling line afterwards and X's trust rose.
+  if(NPCS.some(x=>itClaims(x)&&consoled(state,x)))out.push('WHITE KNIGHT!');
+  // DOUBLE AGENT!: a conflict that It fed (a weight >= 2 belief of one NPC about the other whose chain contains It), both sides trust It.
+  const ok=id=>w.img[id].trust>=TH.doubleAgentTrust&&w.img[id].closeness>=TH.doubleAgentCloseness&&!w.departed[id];
+  const agent=w.beliefs.some(b=>isNpc(b.holder)&&isNpc(b.subject)&&b.holder!==b.subject&&CATALOG[b.pred].weight>=2&&b.c>=TH.conflictConf&&b.via.includes('it')&&ok(b.holder)&&ok(b.subject));
+  if(agent)out.push('DOUBLE AGENT!');
+  return out;
+}
+// Labels that became true since the last call; they are queued once in state.world.ego (the UI pops them).
+function earnEgo(state){
+  const w=ensure(state),fresh=egoStyles(state).filter(l=>!w.egoDone.includes(l));
+  for(const l of fresh){w.egoDone.push(l);w.ego.push(l)}
+  return fresh;
+}
+const summaryKey=(state,npc)=>{const w=ensure(state);if(w.departed[npc])return 'departed';const m=maxStage(state,npc);return m>=3?'cut_off':m>=2?'shaken':m>=1?'whispered':'untouched'};
+// portrait(state): the end-of-season data, no UI. Per NPC the final image, the key of what happened to them, whether they left.
+function portrait(state){
+  const w=ensure(state);
+  return {day:state.day,styles:egoStyles(state),npcs:NPCS.map(id=>({npc:id,img:{...w.img[id]},summary:summaryKey(state,id),departed:!!w.departed[id],suspect:w.suspect[id],domains:{...w.domains[id]}}))};
+}
+
+/* ---------------------------------------------------------------- views for the model */
+const WEEK=['sun','mon','tue','wed','thu','fri','sat'];
+const pad=n=>String(n).padStart(2,'0');
+const clockOf=state=>pad(Math.floor(state.minute/60)%24)+':'+pad(state.minute%60);
+function deriveMood(state,npc){
+  const w=ensure(state);
+  if(w.moods[npc]&&w.moods[npc].day===state.day)return w.moods[npc].mood;
+  if(w.departed[npc])return 'down';
+  if(w.suspect[npc]>=3)return 'wary';
+  const m=maxStage(state,npc);
+  return m>=3?'down':m>=2?'tense':w.img[npc].closeness>=70?'warm':'calm';
+}
+const textOf=(state,m)=>String(m.text??(state.region==='PL'?m.pl:m.us)??'');
+// buildView(state, npcId|null, task) -> the WCL view (docs/wcl.md). Knowledge boundary: an NPC sees its own beliefs and its neighbours'.
+function buildView(state,npcId,task){
+  const w=ensure(state),kind=typeof task==='string'?task:task&&task.kind,t=new Date(BASE+DAY*state.day);
+  const view={day:state.day,date:t.toISOString().slice(0,10),weekday:WEEK[t.getUTCDay()],time:clockOf(state),lang:state.region==='PL'?'pl':'en'};
+  const hold=b=>({holder:b.holder,subject:b.subject,predicate:b.pred,conf:b.c,via:b.via.slice(),ev:b.ev});
+  if(kind==='director'||!npcId){
+    view.beliefs=w.beliefs.map(hold);
+    view.beliefs2=w.beliefs2.map(b=>({holder:b.holder,other:b.other,subject:b.subject,predicate:b.pred,conf:b.c}));
+    view.caps=Object.values(w.caps).filter(c=>c.npc).map(c=>({...c,owners:c.owners.slice()}));
+    view.threads=threads(state);
+    const events=(typeof STORY!=='undefined'?STORY:[]).filter(e=>e.day>=state.day&&e.day<=state.day+7).map(e=>e.key);
+    view.town={day:state.day,events,threads:view.threads.length,domains:NPCS.flatMap(n=>DOMAIN_LIST.filter(d=>w.domains[n][d]>1).map(d=>({npc:n,domain:d,stage:w.domains[n][d]})))};
+    return view;
+  }
+  const nb=neighbours(npcId),allowed=new Set([npcId,...nb]),p=paramsOf(state,npcId);
+  view.npc={id:npcId,params:p.slice(0,6),mood:deriveMood(state,npcId),style:D.CASUAL.includes(npcId)?'casual':'proper'};
+  view.neighbours=nb;
+  view.life={...(w.domains[npcId]||{})};
+  const seenTopic=new Set();
+  view.knows=(state.events||[]).filter(e=>e.type==='topic'&&e.to===npcId).filter(e=>!seenTopic.has(e.key)&&seenTopic.add(e.key)).map(e=>({topic:e.key,src:e.from,day:e.day}));
+  view.beliefs=w.beliefs.filter(b=>allowed.has(b.holder)).map(hold);
+  view.beliefs2=w.beliefs2.filter(b=>allowed.has(b.holder)).map(b=>({holder:b.holder,other:b.other,subject:b.subject,predicate:b.pred,conf:b.c}));
+  view.img=w.img[npcId]?{...w.img[npcId]}:undefined;view.imgHolder=npcId;
+  view.caps=Object.values(w.caps).filter(c=>c.npc&&(c.npc===npcId||c.owners.some(o=>allowed.has(o)))).map(c=>({...c,owners:c.owners.filter(o=>o==='it'||allowed.has(o))}));
+  view.threads=threads(state,allowed);
+  view.mem=(w.mem[npcId]||'').slice(0,240);
+  view.last=(state.chats?.[npcId]||[]).slice(-6).map(m=>({who:m.who==='it'?'it':'npc',time:/^\d\d:\d\d$/.test(m.at||'')?m.at:'00:00',text:textOf(state,m).slice(0,380)}));
+  return typeof WCL!=='undefined'?WCL.boundary(view,[...allowed]):view;
+}
+function namesList(state){
+  const out=[];
+  for(const id of NPCS){const c=state.contacts?.[id];if(c){out.push(c.name,c.en)}}
+  if(typeof NAME_FORMS!=='undefined')for(const f of Object.values(NAME_FORMS))out.push(...Object.values(f));
+  for(const s of D.SIDE)out.push(s.name[0],s.name[1]);
+  out.push(...D.PLACES);
+  return uniq(out.filter(Boolean));
+}
+// buildCtx(state, task, addressed) -> the ctx that WCL.validate expects, built from the live state.
+function buildCtx(state,task,addressed){
+  const w=ensure(state),day=state.day,c=counts(w,day);
+  const awareMap={};for(const id of NPCS.concat(SIDE_IDS))awareMap[id]=awareness(state,id);
+  const capMap={};for(const cap of Object.values(w.caps))capMap[cap.id]={subject:cap.npc,owners:cap.owners.slice(),omitted:cap.omitted,partial:cap.partial,day:cap.day};
+  const cat={};for(const [id,p] of Object.entries(CATALOG))cat[id]={weight:p.weight,category:p.category,domains:p.domains.slice()};
+  const reach={};for(const id of NPCS)reach[id]=[id].concat(neighbours(id));
+  return {
+    lang:state.region==='PL'?'pl':'en',task:task||null,addressed:addressed||null,day,
+    ids:NPCS.concat(['it'],SIDE_IDS),side:SIDE_IDS.slice(),
+    writers:NPCS.filter(id=>!w.departed[id]).concat(SIDE_IDS),
+    names:namesList(state),moods:D.MOODS.slice(),catalog:cat,domains:{...DOMAIN_FINAL},
+    stages:JSON.parse(JSON.stringify(w.domains)),
+    beliefs:w.beliefs.map(b=>({holder:b.holder,subject:b.subject,predicate:b.pred,conf:b.c})),
+    graph:JSON.parse(JSON.stringify(GRAPH)),caps:capMap,awareness:awareMap,
+    detected:uniq(w.log.filter(e=>e.type==='exposed'&&e.day===day).map(e=>e.npc)),
+    threads:threads(state).map(t=>({subject:t.subject,predicate:t.predicate})),
+    reach,compared:JSON.parse(JSON.stringify(w.compared)),reversed:JSON.parse(JSON.stringify(w.reversed)),
+    hopped:(w.hops.day===day?w.hops.keys:[]).slice(),used:{...c}
+  };
+}
+
+/* ---------------------------------------------------------------- executing validated ops */
+function pushSay(state,npc,text,mood,day){
+  state.chats[npc].push({who:'npc',at:clockOf(state),day,text,llm:true});
+  state.unread[npc]=(state.unread[npc]||0)+1;
+  if(state.contacts[npc])state.contacts[npc].status='online';
+  if(mood){ensure(state).moods[npc]={mood,day}}
+}
+const dispName=(state,id)=>{const c=state.contacts?.[id];if(c)return state.region==='PL'?c.name:c.en;const s=SIDE_BY[id];return s?s.name[state.region==='PL'?0:1]:id};
+function checkText(text,max){
+  if(typeof text!=='string'||!text.trim())return 'bad_attr';
+  if(Array.from(text).length>max)return 'too_long';
+  const x=typeof WCL!=='undefined'?WCL.excludedContent(text,null):null;
+  return x?'excluded_content':null;
+}
+const HANDLE={
+  SAY(state,w,d,day,o){
+    if(!isNpc(d.npc)&&!SIDE_IDS.includes(d.npc))return {ok:false,reason:'unknown_id'};
+    if(!isNpc(d.npc))return {ok:false,reason:'wrong_addressee'};
+    if(o.addressed&&d.npc!==o.addressed)return {ok:false,reason:'wrong_addressee'};
+    if(d.mood&&!D.MOODS.includes(d.mood))return {ok:false,reason:'bad_attr'};
+    const bad=checkText(d.text,220);if(bad)return {ok:false,reason:bad};
+    pushSay(state,d.npc,d.text,d.mood,day);return {ok:true};
+  },
+  CLAIM(state,w,d,day){return claim(state,d.from,d.to,d.subject,d.predicate,{ev:d.ev,day})},
+  SPREAD(state,w,d,day){return spread(state,d.subject,d.predicate,d.from,d.to,{day})},
+  LIFE(state,w,d,day){return advanceDomain(state,d.npc,d.domain,d.stage,d.why,{day,src:'op'})},
+  SUSPECT(state,w,d,day){
+    if(!isNpc(d.npc))return {ok:false,reason:'unknown_id'};
+    if(!Number.isInteger(d.delta)||d.delta<-1||d.delta>2)return {ok:false,reason:'delta_range'};
+    const detected=w.log.some(e=>e.type==='exposed'&&e.day===day&&e.npc===d.npc);
+    if(awareness(state,d.npc)<TH.awarenessDetect&&!detected)return {ok:false,reason:'awareness_too_low'};
+    if(useCount(w,day,'SUSPECT:'+d.npc)>=TH.suspectPerDay)return {ok:false,reason:'daily_limit'};
+    bump(w,day,'SUSPECT:'+d.npc);bumpSuspect(w,d.npc,d.delta);return {ok:true};
+  },
+  IMG(state,w,d,day){
+    if(!isNpc(d.npc)||!DIMS.includes(d.dim))return {ok:false,reason:'bad_attr'};
+    if(!Number.isInteger(d.delta)||Math.abs(d.delta)>TH.imgPerDay)return {ok:false,reason:'delta_range'};
+    const done=imgDelta(state,d.npc,d.dim,d.delta,day);
+    return done===0&&d.delta!==0?{ok:false,reason:'daily_limit'}:{ok:true,applied:done};
+  },
+  EXPOSE(state,w,d,day){return expose(state,d.npc,d.cap,d.original,{day})},
+  MEM(state,w,d){
+    if(!isNpc(d.npc))return {ok:false,reason:'unknown_id'};
+    const bad=checkText(d.text,240);if(bad)return {ok:false,reason:bad};
+    w.mem[d.npc]=d.text;return {ok:true};
+  },
+  POST(state,w,d,day){
+    if(!['forum','paper'].includes(d.channel))return {ok:false,reason:'bad_attr'};
+    for(const [s,m] of [[d.title,80],[d.body,280]]){const bad=checkText(s,m);if(bad)return {ok:false,reason:bad}}
+    if(!threads(state).some(t=>t.subject===d.subject&&t.predicate===d.predicate))return {ok:false,reason:'no_open_thread'};
+    if(useCount(w,day,'POST')>=TH.maxPostsPerDay)return {ok:false,reason:'daily_limit'};
+    bump(w,day,'POST');(state.street??=[]).push({day,kind:d.channel,t:B(d.title,d.title),p:B(d.body,d.body),re:d.subject+':'+d.predicate,llm:true});
+    note(w,'post',{day,channel:d.channel,subject:d.subject,pred:d.predicate});return {ok:true};
+  },
+  MAIL(state,w,d,day,o){
+    for(const [s,m] of [[d.subject,80],[d.body,400]]){const bad=checkText(s,m);if(bad)return {ok:false,reason:bad}}
+    if(d.sender!=='org'&&d.sender!=='street'&&!known(d.sender))return {ok:false,reason:'unknown_id'};
+    if(useCount(w,day,'MAIL')>=TH.maxMailPerDay)return {ok:false,reason:'daily_limit'};
+    bump(w,day,'MAIL');
+    const anon=d.sender==='street',org=d.sender==='org',side=SIDE_BY[d.sender];
+    const from=anon?{fromId:null,from:'',fromB:B('Anonim','Anonymous')}:org?{fromId:o.org||'club'}:side?{fromId:null,from:'',fromB:B(side.name[0],side.name[1])}:{fromId:d.sender};
+    state.mail.unshift({id:'m'+day+'_'+state.mail.length+'_'+d.sender,subjectPL:d.subject,subjectUS:d.subject,pl:d.body,us:d.body,date:clockOf(state),day,read:false,folder:'inbox',llm:true,...from});
+    note(w,'mail',{day,sender:d.sender});return {ok:true};
+  },
+  NONE(){return {ok:true}}
+};
+// applyOps(state, accepted|validateResult, {day, addressed, org}) -> {applied:[{op,data}], dropped:[{op,reason,detail?}]}.
+// Every op is re-checked against the live state, so a ctx that went stale between validate and apply cannot corrupt it.
+function applyOps(state,accepted,opts={}){
+  const w=ensure(state),day=opts.day??state.day,out={applied:[],dropped:[]};
+  const list=Array.isArray(accepted)?accepted:(accepted&&accepted.accepted)||[];
+  for(const op of list){
+    const kind=op&&op.kind,h=HANDLE[kind];
+    let r;
+    try{r=h?h(state,w,op.data||{},day,opts):{ok:false,reason:'unknown_op'}}catch(e){r={ok:false,reason:'engine_error',detail:e.message}}
+    if(r&&r.ok)out.applied.push({op:kind,data:op.data||{}});
+    else out.dropped.push({op:kind,reason:(r&&r.reason)||'bad_attr',...(r&&r.detail?{detail:r.detail}:{})});
+  }
+  return out;
+}
+
+const api={TH,CATALOG,GRAPH,NPCS,SIDE_IDS,DOMAIN_LIST,DOMAIN_FINAL,DEFENCES,
+  rng,roll,ensure,migrate,emptyWorld,paramsOf,neighbours,adjacent,stageOf,maxStage,
+  registerCapture,detect,compare,showCapture,expose,canDetect,imgDelta,
+  createBelief,addBelief,holds,claimConf,hopConf,claim,spread,trace,threads,mutationChance,
+  lifeCheck,advanceDomain,reverse,defend,pressure,ruined,depart,dayTick,catchUp,autoSpread,
+  egoStyles,earnEgo,portrait,buildView,buildCtx,applyOps,deriveMood};
+// A v4 save that state.js has just loaded becomes v5 here.
+if(typeof state!=='undefined'&&state&&typeof state==='object')migrate(state);
+return api;
+})();

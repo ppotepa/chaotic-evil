@@ -157,7 +157,7 @@ test('a v4 save without ladder state still loads and plays', () => {
   const old = JSON.parse(JSON.stringify(base.state));
   delete old.ladder;
   delete old.street;
-  assert.equal(old.version, 4);
+  old.version = 4;
   const game = play(JSON.stringify(old));
   assert.equal(Object.keys(game.state.ladder.threads).length, 0);
   assert.equal(game.state.street.length, 0);

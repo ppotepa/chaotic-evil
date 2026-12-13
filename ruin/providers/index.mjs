@@ -8,6 +8,9 @@
 // A provider must honour `signal`, never retry, never log or return secrets, and throw on failure.
 import { createStubProvider } from './stub.mjs';
 import { createTokenHarborProvider } from './tokenharbor.mjs';
+import { createOpencodeProvider } from './opencode.mjs';
+import { createClaudeProvider } from './claude.mjs';
+import { createCodexProvider } from './codex.mjs';
 
 const registry = new Map();
 
@@ -27,6 +30,9 @@ const off = (name, reason) => ({
 registerProvider('off', () => off('off', 'provider_off'));
 registerProvider('stub', config => createStubProvider({ text: config.stub?.text, delayMs: config.stub?.delayMs }));
 registerProvider('tokenharbor', config => createTokenHarborProvider({ apiKey: config.tokenharborKey, model: config.model }));
+registerProvider('opencode', createOpencodeProvider);
+registerProvider('claude', createClaudeProvider);
+registerProvider('codex', createCodexProvider);
 
 /** config.provider picks the factory. An unregistered name yields a non-configured provider. */
 export function createProvider(config) {

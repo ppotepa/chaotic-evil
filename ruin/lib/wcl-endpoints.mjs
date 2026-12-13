@@ -2,7 +2,11 @@
 // Request: JSON {wcl: "<text>", task: "<name>", day?: <in-game day>}.
 // The server owns limits, timeout and logging; the single hook below owns what happens to the text.
 import { guardedCall } from './guard.mjs';
+import { createRequire } from 'node:module';
 import { dayKey } from './limits.mjs';
+import { buildPrompt } from '../prompts/build.mjs';
+
+const WCL = createRequire(import.meta.url)('../../prototype/js/wcl.js');
 
 export const ENDPOINTS = {
   '/api/npc/reply': ['reply', 'classify'],
@@ -10,18 +14,49 @@ export const ENDPOINTS = {
   '/api/memory/compress': ['memory']
 };
 
-const SYSTEM = 'You are the Overmind of a fictional desktop story set in Poland in autumn 2006. ' +
-  'Read the WCL records and answer with WCL lines only. No prose, no markdown.';
+export const WCL_MAX_CHARS = 12000;
+export const MAX_TOKENS = { reply: 220, classify: 120, director: 600, memory: 160 };
+// Most lines kept per task by the server safety net (the browser validates again, authoritatively).
+export const MAX_LINES = { reply: 4, classify: 2, director: 12, memory: 1 };
+
+/** Request-level checks: null if fine, else a short reason for the 400. */
+export function checkRequest(task, wcl) {
+  if (wcl.length > WCL_MAX_CHARS) return 'wcl_too_large';
+  if (!/^@WCL 0(?:\s|$)/.test(wcl)) return 'wcl_header';
+  const declared = /^@TASK\s+(\w+)/m.exec(wcl)?.[1];
+  if (declared && declared !== task) return 'task_mismatch';
+  return null;
+}
+
+/**
+ * Server-side safety net on raw model text: keep only well-formed op lines allowed for the task,
+ * without excluded content, at most MAX_LINES[task]. Prose and fences around them are discarded.
+ * Returns {raw, kept, dropped}. The browser still runs WCL.validate on `raw`.
+ */
+export function cleanOutput(task, text) {
+  const { records, errors, ignored } = WCL.parse(typeof text === 'string' ? text : '');
+  const allowed = WCL.TASK_OPS[task] ?? [];
+  const kept = [];
+  let dropped = errors.length + ignored.length;
+  for (const rec of records) {
+    if (!allowed.includes(rec.kind) || WCL.excludedContent(rec.raw, 'pl') || kept.length >= MAX_LINES[task]) dropped++;
+    else kept.push(rec.raw);
+  }
+  return { raw: kept.join('\n'), kept: kept.length, dropped };
+}
 
 /**
  * THE HOOK. `provider` is already bound to the call's timeout and counted against the limits.
- * Currently returns the raw provider text. WCL validation plugs in here: parse `text`, return
- * {ok:true, raw, ops, rejected:[...]} and the counts below are logged. Return null for "not
- * implemented" (the endpoint then answers 501).
+ * Builds the prompt from the WCL input, calls the model once and returns {ok:true, raw, dropped}
+ * with the cleaned ops. Throws code 'bad_output' when no line survives (the endpoint answers 502
+ * {fallback:true}, like the dialogue endpoint, and the browser plays scripted content).
  */
 export async function handleWcl(task, wcl, provider) {
-  const { text, model } = await provider.complete({ system: SYSTEM + ' Task: ' + task + '.', user: wcl, json: false, maxTokens: 400 });
-  return { ok: true, raw: text, model };
+  const { system, user } = buildPrompt(task, wcl, { lang: /^@D\s.*\blang:(en)\b/m.test(wcl) ? 'en' : 'pl' });
+  const { text, model } = await provider.complete({ system, user, json: false, maxTokens: MAX_TOKENS[task] ?? 200 });
+  const { raw, kept, dropped } = cleanOutput(task, text);
+  if (!kept) throw Object.assign(new Error('bad_output'), { code: 'bad_output', dropped });
+  return { ok: true, raw, dropped, model, accepted: kept, rejected: dropped };
 }
 
 const reply = (status, body) => Response.json(body, { status, headers: { 'Cache-Control': 'no-store' } });
@@ -38,6 +73,8 @@ export async function wclEndpoint(request, ctx, pathname) {
   if (!body || typeof body.wcl !== 'string' || !body.wcl.trim() || typeof body.task !== 'string' || !tasks.includes(body.task)) {
     return reply(400, { error: 'bad_request', tasks });
   }
+  const problem = checkRequest(body.task, body.wcl);
+  if (problem) return reply(400, { error: 'bad_request', reason: problem, tasks });
   if (!ctx.provider.configured) return reply(503, { error: 'provider_off', reason: ctx.provider.reason ?? 'provider_off' });
 
   const day = body.day ?? request.headers.get('X-Ruin-Day');
@@ -45,12 +82,12 @@ export async function wclEndpoint(request, ctx, pathname) {
     const result = await handleWcl(body.task, body.wcl, provider);
     return {
       value: result, model: result?.model, wclOut: result?.raw?.length ?? 0, wclText: result?.raw,
-      accepted: result?.accepted?.length ?? result?.accepted, rejected: result?.rejected?.length ?? result?.rejected
+      accepted: result?.accepted, rejected: result?.rejected
     };
   });
   if (call.outcome === 'limited') return reply(429, { error: 'call_limit' });
   if (call.outcome !== 'ok') return reply(call.status, { error: call.outcome === 'unavailable' ? 'unavailable' : 'bad_provider_response', fallback: true });
   if (!call.value) return reply(501, { error: 'not_implemented' });
-  const { model, ...publicResult } = call.value;
+  const { model, accepted, rejected, ...publicResult } = call.value;
   return reply(200, publicResult);
 }

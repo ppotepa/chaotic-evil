@@ -1,7 +1,7 @@
 'use strict';
 const STORE='ce-desktop-v04-campaign', BASE=Date.UTC(2006,8,1), DAY=86400000, MAX_DAY=90;
 const DEFAULT_VOLUMES={music:42,desktop:68,voice:78};
-const initial=()=>({version:4,started:false,tutorial:0,intro:false,egoFinalSeen:false,region:'PL',day:0,minute:19*60+42,activeNpc:'adam',contacts:JSON.parse(JSON.stringify(PEOPLE)),chats:Object.fromEntries(Object.keys(PEOPLE).map(id=>[id,[]])),mail:[],archives:[],calls:[],events:[],unread:{},choices:{},seen:{},standing:{},lastAmbient:-1,sound:true,volumes:{...DEFAULT_VOLUMES},fx:true,ending:null,ladder:{threads:{},day:-1},street:[]});
+const initial=()=>({version:5,started:false,tutorial:0,intro:false,egoFinalSeen:false,region:'PL',day:0,minute:19*60+42,activeNpc:'adam',contacts:JSON.parse(JSON.stringify(PEOPLE)),chats:Object.fromEntries(Object.keys(PEOPLE).map(id=>[id,[]])),mail:[],archives:[],calls:[],events:[],unread:{},choices:{},seen:{},standing:{},lastAmbient:-1,sound:true,volumes:{...DEFAULT_VOLUMES},fx:true,ending:null,ladder:{threads:{},day:-1},street:[]});
 let marekChat=null;
 // HOSTED_MAREK
 
@@ -16,7 +16,7 @@ try{
     const old=JSON.parse(localStorage.getItem('ce-desktop-v03-campaign')||'null');
     state=old?.version===3?{...initial(),...old,version:4,started:true,tutorial:6}:initial();
   }
-  if(state.version!==4)state=initial();
+  if(state.version!==4&&state.version!==5)state=initial();
 }catch{state=initial()}
 tabSave=null;
 state.ladder??={threads:{},day:-1};state.ladder.threads??={};state.street??=[];

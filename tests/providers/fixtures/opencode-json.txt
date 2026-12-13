@@ -1,0 +1,6 @@
+[0m
+[90m> build · deepseek-v4.1-flash-free[0m
+
+```json
+{"kind":"chat","reply":"hej, nie wiem :P"}
+```

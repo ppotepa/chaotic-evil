@@ -30,6 +30,25 @@ Free text between engine and model is expensive, unreliable and impossible to te
 
 Budget per in-game day: one `director` call, one `reply` or `classify` call per player message. The server enforces the limit, not the browser.
 
+## Server endpoints and who validates what
+
+The server holds no game state. The browser builds the WCL input with `WCL.encode` and posts it; the server wraps it with the task's system prompt (`ruin/prompts/`), calls the provider once, cleans the output and returns it. The browser runs `WCL.validate` with the full engine context and is the only authority.
+
+| Endpoint | Tasks | Max tokens | Max lines kept |
+|---|---|---|---|
+| `POST /api/npc/reply` | `reply` (persona card of the addressed NPC added to the system prompt), `classify` (catalog ids added) | 220, 120 | 4, 2 |
+| `POST /api/director/day` | `director` (catalog, circles rules, side pool, NPC voices added) | 600 | 12 |
+| `POST /api/memory/compress` | `memory` | 160 | 1 |
+
+Request: `{wcl, task, day?}`. Rejected with 400 and a `reason` before any provider call: task not allowed for the endpoint, `wcl` over 12,000 characters (`wcl_too_large`), text not starting with `@WCL 0` (`wcl_header`), `@TASK` record naming another task (`task_mismatch`).
+
+| Layer | Checks |
+|---|---|
+| Server safety net (`cleanOutput`) | `WCL.parse`; keeps only op lines whose op is in `WCL.TASK_OPS[task]`; drops lines with excluded content (`WCL.excludedContent`); caps the line count; discards prose and code fences. Returns `{ok:true, raw, dropped}`. If no line survives: 502 `{fallback:true}`, like the Mark chat, and the browser plays scripted content. |
+| Browser (authoritative) | `WCL.validate` with the live context: ids, names, language, catalog, beliefs, adjacency, stages, daily limits. Rejected lines are dropped and logged. |
+
+The log holds counts only (`wclIn`, `wclOut`, `accepted` = lines kept, `rejected` = lines dropped); text only with `RUIN_LOG_WCL=1`.
+
 ## Knowledge boundary
 
 An NPC prompt contains only that NPC's persona card, its capsule, its own beliefs and those of its direct neighbours in the graph, and the last messages with It. It cannot reveal what it has not been given. This gives the NPCs independent agency and uncertainty, as the project canon requires. The engine rejects a `SAY` that names a person, place or fact from outside the supplied context (a name list is checked).

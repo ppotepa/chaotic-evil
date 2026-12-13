@@ -67,6 +67,8 @@ export function loadConfig({ root, env = process.env } = {}) {
     clientFile: resolve(get('RUIN_CLIENT_FILE') || join(root, 'ruin', 'client', 'marek.client.js')),
     // Provider-specific knobs read by the stub provider (tests).
     stub: { text: get('RUIN_STUB_TEXT'), delayMs: int(get('RUIN_STUB_DELAY_MS'), 0) },
+    // Binary overrides for the CLI-backed providers (tests point these at fake CLIs). Empty: found on PATH.
+    cliBin: { opencode: get('RUIN_OPENCODE_BIN') || '', claude: get('RUIN_CLAUDE_BIN') || '', codex: get('RUIN_CODEX_BIN') || '' },
     keyPresent: Boolean(key),
     keySource
   };

@@ -1,6 +1,6 @@
 # Running the game locally
 
-**Status:** built (roadmap step T2). The local Node server in [ruin/](../ruin/server.mjs) replaces the old Cloudflare Worker, which is removed. Still planned: the OpenCode, Claude and Codex adapters and WCL parsing and validation on the three WCL endpoints.
+**Status:** built (roadmap step T2). The local Node server in [ruin/](../ruin/server.mjs) replaces the old Cloudflare Worker, which is removed. The OpenCode, Claude and Codex adapters are built (T6). Still planned: WCL parsing and validation on the three WCL endpoints.
 
 ## Without a server
 
@@ -35,8 +35,9 @@ Order of precedence: process environment, then `.env` in the repository root. On
 
 | Variable | Default | Meaning |
 |---|---|---|
-| `RUIN_LLM` | `tokenharbor` if a key exists, else `off` | `tokenharbor`, `stub`, `off` today. `opencode`, `claude`, `codex` are planned: until their adapter exists, selecting one reports `adapter_not_installed` in `/api/health` and behaves as `off`. |
-| `RUIN_MODEL` | `deepseek-v4.1-flash:free` | model name where the backend accepts one |
+| `RUIN_LLM` | `tokenharbor` if a key exists, else `off` | `tokenharbor`, `opencode`, `claude`, `codex`, `stub`, `off`. An unknown name reports `adapter_not_installed` in `/api/health` and behaves as `off`. |
+| `RUIN_MODEL` | `deepseek-v4.1-flash:free` (Token Harbor), `opencode/deepseek-v4.1-flash-free` (OpenCode), the CLI default (Claude, Codex) | model name where the backend accepts one |
+| `RUIN_OPENCODE_BIN`, `RUIN_CLAUDE_BIN`, `RUIN_CODEX_BIN` | found on `PATH` | path of the CLI binary (tests point these at fake CLIs) |
 | `TOKENHARBOR_API_KEY` | none | secret for Token Harbor, kept in `.env` only |
 | `RUIN_PORT` | `8787` | listen port (`0` picks a free one) |
 | `RUIN_CALL_LIMIT_DAY` | `12` | model calls per in-game day, counted by the `day` the client sends (body field, or header `X-Ruin-Day` on the WCL endpoints). Calls without a valid day share one bucket. |
@@ -72,11 +73,34 @@ Interface: `async complete({system, user, json, maxTokens, signal}) -> {text, mo
 |---|---|---|
 | Token Harbor | built | `POST https://tokenharbor.ai/v1/chat/completions`, `response_format: json_object` when JSON is requested, `store: false`, a small `max_tokens`, no retry, the free route only, never another model. Upstream error text is never forwarded. |
 | `stub` | built | deterministic canned text for tests |
-| OpenCode | planned | spawn `opencode run` with the prompt on stdin or as an argument, parse the final message. Preferred model: DeepSeek V4.1 Flash free. |
-| Claude | planned | spawn `claude -p` with the prompt, no tools, plain output. |
-| Codex | planned | spawn `codex exec` with the prompt, read-only sandbox. |
+| OpenCode | built | `opencode run --standalone -m <model> "<fixed message>" -f prompt.txt`, see below. |
+| Claude | built | `claude -p --output-format json ...`, prompt on stdin, see below. |
+| Codex | built | `codex exec --ephemeral -s read-only ... -`, prompt on stdin, see below. |
 
-The CLI flags are verified against the installed versions while those adapters are written, then recorded here.
+### CLI-backed providers (opencode, claude, codex)
+
+Shared code is in [ruin/providers/cli.mjs](../ruin/providers/cli.mjs). The rules hold for all three:
+
+- **No prompt in argv.** The prompt (system text, a divider, the user text and a one-line format reminder) goes through stdin (Claude, Codex) or a file `prompt.txt` in the scratch directory, attached with `-f` (OpenCode). Argv holds only fixed text and the model name.
+- **Fresh empty working directory** per call under `os.tmpdir()` (`ruin-cli-*`), never the repository, removed after the call.
+- **Allowlisted environment.** The child sees only: `PATH`, `PATHEXT`, `SystemRoot`, `SystemDrive`, `windir`, `ComSpec`, `HOME`, `USERPROFILE`, `HOMEDRIVE`, `HOMEPATH`, `APPDATA`, `LOCALAPPDATA`, `ProgramData`, `ProgramFiles*`, `TEMP`, `TMP`, `TMPDIR`, `LANG`, `LC_ALL`, `TERM`, `XDG_*`, proxy and CA variables (`HTTP_PROXY`, `HTTPS_PROXY`, `NO_PROXY`, `ALL_PROXY`, `SSL_CERT_FILE`, `NODE_EXTRA_CA_CERTS`), `NO_COLOR=1`, plus the CLI's own auth variables: OpenCode `OPENCODE_API_KEY`, `OPENCODE_CONFIG_DIR`, `OPENCODE_SERVER_PASSWORD`; Claude `ANTHROPIC_API_KEY`, `ANTHROPIC_AUTH_TOKEN`, `ANTHROPIC_BASE_URL`, `CLAUDE_CODE_OAUTH_TOKEN`, `CLAUDE_CONFIG_DIR`, `CLAUDE_CODE_GIT_BASH_PATH`; Codex `CODEX_HOME`, `OPENAI_API_KEY`, `CODEX_API_KEY`, `OPENAI_BASE_URL`, `OPENAI_ORG_ID`. `TOKENHARBOR_API_KEY` and every other variable are not passed. Logged-in CLIs authenticate from their own files under the home directory.
+- **Timeout = the caller's abort signal** (`RUIN_TIMEOUT_MS`). On abort the whole process tree is killed (`taskkill /PID <pid> /T /F` on Windows, process group `SIGKILL` elsewhere). No retries.
+- **Windows shims.** `.cmd`/`.bat` binaries are started as `cmd.exe /d /s /c "<bin> <args>"` with a validated command line (arguments containing `"%^&|<>!` are refused). Only fixed text and the validated model name are ever on that line, never the prompt.
+- **Caps and cleaning.** stdout plus stderr above 300 KB is `output_too_large`. ANSI sequences are removed, the CLI banner and footer are dropped, stderr is ignored. For `json: true` the first balanced top-level JSON object is extracted (fences and chatter around it are dropped); no object is `bad_output`. For WCL tasks the cleaned text is returned as it is. `maxTokens` has no CLI flag and is not enforced.
+- **Errors.** abort or timeout: `AbortError` with `code: 'timeout'` (the guard answers `503`). Missing or unstartable binary: `code: 'unavailable'`. Non-zero exit or an error result: `cli_failed`. Empty or unusable text: `bad_output`. Note: `ruin/lib/guard.mjs` today maps only `timeout`, `network` and `AbortError` to `unavailable`, so `unavailable` and `cli_failed` answer `502`.
+- **Health.** `configured: yes` only when the binary is found on `PATH` (or at the `RUIN_*_BIN` path); nothing is executed. Otherwise `configured: no` with `reason: binary_not_found:<binary name>`. No path is ever reported. A model name with characters outside `A-Za-z0-9._:/#@+-` is refused (`bad_model_name`).
+
+Verified on this machine (2026-12-13) with `--help` and `--version` only, no prompt was sent:
+
+| CLI | Version | Flags used | Notes |
+|---|---|---|---|
+| `opencode` | v2.0.18 | `run --standalone -m opencode/deepseek-v4.1-flash-free "<fixed message>" -f prompt.txt`, env `OPENCODE_CONFIG_CONTENT` (deny `edit`, `bash`, `webfetch`, `external_directory`, `doom_loop`; no autoupdate, no share), `OPENCODE_DISABLE_AUTOUPDATE=1` | `opencode models` lists `opencode/deepseek-v4.1-flash-free`, so that is the default; `RUIN_MODEL` overrides it (format `provider/model`). `--standalone` starts a private server, so the permission config applies (a background service would ignore it). `--auto` is never passed. `run --help` documents no stdin and no tool-restriction flag, so the prompt is attached as a file and the deny policy is set through the config env. The plain output (`--format default`) is cleaned by dropping banner lines (`> build · model`). **Not confirmed live:** the exact plain-output layout and that this config schema is accepted; the opt-in live test is the check. |
+| `claude` | 2.1.346 | `-p --output-format json --no-session-persistence --tools "" --safe-mode --strict-mcp-config --disable-slash-commands --permission-mode dontAsk --system-prompt "<fixed text>" [--model <m>]`, prompt on stdin | `--tools ""` means no built-in tools. `--safe-mode` disables CLAUDE.md, hooks, MCP, plugins and skills but keeps auth. `--bare` is not used because it ignores OAuth. The answer is the `result` field of the JSON result (`is_error: true` is a failure). No default model: Claude's own default, `RUIN_MODEL` is passed as `--model`. |
+| `codex` | codex-cli 0.177.3 | `exec --ephemeral --skip-git-repo-check --ignore-user-config --ignore-rules -s read-only --color never -o last.txt [-m <m>] -`, prompt on stdin | `-` makes `exec` read the instructions from stdin (documented in `exec --help`). The final message is read from `last.txt` (`-o`), stdout is the fallback. `--ignore-user-config` keeps `config.toml` out (auth still uses `CODEX_HOME`). No default model: Codex's own default. |
+
+No CLI lacked a safe non-interactive mode. OpenCode is the least certain (no tool-restriction flag), which is why the deny policy, the empty scratch directory and the missing `--auto` all stack.
+
+Live check, opt in (one real request per installed CLI, uses your logged-in CLIs): `RUIN_LIVE=1 node --test tests/providers/live.test.mjs`. Without `RUIN_LIVE=1` the three tests are reported as skipped. The rest of the suite uses fake CLIs from `tests/providers/fixtures/` (wrappers generated at test time), recorded raw outputs, and no network.
 
 ## Hosting
 

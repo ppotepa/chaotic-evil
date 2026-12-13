@@ -1,0 +1,13 @@
+Reading prompt from stdin...
+OpenAI Codex v0.177.3 (research preview)
+--------
+workdir: C:\tmp
+model: default
+sandbox: read-only
+--------
+user
+reply
+codex
+hej, nie wiem :P
+tokens used: 123
+hej, nie wiem :P
