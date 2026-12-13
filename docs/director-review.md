@@ -275,3 +275,27 @@ The title is closed when all of these hold. Each one is a check in `npm run qa:t
 | D5 | Return to a morning after a loss | Yes, without a limit in the demo. |
 | D6 | A strike before exposure | Yes. One warning shot keeps a first mistake from ending the week on day 0. |
 | D7 | Hide the features of 8.4 | Yes. |
+
+## 13. Conversation coherence (added 2026-12-14)
+
+The owner played with a model on and found the talks unnatural: EGO comforted Marek before he had said anything, sent the same line twice, a canned reply followed a model reply, a scripted line greeted him in the middle of a talk, and "tell Piotr what you think of me" met "who is Piotr?". An audit of three offline weeks of the "Zrób to" path counted the breaks.
+
+| Break | Count in three weeks | Cause |
+|---|---|---|
+| A reply does not answer the line | 93 | the offline bank picks by the chat's length, not by content |
+| A request with no lead-in | 62 | the line is one fixed text; nothing checks what came before |
+| The same line twice to one person | 37 | EGO keeps no memory of what it sent; several hints share one text |
+| Two people send the same words | 37 | small banks of agenda lines |
+| A stock reply repeated word for word | 13 | no memory of replies used |
+| Back-to-back lines from one person | 7 | a held line lands a minute after the reply |
+| A scripted line inside a live exchange | 5 | week lines do not look at the chat |
+| A line presupposes something unsaid or unread | at least 3 | hints react to delivery, not to reading |
+| A greeting in the middle of a talk | 3 | one form per scripted line |
+| A third person the other does not know | at least 4 | the prompt holds no list of acquaintances |
+
+The owner's own diagnosis is confirmed: the game does not track what the player has read. EGO reacts in the minute a line is delivered, and "Zrób to" marks the chat read by itself. With a model on, a repeated line is silently answered from the canned bank.
+
+The rules that close these breaks are in [game-model.md](game-model.md) 14b, items 9 and 11 to 17. Two checks join the conditions of section 10:
+
+13. **Coherent talks:** the transcript check of the "Zrób to" week (two seeds, both languages) finds none of the breaks above: no repeated line to one person, no reply of the wrong kind, no line whose premise is unread, no greeting in an open talk, no two lines of one person within the spacing.
+14. **No silent fallback:** with a model on, every canned line is marked and logged.
