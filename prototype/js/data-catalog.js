@@ -77,6 +77,14 @@
       checker: c.checker, domains: c.domains.slice(), next: null, path: c.id };
   }
 
+  // Beliefs about It itself (docs/game-model.md 8.3a). Weight 0 and no domains: they never move anyone's life (Marek's included),
+  // they are not in the claim catalog a model may cite, and It cannot CLAIM them. `it_boasts`: "he makes things up about his past".
+  const ABOUT_IT = [{ id: 'it_boasts', weight: 0, speed: 'fast', durability: 'medium', checker: 'close_friends' }];
+  for (const c of ABOUT_IT) {
+    CATALOG[c.id] = { id: c.id, category: 'about_it', weight: c.weight, speed: c.speed, durability: c.durability,
+      checker: c.checker, domains: [], next: null, path: c.id, aboutIt: true };
+  }
+
   // Held together by one listener, both at confidence >= minConf: becomes `into`. The id with an apostrophe in the doc
   // ("a_waste_of_everyone's_time") is written `waste_of_time` because ids are lowercase ASCII, `_` and `.` only.
   const ACCUMULATION = [

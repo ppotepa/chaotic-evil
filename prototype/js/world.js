@@ -36,7 +36,7 @@ function roll(state,day,subject,pred,from,to,purpose){return rng([ensure(state).
 
 /* ---------------------------------------------------------------- state */
 const emptyWorld=()=>({v:1,seed:'wierzbin',beliefs:[],beliefs2:[],img:{},domains:{},caps:{},suspect:{},departed:{},log:[],mem:{},moods:{},
-  reversed:{},seen:{},ended:{},facts:[],compared:{},exposed:{},checked:{},marks:{},ego:[],egoDone:[],used:{day:-1,counts:{}},hops:{day:-1,keys:[]},tick:-1});
+  reversed:{},seen:{},ended:{},facts:[],legend:[],compared:{},exposed:{},checked:{},marks:{},ego:[],egoDone:[],used:{day:-1,counts:{}},hops:{day:-1,keys:[]},tick:-1});
 const paramsOf=(state,id)=>state.contacts?.[id]?.params||SIDE_BY[id]?.params||[50,50,50,50,50,50];
 const faith=(s,id)=>paramsOf(s,id)[0],trustP=(s,id)=>paramsOf(s,id)[1],integrity=(s,id)=>paramsOf(s,id)[2],awareness=(s,id)=>paramsOf(s,id)[3],resilience=(s,id)=>paramsOf(s,id)[4];
 const initImg=(state,id)=>({trust:trustP(state,id),clean_hands:90,usefulness:50,closeness:paramsOf(state,id)[5]});
@@ -161,7 +161,7 @@ function expose(state,npc,capId,owner,opts={}){
 function createBelief(state,s){
   const pred=s.pred??s.predicate;
   if(!CATALOG[pred])throw new Error('unknown predicate '+pred);
-  if(!known(s.holder)||!known(s.subject))throw new Error('unknown holder or subject');
+  if(!known(s.holder)||!(known(s.subject)||s.subject==='it'&&CATALOG[pred].aboutIt))throw new Error('unknown holder or subject');
   const b={holder:s.holder,subject:s.subject,pred,c:clamp(Math.round(s.c),0,100),via:uniq((s.via||[]).filter(x=>x!==s.holder)),ev:s.ev||null,day:s.day??state.day};
   if(s.frozen)b.frozen=true;
   if(s.arr!=null)b.arr=s.arr;
@@ -226,7 +226,7 @@ const mutationChance=(state,teller,listener,subject)=>{
 function hopCheck(state,subject,pred,a,b,day){
   const w=ensure(state),cat=CATALOG[pred];day??=state.day;
   if(!cat)return {ok:false,reason:'unknown_predicate'};
-  if(!known(a)||!known(b)||!known(subject)||a===b)return {ok:false,reason:'unknown_id'};
+  if(!known(a)||!known(b)||!(known(subject)||subject==='it'&&cat.aboutIt)||a===b)return {ok:false,reason:'unknown_id'};
   if(w.departed[a]||w.departed[b])return {ok:false,reason:'departed'};
   const src=findBelief(w,a,subject,pred);
   if(!src)return {ok:false,reason:'holder_lacks_belief'};
@@ -256,7 +256,7 @@ function spread(state,subject,pred,a,b,opts={}){
 // claim(state, from, to, subject, pred, {ev, day}): `from` tells `to`. It's own claims start a chain ['it']; an NPC's claim is a spread.
 function claim(state,from,to,subject,pred,opts={}){
   const w=ensure(state),day=opts.day??state.day;
-  if(!CATALOG[pred])return {ok:false,reason:'unknown_predicate'};
+  if(!CATALOG[pred]||CATALOG[pred].aboutIt)return {ok:false,reason:'unknown_predicate'};
   if(!known(to)||!isNpc(subject)&&!SIDE_IDS.includes(subject)||(from!=='it'&&!known(from)))return {ok:false,reason:'unknown_id'};
   if(w.departed[to]||w.departed[from])return {ok:false,reason:'departed'};
   let ev=opts.ev||null;
@@ -274,7 +274,7 @@ function trace(state,holder,subject,pred){
 function threads(state,allowed){
   const groups=new Map(),w=ensure(state);
   for(const b of w.beliefs){
-    if(b.c<TH.minHopConf||(allowed&&!allowed.has(b.holder)))continue;
+    if(b.c<TH.minHopConf||b.subject==='it'||(allowed&&!allowed.has(b.holder)))continue;
     const k=b.subject+'|'+b.pred;if(!groups.has(k))groups.set(k,{subject:b.subject,predicate:b.pred,kn:[],heat:0});
     const g=groups.get(k);g.kn.push(b.holder);if(b.c>=50)g.heat++;
   }
@@ -455,7 +455,7 @@ function dayTick(state,day){
   w.beliefs=w.beliefs.filter(b=>b.c>=TH.decayBelow||b.frozen);
   for(const b of w.beliefs2)if(b.day<day)b.c-=TH.secondOrderDecay;
   w.beliefs2=w.beliefs2.filter(b=>b.c>=TH.decayBelow);
-  gossipToSide(state,w,day);suspicionStep(state,w,day);
+  gossipToSide(state,w,day);suspicionStep(state,w,day);legendStep(state,w,day);
   // 2. domains: each NPC at most lifePerDay changes, +1 per domain, best (heaviest) support first.
   for(const npc of NPCS){
     if(w.departed[npc])continue;
@@ -736,13 +736,301 @@ function cleanMem(text){
   return out.replace(/\s+/g,' ').replace(/[\s;,–-]+$/,'').trim();
 }
 const endedToday=(state,npc)=>{const w=ensure(state);return !!(w.ended&&w.ended[npc]===state.day)};
+/* ---------------------------------------------------------------- the legend (docs/game-model.md 8.3a): It always inflates its past */
+// Every line of It is read for self-claims. A boast fills a slot of It's past ({slot, value, size}); the ledger (state.world.legend) keeps who
+// heard which value, from whom, and how the value changed as it was retold (chain). Truth-default: a plausible boast is believed and costs
+// nothing; doubt needs a trigger (the listener's own field, an absurd size, another value of the slot heard from someone else). Versions meet
+// later and through others (Overmind gossip/verify, the day tick), never on the spot: then both learn `it_boasts`. Every number is here.
+const LEG={
+  slots:['employer','city','role','money','famous_contact','project','adventure'],
+  exclusive:['employer','city','role','money'],   // one true value each: two values collide. Contacts, projects and adventures pile up instead.
+  sizes:['small','big','absurd','humble'],
+  faith:70,aware:70,          // impressionable: Faith >= 70 and Awareness < 70 (params [Faith, Trust, Integrity, Awareness, Resilience, Affinity])
+  respect:2,respectFit:2,     // usefulness (standing) a believed boast earns; more when it fits the listener's interests or need
+  trustImpressed:1,           // trust an impressionable listener adds when the boast fits
+  warmth:-1,humbleWarmth:-2,  // closeness a believed boast costs (self-promotion is liked less); a humble-brag costs more
+  doubtTrust:-3,              // trust lost when a trigger makes the listener doubt; plus one doubt (suspect +1, once a day a person)
+  clashTrust:-2,              // trust lost by each of two people whose versions of one slot meet
+  boastsC:55,laughC:45,       // confidence of it_boasts after a clash / after hearing a doubter laugh
+  endorse:1,                  // usefulness a believed boast earns when a follower retells it (third-party endorsement)
+  heardMax:2,claimMax:80,perLine:2
+};
+const SLOT_TOPIC={employer:'work',role:'work',project:'skills',money:'money',famous_contact:'contacts',city:'places',adventure:'past'};
+// What each of the nine likes to hear (fit) and the field they can check (doubt). Folded text.
+const EAR={
+  adam:{likes:/prac|rekrut|zatrudn|firm|kontakt|szef|dyrektor|job|hire|recruit|firm|compan|contact|boss|director/,topics:['work','contacts'],field:/elektr|lutow|radio|technik|napraw|solder|repair|electronic|technician/},
+  marta:{likes:/organiz|festiwal|koncert|wydarzen|klub|spotkan|event|festival|concert|club|meeting/,topics:['contacts'],field:/szkol|sekretar|school|secretar/},
+  robert:{likes:/lan|turniej|overclock|gry|gier|tournament|games/,topics:['past'],field:/komputer|serwer|siec|admin|program|informaty|\bit\b|system|aplikacj|stron|computer|server|network|code|software|website|app/},
+  ania:{likes:/grafik|okladk|wydawn|plyt|muzyk|zespol|galeri|wystaw|design|cover|publish|record|band|gallery|music/,topics:['skills','places'],field:/fotograf|aparat|zdjec|foto|photo|camera/},
+  piotr:{likes:/hurtown|czesc|sprzet|zasilacz|rower|gield|wholesal|part|gear|bike|swap/,topics:['contacts','money'],field:/samoch|mechani|warsztat|garaz|\bcar\b|mechanic|garage/},
+  kasia:{likes:/rodzin|wypad|wycieczk|alp|gor|narty|krzyzow|family|trip|alps|mountain|ski/,topics:['past'],field:/bank|finans|ksiegow|inwest|kredyt|zarobi|zarabia|tysi|milion|kafli|pieniad|money|financ|account|invest|loan|earn|made|grand|thousand|million/},
+  tomek:{likes:/pilk|mecz|samoch|rajd|auto|football|match|\bcar|rally/,topics:['past','places'],field:/net-?serwis|obslug|helpdesk|infolini|support|call ?center|service desk/},
+  ewa:{likes:/kultur|koncert|orkiestr|sala|teatr|culture|concert|orchestra|hall|theatre|theater/,topics:['past'],field:/dom kultury|rezerwac|urzad|community hall|booking/},
+  jacek:{likes:/muzyk|zespol|tras|sluchawk|music|band|tour|headphone/,topics:['past'],field:/forum|moderat|internet|zaklad|fabryk|factory|night shift/}
+};
+// Canonical values per slot and language: [prefix of the folded word, value]. Forms of Polish values for the lines (loc, ins, acc).
+const VAL={
+  pl:{
+    city:[[/^(?:warszaw|stolic)/,'Warszawa'],[/^krak/,'Kraków'],[/^londyn/,'Londyn'],[/^berlin/,'Berlin'],[/^wroclaw/,'Wrocław'],[/^gdansk/,'Gdańsk'],[/^pozna/,'Poznań'],
+      [/^dublin/,'Dublin'],[/^niem/,'Niemcy'],[/^angli/,'Anglia'],[/^(?:ameryk|ameryc|stan)/,'Ameryka'],[/^(?:nowym|nowego|nowy) jork/,'Nowy Jork']],
+    employer:[[/^korp/,'korpo'],[/^(?:duz|wielk)/,'duża firma'],[/^miedzynarod/,'międzynarodowa firma'],[/^agencj/,'agencja reklamowa'],[/^bank/,'bank'],[/^wydawn/,'wydawnictwo'],
+      [/^telewiz/,'telewizja'],[/^radi/,'radio'],[/^gazet/,'gazeta'],[/^startup/,'startup'],[/^software/,'software house']],
+    role:[[/^kierown/,'kierownik'],[/^szef/,'szef'],[/^dyrektor/,'dyrektor'],[/^(?:menedzer|manager)/,'menedżer'],[/^programist/,'programista'],[/^grafik/,'grafik'],[/^informatyk/,'informatyk'],
+      [/^konsultant/,'konsultant'],[/^admin/,'admin'],[/^(?:lider|team)/,'lider zespołu'],[/^specjalist/,'specjalista'],[/^projektant/,'projektant'],[/^fotograf/,'fotograf'],
+      [/^dziennikar/,'dziennikarz'],[/^handlow/,'handlowiec'],[/^prezes/,'prezes'],[/^wlasciciel/,'właściciel'],[/^(?:ekspert|specjal|zawodow|profesjonal)/,'ekspert']],
+    famous_contact:[[/^prezes/,'prezes'],[/^dyrektor/,'dyrektor'],[/^szef/,'szef'],[/^wlasciciel/,'właściciel'],[/^wydawc/,'wydawca'],[/^minist/,'minister'],[/^posl/,'poseł'],
+      [/^burmistrz/,'burmistrz'],[/^redaktor/,'redaktor'],[/^gwiazd/,'gwiazda'],[/^muzyk/,'muzyk'],[/^pilkarz/,'piłkarz'],[/^producent/,'producent'],[/^organizator/,'organizatorzy festiwali'],
+      [/^wszystk/,'wszyscy'],[/^pol miasta/,'pół miasta'],[/^hurtown/,'kumpel z hurtowni'],[/^(?:sklep|firm|serwis|warsztat)/,'kumpel z branży']],
+    project:[[/^okladk/,'okładki'],[/^stron/,'strony'],[/^system/,'systemy'],[/^kampani/,'kampanie'],[/^reklam/,'reklamy'],[/^teledysk/,'teledyski'],[/^aplikacj/,'aplikacje'],
+      [/^(?:gr[aey]$|gier)/,'gry'],[/^logo/,'logo'],[/^plakat/,'plakaty'],[/^siec/,'sieci'],[/^serwer/,'serwery']]
+  },
+  en:{
+    city:[[/^(?:warsaw|the capital)/,'Warsaw'],[/^(?:krakow|cracow)/,'Krakow'],[/^london/,'London'],[/^berlin/,'Berlin'],[/^wroclaw/,'Wroclaw'],[/^gdansk/,'Gdansk'],[/^poznan/,'Poznan'],
+      [/^dublin/,'Dublin'],[/^germany/,'Germany'],[/^england/,'England'],[/^(?:america|the states)/,'America'],[/^new york/,'New York'],[/^(?:the )?big city/,'the big city']],
+    employer:[[/^corporat/,'a corporation'],[/^big/,'a big firm'],[/^international/,'an international firm'],[/^(?:ad )?agency/,'an ad agency'],[/^bank/,'a bank'],[/^publish/,'a publisher'],
+      [/^tv/,'a TV station'],[/^radio/,'a radio station'],[/^newspaper/,'a newspaper'],[/^startup/,'a startup']],
+    role:[[/^(?:manager|head)/,'a manager'],[/^boss/,'the boss'],[/^director/,'a director'],[/^(?:team lead|lead)/,'a team lead'],[/^(?:programmer|developer)/,'a programmer'],[/^designer/,'a designer'],
+      [/^consultant/,'a consultant'],[/^admin/,'an admin'],[/^specialist/,'a specialist'],[/^photographer/,'a photographer'],[/^journalist/,'a journalist'],[/^salesman/,'a salesman'],
+      [/^ceo/,'the CEO'],[/^owner/,'the owner'],[/^(?:expert|pro)/,'an expert']],
+    famous_contact:[[/^ceo/,'the CEO'],[/^director/,'a director'],[/^boss/,'the boss'],[/^owner/,'the owner'],[/^publisher/,'a publisher'],[/^minister/,'a minister'],[/^mayor/,'the mayor'],
+      [/^editor/,'an editor'],[/^star/,'a star'],[/^musician/,'a musician'],[/^footballer/,'a footballer'],[/^producer/,'a producer'],[/^(?:festival )?organi[sz]er/,'the festival organisers'],
+      [/^everyone/,'everyone'],[/^half the city/,'half the city'],[/^wholesal/,'a buddy at a wholesaler'],[/^(?:shop|firm|garage)/,'a buddy in the trade']],
+    project:[[/^cover/,'covers'],[/^(?:website|site)/,'websites'],[/^system/,'systems'],[/^campaign/,'campaigns'],[/^ads/,'ads'],[/^music video/,'music videos'],[/^app/,'apps'],
+      [/^game/,'games'],[/^logo/,'logos'],[/^poster/,'posters'],[/^network/,'networks'],[/^server/,'servers']]
+  }
+};
+const FORMS={Warszawa:{loc:'Warszawie'},Kraków:{loc:'Krakowie'},Londyn:{loc:'Londynie'},Berlin:{loc:'Berlinie'},Wrocław:{loc:'Wrocławiu'},Gdańsk:{loc:'Gdańsku'},Poznań:{loc:'Poznaniu'},
+  Dublin:{loc:'Dublinie'},Niemcy:{loc:'Niemczech'},Anglia:{loc:'Anglii'},Ameryka:{loc:'Ameryce'},'Nowy Jork':{loc:'Nowym Jorku'},
+  korpo:{loc:'korpo'},'duża firma':{loc:'dużej firmie'},'międzynarodowa firma':{loc:'międzynarodowej firmie'},'agencja reklamowa':{loc:'agencji reklamowej'},bank:{loc:'banku'},
+  wydawnictwo:{loc:'wydawnictwie'},telewizja:{loc:'telewizji'},radio:{loc:'radiu'},gazeta:{loc:'gazecie'},startup:{loc:'startupie'},'software house':{loc:'software housie'},
+  kierownik:{ins:'kierownikiem'},szef:{ins:'szefem',acc:'szefa'},dyrektor:{ins:'dyrektorem',acc:'dyrektora'},menedżer:{ins:'menedżerem'},programista:{ins:'programistą'},grafik:{ins:'grafikiem'},
+  informatyk:{ins:'informatykiem'},konsultant:{ins:'konsultantem'},admin:{ins:'adminem'},'lider zespołu':{ins:'liderem zespołu'},specjalista:{ins:'specjalistą'},projektant:{ins:'projektantem'},
+  fotograf:{ins:'fotografem'},dziennikarz:{ins:'dziennikarzem'},handlowiec:{ins:'handlowcem'},prezes:{ins:'prezesem',acc:'prezesa'},właściciel:{ins:'właścicielem',acc:'właściciela'},ekspert:{ins:'ekspertem'},
+  wydawca:{acc:'wydawcę'},minister:{acc:'ministra'},poseł:{acc:'posła'},burmistrz:{acc:'burmistrza'},redaktor:{acc:'redaktora'},gwiazda:{acc:'gwiazdę'},muzyk:{acc:'muzyka'},piłkarz:{acc:'piłkarza'},
+  producent:{acc:'producenta'},'organizatorzy festiwali':{acc:'organizatorów festiwali'},wszyscy:{acc:'wszystkich'},'kumpel z hurtowni':{acc:'kumpla z hurtowni'},'kumpel z branży':{acc:'kumpla z branży'},
+  systemy:{acc:'systemy'},kampanie:{acc:'kampanie'}};
+const formOf=(v,k)=>(FORMS[v]&&FORMS[v][k])||v;
+// The reader: [slot, lang, regex on folded text (group 1 = the value word, or the whole phrase for adventure), {fp: needs a first-person
+// marker in the sentence, val: fixed value}]. First match per slot, at most LEG.perLine slots a line.
+const RULES=[
+  ['city','pl',/\b(?:w|we|z|ze|do) (warszaw\w*|stolic\w*|krakow\w*|londyn\w*|berlin\w*|wroclaw\w*|gdansk\w*|poznani\w*|dublin\w*|niemcze\w*|niemiec|angli\w*|ameryc\w*|ameryk\w*|stanach|nowym jorku|nowego jorku)\b/,{fp:true}],
+  ['city','pl',/\bex-?(warszaw\w*)/,{}],
+  ['employer','pl',/\b(?:pracowalem|robilem|siedzialem|bylem|harowalem) (?:\S+ ){0,3}?(?:w|we) (korpo\w*|korporacji|(?:duzej|wielkiej) (?:firmie|korporacji)|miedzynarodowej firmie|agencji(?: reklamowej)?|banku|wydawnictwie|telewizji|radiu|gazecie|startupie|software ?housie)(?![\p{L}])/u,{}],
+  ['employer','pl',/\b(?:w|z|dla) (korpo)(?![\p{L}])/u,{fp:true}],
+  ['role','pl',/\b(?:bylem|pracowalem jako|robilem jako|bylem tam) (kierownik\w*|szef\w*|dyrektor\w*|menedzer\w*|manager\w*|programist\w*|grafik\w*|informatyk\w*|konsultant\w*|admin\w*|lider\w*|team ?leader\w*|specjalist\w*|projektant\w*|fotograf\w*|dziennikar\w*|handlow\w*|prezes\w*|wlasciciel\w*|ekspert\w*)/,{}],
+  ['role','pl',/\b(?:kierowalem|zarzadzalem|szefowalem|prowadzilem) (zespol\w*|dzial\w*|firm\w*|ludzmi|projekt\w*)/,{val:'kierownik'}],
+  ['role','pl',/\b(?:jestem|bylem) (?:\S+ )?(ekspert\w*|zawodowc\w*|profesjonalist\w*)\b/,{val:'ekspert'}],
+  ['role','pl',/\b(?:mam (?:\S+ )?(doswiadczeni\w*)|znam sie na \S+)/,{val:'ekspert'}],
+  ['money','pl',/\b(?:zarobilem|zarabialem|wyciagalem|dostawalem|bralem|zgarnialem) (?:\S+ ){0,2}?((?:\d[\d ]*|kilka|kilkanascie|kilkadziesiat|dziesiec|dwadziescia|sto) ?(?:tys\w*|k\b|kafli|patyk\w*)|milion\w*|miliard\w*|fortun\w*|grube pieniadze|kokosy)/,{}],
+  ['money','pl',/\bprojekt\w* za (milion\w*|miliard\w*|grube pieniadze)/,{}],
+  ['famous_contact','pl',/\bznam (?:osobiscie |dobrze |sie (?:dobrze )?z )?(prezes\w*|dyrektor\w*|szef\w*|wlasciciel\w*|wydawc\w*|ministr\w*|posl\w*|burmistrz\w*|redaktor\w*|gwiazd\w*|muzyk\w*|pilkarz\w*|producent\w*|organizator\w*|wszystkich|pol miasta)/,{}],
+  ['famous_contact','pl',/\bmoj (?:kumpel|znajomy|ziomek|kolega|kuzyn) (?:to |jest |prowadzi |ma )?(prezes\w*|dyrektor\w*|szef\w*|wlasciciel\w*|wydawc\w*|minist\w*|posl\w*|redaktor\w*|muzyk\w*|pilkarz\w*|producent\w*|hurtowni\w*|sklep\w*|firm\w*|serwis\w*|warsztat\w*)/,{}],
+  ['project','pl',/\b(?:robilem|zrobilem|projektowalem|zaprojektowalem|postawilem|stawialem|napisalem|pisalem|krecilem|wdrazalem|wdrozylem|budowalem|zbudowalem) (?:\S+ )?(okladk\w*|stron\w*|system\w*|kampani\w*|reklam\w*|teledysk\w*|aplikacj\w*|gr[aey]\b|gier|logo\w*|plakat\w*|siec\w*|serwer\w*)/,{}],
+  ['adventure','pl',/\b(jezdzilem (?:kiedys |juz |tez )?(?:po|w|na) \S+(?: \S+){0,2}|skakalem ze spadochronem|plywalem (?:po|na) \S+(?: \S+)?|przezylem (?:juz )?\S+(?: \S+)?|widzialem juz (?:wszystko|takie rzeczy|gorsze rzeczy)|gralem (?:kiedys |juz |tez )?(?:w|na|z) (?:zespole|turniej\S*|koncert\S*)(?: \S+){0,2}|gralem (?:kiedys |juz |tez )?koncert\S*(?: \S+){0,3}|bylem na (?:wyprawie|kontrakcie|trasie|statku)(?: \S+)?)/,{}],
+  ['city','en',/\b(?:in|from|to) (warsaw|the capital|krakow|cracow|london|berlin|wroclaw|gdansk|poznan|dublin|germany|england|america|the states|new york|the big city)\b/,{fp:true}],
+  ['city','en',/\bex-?(warsaw|big city)/,{}],
+  ['employer','en',/\bi (?:worked|used to work|was working|slaved) (?:\S+ ){0,2}?(?:at|for|in) (?:a |an |the )?(corporat\w*|big (?:firm|company|corporation)|international (?:firm|company)|(?:ad )?agency|bank|publish\w*(?: house)?|tv station|radio(?: station)?|newspaper|startup)\b/,{}],
+  ['employer','en',/\b(corporate) (?:it|job|world)\b/,{fp:true}],
+  ['role','en',/\bi was (?:a |an |the )?(?:\S+ )??(manager|boss|director|head|team lead|lead|programmer|developer|designer|consultant|admin|specialist|photographer|journalist|salesman|ceo|owner|expert)\b/,{}],
+  ['role','en',/\bi (?:ran|managed|led|headed) (?:a |the )?(team|department|company|people|projects?)\b/,{val:'a manager'}],
+  ['role','en',/\b(?:i'?m an? (expert|pro|professional)|i have (?:\S+ )?(?:years of )?(experience))\b/,{val:'an expert'}],
+  ['money','en',/\bi (?:made|earned|was making|was earning|pulled in|got paid) (?:\S+ ){0,2}?(\d[\d,]* ?(?:k\b|grand|thousand)|thousands|millions?|billions?|a fortune|six figures|big money)/,{}],
+  ['money','en',/\b(million|billion)-dollar projects?|\bprojects? worth (millions?|billions?)/,{}],
+  ['famous_contact','en',/\bi know (?:the |a |personally )?(ceo|director|boss|owner|publisher|minister|mayor|editor|star|musician|footballer|producer|festival organi[sz]ers|organi[sz]ers|everyone|half the city)\b/,{}],
+  ['famous_contact','en',/\bmy (?:buddy|friend|mate|pal|cousin) (?:is |runs |owns |has )?(?:a |an |the )?(ceo|director|boss|owner|publisher|minister|mayor|editor|musician|footballer|producer|wholesal\w*|shop|firm|garage)\b/,{}],
+  ['project','en',/\bi (?:did|made|built|designed|wrote|set up|shot) (?:the |some |a few )?(?:\S+ )?(covers?|websites?|sites?|systems?|campaigns?|ads|music videos?|apps?|games?|logos?|posters?|networks?|servers?)\b/,{}],
+  ['adventure','en',/\b(i (?:travelled|traveled|toured|drove|rode) (?:all over |across |in |around )\S+(?: \S+)?|i'?ve seen (?:it all|everything|worse)|been there,? done that|i (?:jumped|skydived)\S*(?: \S+)?|i played (?:in a band|gigs|in tournaments|with \S+)(?: \S+){0,3}|i (?:sailed|raced) \S+(?: \S+){0,3})/,{}]
+];
+const FP_RE=/\b(?:ja|mnie|mi|mam|jestem|znam|\S+lem|i|me|my|i'?ve|i'?m)\b/;
+const NEG_RE=/(?:\bnie|\bnever|\bnot|n't|\bnigdy) (?:\S+ )?$/;
+const HUMBLE_RE=/\b(?:ech|eh|niestety|znowu|ciagle|wiecznie|meczy mnie|mam dosc|nudzi mnie|ugh|sigh|again|keep (?:calling|asking|begging)|tired of)\b/;
+const ABSURD_RE=/miliard|billion|minist|prezydent|president|posl[a-z]*\b|gwiazd|\bstar\b|caly swiat|cala polska|whole world|najlepsz\w* w (?:polsce|europie|kraju|swiecie)|best in the (?:country|world)|fortun|setki ludzi|hundreds of people|hollywood|nasa\b/;
+const BIG_RE=/korpo|corporat|duz\w* firm|wielk\w* firm|big (?:firm|company)|miedzynarod|international|dyrektor|director|prezes|\bceo\b|kierown|manager|menedzer|milion|million|warszaw|warsaw|stolic|capital|londyn|london|berlin|ameryk|ameryc|america|niemc|germany|angli|england|jork|new york|za granic|abroad|tysiec|tysiac|thousand|grand|\d{3,}|ekspert|expert|wszystk|everyone|pol miasta|half the city|wydawc|publisher|telewiz|tv station/;
+// Never a boast (game-model 8.3a limits): health, identity, crimes, sexual matters.
+const BANNED_RE=/chor|lekarz|szpital|lekow|terapi|zdrow|religi|gej|orientac|narodow|ukradl|krad|wlam|przemyt|dilowal|narkot|zabil|pobil|wiezien|seks|\bsex|kochank|uwiodl|health|doctor|hospital|therap|religio|\bgay\b|stole|steal|smuggl|drug|prison|jail|killed|beat up|lover|slept with/;
+const canonVal=(slot,lang,key)=>{const t=(VAL[lang]||{})[slot];if(t)for(const [re,v] of t)if(re.test(key))return v;return null};
+const sentenceAt=(f,i)=>{const a=Math.max(f.lastIndexOf('.',i-1),f.lastIndexOf('!',i-1),f.lastIndexOf('?',i-1),f.lastIndexOf(';',i-1),f.lastIndexOf('\n',i-1))+1;
+  const ends=['.','!','?',';','\n'].map(c=>f.indexOf(c,i)).filter(x=>x>=0);return [a,ends.length?Math.min(...ends):f.length]};
+const shortClaim=(raw,f,i,end)=>{const src=raw.length===f.length?raw:f;return src.slice(i,end).trim().split(/\s+/).slice(0,10).join(' ').replace(/[\s,.;:!?-]+$/,'').slice(0,LEG.claimMax)};
+// readBoast(text, lang?) -> [{slot, topic, value, size, claim, lang}] (empty when the line holds no self-claim). Pure.
+function readBoast(text,lang){
+  const raw=String(text||'');
+  if(!raw.trim()||(typeof WCL!=='undefined'&&WCL.excludedContent(raw,null)))return [];
+  const f=foldT(raw),out=[],seen=new Set();
+  const hits=[];
+  for(const [slot,lg,re,o] of RULES){
+    if(lang&&lg!==lang||seen.has(slot))continue;
+    const m=re.exec(f);if(!m)continue;
+    const [s0,s1]=sentenceAt(f,m.index),sent=f.slice(s0,s1);
+    if(BANNED_RE.test(sent)||NEG_RE.test(f.slice(s0,m.index)))continue;
+    if(o.fp&&!FP_RE.test(sent)&&!HUMBLE_RE.test(sent))continue;
+    const key=(m.slice(1).find(Boolean)||m[0]).trim();
+    let value=o.val||canonVal(slot,lg,key);
+    if(!value){const j=m.index+m[0].lastIndexOf(key);value=(raw.length===f.length?raw.slice(j,j+key.length):key).trim()}
+    if(slot==='money'&&!o.val)value=(raw.length===f.length?raw.substr(m.index+m[0].lastIndexOf(key),key.length):key).trim();
+    seen.add(slot);
+    const size=ABSURD_RE.test(sent)?'absurd':HUMBLE_RE.test(sent)?'humble':BIG_RE.test(sent)?'big':'small';
+    hits.push({at:m.index,slot,topic:SLOT_TOPIC[slot],value:String(value).split(/[,.;!?]/)[0].trim().slice(0,40),size,claim:shortClaim(raw,f,s0,s1),lang:lg});
+  }
+  hits.sort((a,b)=>a.at-b.at);
+  for(const h of hits.slice(0,LEG.perLine)){delete h.at;out.push(h)}
+  return out;
+}
+const sameValue=(slot,a,b)=>{
+  const x=foldT(a).replace(/[^\p{L}\p{N} ]+/gu,' ').trim(),y=foldT(b).replace(/[^\p{L}\p{N} ]+/gu,' ').trim();
+  if(x===y)return true;
+  if(slot!=='adventure')return false;
+  const tok=s=>new Set(s.split(/\s+/).filter(t=>t.length>=5&&!/lem$/.test(t)));
+  const A=tok(x);return [...tok(y)].some(t=>A.has(t));
+};
+const impressionable=(state,id)=>faith(state,id)>=LEG.faith&&awareness(state,id)<LEG.aware;
+function doubtOnce(w,npc,day,why){
+  const done=(w.alarm??={}),k='legend:'+day+':'+npc;
+  if(done[k]||!isNpc(npc))return false;
+  done[k]=day;bumpSuspect(w,npc,1);note(w,'alarm',{day,npc,why});return true;
+}
+const legendOf=(w)=>{if(!Array.isArray(w.legend))w.legend=[];return w.legend};
+// boast(state, to, {slot, value, size, claim, lang}, {day, minute}) -> {ok, entry, take} | {ok:false, reason}. It tells `to` a value of a slot.
+function boast(state,to,b,opts={}){
+  const w=ensure(state),day=opts.day??state.day,L=legendOf(w);
+  if(!isNpc(to))return {ok:false,reason:'unknown_id'};
+  if(w.departed[to])return {ok:false,reason:'departed'};
+  if(!b||!LEG.slots.includes(b.slot)||!LEG.sizes.includes(b.size))return {ok:false,reason:'bad_attr'};
+  const value=String(b.value||'').trim().slice(0,40),claim=String(b.claim||b.value||'').trim().slice(0,LEG.claimMax);
+  if(!value||BANNED_RE.test(foldT(claim+' '+value))||(typeof WCL!=='undefined'&&WCL.excludedContent(claim+' '+value,null)))return {ok:false,reason:'excluded_content'};
+  const ear=EAR[to]||{},text=foldT(claim+' '+value),topic=SLOT_TOPIC[b.slot];
+  const inField=!!(ear.field&&ear.field.test(text)),absurd=b.size==='absurd';
+  const other=LEG.exclusive.includes(b.slot)&&L.find(e=>e.to===to&&e.slot===b.slot&&e.from!=='it'&&!sameValue(b.slot,e.base,value));
+  const fit=!!(ear.likes&&ear.likes.test(text))||(ear.topics||[]).includes(topic);
+  const doubted=inField||absurd||!!other;
+  const lang=b.lang||(state.region==='PL'?'pl':'en');
+  const entry={id:'lg'+(w.legendN=(w.legendN||0)+1),to,from:'it',slot:b.slot,topic,value,base:value,claim,size:b.size,lang,day,minute:opts.minute??state.minute??0,
+    take:doubted?'doubtful':'impressed',chain:[{from:'it',value}]};
+  L.push(entry);
+  if(doubted){
+    imgDelta(state,to,'trust',LEG.doubtTrust,day);
+    doubtOnce(w,to,day,inField?'legend_field':absurd?'legend_absurd':'legend_third');
+  }else{
+    imgDelta(state,to,'usefulness',LEG.respect+(fit?LEG.respectFit:0),day);
+    if(fit&&impressionable(state,to))imgDelta(state,to,'trust',LEG.trustImpressed,day);
+    imgDelta(state,to,'closeness',LEG.warmth+(b.size==='humble'?LEG.humbleWarmth:0),day);
+  }
+  note(w,'boast',{day,npc:to,slot:b.slot,value,size:b.size,take:entry.take,fit,why:inField?'field':absurd?'absurd':other?'third':null});
+  return {ok:true,entry,take:entry.take,fit};
+}
+// Retelling: an admirer inflates the value, a doubter turns it into ridicule.
+const UP={
+  pl:{role:{programista:'kierownik',informatyk:'kierownik',admin:'kierownik',grafik:'kierownik',konsultant:'kierownik',specjalista:'kierownik',handlowiec:'kierownik',fotograf:'kierownik',
+      projektant:'kierownik',dziennikarz:'kierownik','lider zespołu':'kierownik',ekspert:'kierownik',kierownik:'dyrektor',menedżer:'dyrektor',szef:'dyrektor',dyrektor:'prezes'},
+    employer:{'duża firma':'międzynarodowa firma',korpo:'międzynarodowa firma',startup:'korpo',bank:'duża firma','agencja reklamowa':'duża firma'},
+    city:{Kraków:'Warszawa',Wrocław:'Warszawa',Gdańsk:'Warszawa',Poznań:'Warszawa',Warszawa:'Londyn',Dublin:'Londyn',Londyn:'Nowy Jork',Berlin:'Nowy Jork'},
+    famous_contact:{szef:'dyrektor',dyrektor:'prezes',redaktor:'wydawca','kumpel z branży':'właściciel','kumpel z hurtowni':'właściciel',właściciel:'prezes'}},
+  en:{role:{'a programmer':'a manager','an admin':'a manager','a designer':'a manager','a consultant':'a manager','a specialist':'a manager','a salesman':'a manager','a photographer':'a manager',
+      'a journalist':'a manager','a team lead':'a manager','an expert':'a manager','a manager':'a director','the boss':'a director','a director':'the CEO'},
+    employer:{'a big firm':'an international firm','a corporation':'an international firm','a startup':'a corporation','a bank':'a big firm','an ad agency':'a big firm'},
+    city:{Krakow:'Warsaw',Wroclaw:'Warsaw',Gdansk:'Warsaw',Poznan:'Warsaw',Warsaw:'London',Dublin:'London',London:'New York',Berlin:'New York'},
+    famous_contact:{'the boss':'a director','a director':'the CEO','an editor':'a publisher','a buddy in the trade':'the owner','a buddy at a wholesaler':'the owner','the owner':'the CEO'}}
+};
+function inflate(slot,value,lang){
+  const t=(UP[lang]||UP.pl)[slot];
+  if(t&&t[value])return t[value];
+  if(slot==='money'){const m=/^(\d+)(.*)$/.exec(value);if(m)return String(+m[1]*2)+m[2];
+    const words=lang==='en'?[['thousands','tens of thousands'],['tens of thousands','millions']]:[['kilka','kilkanaście'],['kilkanaście','kilkadziesiąt'],['kilkadziesiąt','setki']];
+    for(const [a,b] of words)if(value.startsWith(a))return b+value.slice(a.length);}
+  return value;
+}
+// A line about a ledger entry in its language: kind 'pass' (gossip), 'mock' (a doubter laughs), 'proof' (asks It for proof).
+function third(slot,v,lang){
+  if(lang==='en')return {city:`he worked in ${v}`,employer:`he worked at ${v}`,role:`he was ${v}`,money:`he made ${v}`,famous_contact:`he knows ${v}`,project:`he did ${v}`,
+    adventure:String(v).replace(/^i'?ve\b/i,'he has').replace(/^i\b/i,'he').replace(/\bmy\b/gi,'his')}[slot];
+  return {city:`robił w ${formOf(v,'loc')}`,employer:`robił w ${formOf(v,'loc')}`,role:`był ${formOf(v,'ins')}`,money:`zarabiał ${v}`,famous_contact:`zna ${formOf(v,'acc')}`,project:`robił ${formOf(v,'acc')}`,
+    adventure:String(v).replace(/łem\b/g,'ł').replace(/lem\b/g,'l')}[slot];
+}
+function legendLine(e,kind){
+  const v=e.value,lang=e.lang==='en'?'en':'pl',t=third(e.slot,v,lang);
+  if(kind==='proof'){
+    const pl={city:`naprawdę robiłeś w ${formOf(v,'loc')}? masz jakieś zdjęcie stamtąd?`,employer:`naprawdę robiłeś w ${formOf(v,'loc')}? pokażesz coś stamtąd?`,role:`serio byłeś ${formOf(v,'ins')}? opowiedz, co dokładnie robiłeś`,
+      money:`serio zarabiałeś ${v}? jakoś nie widać`,famous_contact:`serio znasz ${formOf(v,'acc')}? to mnie przedstaw`,project:`pokażesz te ${formOf(v,'acc')}? chętnie zobaczę`,adventure:'serio? opowiedz coś więcej, bo brzmi jak bajka'}[e.slot];
+    const en={city:`you really worked in ${v}? got any photos from there?`,employer:`you really worked at ${v}? can you show me something?`,role:`you were really ${v}? tell me what you actually did`,
+      money:`you really made ${v}? doesn't show`,famous_contact:`you really know ${v}? introduce me then`,project:`can I see those ${v}? I'd love to`,adventure:'really? tell me more, it sounds like a fairy tale'}[e.slot];
+    return {pl,en};
+  }
+  if(kind==='mock')return lang==='en'?{pl:`mówi, że ${t}. jasne, jasne`,en:`he says ${t}. sure he did`}:{pl:`mówi, że ${t}. jasne, jasne`,en:`he says ${t}. sure he did`};
+  return {pl:`mówił, że ${t}`,en:`he said ${t}`};
+}
+// "about <the slot>" for EGO: {pl, en} ("o Warszawie", "about Warsaw").
+function legendAbout(e){
+  const v=e.value,pl={city:`o ${formOf(v,'loc')}`,employer:`o ${formOf(v,'loc')}`,role:'o twojej dawnej robocie',money:'o twoich zarobkach',famous_contact:'o twoich znajomościach',project:'o twoich projektach',adventure:'o twoich przygodach'}[e.slot];
+  const en={city:`about ${v}`,employer:`about ${v}`,role:'about your old job',money:'about your earnings',famous_contact:'about your contacts',project:'about your projects',adventure:'about your adventures'}[e.slot];
+  return e.lang==='en'?{pl:en,en}:{pl,en:en};
+}
+const holdsBoasts=(w,id)=>w.beliefs.some(b=>b.holder===id&&b.subject==='it'&&b.pred==='it_boasts'&&b.c>=TH.minHopConf);
+// legendPass(state, from, to, entryId, {day}) -> {ok, entry, mock, clash} | {ok:false, reason}. `from` retells what It claimed to `to`.
+// A believed boast is inflated and earns It a little standing with the hearer (a follower's word counts more than It's own); a doubted one is
+// told as a joke and carries it_boasts. Then the two compare notes (legendCompare): a different value of the slot is the third-party trigger.
+function legendPass(state,from,to,entryId,opts={}){
+  const w=ensure(state),day=opts.day??state.day,L=legendOf(w);
+  const e=L.find(x=>x.id===entryId&&x.to===from);
+  if(!e)return {ok:false,reason:'no_entry'};
+  if(!isNpc(to)||!isNpc(from)||from===to||w.departed[to]||w.departed[from])return {ok:false,reason:'unknown_id'};
+  if(!circleMates(from,to))return {ok:false,reason:'not_adjacent'};
+  if(L.some(x=>x.to===to&&x.slot===e.slot&&sameValue(e.slot,x.base,e.base)))return {ok:false,reason:'heard'};
+  const mock=e.take!=='impressed'||holdsBoasts(w,from);
+  const value=mock?e.value:inflate(e.slot,e.value,e.lang);
+  const ne={id:'lg'+(w.legendN=(w.legendN||0)+1),to,from,slot:e.slot,topic:e.topic,value,base:e.base,claim:e.claim,size:e.size,lang:e.lang,day,minute:opts.minute??state.minute??0,
+    take:mock?'doubtful':'impressed',chain:e.chain.concat([{from,value,...(mock?{mock:true}:{})}])};
+  L.push(ne);
+  if(mock){
+    if(!holdsBoasts(w,from))addBelief(state,{holder:from,subject:'it',pred:'it_boasts',c:LEG.laughC,via:[],day});
+    const r=spread(state,'it','it_boasts',from,to,{day});
+    if(!r.ok&&!findBelief(w,to,'it','it_boasts'))addBelief(state,{holder:to,subject:'it',pred:'it_boasts',c:LEG.laughC,via:[from],day,arr:day});
+    note(w,'legend_laugh',{day,from,to,slot:e.slot,value});
+  }else imgDelta(state,to,'usefulness',LEG.endorse,day);
+  const clash=legendCompare(state,from,to,{day,via:'gossip'});
+  return {ok:true,entry:ne,mock,clash:clash.ok?clash.slots:[],line:legendLine(ne,mock?'mock':'pass')};
+}
+// legendCompare(state, a, b, {day, via, before}) -> {ok, slots}: two people of one circle compare what they heard; a slot with two different values
+// (as It told them; at least one of the two heard It directly) is a clash: both learn it_boasts, lose a little trust and doubt It once.
+// Only the exclusive slots clash. Each pair and slot clashes once.
+function legendCompare(state,a,b,opts={}){
+  const w=ensure(state),day=opts.day??state.day,L=legendOf(w);
+  if(!isNpc(a)||!isNpc(b)||a===b||w.departed[a]||w.departed[b]||!circleMates(a,b))return {ok:false,slots:[]};
+  const done=(w.alarm??={}),pair=[a,b].sort().join('+'),slots=[];
+  const ok=e=>opts.before==null||e.day<opts.before;
+  for(const slot of LEG.exclusive){
+    const k='lgclash:'+pair+':'+slot;if(done[k])continue;
+    const A=L.filter(e=>e.to===a&&e.slot===slot&&ok(e)),B=L.filter(e=>e.to===b&&e.slot===slot&&ok(e));
+    const hit=A.flatMap(x=>B.filter(y=>(x.from==='it'||y.from==='it')&&!sameValue(slot,x.base,y.base)).map(y=>[x,y]))[0];
+    if(!hit)continue;
+    done[k]=day;slots.push(slot);
+    for(const [x,o] of [[a,b],[b,a]]){
+      addBelief(state,{holder:x,subject:'it',pred:'it_boasts',c:LEG.boastsC,via:[o],day});
+      imgDelta(state,x,'trust',LEG.clashTrust,day);doubtOnce(w,x,day,'legend_clash');
+      for(const e of L)if(e.to===x&&e.slot===slot)e.take='doubtful';
+    }
+    note(w,'legend_clash',{day,a,b,slot,va:hit[0].base,vb:hit[1].base,via:opts.via||null});
+  }
+  return {ok:slots.length>0,slots};
+}
+// The day tick: circle mates have talked overnight; what they heard before today meets.
+function legendStep(state,w,day){
+  if(!legendOf(w).length)return;
+  for(let i=0;i<NPCS.length;i++)for(let j=i+1;j<NPCS.length;j++)legendCompare(state,NPCS[i],NPCS[j],{day,via:'tick',before:day});
+}
+// What one person heard about It's past and their take: {take: impressed|doubtful|laughs, claims:[<= heardMax short claims]} | null.
+function legendView(state,npc){
+  const w=ensure(state),mine=legendOf(w).filter(e=>e.to===npc),laughs=holdsBoasts(w,npc);
+  if(!mine.length&&!laughs)return null;
+  const claims=uniq(mine.slice().reverse().map(e=>e.from==='it'?e.claim:legendLine(e,'pass')[e.lang==='en'?'en':'pl'])).slice(0,LEG.heardMax);
+  return {take:laughs?'laughs':mine.some(e=>e.take==='doubtful')?'doubtful':'impressed',claims};
+}
 // buildView(state, npcId|null, task) -> the WCL view (docs/wcl.md). Knowledge boundary: an NPC sees its own beliefs and its neighbours'.
 function buildView(state,npcId,task){
   const w=ensure(state),kind=typeof task==='string'?task:task&&task.kind,t=new Date(BASE+DAY*state.day);
   const view={day:state.day,date:t.toISOString().slice(0,10),weekday:WDAY[t.getUTCDay()],time:clockOf(state),lang:state.region==='PL'?'pl':'en'};
   const hold=b=>({holder:b.holder,subject:b.subject,predicate:b.pred,conf:b.c,via:b.via.slice(),ev:b.ev});
   if(kind==='director'||!npcId){
-    view.beliefs=w.beliefs.map(hold);
+    view.beliefs=w.beliefs.filter(b=>b.subject!=='it').map(hold);
     view.beliefs2=w.beliefs2.map(b=>({holder:b.holder,other:b.other,subject:b.subject,predicate:b.pred,conf:b.c}));
     view.caps=Object.values(w.caps).filter(c=>c.npc).map(c=>({...c,owners:c.owners.slice()}));
     view.threads=threads(state);
@@ -756,7 +1044,7 @@ function buildView(state,npcId,task){
   view.life={...(w.domains[npcId]||{})};
   const seenTopic=new Set();
   view.knows=(state.events||[]).filter(e=>e.type==='topic'&&e.to===npcId).filter(e=>!seenTopic.has(e.key)&&seenTopic.add(e.key)).map(e=>({topic:e.key,src:e.from,day:e.day}));
-  view.beliefs=w.beliefs.filter(b=>allowed.has(b.holder)).map(hold);
+  view.beliefs=w.beliefs.filter(b=>allowed.has(b.holder)&&b.subject!=='it').map(hold);
   view.beliefs2=w.beliefs2.filter(b=>allowed.has(b.holder)).map(b=>({holder:b.holder,other:b.other,subject:b.subject,predicate:b.pred,conf:b.c}));
   view.img=w.img[npcId]?{...w.img[npcId]}:undefined;view.imgHolder=npcId;
   view.caps=Object.values(w.caps).filter(c=>c.npc&&(c.npc===npcId||c.owners.some(o=>allowed.has(o)))).map(c=>({...c,owners:c.owners.filter(o=>o==='it'||allowed.has(o))}));
@@ -764,7 +1052,7 @@ function buildView(state,npcId,task){
   view.mem=cleanMem(w.mem[npcId]||'').slice(0,240);
   view.last=(state.chats?.[npcId]||[]).slice(-6).map(m=>({who:m.who==='it'?'it':'npc',day:m.day??state.day,
     time:/^\d\d:\d\d$/.test(m.at||'')?m.at:msgMinute(m)!=null?hhmmOf(msgMinute(m)):'00:00',text:textOf(state,m).slice(0,380)}));
-  if(kind==='reply'){Object.assign(view,frameOf(state,npcId,view.npc.mood));view.plan=planOf(state,npcId);if(typeof IRL!=='undefined')view.news=IRL.of(state.day).slice(0,2).map(e=>view.lang==='pl'?e.pl:e.en)}
+  if(kind==='reply'){Object.assign(view,frameOf(state,npcId,view.npc.mood));view.plan=planOf(state,npcId);const lg=legendView(state,npcId);if(lg)view.legend=lg;if(typeof IRL!=='undefined')view.news=IRL.of(state.day).slice(0,2).map(e=>view.lang==='pl'?e.pl:e.en)}
   return typeof WCL!=='undefined'?WCL.boundary(view,[...allowed]):view;
 }
 function namesList(state){
@@ -785,7 +1073,7 @@ function buildCtx(state,task,addressed){
   const w=ensure(state),day=state.day,c=counts(w,day);
   const awareMap={};for(const id of NPCS.concat(SIDE_IDS))awareMap[id]=awareness(state,id);
   const capMap={};for(const cap of Object.values(w.caps))capMap[cap.id]={subject:cap.npc,owners:cap.owners.slice(),omitted:cap.omitted,partial:cap.partial,day:cap.day};
-  const cat={};for(const [id,p] of Object.entries(CATALOG))cat[id]={weight:p.weight,category:p.category,domains:p.domains.slice()};
+  const cat={};for(const [id,p] of Object.entries(CATALOG))if(!p.aboutIt)cat[id]={weight:p.weight,category:p.category,domains:p.domains.slice()};
   const reach={};for(const id of NPCS)reach[id]=[id].concat(neighbours(id));
   return {
     lang:state.region==='PL'?'pl':'en',task:task||null,addressed:addressed||null,day,
@@ -793,7 +1081,7 @@ function buildCtx(state,task,addressed){
     writers:NPCS.filter(id=>!w.departed[id]).concat(SIDE_IDS),
     names:namesList(state).concat(whoWords(state,addressed)),moods:D.MOODS.slice(),catalog:cat,domains:{...DOMAIN_FINAL},
     stages:JSON.parse(JSON.stringify(w.domains)),
-    beliefs:w.beliefs.map(b=>({holder:b.holder,subject:b.subject,predicate:b.pred,conf:b.c})),
+    beliefs:w.beliefs.filter(b=>b.subject!=='it').map(b=>({holder:b.holder,subject:b.subject,predicate:b.pred,conf:b.c})),
     graph:JSON.parse(JSON.stringify(GRAPH)),caps:capMap,awareness:awareMap,
     detected:uniq(w.log.filter(e=>e.type==='exposed'&&e.day===day).map(e=>e.npc)),
     threads:threads(state).map(t=>({subject:t.subject,predicate:t.predicate})),
@@ -861,6 +1149,7 @@ const HANDLE={
     const bad=checkText(d.text,220);if(bad)return {ok:false,reason:bad};
     pushSay(state,d.npc,d.text,d.mood,day);return {ok:true};
   },
+  BOAST(state,w,d,day,o){return boast(state,d.to||o.addressed,{slot:d.slot,value:d.value,size:d.size,claim:d.claim||d.value},{day})},
   CLAIM(state,w,d,day){return claim(state,d.from,d.to,d.subject,d.predicate,{ev:d.ev,day})},
   SPREAD(state,w,d,day){return spread(state,d.subject,d.predicate,d.from,d.to,{day})},
   LIFE(state,w,d,day){return advanceDomain(state,d.npc,d.domain,d.stage,d.why,{day,src:'op'})},
@@ -935,7 +1224,8 @@ const api={TH,CATALOG,GRAPH,NPCS,SIDE_IDS,DOMAIN_LIST,DOMAIN_FINAL,DEFENCES,
   registerCapture,detect,compare,showCapture,expose,canDetect,imgDelta,
   createBelief,addBelief,holds,claimConf,hopConf,claim,spread,trace,threads,mutationChance,
   lifeCheck,advanceDomain,reverse,defend,pressure,ruined,depart,dayTick,catchUp,autoSpread,hopCheck,CONSOLE_RE,
-  egoStyles,earnEgo,portrait,buildView,buildCtx,applyOps,deriveMood,planOf,lineFeatures,cleanMem,endedToday,NEEDS,PLAN,STANDING,circleMates,warnOne,agendaMotive};
+  egoStyles,earnEgo,portrait,buildView,buildCtx,applyOps,deriveMood,planOf,lineFeatures,cleanMem,endedToday,NEEDS,PLAN,STANDING,circleMates,warnOne,agendaMotive,
+  LEG,EAR,readBoast,boast,legendPass,legendCompare,legendView,legendLine,legendAbout,inflate,sameValue,impressionable,holdsBoasts};
 // A v4 save that state.js has just loaded becomes v5 here.
 if(typeof state!=='undefined'&&state&&typeof state==='object')migrate(state);
 return api;

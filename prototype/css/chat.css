@@ -28,8 +28,8 @@
 .profile-body .conf.pewne{color:#2b6b2b}.profile-body .conf.chyba{color:#9a6b00}.profile-body .conf.plotka{color:#a23b2a}
 .profile-foot{padding:5px 12px;border-top:1px solid #c5ccc2;font-size:10px;color:#6b7672;font-style:italic}
 /* Presence notices: small toasts bottom right */
-#presenceToasts{position:absolute;right:12px;align-items:flex-end;bottom:calc(var(--task,34px) + 138px);z-index:9400;display:flex;flex-direction:column;gap:6px;pointer-events:none}
-.ptoast{display:flex;align-items:center;gap:6px;min-width:190px;max-width:280px;padding:6px 10px;background:#ffffe1;border:1px solid #000;box-shadow:2px 2px 0 rgba(0,0,0,.35);font:11px Tahoma,Verdana,sans-serif;color:#000}
+#presenceToasts{transition:bottom .25s ease;position:absolute;right:12px;align-items:flex-end;bottom:calc(var(--task,34px) + 8px);z-index:9400;display:flex;flex-direction:column;gap:6px;pointer-events:none}
+.ptoast{display:flex;align-items:center;gap:6px;min-width:190px;max-width:260px;box-sizing:border-box;padding:6px 10px;background:#ffffe1;border:1px solid #000;box-shadow:2px 2px 0 rgba(0,0,0,.35);font:11px Tahoma,Verdana,sans-serif;color:#000}
 
 /* Alive screen: animated typing line, typing contact, flashing taskbar button */
 .typing.on{color:#2455ce;font-style:normal}
@@ -41,3 +41,4 @@
 .contact.typingnow .ct small:first-of-type{color:#2455ce;font-style:italic}
 .taskbtn.flash{animation:taskflash 1s steps(1) infinite}
 @keyframes taskflash{0%{background:#f4ae22;color:#000;border-color:#b87a00}50%{background:linear-gradient(#4e8bea,#2b68d3);color:#fff}100%{background:#f4ae22;color:#000}}
+.messages .msg .offl{margin-left:6px;padding:0 4px;font-size:10px;font-style:normal;color:#7a6a3a;background:#f4ecc8;border:1px solid #d8c98a}

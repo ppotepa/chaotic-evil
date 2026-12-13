@@ -37,6 +37,25 @@ const ENDING=(()=>{
   const gone=(w,id)=>!!(w.departed&&w.departed[id]);
   const club=()=>typeof CATALOG_DATA!=='undefined'&&CATALOG_DATA.NPC_IDS?CATALOG_DATA.NPC_IDS.filter(x=>x!=='adam'):CLUB;
 
+  // The legend (game-model 8.3a): what the town believes about It's past, who laughs at it, how a story grew as it was retold, and the truth.
+  // {believe:[{npc, values}], laugh:[ids], grew:[chains], lines:[{pl,en}]} or null when It never bragged. No numbers: values with digits are left out.
+  function legendOf(w,ids){
+    const L=Array.isArray(w.legend)?w.legend:[];
+    if(!L.some(e=>e.from==='it'))return null;
+    const clean=v=>typeof v==='string'&&v&&!/\d/.test(v);
+    const laugh=ids.filter(id=>!gone(w,id)&&(w.beliefs||[]).some(b=>b.holder===id&&b.subject==='it'&&b.pred==='it_boasts'&&b.c>=30)).sort();
+    const believe=ids.filter(id=>!gone(w,id)&&!laugh.includes(id)).map(id=>({npc:id,values:[...new Set(L.filter(e=>e.to===id&&e.take==='impressed').map(e=>e.value).filter(clean))].slice(0,3)}))
+      .filter(x=>x.values.length);
+    const grew=[...new Set(L.filter(e=>e.chain&&e.chain.length>1&&!e.chain.some(c=>c.mock)&&e.chain.at(-1).value!==e.chain[0].value)
+      .map(e=>[...new Set(e.chain.map(c=>c.value))].filter(clean).join(' → ')).filter(x=>x.includes('→')))].slice(0,2);
+    const names=a=>a.map(nm).join(', ');
+    const lines=[];
+    if(believe.length)lines.push({pl:`Wierzą w moją przeszłość: ${believe.map(b=>nm(b.npc)+' ('+b.values.join(', ')+')').join('; ')}.`,en:`They believe my past: ${believe.map(b=>nm(b.npc)+' ('+b.values.join(', ')+')').join('; ')}.`});
+    if(laugh.length)lines.push({pl:`Śmieją się z moich opowieści: ${names(laugh)}.`,en:`They laugh at my stories: ${names(laugh)}.`});
+    for(const g of grew)lines.push({pl:`Jak urosła: ${g}.`,en:`How it grew: ${g}.`});
+    lines.push({pl:'Naprawdę: nic z tego.',en:'The truth: none of it.'});
+    return {believe,laugh,grew,lines};
+  }
   function outcome(state){
     const w=W(state),ids=club(),present=ids.filter(id=>!gone(w,id));
     const dom=(w.domains&&w.domains.adam)||{};
@@ -52,7 +71,7 @@ const ENDING=(()=>{
     let split=null;
     const by={};
     for(const b of w.beliefs||[]){
-      if(!(b.c>=SPLIT_C)||b.holder===b.subject||!present.includes(b.holder))continue;
+      if(!(b.c>=SPLIT_C)||b.holder===b.subject||b.subject==='it'||!present.includes(b.holder))continue;
       const g=(by[b.subject]??={});(g[b.pred]??=new Set()).add(b.holder);
     }
     for(const subj of Object.keys(by).sort()){
@@ -93,7 +112,7 @@ const ENDING=(()=>{
       else if(e.type==='reversal')traces.push({pl:`Zły ślad po ${nm(e.npc)} wygasł.`,en:`The harm done to ${nm(e.npc)} wore off.`});
     }
     if(!traces.length)traces.push({pl:'Po mnie nie został żaden ślad.',en:'I left no trace.'});
-    return {id,why:why.slice(0,4),marek:{fell,domains:hit,departed},followers,enemies,traces:traces.slice(0,5)};
+    return {id,why:why.slice(0,4),marek:{fell,domains:hit,departed},followers,enemies,traces:traces.slice(0,5),legend:legendOf(w,ids.concat('adam'))};
   }
 
   const esc=s=>String(s).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'})[c]);
@@ -121,6 +140,7 @@ const ENDING=(()=>{
     el.innerHTML=`<div class="end-title">${esc(L('Rozrachunek','Reckoning'))}</div><div class="end-body">`+
       `<h2>${esc(L(tx.t[0],tx.t[1]))}</h2><p class="end-text">${esc(L(tx.p[0],tx.p[1]))}</p>`+
       `<ul class="end-why">${o.why.map(x=>`<li>${esc(lp(x))}</li>`).join('')}</ul>`+
+      (o.legend?`<div class="end-legend"><b>${esc(L('Legenda','The legend'))}</b><ul>${o.legend.lines.map(x=>`<li>${esc(lp(x))}</li>`).join('')}</ul></div>`:'')+
       `<table class="end-table"><thead><tr><th></th><th>${esc(L('Co było naprawdę','What really happened'))}</th><th>${esc(L('Co myślisz','What you think'))}</th></tr></thead><tbody>${rows}</tbody></table>`+
       `<p><b>${esc(L('Po Twojej stronie: ','On your side: '))}</b>${esc(names(o.followers))}</p>`+
       `<p><b>${esc(L('Przeciwko Tobie: ','Against you: '))}</b>${esc(names(o.enemies))}</p>`+

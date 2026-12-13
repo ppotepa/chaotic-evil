@@ -14,6 +14,8 @@ function clockNews(delivered,quiet){
   if(last&&state.activeNpc===last.from&&activeWin==='chat')state.unread[last.from]=0;
   if(delivered.length){for(const k of ['chat','mail','web'])if($('#win-'+k))renderApp(k);refreshIcons()}
 }
+// The clock stands still while the goal card or a day summary is open (the overlay rule is in main.js).
+function clockHeld(){return typeof document!=='undefined'&&!!(document.querySelector('#goalCard')||document.querySelector('#daySummary'))}
 // The live minute (main.js, every CLOCK.MIN_MS while no overlay is open). At 01:00 the window end puts It to sleep.
 function clockMinute(){
   if(!state.started||state.over||sleeping)return;
@@ -38,33 +40,69 @@ function playWait(max=120){
 }
 // "Idź spać": the day ends, the night runs offstage, the next day opens at 15:00 with the day summary.
 let sleeping=false;
+// The machine is switched off and on between days: a short shutdown screen, the night offstage, the boot screen, a fresh desktop, then
+// the diary (the clock waits) and one "while you were away" notice. state.ui.booting is true from the shutdown to the end of the diary.
+const POWER_MS={shutdown:1500,boot:2500},CRT_OFF_MS=600,CRT_ON_MS=800;   // the CRT collapse and opening (css misc.css)
+function powerScreen(kind,done){
+  const ms=typeof document==='undefined'||(typeof window!=='undefined'&&window.QUICK_BOOT)?0:POWER_MS[kind],o=ms&&$('#overlay');
+  if(!o){done();return}
+  const frame=$('.frame'),token=sessionToken;frame.classList.add('booting');
+  const text=kind==='boot'?L('Uruchamianie systemu…','Starting up…'):L('Zamykanie systemu…','Shutting down…');
+  o.classList.remove('hidden');
+  o.innerHTML=`<div class="bootbox power-${kind}"><div class="boot-logo">CHAOTIC<em>EVIL</em></div><div class="boot-progress"><i></i></div><p>${esc(text)}</p></div>`;
+  let fired=false,t=0;
+  const go=()=>{
+    if(fired)return;fired=true;clearTimeout(t);o.removeEventListener('click',go);
+    if(token!==sessionToken){frame.classList.remove('crt-off','crt-on');return}
+    if(kind==='shutdown'){frame.classList.add('crt-off');setTimeout(()=>{if(token===sessionToken)done()},CRT_OFF_MS)}   // the picture collapses to a dot, then the night runs
+    else done();
+  };
+  if(kind==='boot'){frame.classList.remove('crt-off');frame.classList.add('crt-on');try{soundscape.cue('boot')}catch{}setTimeout(()=>frame.classList.remove('crt-on'),CRT_ON_MS)}
+  t=setTimeout(go,ms);o.addEventListener('click',go);
+}
+// Every window closed and reset, no selection left over: the desktop as after a fresh start.
+function freshDesktop(){
+  if(typeof document==='undefined')return;
+  document.querySelectorAll('.win').forEach(w=>w.remove());
+  activeWin=null;selectedArchive=null;selectedMail=null;mailFolder='inbox';phoneNumber='';phoneText='';webPage='home';
+  const o=$('#overlay');o.classList.add('hidden');o.innerHTML='';
+  refreshAll();
+}
+function endBooting(){if(state.ui)state.ui.booting=false;if(typeof document!=='undefined'){const f=$('.frame');if(f)f.classList.remove('booting','crt-off','crt-on')}}
 function playSleep(){
   if(state.over||sleeping)return;
   closeTimeMenus();
   tutorialDid(5);
-  const start=state.day,beforeMail=state.mail.length,token=sessionToken;
-  const r=CLOCK.sleepDay(state);
-  if(!r||typeof r.then!=='function'){afterSleep(r,start,beforeMail);return}
-  // The model's director is running: the night waits for it (never longer than the client's own timeout), the UI shows a notice.
-  sleeping=true;
-  showToast(L('Noc mija… świat się układa.','The night passes… the world settles.'));
-  for(const id of ['nextDayBtn','waitBtn']){const b=$('#'+id);if(b)b.disabled=true}
-  r.catch(()=>[]).then(out=>{
-    sleeping=false;
-    if(token!==sessionToken)return;
-    afterSleep(out||[],start,beforeMail);
-    refreshTimeControls();
+  sleeping=true;state.ui={booting:true};
+  const token=sessionToken;
+  powerScreen('shutdown',()=>{
+    const start=state.day,beforeMail=state.mail.length;
+    const r=CLOCK.sleepDay(state);
+    if(!r||typeof r.then!=='function'){sleeping=false;afterSleep(r,start,beforeMail);return}
+    // The model's director is running: the night waits for it (never longer than the client's own timeout); the shutdown screen stays.
+    r.catch(()=>[]).then(out=>{
+      if(token!==sessionToken)return;
+      sleeping=false;
+      afterSleep(out||[],start,beforeMail);
+      refreshTimeControls();
+    });
   });
 }
 function afterSleep(out,start,beforeMail){
-  if(state.over){endWeek();return}
-  soundscape.cue('day');
-  PIPE.showEgo();
-  const mailArrived=state.mail.length>beforeMail,chatArrived=out.some(e=>e.kind==='chat'&&e.shown);
-  if(mailArrived||chatArrived)soundscape.deliveries(mailArrived,state.events.some(event=>event.channel==='peer'&&event.day>start));
-  refreshAll();save();
-  if(typeof DaySummary!=='undefined')DaySummary.show(state,start);else showToast(date()+' · '+(mailArrived||chatArrived?L('Nowe wiadomości.','New messages.'):L('Nowy dzień.','New day.')));
-  queueTutorial();
+  if(state.over){endBooting();freshDesktop();endWeek();return}
+  save();
+  powerScreen('boot',()=>{
+    freshDesktop();
+    soundscape.cue('day');
+    const mailArrived=state.mail.length>beforeMail,chatArrived=out.some(e=>e.kind==='chat'&&e.shown);
+    if(mailArrived||chatArrived)soundscape.deliveries(mailArrived,state.events.some(event=>event.channel==='peer'&&event.day>start));
+    save();
+    // The morning order: yesterday's diary first (the clock waits), then one notice for what the night brought, then EGO may speak.
+    const done=()=>{endBooting();const t=typeof DaySummary!=='undefined'?DaySummary.away(out):null;if(t)presenceToast(t,'mail');PIPE.showEgo();queueTutorial()};
+    if(typeof DaySummary!=='undefined')DaySummary.show(state,start,done);
+    else{showToast(date()+' · '+(mailArrived||chatArrived?L('Nowe wiadomości.','New messages.'):L('Nowy dzień.','New day.')));done()}
+    queueTutorial();
+  });
 }
 // The finale ran (ENDING.finish shows the reckoning when it exists); the clock stops and the time controls are off.
 function endWeek(){

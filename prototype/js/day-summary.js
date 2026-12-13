@@ -52,7 +52,7 @@ const DaySummary=(()=>{
     {const t=tomorrow();if(t)out.push(t)}
     return out;
   }
-  function show(state,day){
+  function show(state,day,onClose){
     if(typeof document==='undefined')return;
     const host=document.querySelector('#windows')||document.body;
     document.querySelector('#daySummary')?.remove();
@@ -63,10 +63,21 @@ const DaySummary=(()=>{
     const esc2=s=>String(s).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'})[c]);
     el.innerHTML=`<div class="ds-title"><span>${esc2(title)}</span></div><div class="ds-body"><ul>${lines(state,day).map(x=>`<li>${esc2(x)}</li>`).join('')}</ul><div class="ds-actions"><button class="classic" data-ds="ok">OK</button></div></div>`;
     host.append(el);
-    const close=()=>{el.remove();if(typeof queueTutorial==='function')queueTutorial()};
+    const close=()=>{if(!el.isConnected)return;el.remove();if(typeof queueTutorial==='function')queueTutorial();if(typeof onClose==='function')onClose()};
     el.querySelector('[data-ds="ok"]').addEventListener('click',e=>{e.stopPropagation();close()});
     el.addEventListener('keydown',e=>{if(e.key==='Escape')close()});
     el.querySelector('[data-ds="ok"]').focus();
   }
-  return {lines,show};
+  // "While you were away": one line for what the night delivered (the chat and mail events of CLOCK.sleep); null when nothing came.
+  const pm=(n,a,b,c)=>n===1?a:(n%10>=2&&n%10<=4&&(n%100<12||n%100>14))?b:c;
+  function away(out){
+    const chat=(out||[]).filter(e=>e&&e.kind==='chat'&&e.shown&&(e.to||'it')==='it'),mail=(out||[]).filter(e=>e&&e.kind==='mail'&&e.shown&&(e.to||'it')==='it');
+    const n=chat.length,p=new Set(chat.map(e=>e.from)).size,k=mail.length;
+    if(!n&&!k)return null;
+    const pl=[],en=[];
+    if(n){pl.push(`${n} ${pm(n,'wiadomość','wiadomości','wiadomości')} od ${p} ${p===1?'osoby':'osób'}`);en.push(`${n} message${n===1?'':'s'} from ${p} ${p===1?'person':'people'}`)}
+    if(k){pl.push(`${k} ${pm(k,'mail','maile','maili')}`);en.push(`${k} ${k===1?'mail':'mails'}`)}
+    return L('Gdy cię nie było: ','While you were away: ')+L(pl.join(', '),en.join(', '))+'.';
+  }
+  return {lines,show,away};
 })();

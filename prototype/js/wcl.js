@@ -14,16 +14,16 @@
   const DOMAINS = Object.keys(DOMAIN_FINAL);
   const DIMENSIONS = ['trust', 'clean_hands', 'usefulness', 'closeness'];
   const TASKS = ['reply', 'classify', 'director', 'memory'];
-  const OPS = ['SAY', 'CLAIM', 'SPREAD', 'LIFE', 'SUSPECT', 'IMG', 'EXPOSE', 'MEM', 'POST', 'MAIL', 'AGREE', 'GIVE', 'PROMISE', 'END', 'NONE'];
+  const OPS = ['SAY', 'CLAIM', 'SPREAD', 'LIFE', 'SUSPECT', 'IMG', 'EXPOSE', 'MEM', 'POST', 'MAIL', 'AGREE', 'GIVE', 'PROMISE', 'END', 'BOAST', 'NONE'];
   // Which ops each task may produce (docs/overmind-llm.md call table). Unset task: all ops.
   const TASK_OPS = {
     reply: ['SAY', 'LIFE', 'SUSPECT', 'IMG', 'EXPOSE', 'MEM', 'AGREE', 'GIVE', 'PROMISE', 'END'],
-    classify: ['CLAIM', 'NONE'],
+    classify: ['CLAIM', 'BOAST', 'NONE'],
     director: ['SAY', 'SPREAD', 'LIFE', 'POST', 'MAIL', 'SUSPECT', 'IMG'],
     memory: ['MEM']
   };
   const LIM = {
-    say: 220, mem: 240, outcome: 120, promiseDays: 7, postTitle: 80, postBody: 280, mailSubject: 80, mailBody: 400, frame: 220,
+    say: 220, mem: 240, boast: 40, boastClaim: 80, boastsPerLine: 2, outcome: 120, promiseDays: 7, postTitle: 80, postBody: 280, mailSubject: 80, mailBody: 400, frame: 220,
     perDay: { LIFE: 2, SUSPECT: 1, POST: 2, MAIL: 2, IMG: 10 },
     minSpreadConf: 30, minAwareness: 60, maxOps: 40,
     maxInput: 100000, maxLines: 1000, maxLine: 2000,
@@ -40,7 +40,13 @@
   // Over budget, encode drops whole lines, least important first: kinds in this order; within a kind the last line
   // first, except @LAST, which loses its oldest lines and keeps the newest LIM.keepLast. Never dropped:
   // @WCL @D @TASK @NPC @LIFE @IMG @MEM @OPEN @GAP @PLAN @TOWN.
-  const DROP_ORDER = ['@NEWS', '@CAP', '@THREAD', '@BEL2', '@KNOWS', '@BEL', '@LAST', '@CHAN', '@NOW', '@WHO'];
+  const DROP_ORDER = ['@NEWS', '@LEGEND', '@CAP', '@THREAD', '@BEL2', '@KNOWS', '@BEL', '@LAST', '@CHAN', '@NOW', '@WHO'];
+  // The legend (docs/game-model.md 8.3a): the slots of It's past a BOAST fills, its sizes, and a listener's take in @LEGEND.
+  const BOAST_SLOTS = ['employer', 'city', 'role', 'money', 'famous_contact', 'project', 'adventure'];
+  const BOAST_SIZES = ['small', 'big', 'absurd', 'humble'];
+  const LEGEND_TAKES = ['impressed', 'doubtful', 'laughs'];
+  // A boast is never about health, identity, crimes or sexual matters (folded text).
+  const BOAST_BANNED = /chor|lekarz|szpital|lekow|terapi|zdrow|religi|gej|orientac|narodow|ukradl|krad|wlam|przemyt|dilowal|narkot|zabil|pobil|wiezien|seks|\bsex|kochank|uwiodl|health|doctor|hospital|therap|religio|\bgay\b|stole|steal|smuggl|drug|prison|jail|killed|beat up|lover|slept with/;
   const ENERGY = ['low', 'mid', 'high'];
   const CHANNELS = ['chat', 'mail'];
   const REASONS = [
@@ -232,7 +238,7 @@
   }
 
   /* encode(view, task, {budget}) -> string. See docs/wcl.md "Reference implementation" for the view shape.
-   * Order: @WCL @D @TASK @NPC @LIFE @KNOWS @WHO @NOW @BEL @BEL2 @IMG @CAP @THREAD @MEM @CHAN @OPEN @GAP @PLAN @LAST @TOWN.
+   * Order: @WCL @D @TASK @NPC @LIFE @KNOWS @WHO @NOW @BEL @BEL2 @IMG @CAP @THREAD @MEM @CHAN @NEWS @LEGEND @OPEN @GAP @PLAN @LAST @TOWN.
    * The frame records (@WHO @NOW @CHAN @OPEN @GAP) appear when the view carries them (buildView: reply only). */
   function encode(view, task, opts) {
     need(view && typeof view === 'object', 'view must be an object');
@@ -299,6 +305,10 @@
         (c.unread != null ? ` unread:${encInt(Math.max(0, c.unread), 'chan.unread')}` : ''));
     }
     L.push(...(v.news || []).slice(0, 2).map((t) => `@NEWS ${encStr(t, 90)}`));
+    if (v.legend && npc) {
+      need(LEGEND_TAKES.includes(v.legend.take), 'legend.take must be impressed, doubtful or laughs');
+      L.push(`@LEGEND ${npc.id} take:${v.legend.take}` + (v.legend.claims || []).slice(0, 2).map((c) => ' ' + encStr(c, 60)).join(''));
+    }
     if (v.open) {
       const o = v.open;
       const why = o.why != null && String(o.why).trim() ? encStr(o.why, LIM.why) : 'none';
@@ -576,6 +586,23 @@
       return { data: { npc, text, mood: moodOf(st, r.attrs.mood) } };
     },
 
+    // BOAST <slot> "<value>" <size> [claim:"<It's words>"]: It bragged about its own past to the addressed person (classify only).
+    BOAST(r, st) {
+      const e = shape(r, 3, ['claim']) || (!r.quoted[1] && fail('bad_attr', 'value must be quoted'));
+      if (e) return e;
+      const [slot, value, size] = r.args;
+      if (!BOAST_SLOTS.includes(slot)) return fail('bad_attr', 'slot');
+      if (!BOAST_SIZES.includes(size)) return fail('bad_attr', 'size');
+      const to = st.addressed;
+      if (!to || to === 'it' || !knownId(st, to)) return fail('wrong_addressee');
+      const t = checkText(value, st, { max: LIM.boast }) || ('claim' in r.attrs && checkText(r.attrs.claim, st, { max: LIM.boastClaim }));
+      if (t) return t;
+      if (BOAST_BANNED.test(fold(value + ' ' + (r.attrs.claim || '')))) return fail('excluded_content', 'boast');
+      if (useCount(st, 'BOAST:line') >= LIM.boastsPerLine) return fail('daily_limit', 'two per message');
+      bump(st, 'BOAST:line');
+      return { data: { to, slot, value, size, claim: r.attrs.claim || null } };
+    },
+
     CLAIM(r, st) {
       const e = shape(r, 3, ['ev', 'frame']);
       if (e) return e;
@@ -796,7 +823,7 @@
   }
 
   return {
-    VERSION, NPC_IDS, DOMAINS, DOMAIN_FINAL, DIMENSIONS, TASKS, OPS, TASK_OPS, REASONS, LIMITS: LIM, DROP_ORDER,
+    VERSION, NPC_IDS, DOMAINS, DOMAIN_FINAL, DIMENSIONS, TASKS, OPS, TASK_OPS, BOAST_SLOTS, BOAST_SIZES, LEGEND_TAKES, REASONS, LIMITS: LIM, DROP_ORDER,
     STANCES, CONCEDES, EXITS, END_REASONS, GIVE_KINDS, planAllows,
     parse, encode, boundary, validate, excludedContent, stats, languageOf
   };

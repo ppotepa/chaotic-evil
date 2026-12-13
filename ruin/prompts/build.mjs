@@ -43,7 +43,7 @@ export function catalogHint(catalog = BUILTIN_CATALOG) {
   const groups = {};
   for (const [key, value] of Object.entries(catalog ?? {})) {
     if (Array.isArray(value)) (groups[key] ??= []).push(...value);
-    else (groups[value?.category ?? 'other'] ??= []).push(key);
+    else if (!value?.aboutIt) (groups[value?.category ?? 'other'] ??= []).push(key);   // beliefs about It are not claims
   }
   const ids = id => /^[a-z][a-z0-9_.]*$/.test(id);
   return Object.entries(groups).map(([cat, list]) => `${cat}: ${[...new Set(list)].filter(ids).join(' ')}`).join('\n');

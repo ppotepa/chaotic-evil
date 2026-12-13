@@ -443,3 +443,55 @@ Waves depend on each other: core first, then surfaces, then depth.
 | **W8 depth** | sockpuppets; forged documents; followers and breaking; director as drama manager | W5, W7 |
 
 Each wave lands in the prototype only, with tests and docs first ([docs-first](CONTEXT.md)).
+
+## 16. The legend: how Artur's bragging works (research, 2026-12-13)
+
+The owner's decision: Artur **always** talks nonsense about his own experience to inflate his skills, and the town gossips about it ([game-model.md](game-model.md) 8.3a). This section is the research behind the mechanic and the choices it leads to.
+
+### 16.1 What the research says
+
+| Source | Finding | What we take |
+|---|---|---|
+| Levine, **truth-default theory** ([Wikipedia](https://en.wikipedia.org/wiki/Truth-default_theory), [Levine 2014](https://www.gwern.net/doc/psychology/2014-levine.pdf)) | People presume honesty by default. A lie judgment needs a **trigger** (suspicion, a contradiction with what they know). Warnings reduce the truth bias but do not remove it. | A plausible boast is believed. Nobody loses trust in Artur without a trigger. |
+| Park, Levine et al. 2002, **"How people really detect lies"** ([summary](https://researchconnect.buffalo.edu/en/publications/how-people-really-suspect-and-discover-lies/), [replication](https://www.psicothema.com/pdf/4609.pdf)) | Real lies are found mostly through **third-party information**, physical evidence and contradictions with what the listener knows, usually **hours to months later**, rarely on the spot. | Detection runs through gossip and comparing notes, with a delay, never from "tells" in one chat. |
+| Scopelliti, Loewenstein, Vosgerau 2015, **bragging miscalibration** ([paper](https://www.cmu.edu/dietrich/sds/docs/loewenstein/SelfExuberance.pdf), [press](https://www.cmu.edu/news/stories/archives/2015/may/bragging-researchers-find-self-promotion-often-backfires.html)) | Braggers overestimate how good listeners feel and underestimate the annoyance; excessive self-promotion makes the speaker less likeable. | A boast has a price even when believed: warmth falls a little. |
+| Godfrey, Jones, Lord 1986, **"Self-promotion is not ingratiating"** (cited in [Sezer](https://marketing.wharton.upenn.edu/wp-content/uploads/2017/12/Sezer_Misguided-Self-Presentation.pdf)) | Self-promotion aims at seeming competent, ingratiation at being liked; they trade off. | A **split effect**: respect up, closeness down. |
+| Sezer, Gino, Norton 2018, **humblebragging** ([paper](https://dash.harvard.edu/server/api/core/bitstreams/7312037d-7898-6bd4-e053-0100007fdf3b/content)) | A brag dressed as a complaint is liked less than a plain brag, because it seems insincere. | "Humble" boasts cost more warmth. |
+| **Dual promotion** ([PubMed](https://pubmed.ncbi.nlm.nih.gov/37561455/)) | Promoting oneself together with a peer reads better than bragging alone. | Praise from a third person is worth more than Artur's own words: the legend works best carried by followers. |
+| *Where the Water Tastes Like Wine* ([GameSpot](https://gamespot.com/reviews/where-the-water-tastes-like-wine-review-hard-trave/1900-6416867/), [AV Club](https://www.avclub.com/the-old-weird-america-of-where-the-water-tastes-li)) | Stories the player spreads come back **changed** as they are retold. Reviewers found the idea strong but the changes too rarely shown. | Each gossip hop may change the legend, and the player must **see** the changed version come back. |
+| Gossip research (see section 2) | Gossip enforces reputation in groups. | The town's verdict on Artur's past comes from gossip, not from one listener. |
+
+### 16.2 Design choices for the demo
+
+1. **Slots, not free text.** Each boast fills a slot of Artur's past:
+   - the slots are employer, city, role, money, a famous contact, a project and an adventure;
+   - the engine stores `{slot, value, size}` per listener;
+   - size is small, big, absurd, or humble (a brag dressed as a complaint);
+   - a **contradiction** means two listeners hold different values of the **same slot**. A second, different boast is not a contradiction.
+2. **Truth by default.** A plausible boast is believed. Doubt needs a trigger:
+   - the listener's own field;
+   - an absurd size;
+   - a different value heard from someone else;
+   - evidence (a capture, the forum profile).
+3. **Detection later and through others.** Two values meet only when the people who heard them talk: the Overmind's hourly gossip or verification, or the day tick. It is never caught on the spot inside one chat.
+4. **The split effect.** A believed boast raises respect and standing, and lowers closeness a little; a humble brag lowers it more.
+5. **Credibility through others.** A claim about Artur's past passed on by a follower counts more than Artur saying it. Gossip about a believed boast raises the hearer's respect. Gossip about a doubted boast spreads "Artur zmyśla" (`it_boasts`).
+6. **The legend mutates.** Each gossip hop may change the value deterministically:
+   - an admirer inflates it ("programista" becomes "kierownik");
+   - a doubter turns it into a joke;
+   - the chain is kept, so the reckoning shows how the legend grew;
+   - the changed version comes back to Artur in chat ("słyszałem, że byłeś dyrektorem?").
+7. **The player manages versions.** "Archiwum IT" gets a "Moja legenda" view: per person, which values they heard and whether they believe it, in words, without numbers. Juggling versions is the skill (mask strain, section 5).
+8. **EGO:**
+   - the devil suggests a boast tuned to the person;
+   - the angel suggests letting a follower tell it ("Niech Ania opowie Kasi o Warszawie.");
+   - both warn when two values of one slot are live in one circle.
+9. **The model:**
+   - the classifier emits `BOAST <slot> "<value>" <size>`;
+   - the reply sees `@LEGEND` (what this person heard and their take), and may admire, tease or ask for proof;
+   - the model never invents new boasts for Artur, and never invents doubts without a trigger.
+10. **The arc of a week:**
+    - days 0–3, the legend builds and opens doors (truth by default);
+    - from day 4, if the player was careless, versions meet and "Artur zmyśla" travels;
+    - a careful player keeps one version per circle, or lets followers carry it.
+11. **Limits:** boasts are about work, money, skills, contacts, places and adventures; never health, identity, crimes or sexual matters.

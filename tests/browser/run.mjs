@@ -253,6 +253,21 @@ async function week({ js, shot, start }, lang) {
   if (day0[0] !== 0 || day0[1] < 900 || day0[1] > 905) throw new Error('the week does not open on day 0 at 15:00: ' + day0);
   await js(`document.querySelector('#waitBtn').click()`); await sleep(100);
   if (await js('state.minute') <= day0[1]) throw new Error('"Czekaj" did not move the clock');
+  await js(`openApp('chat');openApp('mail')`); await sleep(200);
+  await js(`document.querySelector('#nextDayBtn').click()`); await sleep(500);
+  if (!await js(`state.ui&&state.ui.booting&&document.querySelector('.frame').classList.contains('booting')&&!!document.querySelector('#overlay .power-shutdown')`)) throw new Error('no shutdown screen after "Idź spać"');
+  await shot('shutdown-' + lang);
+  for (let i = 0; i < 40 && !await js(`!!document.querySelector('#daySummary')`); i++) await sleep(250);
+  if (!await js(`!!document.querySelector('#daySummary')`)) throw new Error('the morning does not open with the diary');
+  if (await js(`document.querySelectorAll('.win').length`) !== 0) throw new Error('windows left open after the boot');
+  if (!await js('state.ui.booting')) throw new Error('booting flag cleared before the diary closed');
+  const held = await js('state.minute'); await sleep(3500);
+  if (await js('state.minute') !== held) throw new Error('the clock runs behind the open diary');
+  await shot('morning-' + lang);
+  await js(`document.querySelector('#daySummary [data-ds="ok"]').click()`); await sleep(300);
+  if (await js('state.ui.booting')) throw new Error('booting flag not cleared after the diary');
+  await shot('fresh-desktop-' + lang);
+  await js('window.QUICK_BOOT=true');
   for (let i = 0; i < 12 && !await js('state.over'); i++) {
     await js(`document.querySelector('#daySummary [data-ds="ok"]')?.click();document.querySelector('#nextDayBtn').click()`); await sleep(60);
   }

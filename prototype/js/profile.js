@@ -20,7 +20,7 @@ const ProfileWin=(()=>{
   }
   // It's layer: only topics It raised or heard, beliefs It holds or planted itself, and captures It owns.
   function archiveData(s,id){
-    const w=WORLD.ensure(s),out={topics:[],beliefs:[],caps:[],facts:[]};
+    const w=WORLD.ensure(s),out={topics:[],beliefs:[],caps:[],facts:[],legend:[]};
     const seen=new Set();
     for(const e of s.events||[]){
       if(e.type!=='topic'||seen.has(e.key))continue;
@@ -40,8 +40,13 @@ const ProfileWin=(()=>{
     }
     // What the person handed over in a talk (GIVE): a fact or a file, with its source and day.
     for(const f of w.facts||[])if(f.npc===id)out.facts.push({type:f.type,what:f.what,src:f.src,day:f.day,conf:100,word:'pewne'});
+    // "Moja legenda": what It told this person about its own past (game-model 8.3a), slot by slot, and whether they seem to believe it. Words only.
+    const laughs=w.beliefs.some(b=>b.holder===id&&b.subject==='it'&&b.pred==='it_boasts'&&b.c>=30);
+    for(const e of (w.legend||[]))if(e.to===id&&e.from==='it')out.legend.push({slot:e.slot,value:e.value,take:laughs?'laughs':e.take==='impressed'?'believes':'doubts'});
     return out;
   }
+  const SLOT_WORD={employer:['firma','old firm'],city:['miasto','city'],role:['stanowisko','old job'],money:['zarobki','money'],famous_contact:['znajomości','contacts'],project:['projekty','projects'],adventure:['przygody','adventures']};
+  const TAKE_WORD={believes:['wierzy','believes it'],doubts:['wątpi','doubts it'],laughs:['śmieje się','laughs at it']};
   let target=null,tab='public';
   const when=d=>d?(d==='now'?L('teraz','now'):dateAt(d.day)+' '+d.at):'—';
   function publicHtml(s,id){
@@ -59,6 +64,7 @@ const ProfileWin=(()=>{
     h+=`<h4>${L('Tematy','Topics')}</h4><ul>`+(a.topics.map(t=>li(t.word,`${esc(t.topic)} · ${esc(L(...chan(t.src)))}, ${L('dzień','day')} ${t.day}`)).join('')||`<li class="muted">${L('Nic jeszcze.','Nothing yet.')}</li>`)+'</ul>';
     h+=`<h4>${L('Przekonania','Beliefs')}</h4><ul>`+(a.beliefs.map(b=>li(b.word,`${b.kind==='holds'?esc(L('It sądzi','It thinks')):esc(L('Powiedziałeś: ','You told ')+who(b.holder))}: ${esc(b.pred)} · ${esc(L('źródło','source'))}: ${esc(who(b.src))}, ${L('dzień','day')} ${b.day}`)).join('')||`<li class="muted">${L('Nic jeszcze.','Nothing yet.')}</li>`)+'</ul>';
     h+=`<h4>${L('Fakty','Facts')}</h4><ul>`+(a.facts.map(f=>li(f.word,`${esc(f.what)} · ${esc(L('źródło','source'))}: ${esc(who(f.src))}, ${L('dzień','day')} ${f.day}`)).join('')||`<li class="muted">${L('Nic jeszcze.','Nothing yet.')}</li>`)+'</ul>';
+    h+=`<h4>${L('Moja legenda','My legend')}</h4><ul>`+(a.legend.map(x=>`<li><span class="conf ${x.take==='believes'?'pewne':x.take==='doubts'?'chyba':'plotka'}">${esc(L(...TAKE_WORD[x.take]))}</span> ${esc(L(...SLOT_WORD[x.slot]))}: ${esc(x.value)}</li>`).join('')||`<li class="muted">${L('Nic mu jeszcze o sobie nie opowiedziałeś.','You have told them nothing about yourself yet.')}</li>`)+'</ul>';
     h+=`<h4>${L('Zrzuty ekranu','Screenshots')}</h4><ul>`+(a.caps.map(c=>li(c.word,`${esc(c.app)} · ${esc(L('zrzut ekranu','screenshot'))}, ${L('dzień','day')} ${c.day}`)).join('')||`<li class="muted">${L('Brak.','None.')}</li>`)+'</ul>';
     return h;
   }

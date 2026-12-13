@@ -12,6 +12,9 @@
               small talk (high trust). At most one an hour and six a day, only from contacts who are online in the live window;
               delivered by CLOCK.schedule a few minutes later with its motive. The line comes from the bank below; when the model
               is on, the opener is voiced by LLMHOOK.reply with @OPEN by:<npc> why:<motive> (state.opening, world.js frameOf).
+     brag     the legend (game-model 8.3a): pass on what Artur claimed about his past ("mówił, że robił w Warszawie"); an admirer inflates it,
+              a doubter laughs at it and carries it_boasts (WORLD.legendPass); the two compare notes, so two versions of one slot collide here
+     write_it also proof: a doubter asks It to prove a boast ("pokażesz te okładki?"), inside the same write budget
      status   the description line follows their state ("nie teraz", "zmęczony", "co za tydzień")
      pressure when nothing reached It for three hours of the live window, the director raises one event that fits the state.
    Everything is logged in state.world.log as {type:'agenda', npc, act, target, motive, day, minute}.
@@ -21,8 +24,8 @@ const OPEN=15*60,END=25*60,DAY_MIN=1440;
 const PER_HOUR=2,WRITE_HOUR=1,WRITE_DAY=6,WRITE_PERSON=2,QUIET=180,OWN_GAP=90;
 const NIGHT=0.35;   // offstage acts outside the live window happen at this share of the evening rate
 // Chance per hour that a person who can do the act does it (the evening rate).
-const RATE={warn:0.55,verify:0.4,gossip:0.3,status:0.035,help:0.5,confront:0.35,question:0.25,news:0.1,small:0.05};
-const PRIORITY=['write_it','pressure','warn','verify','gossip','status'];
+const RATE={warn:0.55,verify:0.4,gossip:0.3,brag:0.3,proof:0.3,status:0.035,help:0.5,confront:0.35,question:0.25,news:0.1,small:0.05};
+const PRIORITY=['write_it','pressure','warn','verify','gossip','brag','status'];
 const FEMALE=['marta','ania','kasia','ewa'];
 
 const W=()=>typeof WORLD!=='undefined'?WORLD:null;
@@ -34,7 +37,7 @@ const live=st=>st.minute>=OPEN&&st.minute<=END;
 function book(st){
   const w=W().ensure(st);
   const a=(w.agenda&&typeof w.agenda==='object')?w.agenda:(w.agenda={});
-  a.writes??={};a.per??={};a.asked??={};a.news??={};a.status??={};a.pool??=[];a.verified??={};a.reach??=null;a.pressAt??=-1e9;
+  a.writes??={};a.per??={};a.asked??={};a.news??={};a.status??={};a.pool??=[];a.verified??={};a.bragged??={};a.reach??=null;a.pressAt??=-1e9;
   return a;
 }
 const dayKey=(st,id)=>st.day+':'+id;
@@ -125,6 +128,7 @@ function line(kind,st,id,x){
       ?[`wiesz, że ${form(x.subject,'nom')} wyjechał${FEMALE.includes(x.subject)?'a':''}? tak po prostu`,`did you know ${nameOf(x.subject)[1]} left town? just like that`]
       :x&&x.domain?[`słyszałeś o ${form(x.subject,'loc')}? coś się u ${g(x.subject,'niego','niej')} dzieje ${DOMAIN_WORD[x.domain][0]}`,`heard about ${nameOf(x.subject)[1]}? something is going on with ${g(x.subject,'him','her')} ${DOMAIN_WORD[x.domain][1]}`]
       :x.own;
+    case 'proof':{const t=W().legendLine(x.entry,'proof');return [t.pl,t.en]}
     case 'small':return [['co tam u ciebie? ja dziś bez sił','how are you doing? I\'m wiped out today'],['co za tydzień, co? jeszcze tylko do piątku','what a week, huh? just until Friday'],['nudzi mi się. gadamy?','I\'m bored. chat?']][x.i%3];
   }
   return ['hej','hey'];
@@ -170,6 +174,19 @@ function candidates(st,a){
       if(!r.ok)return null;
       return log(st,{npc:id,act:'gossip',target:h.n,motive:`${id} passes on what they heard about ${h.b.subject}`,subject:h.b.subject,pred:r.pred});
     }});
+    // brag: pass on (or laugh at) what Artur claimed about his past, to a circle mate who has not heard that value of the slot
+    const L=Array.isArray(w.legend)?w.legend:[];
+    const tales=[];
+    for(const e of L.filter(x=>x.to===id))for(const n of cast)if(!a.bragged[e.id+'|'+n]&&!L.some(x=>x.to===n&&x.slot===e.slot&&W().sameValue(e.slot,x.base,e.base)))tales.push({e,n});
+    if(tales.length)out.push({npc:id,act:'brag',rate:RATE.brag,run:()=>{
+      const t=tales[Math.floor(draw(st,id,'brag-to')*tales.length)];
+      a.bragged[t.e.id+'|'+t.n]=1;
+      const r=W().legendPass(st,id,t.n,t.e.id,{day});
+      if(!r.ok)return null;
+      const line=r.line[st.region==='PL'?'pl':'en'];
+      return log(st,{npc:id,act:'brag',target:t.n,motive:r.mock?`${id} laughs at what Artur claimed and tells ${t.n}`:`${id} passes on what Artur claimed about his past to ${t.n}`,
+        slot:t.e.slot,value:r.entry.value,mock:r.mock,clash:r.clash,text:line});
+    }});
     // status: the description line follows the state, once a day
     if(st.contacts?.[id]&&!a.status[dayKey(st,id)]&&!['ruined','cutoff'].includes(st.contacts[id].descKind)){
       const pick=s>=3||endedToday(st,id)?['busy',STATUS.busy]:fallen(st,id)||W().deriveMood(st,id)==='tense'||st.minute>=23*60?['tired',STATUS.tired(id)]
@@ -201,6 +218,8 @@ function writeKind(st,a,id,s,t){
     const b=passable(st,id).find(b=>(b.via||[]).includes('it'));
     return {kind:'confront',subject:b?b.subject:null,motive:`${id} suspects It (${s}) and confronts it`+(b?` about ${b.subject}`:'')};
   }
+  const doubt=(Array.isArray(w.legend)?w.legend:[]).find(e=>e.to===id&&e.from==='it'&&e.take==='doubtful'&&!a.asked[id+'|proof|'+e.id]);
+  if(doubt&&!a.asked[id+'|proof|'+day])return {kind:'proof',entry:doubt,motive:`${id} doubts what It claimed about its past (${doubt.slot}: ${doubt.value}) and asks for proof`};
   const heard=passable(st,id).find(b=>b.via&&b.via.length&&b.via[0]!=='it'&&npcs().includes(b.subject)&&!a.asked[id+'|q|'+b.subject]);
   if(heard&&t>=40)return {kind:'question',subject:heard.subject,from:heard.via[0],motive:`heard about ${heard.subject} from ${heard.via[0]}; wants It's take`};
   if(t>=65&&!a.news[dayKey(st,id)]){
@@ -226,6 +245,7 @@ function writeIt(st,a,id,wr){
   a.per[dayKey(st,id)]=(a.per[dayKey(st,id)]||0)+1;
   if(wr.kind==='help'||wr.kind==='confront')a.asked[id+'|'+wr.kind+'|'+day]=1;
   if(wr.kind==='question')a.asked[id+'|q|'+wr.subject]=1;
+  if(wr.kind==='proof'){a.asked[id+'|proof|'+wr.entry.id]=1;a.asked[id+'|proof|'+day]=1}
   if(wr.kind==='news'){a.news[dayKey(st,id)]=1;if(wr.own)a.news[id+':n']=(a.news[id+':n']||0)+1;if(wr.domain)a.asked[id+'|n|'+wr.subject+'|'+wr.domain]=1}
   if(wr.kind==='small'){a.asked[id+'|small|'+day]=1;a.asked[id+'|small:n']=(a.asked[id+'|small:n']||0)+1}
   const rec=log(st,{npc:id,act:'write_it',target:'it',motive:wr.motive,kind:wr.kind,id:evId,at});
@@ -250,7 +270,8 @@ function verify(st,a,id,stories,friends){
   else if(theirs.some(x=>x.pred!==b.pred&&C[x.pred]&&mine&&C[x.pred].category!==mine.category&&x.c>=W().TH.conflictConf))result='contradicted',delta=1;
   let applied=false;
   if(delta&&!(delta<0&&!(w.suspect[id]>0))){const r=W().applyOps(st,[{kind:'SUSPECT',data:{npc:id,delta}}],{day});applied=r.applied.length>0}
-  return log(st,{npc:id,act:'verify',target:f,motive:`${id} asks ${f} to confirm what It said about ${b.subject}`,subject:b.subject,pred:b.pred,result,applied});
+  const lg=W().legendCompare?W().legendCompare(st,id,f,{day,via:'verify'}):{ok:false,slots:[]};   // they compare what It told them about its past too
+  return log(st,{npc:id,act:'verify',target:f,motive:`${id} asks ${f} to confirm what It said about ${b.subject}`,subject:b.subject,pred:b.pred,result,applied,...(lg.ok?{clash:lg.slots}:{})});
 }
 
 /* ------------------------------------------------------------------ the director's pressure */

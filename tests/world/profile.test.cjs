@@ -41,7 +41,7 @@ test('Archiwum IT lists only what It knows, with a confidence word', () => {
 
 test('an unknown person has an empty archive and the word maps to confidence', () => {
   const { s, W, P } = fresh();
-  assert.equal(JSON.stringify(P.archiveData(s, 'ewa')), '{"topics":[],"beliefs":[],"caps":[],"facts":[]}');
+  assert.equal(JSON.stringify(P.archiveData(s, 'ewa')), '{"topics":[],"beliefs":[],"caps":[],"facts":[],"legend":[]}');
   W.addBelief(s, { holder: 'marta', subject: 'ewa', pred: 'idiot', c: 45, via: ['it'], day: 2 });
   assert.equal(P.archiveData(s, 'ewa').beliefs[0].word, 'chyba');
 });

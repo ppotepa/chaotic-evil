@@ -21,7 +21,7 @@ function loadPeople() {
 }
 
 // Documented caps on the whole system prompt incl. persona/catalog/side pool, and on system + user.
-const FULL_CAP = { reply: 5500, classify: 3400, director: 5200, memory: 2400 };   // reply +1000: the frame rules (2026-12-13)
+const FULL_CAP = { reply: 5700, classify: 3800, director: 5200, memory: 2400 };   // reply +1000: the frame rules; reply +200, classify +400: the legend (2026-12-13)
 const TOTAL_CAP = { reply: 7500, classify: 4800, director: 8000, memory: 3600 };
 
 test('system prompt budgets (characters, English instructions)', () => {
@@ -29,7 +29,7 @@ test('system prompt budgets (characters, English instructions)', () => {
     const n = systemPrompt(task, lang).length;
     assert.ok(n <= SYSTEM_BUDGET[task], `${task}/${lang} is ${n} > ${SYSTEM_BUDGET[task]}`);
   }
-  assert.deepEqual(SYSTEM_BUDGET, { reply: 4800, classify: 2800, director: 3600, memory: 2200 });
+  assert.deepEqual(SYSTEM_BUDGET, { reply: 5000, classify: 3200, director: 3600, memory: 2200 });
   assert.throws(() => systemPrompt('nope'));
 });
 

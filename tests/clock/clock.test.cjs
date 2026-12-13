@@ -154,7 +154,7 @@ function weekBy(loader, how, seed) {
     else g.CLOCK.sleep(st);
   }
   assert.equal(st.over, true, how + ' reached the finale');
-  return JSON.stringify(st);
+  return JSON.stringify(st).replace(/,"offline":true/g, '');   // the offline marker only tells how a line arrived
 }
 
 test('stepping, waiting and sleeping give the same world (small week)', () => {

@@ -31,6 +31,7 @@ function wclLine(op){
     case 'GIVE':return 'GIVE '+d.npc+' '+d.item+' '+q(d.what);
     case 'PROMISE':return 'PROMISE '+d.npc+' '+q(d.what)+' day:'+d.day;
     case 'END':return 'END '+d.npc+' '+d.reason;
+    case 'BOAST':return 'BOAST '+d.slot+' '+q(d.value)+' '+d.size+(d.claim?' claim:'+q(d.claim):'');
     default:return 'NONE';
   }
 }
@@ -186,6 +187,8 @@ function turn(st,task,npcId,text,opts={}){
     ops=[...ops.filter(o=>!OUT.includes(o.kind)),...ops.filter(o=>OUT.includes(o.kind))];   // the line first, then what it settles
     let res=apply(st,ops,{task,addressed:npcId});
     // A reply must always say something: when the model's ops carry no line, the scripted one is added.
+    // It always inflates its past (game-model 8.3a): when the model read no boast, the offline reader's BOAST ops still count.
+    if(task==='classify'&&via==='model'&&!res.applied.some(a=>a.op==='BOAST')){const extra=OFFLINE.boastOps(st,npcId,text);if(extra.length){const r2=apply(st,extra,{task,addressed:npcId});res={applied:[...res.applied,...r2.applied],dropped:[...res.dropped,...r2.dropped]};ops=[...ops,...extra]}}
     if(task==='reply'&&via==='model'&&!res.applied.some(a=>a.op==='SAY')){const extra=offline().filter(o=>o.kind==='SAY');const r2=apply(st,extra,{task,addressed:npcId});res={applied:[...res.applied,...r2.applied],dropped:[...res.dropped,...r2.dropped]};ops=[...ops,...extra]}
     return {ops,applied:res.applied,dropped:res.dropped,via};
   };

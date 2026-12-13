@@ -69,6 +69,7 @@ function start(st){
 }
 
 /* ------------------------------------------------------------------ delivery */
+let offstage=false;   // true while the night runs: what arrives then is an offline message
 const anon={fromId:null,from:'',fromB:B('Anonim','Anonymous')};
 const pair=(e,a,b)=>B(e[a]??e[b]??'',e[b]??e[a]??'');
 function setStatus(st,id,s,minutes=HOLD_MIN){
@@ -83,14 +84,14 @@ function deliver(st,e,label){
   if(e.kind==='chat'){
     if(toIt&&typeof ensureStranger==='function'&&!st.contacts[e.from])ensureStranger(e.from);
     if(toIt&&st.chats[e.from]&&st.contacts[e.from]){
-      addMessage(e.from,pair(e,'pl','en'),'npc',at,{day:label,min:rec.minute,week:e.id});
+      addMessage(e.from,pair(e,'pl','en'),'npc',at,{day:label,min:rec.minute,week:e.id,...(offstage?{offline:true}:{})});
       setStatus(st,e.from,'online',20);   // someone who just wrote is at the computer (presence.js ACTIVE_MIN)
       rec.shown=true;
     }
   }else if(e.kind==='mail'){
     if(toIt){
       const known=st.contacts[e.from]||(typeof ORGS!=='undefined'&&ORGS[e.from]);
-      addMail(e.from||'street',pair(e,'subject_pl','subject_en'),pair(e,'pl','en'),{date:at,day:label,week:e.id,...(known?{}:anon)});
+      addMail(e.from||'street',pair(e,'subject_pl','subject_en'),pair(e,'pl','en'),{date:at,day:label,min:rec.minute,week:e.id,...(offstage?{offline:true}:{}),...(known?{}:anon)});
       rec.shown=true;
     }
   }else if(e.kind==='post'){
@@ -196,6 +197,10 @@ function wait(st,maxMinutes=120){
 // work (the world's day tick, Overmind relays), then the next day opens at 15:00. Sleeping through the finale ends the week.
 // The day work can be replaced (the async path awaits the model director): sleep(st, st=>PIPE.applyDay(st)).
 function night(st){
+  offstage=true;
+  try{return nightRun(st)}finally{offstage=false}
+}
+function nightRun(st){
   const out=[];
   while(st.minute<END&&!st.over){
     st.minute++;

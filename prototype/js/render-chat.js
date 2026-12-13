@@ -3,7 +3,7 @@ const CHAT_MAX=1000;
 // Remaining characters, shown only when fewer than 40 are left.
 function chatCounter(){const box=document.querySelector('#chatInput'),c=document.querySelector('#charLeft');if(!box||!c)return;const left=CHAT_MAX-box.value.length;c.textContent=left<40?left+' '+L('znaków','left'):'';c.classList.toggle('low',left<15)}
 if(typeof document!=='undefined'&&document.addEventListener)document.addEventListener('input',e=>{if(e.target.id==='chatInput')chatCounter()});
-function chatHtml(){let id=state.activeNpc,n=state.contacts[id],msgs=state.chats[id];return `<div class="chat-layout"><aside class="contacts"><div class="chat-head">${icon('chat')}<div><strong>${esc(profile('chat'))}</strong><span class="muted">It · ${L('dostępny','online')}</span></div></div><div class="contact-group">${L('KONTAKTY','BUDDIES')} (${Object.keys(state.contacts).length})</div>${contactOrder().map(k=>`<button data-contact="${k}" class="contact ${k===id?'selected':''}"><i class="dot ${state.contacts[k].status}"></i><span class="ct"><span>${esc(name(k))}${(state.watch||[]).includes(k)?' ★':''}</span><small>${esc(contactStatus(k))}</small>${state.contacts[k].desc?`<small>${esc(tr(state.contacts[k].desc))}</small>`:''}</span>${state.unread[k]?`<b class="unread">${state.unread[k]}</b>`:''}</button>`).join('')}<div class="contact-footer">${L('Moje kontakty','My buddies')}</div></aside><div class="conversation"><div class="convhead" data-profile="${id}" title="${L('Pokaż profil','Show profile')}"><div class="avatar">${n.initial}</div><div class="convmeta"><b>${esc(name(id))}</b><span class="muted">${esc(pl()?n.nick:n.usNick)} · ${esc(contactStatus(id))}</span></div></div><div class="messages">${msgs.length?msgs.map((m,i)=>`${i===0||msgs[i-1].day!==m.day?`<div class="dayline">${dateAt(m.day??0)}</div>`:''}<div class="msg ${m.who==='it'?'mine':''}" data-msg="${i}"><strong>${esc(m.who==='it'?'It':name(id))}</strong><time>${esc(m.at)}</time><p>${esc(msgtext(m))}</p></div>`).join(''):`<div class="empty">${L('Brak wiadomości.','No messages yet.')}</div>`}</div><div class="typing${pending.has(id)?' on':''}">${typingHtml(id)}</div><div class="compose"><textarea id="chatInput" aria-label="${L('Wiadomość','Message')}" placeholder="${L('Napisz wiadomość...','Type a message...')}" maxlength="${CHAT_MAX}"></textarea><div class="compose-actions"><span class="muted">Enter · ${L('wyślij','send')}</span><span class="charleft" id="charLeft"></span><button class="classic primary" data-act="send">${L('Wyślij','Send')} »</button></div></div></div></div>`}
+function chatHtml(){let id=state.activeNpc,n=state.contacts[id],msgs=state.chats[id];return `<div class="chat-layout"><aside class="contacts"><div class="chat-head">${icon('chat')}<div><strong>${esc(profile('chat'))}</strong><span class="muted">It · ${L('dostępny','online')}</span></div></div><div class="contact-group">${L('KONTAKTY','BUDDIES')} (${Object.keys(state.contacts).length})</div>${contactOrder().map(k=>`<button data-contact="${k}" class="contact ${k===id?'selected':''}"><i class="dot ${state.contacts[k].status}"></i><span class="ct"><span>${esc(name(k))}${(state.watch||[]).includes(k)?' ★':''}</span><small>${esc(contactStatus(k))}</small>${state.contacts[k].desc?`<small>${esc(tr(state.contacts[k].desc))}</small>`:''}</span>${state.unread[k]?`<b class="unread">${state.unread[k]}</b>`:''}</button>`).join('')}<div class="contact-footer">${L('Moje kontakty','My buddies')}</div></aside><div class="conversation"><div class="convhead" data-profile="${id}" title="${L('Pokaż profil','Show profile')}"><div class="avatar">${n.initial}</div><div class="convmeta"><b>${esc(name(id))}</b><span class="muted">${esc(pl()?n.nick:n.usNick)} · ${esc(contactStatus(id))}</span></div></div><div class="messages">${msgs.length?msgs.map((m,i)=>`${i===0||msgs[i-1].day!==m.day?`<div class="dayline">${dateAt(m.day??0)}</div>`:''}<div class="msg ${m.who==='it'?'mine':''}" data-msg="${i}"><strong>${esc(m.who==='it'?'It':name(id))}</strong><time>${esc(m.at)}</time>${m.offline?`<em class="offl">${L('offline','offline')}</em>`:''}<p>${esc(msgtext(m))}</p></div>`).join(''):`<div class="empty">${L('Brak wiadomości.','No messages yet.')}</div>`}</div><div class="typing${pending.has(id)?' on':''}">${typingHtml(id)}</div><div class="compose"><textarea id="chatInput" aria-label="${L('Wiadomość','Message')}" placeholder="${L('Napisz wiadomość...','Type a message...')}" maxlength="${CHAT_MAX}"></textarea><div class="compose-actions"><span class="muted">Enter · ${L('wyślij','send')}</span><span class="charleft" id="charLeft"></span><button class="classic primary" data-act="send">${L('Wyślij','Send')} »</button></div></div></div></div>`}
 // A message still waiting for an answer after a reload goes back to the presence queue (saves from before presence.js had none).
 for(const [id,messages] of Object.entries(state.chats)){
   const last=messages.at(-1);
@@ -66,6 +66,7 @@ function presenceNotice(){
     shownStatus[k]=st;
     if(prev===undefined||prev===st)continue;
     if(!open&&!watch.includes(k))continue;
+    if(!watch.includes(k)&&(state.minute||0)>=CLOCK.OPEN&&(state.minute||0)<CLOCK.OPEN+10)continue;   // the first minutes of a day: the dots change silently
     if(lastNotice[k]!==undefined&&now-lastNotice[k]<10&&now>=lastNotice[k])continue;
     lastNotice[k]=now;
     if(typeof soundscape!=='undefined')soundscape.cue('receive');
@@ -74,16 +75,23 @@ function presenceNotice(){
 }
 // The typing line: a pencil, the name, three dots that cycle in CSS.
 const typingHtml=id=>pending.has(id)?'<span class="pen">✎</span> '+esc(name(id)+' '+L('pisze','is typing'))+'<span class="dots"><i>.</i><i>.</i><i>.</i></span>':'';
+// Notices sit in the bottom right corner of the desktop; when the EGO balloon is showing, they stack just above it.
+function placeToasts(){
+  const box=$('#presenceToasts');if(!box)return;
+  const tb=document.querySelector('.taskbar'),task=tb?tb.offsetHeight:34,h=$('#egoHint');
+  const ego=h&&!h.classList.contains('hidden')&&h.offsetHeight>0?h.offsetHeight+10:0;
+  box.style.bottom=(task+8+ego)+'px';
+}
 function presenceToast(text,st){
   let box=$('#presenceToasts');
-  if(!box){box=document.createElement('div');box.id='presenceToasts';(document.querySelector('.frame')||document.body).appendChild(box)}   // inside the desktop frame, above the hint balloon
+  if(!box){box=document.createElement('div');box.id='presenceToasts';(document.querySelector('.frame')||document.body).appendChild(box)}   // inside the desktop frame
   const t=document.createElement('div');t.className='ptoast '+(st||'');t.innerHTML='<i class="dot '+(st||'')+'"></i><span></span>';t.querySelector('span').textContent=text;
-  box.appendChild(t);while(box.children.length>3)box.firstChild.remove();
+  box.appendChild(t);while(box.children.length>3)box.firstChild.remove();placeToasts();
   setTimeout(()=>t.remove(),4500);
 }
 // Light update of the open chat window (status dots, "pisze...") without re-rendering it, so the player's draft keeps focus.
 function presencePaint(){
-  presenceNotice();paintAttention();
+  presenceNotice();paintAttention();placeToasts();
   const w=$('#win-chat');if(!w)return;
   for(const b of w.querySelectorAll('[data-contact]')){
     const k=b.dataset.contact,dot=b.querySelector('.dot'),small=b.querySelector('.ct small');
@@ -115,7 +123,7 @@ function paintAttention(){
 }
 // Once a second (main.js): statuses from the routines, then the queued messages in real time.
 function presenceLoop(){
-  if(!state.started||!$('#overlay').classList.contains('hidden'))return;
+  if(!state.started||!$('#overlay').classList.contains('hidden')||clockHeld())return;
   PRESENCE.tick(state);
   PRESENCE.pump(state,Date.now(),{typing:(id,on)=>{on?pending.add(id):pending.delete(id)},reply:presenceReply});
   presencePaint();

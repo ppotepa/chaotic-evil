@@ -42,7 +42,7 @@ test('okazja: Marek\'s line asks for a capture, then a bridge with a suggested l
   assert.ok(h.act && h.act.to === h.who && h.act.pl && h.act.en);
   // the suggested line really is the claim it names
   const r = g.PIPE.turn(s, 'classify', h.act.to, h.act.pl, { offline: true, channel: 'chat' });
-  assert.deepEqual(J(r.applied.map(a => a.op)), ['CLAIM']);
+  assert.equal(r.applied[0].op, 'CLAIM'); assert.ok(r.applied.every(a => ['CLAIM', 'BOAST'].includes(a.op)) && r.applied.filter(a => a.op === 'BOAST').length <= 1);
 });
 
 test('ostrzezenie: a person watching It, and the spam limit before the alarm', () => {

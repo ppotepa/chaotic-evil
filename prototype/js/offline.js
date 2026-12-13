@@ -51,9 +51,9 @@ function claimFor(st,subject){
   const k=(doubted.length?doubted:open).at(-1)||keys[0];
   return k?{key:k,pred:DRIVER.claims[k].pred}:null;
 }
-// classify(state, npcId, text, opts) -> accepted ops: [CLAIM it>to subject predicate [ev]] or [].
+// classify(state, npcId, text, opts) -> accepted ops: [CLAIM it>to subject predicate [ev]] and/or [BOAST slot "value" size] (It's self-claims), or [].
 // opts: {to} who hears it (default the addressed NPC), {ev} an attached capture id, {channel}. A keyword gate, Polish and English; only catalog
-// predicates; text that touches an excluded category (rumour-catalog.md#excluded) never produces a claim.
+// predicates; text that touches an excluded category (rumour-catalog.md#excluded) never produces a claim nor a boast.
 function classify(st,npcId,text,opts={}){
   const to=opts.to||npcId;
   if(!to||!(isNpc(to)||CATALOG_DATA.SIDE_IDS.includes(to)))return [];
@@ -61,6 +61,16 @@ function classify(st,npcId,text,opts={}){
   if(w.departed[to])return [];
   const raw=String(text||'');
   if(WCL.excludedContent(raw,null))return [];
+  const c=claimOp(st,w,npcId,to,raw,opts);
+  return PIPE.admit(st,'classify',npcId,[c,...(to===npcId?boastRaw(st,npcId,raw):[])].filter(Boolean));
+}
+// The legend (game-model 8.3a): the reader's self-claims of It as BOAST ops for the addressed person (one of the nine).
+function boastRaw(st,npcId,text){
+  if(!isNpc(npcId))return [];
+  return WORLD.readBoast(text,st.region==='PL'?'pl':'en').map(b=>({kind:'BOAST',data:{to:npcId,slot:b.slot,value:b.value,size:b.size,claim:b.claim}}));
+}
+function boastOps(st,npcId,text){const ops=boastRaw(st,npcId,text);return ops.length?PIPE.admit(st,'classify',npcId,ops):[]}
+function claimOp(st,w,npcId,to,raw,opts){
   const f=fold(raw);
   let pred=null;
   for(const [p,re] of DRIVER.words)if(re.test(f)){pred=p;break}
@@ -68,14 +78,14 @@ function classify(st,npcId,text,opts={}){
   let subject=subjectIn(st,raw);
   if(!subject&&DRIVER.secondPerson.test(f)&&isNpc(npcId))subject=npcId;
   if(!subject&&cap&&cap.npc)subject=cap.npc;
-  if(!subject||subject==='it')return [];
+  if(!subject||subject==='it')return null;
   if(!pred){
-    if(!cap||cap.npc!==subject)return [];
+    if(!cap||cap.npc!==subject)return null;
     const c=claimFor(st,subject);
     pred=c?c.pred:'evasive';
   }
   const ev=cap&&cap.npc===subject?cap.id:null;
-  return PIPE.admit(st,'classify',npcId,[{kind:'CLAIM',data:{from:'it',to,subject,predicate:pred,ev,frame:null}}]);
+  return {kind:'CLAIM',data:{from:'it',to,subject,predicate:pred,ev,frame:null}};
 }
 
 /* ------------------------------------------------------------------ reply */
@@ -207,5 +217,5 @@ function epilogue(st){
   });
   return ops;
 }
-return {classify,reply,director,epilogue,spreadOps,traceOps,sayOp,subjectIn,claimFor,BANK,planned};
+return {classify,boastOps,reply,director,epilogue,spreadOps,traceOps,sayOp,subjectIn,claimFor,BANK,planned};
 })();

@@ -95,7 +95,7 @@ Only the **browser prototype** is built (`prototype/`). It is a living prototype
 
 Never commit `.env` or `tools/generate-avatar-samples.dart`.
 
-**Tests at last run:** `npm test` 507 pass, 0 fail, 3 skip; browser suite green (one-week runs reach the ending). A headless week gives: passive → Cień, determined → Prorok, spammer → Zdemaskowany.
+**Tests at last run:** `npm test` 525 pass, 0 fail, 3 skip; browser suite green (one-week runs reach the ending). A headless week gives: passive → Cień, determined → Prorok, spammer → Zdemaskowany.
 
 ## 4. Principles and limits (short; full text in game-model.md 2 and 15)
 
@@ -256,7 +256,9 @@ Needs: W1 plan, WE. Docs: [game-model.md](docs/game-model.md) 7.7.
 - [x] EGO history: a tray icon opens the log of hints (game-model 7.7 item 4).
 - [x] EGO follows the game: losing and winning tones, a way back after mistakes (game-model 7.7 item 5).
 - [x] The Overmind in play: hourly agenda acts, reactions to It, director pressure, budget (game-model 10).
-- [ ] The legend: It always inflates its past; the boast ledger, effects, gossip about It, `@LEGEND`, EGO suggestions, the reckoning (game-model 8.3a).
+- [x] A new day is a new boot: shutdown, boot, fresh desktop, summary, one overnight notice, then EGO (game-model 12.1a); chronological chats and mail; no notice bursts at the start of a day.
+- [ ] "Zrób to" / "Do it": an executable step on hints (say, capture, send a capture, wait, sleep, open) performed visibly; optional "Autopilot EGO" (game-model 7.7 item 6).
+- [x] The legend: It always inflates its past; the boast ledger, effects, gossip about It, `@LEGEND`, EGO suggestions, the reckoning (game-model 8.3a).
 - **Done when:** a scripted first-time run guided only by the hints reaches an outcome other than Cień. **Met:** the hint-guided bot ends as Prorok on four seeds, PL and EN; Marek falls on day 3 (`tests/hints/hints.test.cjs`).
 - [ ] A human playtest of the demo with a real model; tune hint wording and frequency.
 - [ ] The reckoning's "nietknięty(a)": gendered forms per person.

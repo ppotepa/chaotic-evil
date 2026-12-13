@@ -8,8 +8,8 @@ const game = load({ suffix: `
   refreshAll=save; renderApp=refreshIcons=()=>{};
   ({get state(){return state}, CLOCK, WORLD, PIPE, ENDING, LLMHOOK, OVERMIND_PLAY})
 ` });
-const ACTS = ['gossip', 'verify', 'warn', 'write_it', 'status', 'pressure'];
-const KINDS = ['help', 'confront', 'question', 'news', 'small'];
+const ACTS = ['gossip', 'verify', 'warn', 'write_it', 'status', 'pressure', 'brag'];
+const KINDS = ['help', 'confront', 'question', 'news', 'small', 'proof'];
 const HEAVY = 'Marek ukradl pliki z firmy, to zlodziej';
 
 function play(seed = 'play-test') {

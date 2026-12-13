@@ -155,5 +155,16 @@ function ensureStranger(id){
   state.chats[id]??=[];state.unread[id]??=0;
   return true;
 }
-function addMessage(id,pair,who='npc',at=clock(),extra={}){ensureStranger(id);state.chats[id].push({who,at,day:state.day,pl:pair[0],us:pair[1],...extra});if(who==='npc')state.unread[id]=(state.unread[id]||0)+1;}
-function addMail(id,subject,body,extra={}){state.mail.unshift({id:'m'+state.day+'_'+state.mail.length+'_'+id,fromId:id,from:name(id),subjectPL:subject[0],subjectUS:subject[1],pl:body[0],us:body[1],date:clock(),day:state.day,read:false,folder:'inbox',...extra});}
+// Chronology: a line carries its day and minute of that day (min); older ones without it are read from the HH:MM stamp (00:xx-02:xx is after midnight).
+const atMinute=at=>{const m=/^(\d\d?):(\d\d)$/.exec(String(at||''));if(!m)return 0;const h=+m[1];return (h<3?h+24:h)*60+ +m[2]};
+const lineKey=m=>(m.day??0)*10000+(Number.isFinite(m.min)?m.min:atMinute(m.at));
+// A scheduled or offline line (extra.week) that is older than the last lines slides back to its place; an answer to It (no week id) never
+// goes before It's own line, and It's own lines are always appended.
+function addMessage(id,pair,who='npc',at=clock(),extra={}){ensureStranger(id);const list=state.chats[id],m={who,at,day:state.day,min:state.minute,pl:pair[0],us:pair[1],...extra};
+  let i=list.length;
+  if(who==='npc'&&extra.week)while(i>0&&lineKey(list[i-1])>lineKey(m))i--;
+  list.splice(i,0,m);if(who==='npc')state.unread[id]=(state.unread[id]||0)+1;}
+// The mail list is newest first by day and time; a late arrival with an older stamp goes below the newer ones.
+function addMail(id,subject,body,extra={}){const m={id:'m'+state.day+'_'+state.mail.length+'_'+id,fromId:id,from:name(id),subjectPL:subject[0],subjectUS:subject[1],pl:body[0],us:body[1],date:clock(),day:state.day,min:state.minute,read:false,folder:'inbox',...extra};
+  let i=0;while(i<state.mail.length&&lineKey(state.mail[i])>lineKey(m))i++;
+  state.mail.splice(i,0,m);}

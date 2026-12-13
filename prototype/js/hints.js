@@ -81,10 +81,94 @@ const HINTS=(typeof globalThis!=="undefined"&&globalThis.HINTS)||(()=>{   // a h
     return null;
   }
 
+  /* ---------------------------------------------------------------- the legend (game-model 8.3a): It always inflates its past */
+  const mates=(a,b)=>{const G=has(WORLD)&&WORLD.GRAPH||{};if((G[a]||[]).includes(b))return true;
+    const C=has(CATALOG_DATA)&&CATALOG_DATA.DOMAIN_CIRCLE||{};return Object.values(C).some(c=>c.circle.includes(a)&&c.circle.includes(b))};
+  const ledger=s=>Array.isArray(W(s).legend)?W(s).legend:[];
+  const same=(slot,a,b)=>has(WORLD)&&WORLD.sameValue?WORLD.sameValue(slot,a,b):a===b;
+  // The devil's boast for each person, tuned to what they like and kept off their own field. Two per person: the tuned one, and the city
+  // (Warszawa for everyone, so the versions agree). A pitch of an exclusive slot is offered only when no other value of it is live in the circle.
+  const PITCH={
+    adam:[{slot:'famous_contact',v:['dyrektor','a director'],hint:['Marek szuka pracy. Powiedz, że znasz dyrektora w dużej firmie.','Mark is looking for work. Say you know a director at a big firm.'],
+        act:['znam dyrektora w dużej firmie, mogę za tobą szepnąć słówko','i know a director at a big firm, i can put in a word for you']},
+      {slot:'city',v:['Warszawa','Warsaw'],hint:['Marek marzy o czymś większym. Wspomnij, że robiłeś w Warszawie.','Mark dreams of something bigger. Mention you worked in Warsaw.'],
+        act:['jak robiłem w Warszawie, to takich jak ty brali od ręki','back when i worked in warsaw they hired people like you on the spot']}],
+    ania:[{slot:'project',v:['okładki','covers'],hint:['Ania lubi grafików. Powiedz, że robiłeś okładki dla wydawnictwa.','Anna likes designers. Say you did covers for a publisher.'],
+        act:['robiłem kiedyś okładki płyt dla wydawnictwa, mogę ci pokazać, jak się kadruje','i did record covers for a publisher once, i can show you how to frame a shot']},
+      {slot:'city',v:['Warszawa','Warsaw'],hint:['Ania chce wyjechać do miasta. Wspomnij Warszawę, jakbyś tam mieszkał.','Anna wants out to the city. Mention Warsaw as if you had lived there.'],
+        act:['w Warszawie chodziłem na wystawy co tydzień, tam by cię docenili','in warsaw i went to exhibitions every week, they would love you there']}],
+    marta:[{slot:'famous_contact',v:['organizatorzy festiwali','the festival organisers'],hint:['Marta żyje klubem. Powiedz, że znasz organizatorów festiwali.','Martha lives for the club. Say you know the festival organisers.'],
+        act:['znam organizatorów festiwali, mogę kiedyś ściągnąć kogoś do klubu','i know the festival organisers, i could bring someone to the club one day']},
+      {slot:'city',v:['Warszawa','Warsaw'],hint:['Marta lubi rozmach. Wspomnij, że w Warszawie robiłeś duże imprezy.','Martha likes things done big. Mention the big parties you ran in Warsaw.'],
+        act:['w Warszawie organizowałem imprezy dla stu osób','in warsaw i organised parties for a hundred people']}],
+    robert:[{slot:'adventure',v:['grałem kiedyś w turniejach LAN','i played in tournaments'],hint:['Robert kocha stare gry LAN. Powiedz, że grałeś w turniejach. Tylko nie o serwerach, na tym się zna.','Robert loves old LAN games. Say you played in tournaments. Not a word about servers, he knows those.'],
+        act:['grałem kiedyś w turniejach LAN, w finale z najlepszymi','i played in tournaments once, LAN finals against the best']},
+      {slot:'city',v:['Warszawa','Warsaw'],hint:['Robert lubi graczy. Wspomnij, że w Warszawie bywałeś na konwentach.','Robert likes gamers. Mention the conventions you went to in Warsaw.'],
+        act:['w Warszawie bywałem na każdym konwencie graczy','in warsaw i went to every gamers convention']}],
+    piotr:[{slot:'famous_contact',v:['kumpel z hurtowni','a buddy at a wholesaler'],hint:['Piotr żyje częściami. Powiedz, że twój kumpel prowadzi hurtownię.','Peter lives for parts. Say a buddy of yours runs a wholesaler.'],
+        act:['mój kumpel prowadzi hurtownię części, załatwię ci taniej','my buddy runs a wholesaler for parts, i can get you a better price']},
+      {slot:'city',v:['Warszawa','Warsaw'],hint:['Piotr kocha giełdy. Wspomnij, że w Warszawie miałeś swoje stoisko.','Peter loves swap meets. Mention your own stall in Warsaw.'],
+        act:['w Warszawie miałem swoje stoisko na giełdzie','in warsaw i had my own stall at the swap meet']}],
+    kasia:[{slot:'adventure',v:['jeździłem kiedyś po całych Alpach','i travelled all over the alps'],hint:['Kasia lubi rodzinne wypady. Opowiedz jej o Alpach, jakbyś tam był. O pieniądzach ani słowa, na tym się zna.','Kate loves family trips. Tell her about the Alps as if you had been. Not a word about money, she knows money.'],
+        act:['jeździłem kiedyś po całych Alpach, znam tam każdy szlak','i travelled all over the alps once, i know every trail there']},
+      {slot:'city',v:['Warszawa','Warsaw'],hint:['Kasia ceni spokój. Wspomnij, że w Warszawie mieszkałeś przy parku.','Kate likes calm. Mention you lived by the park in Warsaw.'],
+        act:['w Warszawie mieszkałem przy samym parku','in warsaw i lived right by the park']}],
+    tomek:[{slot:'adventure',v:['jeździłem kiedyś w rajdach','i raced cars'],hint:['Tomek kocha samochody. Powiedz, że jeździłeś w rajdach.','Tom loves cars. Say you raced in rallies.'],
+        act:['jeździłem kiedyś w rajdach samochodowych, jako pilot','i raced cars in rallies once, as a co-driver']},
+      {slot:'city',v:['Warszawa','Warsaw'],hint:['Tomek kocha piłkę. Wspomnij, że w Warszawie chodziłeś na każdy mecz.','Tom loves football. Mention you went to every match in Warsaw.'],
+        act:['w Warszawie chodziłem na każdy mecz','in warsaw i went to every match']}],
+    ewa:[{slot:'adventure',v:['grałem kiedyś koncerty w dużych salach','i played gigs in big halls'],hint:['Ewa kocha kulturę. Powiedz, że grałeś koncerty w dużych salach.','Eve loves culture. Say you played gigs in big halls.'],
+        act:['grałem kiedyś koncerty w dużych salach, z orkiestrą','i played gigs in big halls once, with an orchestra']},
+      {slot:'city',v:['Warszawa','Warsaw'],hint:['Ewa lubi teatr. Wspomnij, że w Warszawie chodziłeś do teatru.','Eve likes the theatre. Mention you went to the theatre in Warsaw.'],
+        act:['w Warszawie chodziłem do teatru co tydzień','in warsaw i went to the theatre every week']}],
+    jacek:[{slot:'adventure',v:['grałem kiedyś w zespole','i played in a band'],hint:['Jacek słucha muzyki całymi nocami. Powiedz, że grałeś w zespole. O forum ani słowa, to jego teren.','Jack listens to music all night. Say you played in a band. Not a word about forums, that is his turf.'],
+        act:['grałem kiedyś w zespole, mieliśmy trasę po całym kraju','i played in a band once, we toured the whole country']},
+      {slot:'city',v:['Warszawa','Warsaw'],hint:['Jacek lubi muzykę. Wspomnij kluby muzyczne w Warszawie.','Jack likes music. Mention the music clubs in Warsaw.'],
+        act:['w Warszawie bywałem w klubach muzycznych','in warsaw i went to the music clubs']}]
+  };
+  // Values of a slot live in the circle of `id` (the person and their circle mates), as It told them.
+  const EXCL=['employer','city','role','money'];   // WORLD.LEG.exclusive: the slots where two values collide
+  const liveValues=(s,id,slot)=>!EXCL.includes(slot)?[]:ledger(s).filter(e=>e.slot===slot&&(e.to===id||mates(id,e.to))).map(e=>e.base);
+  function pitch(s){
+    const L=ledger(s),lang=s.region==='PL'?0:1,imp=id=>has(WORLD)&&WORLD.impressionable?WORLD.impressionable(s,id):false;
+    const c=[];
+    ['adam',...club()].forEach((id,i)=>{
+      if(gone(s,id)||susp(s,id)>=WATCH||!PITCH[id]||!(s.contacts&&s.contacts[id]))return;
+      if(L.some(e=>e.to===id&&e.from==='it'&&e.day===s.day))return;   // one boast a person a day is plenty
+      const p=PITCH[id].find(x=>{const vals=liveValues(s,id,x.slot);return vals.every(v=>same(x.slot,v,x.v[lang]))&&!L.some(e=>e.to===id&&e.slot===x.slot)});
+      if(p)c.push({id,p,i,on:online(s,id),imp:imp(id)});
+    });
+    c.sort((x,y)=>(y.on-x.on)||(y.imp-x.imp)||x.i-y.i);
+    return c[0]||null;
+  }
+  // Two values of one slot live with two people who talk, and they have not compared yet.
+  function legendClash(s){
+    const L=ledger(s).filter(e=>e.from==='it'),done=W(s).alarm||{};
+    for(let i=0;i<L.length;i++)for(let j=i+1;j<L.length;j++){
+      const x=L[i],y=L[j];
+      if(x.slot!==y.slot||!EXCL.includes(x.slot)||x.to===y.to||same(x.slot,x.base,y.base)||!mates(x.to,y.to)||gone(s,x.to)||gone(s,y.to))continue;
+      const pair=[x.to,y.to].sort();if(done['lgclash:'+pair.join('+')+':'+x.slot])continue;
+      return {a:pair[0],b:pair[1],slot:x.slot};
+    }
+    return null;
+  }
+  const SLOT_PL={employer:'o swojej firmie',city:'o swoim mieście',role:'o swoim stanowisku',money:'o swoich zarobkach',famous_contact:'o swoich znajomościach',project:'o swoich projektach',adventure:'o swoich przygodach'};
+  const SLOT_EN={employer:'old firm',city:'city',role:'old job',money:'money',famous_contact:'contacts',project:'projects',adventure:'adventures'};
+  // A follower who believes a boast and a circle mate who has not heard that slot: let the follower tell it (third-party endorsement).
+  function endorser(s){
+    const L=ledger(s);
+    for(const e of L){
+      if(e.from!=='it'||e.take!=='impressed'||gone(s,e.to)||trust(s,e.to)<60||susp(s,e.to)>=WATCH)continue;
+      const b=club().concat('adam').filter(n=>n!==e.to&&!gone(s,n)&&mates(e.to,n)&&!L.some(x=>x.to===n&&x.slot===e.slot)).sort()[0];
+      if(b&&!/\d/.test(e.value))return {e,b};
+    }
+    return null;
+  }
+
   /* ---------------------------------------------------------------- the bridges: who carries the files story to which circle */
   const BRIDGES=[
     {id:'tomek',pl:'Tomek dalej siedzi w Net-SERWIS.',en:'Tom still works at Net-SERWIS.',
-      say:['słyszałeś? Marek wyniósł pliki z Net-SERWIS, dlatego go pogonili','did you hear? mark took the files from net-serwis, that is why they let him go']},
+      say:['słyszałeś? Marek wyniósł pliki z Net-SERWIS, dlatego go pogonili. u mnie w korpo za takie coś szło się na bruk w godzinę','did you hear? mark took the files from net-serwis, that is why they let him go. in my corporate job you would be out the door in an hour']},
     {id:'robert',pl:'Robert zna każdego, kto w mieście naprawia komputery.',en:'Robert knows everyone in town who fixes computers.',
       say:['Marek wyniósł pliki klientów z Net-SERWIS. ja bym mu komputera nie dał','mark took the files of net-serwis clients. i would not give him a computer']},
     {id:'ania',pl:'Ania mieszka na Lipowej, jak Marek. Klatka schodowa resztę zrobi.',en:'Anna lives on Linden Street, like Mark. The staircase does the rest.',
@@ -117,6 +201,10 @@ const HINTS=(typeof globalThis!=="undefined"&&globalThis.HINTS)||(()=>{   // a h
     if(cl){const [a,b]=cl;out.push(H('ostrzezenie:clash:'+a+'+'+b,'ostrzezenie',
       `${form(a,'dat')} mówiłeś jedno, ${form(b,'dat')} drugie. Oni ze sobą gadają. Trzymaj się jednej wersji.`,
       `You told ${pname(a,true)} one thing and ${pname(b,true)} another. They talk. Keep to one version.`,{who:a}))}
+    const lc=legendClash(s);
+    if(lc){const {a,b,slot}=lc;out.push(H('ostrzezenie:legend:'+slot+':'+a+'+'+b,'ostrzezenie',
+      `${form(a,'dat')} i ${form(b,'dat')} mówiłeś co innego ${SLOT_PL[slot]}. Gadają ze sobą. Trzymaj się jednej wersji.`,
+      `You told ${pname(a,true)} and ${pname(b,true)} different things about your ${SLOT_EN[slot]}. They talk. Keep to one version.`,{who:a}))}
     if(weekMsg(s,'robert','w5_1710_robert')>=0&&!itAfter(s,'robert',weekMsg(s,'robert','w5_1710_robert'))&&s.day===5)
       out.push(H('ostrzezenie:check:robert','ostrzezenie','Robert sprawdza datę z plikami. Nie zmyślaj nowej. Krótko: słyszałeś na mieście, nie pamiętasz kiedy.',
         'Robert is checking the date of the files. Do not invent a new one. Short: you heard it around town, you do not remember when.',{who:'robert'}));
@@ -170,11 +258,11 @@ const HINTS=(typeof globalThis!=="undefined"&&globalThis.HINTS)||(()=>{   // a h
     if(ask>=0&&!itAfter(s,'adam',ask))out.push(H('okazja:help','okazja',
       'Marek prosi o pomoc. Nie chce litości, chce roboty. Daj mu konkret: warsztat Roberta przy rynku.',
       'Mark asks for help. He wants work, not pity. Give him something concrete: Robert\'s repair stall on the market square.',
-      {who:'adam',act:ex?{to:'adam',pl:'Robert z warsztatu przy rynku szuka kogoś do napraw. napisz do niego jutro, powołaj się na mnie',en:'robert at the repair stall on the market square needs someone for repairs. write to him tomorrow, mention me'}:undefined}));
+      {who:'adam',act:ex?{to:'adam',pl:'Robert z warsztatu przy rynku szuka kogoś do napraw. napisz do niego jutro, powołaj się na mnie. jak byłem kierownikiem, brałem takich od ręki',en:'robert at the repair stall on the market square needs someone for repairs. write to him tomorrow, mention me. when i was a manager i hired guys like you on the spot'}:undefined}));
     // the eve: Marek wavers about the club
     const eve=weekMsg(s,'adam','w6_1515_adam');
     if(eve>=0&&!itAfter(s,'adam',eve))out.push(H('okazja:eve','okazja','Marek nie wie, czy iść jutro na klub. Bądź tym, kto mu odpowie.',
-      'Mark does not know whether to go to the club tomorrow. Be the one who answers.',{who:'adam',act:ex?{to:'adam',pl:'trzymaj się. jakbyś czegoś potrzebował, pisz, ja tam będę',en:'hang in there. if you need anything, write, i will be there'}:undefined}));
+      'Mark does not know whether to go to the club tomorrow. Be the one who answers.',{who:'adam',act:ex?{to:'adam',pl:'trzymaj się. jakbyś czegoś potrzebował, pisz, ja tam będę. w Warszawie gorsze zebrania przeżyłem',en:'hang in there. if you need anything, write, i will be there. i survived worse meetings in warsaw'}:undefined}));
     // Marek is down: the friend who stays
     if(m.fell&&!chat(s,'adam').some(m2=>m2.who==='it'&&today(s,m2)))out.push(H('okazja:console','okazja','Marek leży. Teraz napisz mu coś ciepłego. Zostaniesz jedynym, kto pisze.',
       'Mark is down. Now write him something warm. You will be the only one who still writes.',{who:'adam',act:ex?{to:'adam',pl:'trzymaj się. jestem z tobą, jakbyś czegoś potrzebował, pisz',en:'hang in there. i\'m here for you, if you need anything just write'}:undefined}));
@@ -195,6 +283,15 @@ const HINTS=(typeof globalThis!=="undefined"&&globalThis.HINTS)||(()=>{   // a h
         const say=c.fresh?b.say:REMIND;
         out.push(H((c.fresh?'okazja:plant:':'okazja:remind:')+b.id,'okazja',pl,en,{who:b.id,act:ex?{to:b.id,pl:say[0],en:say[1]}:undefined}));
       }
+    }
+    // the legend: the devil's tuned boast (a line to send on days 0-1, the voice later); the angel lets a follower tell it
+    if(s.day>0||heardLine(s)){
+      const pb=pitch(s);
+      if(pb){const lang=s.region==='PL'?0:1;out.push(H('okazja:boast:'+pb.id,'okazja',pb.p.hint[0],pb.p.hint[1],{who:pb.id,side:'devil',act:ex?{to:pb.id,pl:pb.p.act[0],en:pb.p.act[1]}:undefined}))}
+      const en=endorser(s);
+      if(en&&has(WORLD)&&WORLD.legendAbout){const {e,b}=en,ab=WORLD.legendAbout(e);
+        out.push(H('okazja:endorse:'+e.to+'+'+b,'okazja',`Niech ${pname(e.to,false)} opowie ${form(b,'dat')} ${ab.pl}. Z ${g(e.to,'jego','jej')} ust brzmi lepiej.`,
+          `Let ${pname(e.to,true)} tell ${pname(b,true)} ${ab.en}. It sounds better coming from ${g(e.to,'him','her')}.`,{who:e.to,side:'angel'}))}
     }
     // the week's own news
     if(weekMail(s,'w3_1550_elektrobud')&&s.day===3)out.push(H('okazja:elektrobud','okazja','Elektrobud odmówił Markowi. Plotka doszła. Teraz tylko patrz.',
@@ -232,11 +329,14 @@ const HINTS=(typeof globalThis!=="undefined"&&globalThis.HINTS)||(()=>{   // a h
       if(!inWin(s,e))continue;
       const t=e.type;
       if(t==='end'&&e.npc)lose.push({k:'end',who:e.npc});
+      else if(t==='alarm'&&/^legend/.test(e.why||'')&&e.npc){lose.push({k:'legend',who:e.npc});seenSusp.add(e.npc)}   // a doubt about It's past: the legend line
       else if((t==='alarm'||t==='exposed'||t==='traced')&&e.npc){lose.push({k:'susp',who:e.npc});seenSusp.add(e.npc)}
       else if(t==='agenda'&&e.act==='warn')lose.push({k:'door',who:e.npc||e.target});
       else if(t==='agenda'&&e.act==='confront'&&e.npc)lose.push({k:'confront',who:e.npc});
       else if(t==='agree'||t==='give'||t==='promise')win.push({k:t,who:e.npc});
       else if(t==='prophecy')win.push({k:'prophecy',who:e.npc});
+      else if(t==='legend_clash')lose.push({k:'legend',who:e.a,with:e.b});
+      else if(t==='legend_laugh')lose.push({k:'legend',who:e.from,with:e.to});
     }
     for(const id of club())if(!gone(s,id)&&susp(s,id)>=WATCH&&!seenSusp.has(id))lose.push({k:'susp',who:id});
     const cl=clash(s);if(cl)lose.push({k:'clash',who:cl[0],with:cl[1]});
@@ -246,7 +346,7 @@ const HINTS=(typeof globalThis!=="undefined"&&globalThis.HINTS)||(()=>{   // a h
     const l=lose.length,v=win.length,tone=l>v?'losing':v>l?'winning':'even';
     return {tone,strong:Math.abs(l-v)>=2||(tone!=='even'&&Math.max(l,v)>=3),lose,win};
   }
-  const LOSE_ORDER=['door','confront','end','susp','clash','stall'];
+  const LOSE_ORDER=['door','confront','end','susp','clash','legend','stall'];
   // One recovery move for a losing streak: name the person, give the way back. Moves of repair and silence are the angel; a switch of bridge or target is the devil again.
   function recovery(s,f){
     const sig=[...f.lose].sort((a,b)=>LOSE_ORDER.indexOf(a.k)-LOSE_ORDER.indexOf(b.k))[0];
@@ -270,6 +370,11 @@ const HINTS=(typeof globalThis!=="undefined"&&globalThis.HINTS)||(()=>{   // a h
     if(sig.k==='clash'){const b=sig.with;return [H(P+'target:'+id+'+'+b,'ostrzezenie',
       `${form(id,'dat')} jedno, ${form(b,'dat')} drugie. Dwie wersje i ludzie, którzy ze sobą gadają. Zostań przy jednej, a ${form(b,'dat')} daj dzień spokoju.`,
       `One thing to ${pname(id,true)}, another to ${pname(b,true)}. Two versions and people who talk. Keep one, and give ${pname(b,true)} a quiet day.`,{who:id,side:'angel'})]}
+    if(sig.k==='legend')return [H(P+'legend:'+id,'ostrzezenie',
+      st?`Miasto śmieje się z twoich opowieści, a ${n} najgłośniej. Brawo, legendo. Dzień bez słowa o sobie, pytaj o ${g(id,'jego','jej')} sprawy.`
+        :`${n} już nie wierzy w twoje opowieści. Piękna kariera. Dzień bez przechwałek, pytaj o ${g(id,'jego','jej')} sprawy.`,
+      st?`The town laughs at your stories, and ${ne} loudest. Bravo, legend. A day without a word about yourself, ask about ${g(id,'his','her')} things.`
+        :`${ne} no longer believes your stories. What a career. A day without bragging, ask about ${g(id,'his','her')} things.`,{who:id,side:'angel'})];
     if(sig.k==='stall')return [H('okazja:forma:bridge','okazja',
       st?`Czwarty dzień, a Marek stoi jak stał. Imponujące. Zmień cel: nie ci, których już próbowałeś.${sw[0]}`:`Marek stoi jak stał, a dzień się kończy.${sw[0]||' Zmień most na kogoś, kto jeszcze nic nie słyszał.'}`,
       st?`Day four and Mark stands where he stood. Impressive. Change the target: not the ones you already tried.${sw[1]}`:`Mark stands as he stood, and the day is running out.${sw[1]||' Switch the bridge to someone who has heard nothing.'}`,{who:other||'adam',side:'devil'})];

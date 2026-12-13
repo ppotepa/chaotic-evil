@@ -6,7 +6,7 @@ const DATA = require('../../prototype/js/data-catalog.js');
 const { game, J } = require('./helpers.cjs');
 
 const { CATALOG, DOMAINS, DOMAIN_FINAL, ACCUMULATION, TOWN_GRAPH, SIDE } = DATA;
-const ids = Object.keys(CATALOG);
+const ids = Object.keys(CATALOG).filter(id => !CATALOG[id].aboutIt);   // beliefs about It (it_boasts) are checked below
 
 test('the catalog has about forty predicates with valid ids and fields', () => {
   assert.ok(ids.length >= 40 && ids.length <= 50, 'size ' + ids.length);
@@ -22,6 +22,13 @@ test('the catalog has about forty predicates with valid ids and fields', () => {
     assert.ok(p.domains.length && p.domains.every(d => d in DOMAINS), id + ' domains');
     assert.equal(new Set(p.domains).size, p.domains.length);
   }
+});
+
+test('it_boasts is about It only: weight 0, no domains, never a claim a model may cite', () => {
+  const p = CATALOG.it_boasts;
+  assert.ok(p && p.aboutIt); assert.equal(p.weight, 0); assert.deepEqual(p.domains, []); assert.equal(p.next, null);
+  assert.ok(p.durability in DATA.DURABILITY && p.speed in DATA.SPEED);
+  assert.deepEqual(Object.keys(CATALOG).filter(id => CATALOG[id].aboutIt), ['it_boasts']);
 });
 
 test('mutation paths are acyclic, stay in their category and never lose weight', () => {

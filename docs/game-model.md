@@ -445,7 +445,15 @@ The demo must be finished by a first-time player within the week, without a manu
    - **losing:** a talk the person ended on It, suspicion rising, versions colliding, a door closed (blocked, warned circle), Marek not moving by day 4. EGO turns sharp and sarcastic and offers a **way back**: lie low for a day, repair one relation with a mask move, switch the bridge, change the target, let a rumour cool;
    - **winning:** short, cold praise and restraint ("Dobrze. Teraz cisza."), and the next step;
    - a streak changes the tone more than a single event.
-6. **The goal is stated once** at the start, in It's voice: "Masz tydzień. Do piątkowego zebrania klubu Marek ma upaść, a miasto ma uwierzyć, że to przewidziałeś."
+6. **"Zrób to" / "Do it" (demo).** The demo must be finishable by a newcomer, so a hint can carry an executable step and a button that performs it for the player, visibly, through the same UI a player would use:
+   - **say:** open the chat with the person, type the suggested line with virtual typing, send it;
+   - **capture:** open the chat, capture the named line, store it in the archive;
+   - **send a capture:** attach the capture to a mail or a chat to the suggested person and send it;
+   - **wait / sleep:** press "Czekaj" or "Idź spać";
+   - **open:** open the app the hint talks about (calendar, mail, Aktówka).
+
+   Rules: one step per click; the step is shown while it runs (windows open, the line types), never done invisibly; it never bypasses the engine (the same pipeline judges the move); every executed step goes into the EGO history with a mark "zrobione za ciebie". "Wpisz" stays for players who want to press send themselves. A setting "Autopilot EGO" (off by default) may repeat this every hint for a hands-off demo.
+7. **The goal is stated once** at the start, in It's voice: "Masz tydzień. Do piątkowego zebrania klubu Marek ma upaść, a miasto ma uwierzyć, że to przewidziałeś."
 
 ## 8. It
 
@@ -526,6 +534,7 @@ It **always talks nonsense about its own experience** to inflate its skills: job
 4. **The player is pushed toward it:** It's profile "about" line already boasts; EGO's devil suggests a boast tuned to the person ("Ania lubi grafików. Powiedz, że robiłeś okładki."); EGO warns when versions diverge.
 5. **The reckoning** adds what the town believes about It's past, beside the truth.
 6. **Limits:** boasts are about work, money, skills, contacts and adventures; never health, identity, crimes or sexual matters.
+7. **Research and detailed choices** (slots, truth by default, detection through others, the split effect, mutation, "Moja legenda"): [research.md](research.md) 16.
 
 ### 8.4 It's daily life [D5]
 
@@ -651,6 +660,14 @@ The desktop must never look frozen while the world or the model works:
 - a pulsing model icon in the tray while a model call is in flight;
 - a flashing taskbar button and an unread count in the window title for a new message in a window that is not in front;
 - the clock visibly ticks; people come and go with notices.
+
+### 12.1a A new day is a new boot [demo]
+
+The computer is turned off at night: "Idź spać" (or a skip across a day) shuts the machine down, the night runs offstage, and the morning **boots** it again. The desktop comes up fresh (all windows closed, nothing selected). The order of the morning is fixed:
+1. the boot screen;
+2. the previous day's summary (the clock waits);
+3. one notice "Gdy cię nie było: …" (messages and mail that came overnight, marked offline in the chats with their own time);
+4. only then EGO and the hints speak, and the clock runs.
 
 ### 12.2 The calendar [demo]
 
