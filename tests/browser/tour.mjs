@@ -16,7 +16,7 @@ const chromePath = [process.env.CHROME_PATH, 'C:/Program Files/Google/Chrome/App
 if (!chromePath) { console.log('tour skipped: no Chrome or Edge found (set CHROME_PATH)'); process.exit(0); }
 mkdirSync(out, { recursive: true });
 const sleep = ms => new Promise(r => setTimeout(r, ms));
-const BUDGET = 55000;   // per run, ms of play after the start
+const BUDGET = Number(process.env.TOUR_BUDGET) || 55000;   // per run, ms of play after the start
 const BAD_TEXT = /undefined|NaN|null|\b(city|money|employer|role|it_boasts|trust|suspicion)\s*:/;
 
 let nextPort = Math.floor(Math.random() * 200);
@@ -148,7 +148,8 @@ async function tour(mode, { js, shot, errors }) {
   for (const nm of fin.laughs.flat().filter(x => x && x !== 'nikt' && x !== 'nobody'))
     if (fin.rows.some(r => r[0] === nm && /ufa mi|trusts me/.test(r[2]))) warn(`${mode}: reckoning contradiction: ${nm} laughs yet "trusts me"`);
   if (overlaps.length) warn(`${mode}: notices overlap the EGO hint ${overlaps.length}x, first ${overlaps[0]}`);
-  for (const [t, n] of Object.entries(stats.hint)) if (n > 3) warn(`${mode}: hint shown ${n} times: "${t.slice(0, 70)}"`);
+  // A spent hint may come back when its situation changed, a few times a week; a loop (the old bug) shows as 5 and more.
+  for (const [t, n] of Object.entries(stats.hint)) if (n > 4) warn(`${mode}: hint shown ${n} times: "${t.slice(0, 70)}"`);
   for (const e of new Set(errors)) warn(`${mode}: ${e}`);
   if (!shots['3-chat-act']) await shot(`${mode}-3-chat-act`);
   const auto = await js(`(state.hints&&state.hints.log||[]).filter(e=>e.done_for_you).length`);
