@@ -93,15 +93,15 @@ test('Czekaj stops at the first interrupt: mail, chat, a watched contact coming 
 
 test('Idź spać runs the night offstage: events keep their own times, the next day opens at 15:00', () => {
   const g = play(small), st = g.state;
-  const out = g.CLOCK.sleep(st);
-  eq(out.map(e => e.id), ['b', 'a', 'c', 'd', 'e']);
+  const out = g.CLOCK.sleep(st), authored = e => !/^a[gsp]\d/.test(e.id);   // ag/as/ap: the town's own acts (overmind-play.js)
+  eq(out.filter(authored).map(e => e.id), ['b', 'a', 'c', 'd', 'e']);
   assert.equal(st.day, 1); assert.equal(st.minute, 900);
   const p = last(st, 'piotr');
   assert.equal(p.at, '00:30'); assert.equal(p.day, 0);
   const hall = st.mail.find(m => m.subjectPL === 'Sala');
   assert.equal(hall.date, '09:00'); assert.equal(hall.day, 1);
   assert.equal(st.world.tick, 1, 'the world day tick ran for the new day');
-  eq(st.queue.map(e => e.id), ['f']);
+  eq(st.queue.filter(authored).map(e => e.id), ['f']);
 });
 
 test('the window end forces sleep: 01:00 is the last minute of a day', () => {

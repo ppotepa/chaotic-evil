@@ -4,7 +4,7 @@ Chaotic Evil is a story about the fight between good and evil, told from the sid
 
 ## Protagonist: It
 
-The player character is Chaotic Evil, referred to only as **It**. It has no name and no gender: it is evil incarnate, a force that could have ruined many lives.
+The player character is Chaotic Evil. The town knows him as **Artur** (owner decision D1, 2026-12-13); the design docs and EGO's narration call him **It**: evil incarnate behind an ordinary name, a force that could have ruined many lives. Artur always inflates his own past ([game-model.md](game-model.md) 8.3a).
 
 - From Poland. 22 years old when the story begins in 2006 (born ~1984).
 - Follows no rules: not the law, not loyalty, not its own word.
@@ -48,7 +48,7 @@ collect archives -> profess friendship -> expose -> claim to be the prophet
 
 ## Canon rules
 
-- Always refer to the protagonist as **It**: no name, no gendered pronouns, in scenes, scripts, UI and dialogue.
+- In design docs and EGO's voice the protagonist is **It**. In the world (chats, mail, profiles, gossip) people call him **Artur**.
 - Keep It's age consistent with the year: age = year - 1984.
 - Every scene belongs to a year between 2006 and 2026.
 - The game never confirms that It is unstoppable. That is its self-image, and the story is free to test it.

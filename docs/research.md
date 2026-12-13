@@ -19,7 +19,7 @@ State on 2026-12-13. This is a full survey: what comparable games and research t
 | Style | The owner likes **very organic models of anything.** |
 | Messenger | Missing: **adding contacts, strangers writing first.** |
 
-**Name.** Canon ([story.md](story.md)) says It has no name. In town It uses a mask name (open, D1); the placeholder nick is "Nowy".
+**Name.** The main character is **Artur** (owner decision D1); design docs call him "It".
 
 ## 1. What others learned
 
@@ -420,7 +420,7 @@ After the tutorial, hint cards stop. EGO voices continue, as skills (section 3).
 
 | # | Question | Proposal |
 |---|---|---|
-| D1 | Main character's name | It has no name; a mask name in town, chosen later (placeholder nick "Nowy"). |
+| D1 | Main character's name | decided: Artur; "It" in design docs. |
 | D2 | Real handovers | Yes: files arrive in Documents through file transfer. |
 | D3 | EGO hints form | Tutorial cards during the tutorial, then EGO skill voices in the chat margin (beside the window, never over text). |
 | D4 | Second account (sockpuppet) | Yes, unlocked by Legenda, with style-detection risk. |

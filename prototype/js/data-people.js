@@ -70,4 +70,4 @@ const STRANGERS={
   about:B('Słyszę różne rzeczy. Wolę zapytać wprost.','I hear all sorts of things. I would rather ask directly.')}
 };
 // It's own account on the messenger.
-const IT_PROFILE={num:1000042,screen:'nowy_06',nick:'Nowy',about:B('Nowy w mieście. Lubię słuchać.','New in town. I like to listen.')};
+const IT_PROFILE={num:1000042,screen:'artur_pro',nick:'Artur',about:B('Ex-Warszawa, korpo IT, projekty za miliony. Teraz na chwilę u was. Pytajcie, doradzę.','Ex-big city, corporate IT, million-dollar projects. Here for a while. Ask me, I can advise.')};   // Artur inflates his past, always (game-model 8.3a)

@@ -24,7 +24,7 @@ test('GG numbers (4-8 digits) and screen names are unique, It has its own', () =
   assert.equal(new Set(nums).size, 9);
   assert.equal(new Set(screens).size, 9);
   assert.ok(!nums.includes(g.IT_PROFILE.num) && !screens.includes(g.IT_PROFILE.screen));
-  assert.equal(g.IT_PROFILE.nick, 'Nowy');
+  assert.equal(g.IT_PROFILE.nick, 'Artur');
 });
 
 test('Marek has just left Net-SERWIS', () => {

@@ -405,6 +405,15 @@ function defend(state,npc,kind,opts={}){
 }
 // Suspicion of It: the same damaging claim told to many people, two incompatible claims told to people who talk, and warnings between people who share a circle.
 function circleMates(a,b){return (GRAPH[a]||[]).includes(b)||Object.values(D.DOMAIN_CIRCLE).some(c=>c.circle.includes(a)&&c.circle.includes(b))}
+// warnOne(state, a, b, day): the warning rule of suspicionStep for one pair, for the Overmind in play (overmind-play.js) during the day.
+// The same once-key as the day tick, so a pair is warned at most once a day, whichever comes first.
+function warnOne(state,a,b,day){
+  const w=ensure(state);day??=state.day;
+  const sa=w.suspect[a]||0,sb=w.suspect[b]||0,done=(w.alarm??={}),k='warn:'+day+':'+a+':'+b;
+  if(!isNpc(a)||!isNpc(b)||a===b||w.departed[a]||w.departed[b]||sa<TH.warnAt||sb>=sa-1||!circleMates(a,b)||done[k])return {ok:false};
+  done[k]=day;bumpSuspect(w,b,1);
+  return {ok:true,level:w.suspect[b]};
+}
 function suspicionStep(state,w,day){
   const done=(w.alarm??={}),once=k=>done[k]?false:(done[k]=day,true);
   const told=w.log.filter(e=>e.type==='claim'&&e.from==='it'&&e.day>=day-TH.spamDays&&e.day<=day&&isNpc(e.to));
@@ -567,10 +576,17 @@ function talkStart(state,msgs){
   return 0;
 }
 // The motive of a week event (data-week.js) that delivered this message: by its id, else by day, sender and text.
-function motiveOf(npcId,m){
+function motiveOf(npcId,m,state){
   const wk=typeof WEEK!=='undefined'&&WEEK&&Array.isArray(WEEK.events)?WEEK.events:[];
   const e=m.week?wk.find(x=>x.id===m.week):wk.find(x=>x.day===m.day&&x.from===npcId&&x.kind==='chat'&&((m.pl&&x.pl===m.pl)||(m.us&&x.en===m.us)||(m.text&&(x.pl===m.text||x.en===m.text))));
-  return e&&typeof e.motive==='string'&&e.motive.trim()?e.motive.trim():null;
+  if(e&&typeof e.motive==='string'&&e.motive.trim())return e.motive.trim();
+  return m.week&&state?agendaMotive(state,m.week):null;
+}
+// The motive of a message the Overmind in play wrote to It (overmind-play.js logs it as {type:'agenda', id, motive}).
+function agendaMotive(state,id){
+  const w=state&&state.world,log=w&&Array.isArray(w.log)?w.log:[];
+  for(let i=log.length-1;i>=0;i--){const x=log[i];if(x&&x.type==='agenda'&&x.id===id)return typeof x.motive==='string'&&x.motive.trim()?x.motive.trim():null}
+  return null;
 }
 function whoOf(state,id){
   const p=(typeof PEOPLE!=='undefined'&&PEOPLE[id])||state.contacts?.[id];if(!p)return null;
@@ -613,12 +629,19 @@ function frameOf(state,id,mood){
   f.chan={channel:'chat',late:itAt==null?null:Math.max(0,nowAbs-itAt),unread:Number.isFinite(q?.n)?q.n:trail};
   if(msgs.length){
     const s=talkStart(state,msgs),first=msgs[s],fm=msgMinute(first);
-    f.open={by:first.who==='it'?'it':id,why:first.who==='it'?null:motiveOf(id,first),day:first.day??state.day,
+    f.open={by:first.who==='it'?'it':id,why:first.who==='it'?null:motiveOf(id,first,state),day:first.day??state.day,
       time:/^\d\d:\d\d$/.test(first.at||'')?first.at:fm!=null?hhmmOf(fm):clockOf(state)};
     if(s>0){
       const ta=msgAbs(state,msgs[s-1]),tb=msgAbs(state,first),days=(first.day??state.day)-(msgs[s-1].day??state.day);
       f.gap=ta!=null&&tb!=null?Math.max(1,Math.round((tb-ta)/60)):Math.max(1,days*24);
     }
+  }
+  // An opener the person is about to write (overmind-play.js asks the model for it): this talk is theirs, for their own reason.
+  const op=state.opening;
+  if(op&&op.npc===id){
+    const lastAbs=msgs.length?msgAbs(state,msgs[msgs.length-1]):null;
+    f.open={by:id,why:op.why||null,day:state.day,time:clockOf(state)};
+    if(lastAbs!=null)f.gap=Math.max(1,Math.round((nowAbs-lastAbs)/60));else delete f.gap;
   }
   if(!f.who)delete f.who;
   return f;
@@ -912,7 +935,7 @@ const api={TH,CATALOG,GRAPH,NPCS,SIDE_IDS,DOMAIN_LIST,DOMAIN_FINAL,DEFENCES,
   registerCapture,detect,compare,showCapture,expose,canDetect,imgDelta,
   createBelief,addBelief,holds,claimConf,hopConf,claim,spread,trace,threads,mutationChance,
   lifeCheck,advanceDomain,reverse,defend,pressure,ruined,depart,dayTick,catchUp,autoSpread,hopCheck,CONSOLE_RE,
-  egoStyles,earnEgo,portrait,buildView,buildCtx,applyOps,deriveMood,planOf,lineFeatures,cleanMem,endedToday,NEEDS,PLAN,STANDING};
+  egoStyles,earnEgo,portrait,buildView,buildCtx,applyOps,deriveMood,planOf,lineFeatures,cleanMem,endedToday,NEEDS,PLAN,STANDING,circleMates,warnOne,agendaMotive};
 // A v4 save that state.js has just loaded becomes v5 here.
 if(typeof state!=='undefined'&&state&&typeof state==='object')migrate(state);
 return api;

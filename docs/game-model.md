@@ -440,7 +440,12 @@ The demo must be finished by a first-time player within the week, without a manu
    - deterministic from the state and the seed.
 3. **Where:** a balloon fixed in the **bottom right corner**, above the tray; presence and mail notices stack above it. Also on the day summary ("Jutro: …"). Never over the chat text.
    - **Devil or angel.** The balloon's icon shows which voice speaks: the **devil** for the dark game (plant, smear, divide, use a hook, a warning about being caught), the **angel** for the mask (comfort, help, an offer, building trust). Both are It's voices: the angel is the mask, not a conscience.
-4. **The goal is stated once** at the start, in It's voice: "Masz tydzień. Do piątkowego zebrania klubu Marek ma upaść, a miasto ma uwierzyć, że to przewidziałeś."
+4. **History.** An EGO icon in the tray (a small devil-angel mask) opens the log of every hint shown this game, by day and time, with its voice and kind; a dot marks unseen hints; the "Wpisz" line can be used again from the log.
+5. **The voice follows the game.** EGO judges how It is doing from engine signals, never from numbers on screen:
+   - **losing:** a talk the person ended on It, suspicion rising, versions colliding, a door closed (blocked, warned circle), Marek not moving by day 4. EGO turns sharp and sarcastic and offers a **way back**: lie low for a day, repair one relation with a mask move, switch the bridge, change the target, let a rumour cool;
+   - **winning:** short, cold praise and restraint ("Dobrze. Teraz cisza."), and the next step;
+   - a streak changes the tone more than a single event.
+6. **The goal is stated once** at the start, in It's voice: "Masz tydzień. Do piątkowego zebrania klubu Marek ma upaść, a miasto ma uwierzyć, że to przewidziałeś."
 
 ## 8. It
 
@@ -508,6 +513,20 @@ Fifteen skills in three branches. They grow by use and decay slowly. Each speaks
 - "Prawda to to, co zapamiętają";
 - "Nikt mnie nie złapie".
 
+### 8.3a The legend: It always inflates its past [owner, demo]
+
+It **always talks nonsense about its own experience** to inflate its skills: jobs it never had, people it "knows", things it "already did". This is a fixed trait of the character, carried out consistently even in the demo, and the town gossips about it.
+
+1. **The ledger of boasts.** Every line of It is read for self-claims (the classifier's `BOAST <topic> "<claim>"` op; topics: work, money, contacts, skills, past, places). The engine keeps who heard which version, when, and how big it was.
+2. **Effects:**
+   - a boast that fits the listener's interests and need raises It's standing with that person, more with trusting, impressionable people (high faith, low awareness);
+   - a boast that is too big, or one the listener can check (their own field, a shared acquaintance), lowers trust and plants a doubt;
+   - two versions of It's past told inside one circle collide when they compare notes: the circle learns "he makes things up" (a belief about It, `it_boasts`), and gossip carries it.
+3. **People gossip about It:** the Overmind's hourly acts include passing on what It claimed ("mówił, że robił w Warszawie w dużej firmie"), laughing at it, or asking It for proof. The model sees what this person has heard (`@LEGEND`) and may tease, admire or ask for proof, in character.
+4. **The player is pushed toward it:** It's profile "about" line already boasts; EGO's devil suggests a boast tuned to the person ("Ania lubi grafików. Powiedz, że robiłeś okładki."); EGO warns when versions diverge.
+5. **The reckoning** adds what the town believes about It's past, beside the truth.
+6. **Limits:** boasts are about work, money, skills, contacts and adventures; never health, identity, crimes or sexual matters.
+
 ### 8.4 It's daily life [D5]
 
 Light: time slots, a background job, phone credit and small money as pressure. Not an economy game.
@@ -551,6 +570,13 @@ Light: time slots, a background job, phone credit and small money as pressure. N
 ## 10. The Overmind
 
 The function-by-function audit (design, lab, game) is in [gap-review.md](gap-review.md) 10. Its main finding: the lab holds most of the Overmind and passes its tests, but **none of it runs the game**. The game only observes it in the dev panel, and the model's director task is never called in play. Integration comes before new functions.
+
+**The Overmind in play [demo].** Each game hour the Overmind acts for the town, so the world moves without the player:
+1. **Agenda acts** chosen per person from their state (needs, mood, beliefs, suspicion of It, the week's threads), seeded: gossip to a friend, ask someone to confirm a story, warn a circle, write to It (a question, a request, a confrontation, small talk), change status text, go online or offline, end a quarrel.
+2. **Reactions to It:** a person who caught a contradiction checks with a friend; a warned circle cools toward It; a person who trusts It brings It news ("słyszałeś o Marku?"); the fallen ask for help.
+3. **Pressure from the director:** when nothing happens for a few hours, the director raises an event from the pool (a forum thread, a meeting, a mail from an institution) that fits the state.
+4. **Budget:** at most two acts an hour, at most one that writes to It; the model voices only acts that reach It (an opener with `@OPEN by:npc why:…`), the rest are engine moves recorded in the log.
+5. **Visible traces:** messages, status texts, mail, forum posts, and the Aktówka. Offstage acts reach It only through people.
 
 1. **Move reading**, multi-axis [new]:
    - intent;
@@ -724,7 +750,7 @@ The 14 authored club episodes of the 91-day season are no longer the calendar. T
 
 | # | Question | Proposal |
 |---|---|---|
-| D1 | The main character's name | It has no name in narration and docs; in town It uses a mask name, chosen later (placeholder nick "Nowy"). |
+| D1 | The main character's name | **decided:** Artur ("It" in design docs); first name only |
 | D2 | Real hand-overs | yes, files in Documents |
 | D3 | Hints | tutorial cards, then EGO skill voices only |
 | D4 | A second account | yes, in W8, with style-detection risk |

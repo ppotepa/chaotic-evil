@@ -266,6 +266,10 @@ async function week({ js, shot, start }, lang) {
     await js(`openApp('${app}');${extra}renderApp('${app}')`); await sleep(120);
   }
   await shot('week-' + lang);
+  await js(`document.querySelector('#trayEgo').click()`); await sleep(150);
+  if (!await js(`!!document.querySelector('#egoLog')`)) throw new Error('the EGO history popup did not open');
+  await shot('ego-history-' + lang);
+  await js(`document.dispatchEvent(new KeyboardEvent('keydown',{key:'Escape'}))`);
   const street = await js('(state.street||[]).length');
   return `ending ${end.ending}, ${end.week} week events, street ${street}`;
 }

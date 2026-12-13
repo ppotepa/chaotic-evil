@@ -127,9 +127,13 @@ function finale(st){
 }
 
 /* ------------------------------------------------------------------ ticks */
-// The hour tick (docs/time-model.md 3.2). Places, meetings and gossip by the hour are not modelled yet: the world's hops still
-// run in the day tick (PIPE.applyDay). CLOCK.onHour(state, hour) is the hook for them; it is a no-op until then.
-function hour(st){if(typeof api.onHour==='function')api.onHour(st,Math.floor(st.minute/60)%24)}
+// The hour tick (docs/time-model.md 3.2): CLOCK.onHour(state, hour) runs on every full hour of every tick, in play, "Czekaj" and the
+// night offstage alike (overmind-play.js sets it: the town's agenda acts). A failing hook never stops the clock; it is noted once.
+function hour(st){
+  if(typeof api.onHour!=='function')return;
+  try{api.onHour(st,Math.floor(st.minute/60)%24)}
+  catch(e){if(!st.events.some(x=>x.type==='hour_error'))st.events.push({type:'hour_error',day:st.day,at:hhmm(st.minute),msg:String(e&&e.message||e)})}
+}
 // tick(state): one game minute. At the window end the next tick ends the day (sleep). Returns the delivered events.
 function tick(st){
   ensure(st);

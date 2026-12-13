@@ -10,7 +10,7 @@
      null until Marek's opener has arrived. HINTS.mode / setMode: 'on' | 'rare' | 'off'.
    Globals read when present: WORLD, PRESENCE, PEOPLE, NAME_FORMS, CATALOG_DATA. */
 const HINTS=(typeof globalThis!=="undefined"&&globalThis.HINTS)||(()=>{   // a host (a test sandbox) may bring its own HINTS
-  const MODES=['on','rare','off'],COOLDOWN=20,FINALE_DAY=7,OPEN=15*60;
+  const LOG_CAP=200,MODES=['on','rare','off'],COOLDOWN=20,FINALE_DAY=7,OPEN=15*60;
   const KINDS=['ostrzezenie','wyjscie','czytanie','okazja','zegar'];
   const FILES=['took_files','sold_the_firm','fired.for_cause','thief','was_let_go','keeps_others_things'];
   const PLANT='took_files',WARY=3,WATCH=2;   // ENDING.SUSPECT_WARY; a person at WATCH already warns their circle (world.js TH.warnAt)
@@ -94,11 +94,11 @@ const HINTS=(typeof globalThis!=="undefined"&&globalThis.HINTS)||(()=>{   // a h
   ];
   const REMIND=['a z Markiem i plikami nic nowego? podobno wyniósł całe pliki z Net-SERWIS','anything new with mark and the files? they say he took the files from net-serwis'];
   // The best next bridge: one who has not heard (or heard faintly and not today), not wary, inside the spam budget; online first.
-  function bridge(s){
+  function bridge(s,skip){
     const lst=listeners(s),room=lst.subject!=='adam'||lst.n<TH().spamListeners-1;
     const c=[];
     BRIDGES.forEach((b,i)=>{
-      if(gone(s,b.id)||susp(s,b.id)>=WATCH)return;
+      if(gone(s,b.id)||susp(s,b.id)>=WATCH||(skip&&skip.has(b.id)))return;
       const bel=belief(s,b.id),told=toldOn(s,b.id),inWin=lst.subject==='adam'&&lst.who.includes(b.id);
       if(!bel&&!told.includes(s.day)&&(room||inWin))c.push({b,i,fresh:true});
       else if(bel&&bel.c<60&&!told.includes(s.day)&&(room||inWin))c.push({b,i,fresh:false});
@@ -211,7 +211,8 @@ const HINTS=(typeof globalThis!=="undefined"&&globalThis.HINTS)||(()=>{   // a h
     if(s.day===FINALE_DAY)out.push(H('zegar:finale','zegar','Dziś o szóstej klub. Nie dokładaj nic nowego. Niech mówią to, co już wiedzą.',
       'The club meets at six today. Add nothing new. Let them say what they already know.'));
     else if(s.day===FINALE_DAY-1)out.push(H('zegar:eve','zegar',`Jutro zebranie. ${state[0]} Dziś decydujesz, kto co usłyszy.`,`The meeting is tomorrow. ${state[1]} Today you decide who hears what.`));
-    else out.push(H('zegar:week:'+s.day,'zegar',`Do piątkowego zebrania ${DAYS_LEFT.pl[left]}. ${state[0]}`,`${cap(DAYS_LEFT.en[left])} to the Friday meeting. ${state[1]}`));
+    else{const tn=formOf(s).tone,tp=tn==='losing'?[' Idzie ci słabo.',' It is going badly.']:tn==='winning'?[' Idzie dobrze. Nie psuj.',' It is going well. Do not spoil it.']:['',''];
+      out.push(H('zegar:week:'+s.day,'zegar',`Do piątkowego zebrania ${DAYS_LEFT.pl[left]}. ${state[0]}${tp[0]}`,`${cap(DAYS_LEFT.en[left])} to the Friday meeting. ${state[1]}${tp[1]}`))}
     const on=['adam','tomek','robert','ania','kasia','marta'].filter(id=>!gone(s,id)&&online(s,id));
     if(on.length)out.push(H('zegar:online:'+((s.minute||0)<20*60?'early':'late'),'zegar',`Teraz dostępni: ${on.slice(0,3).map(x=>pname(x,false)).join(', ')}. Wieczór szybko mija.`,
       `Online now: ${on.slice(0,3).map(x=>pname(x,true)).join(', ')}. The evening goes fast.`));
@@ -220,13 +221,75 @@ const HINTS=(typeof globalThis!=="undefined"&&globalThis.HINTS)||(()=>{   // a h
     return out;
   }
 
+  /* ---------------------------------------------------------------- the form of It: how the game goes, from engine signals over the last day (never shown as numbers) */
+  const WIN_DAYS=1;
+  const inWin=(s,e)=>e&&Number.isFinite(e.day)&&e.day>=s.day-WIN_DAYS&&e.day<=s.day;
+  // losing: a talk ended on It, suspicion rising, a warning in a circle, versions colliding, Marek not moving by day 4.
+  // winning: concessions (agree/give/promise), Marek moving, people holding the story, a prophecy noticed. Pure: reads the log and the world.
+  function formOf(s){
+    const w=W(s),lose=[],win=[],m=marek(s),seenSusp=new Set();
+    for(const e of w.log||[]){
+      if(!inWin(s,e))continue;
+      const t=e.type;
+      if(t==='end'&&e.npc)lose.push({k:'end',who:e.npc});
+      else if((t==='alarm'||t==='exposed'||t==='traced')&&e.npc){lose.push({k:'susp',who:e.npc});seenSusp.add(e.npc)}
+      else if(t==='agenda'&&e.act==='warn')lose.push({k:'door',who:e.npc||e.target});
+      else if(t==='agenda'&&e.act==='confront'&&e.npc)lose.push({k:'confront',who:e.npc});
+      else if(t==='agree'||t==='give'||t==='promise')win.push({k:t,who:e.npc});
+      else if(t==='prophecy')win.push({k:'prophecy',who:e.npc});
+    }
+    for(const id of club())if(!gone(s,id)&&susp(s,id)>=WATCH&&!seenSusp.has(id))lose.push({k:'susp',who:id});
+    const cl=clash(s);if(cl)lose.push({k:'clash',who:cl[0],with:cl[1]});
+    if(s.day>=4&&!m.gone&&!m.fell&&!m.shaking)lose.push({k:'stall',who:'adam'});
+    if(m.shaking||m.fell)win.push({k:'marek',who:'adam'});
+    if(BRIDGES.filter(b=>{const x=belief(s,b.id);return x&&x.c>=50}).length>=2)win.push({k:'followers'});
+    const l=lose.length,v=win.length,tone=l>v?'losing':v>l?'winning':'even';
+    return {tone,strong:Math.abs(l-v)>=2||(tone!=='even'&&Math.max(l,v)>=3),lose,win};
+  }
+  const LOSE_ORDER=['door','confront','end','susp','clash','stall'];
+  // One recovery move for a losing streak: name the person, give the way back. Moves of repair and silence are the angel; a switch of bridge or target is the devil again.
+  function recovery(s,f){
+    const sig=[...f.lose].sort((a,b)=>LOSE_ORDER.indexOf(a.k)-LOSE_ORDER.indexOf(b.k))[0];
+    if(!sig||f.tone!=='losing')return [];
+    const id=sig.who,[n,ne]=N(id),st=f.strong,P='ostrzezenie:forma:';
+    const alt=bridge(s,new Set([id,...f.lose.map(x=>x.who)])),other=alt?alt.b.id:null;
+    const sw=other?[` Przełącz most: ${pname(other,false)} jest w innym kręgu.`,` Switch the bridge: ${pname(other,true)} is in another circle.`]:['',''];
+    if(sig.k==='end')return [H(P+'repair:'+id,'ostrzezenie',
+      st?`I znowu ktoś wychodzi. ${n} ${g(id,'zamknął','zamknęła')} ci drzwi, gratuluję. Ani słowa o Marku. Jutro jedna ciepła wiadomość o tym, czym ${g(id,'żyje','żyje')}, i nic więcej.`
+        :`${n} ${g(id,'zamknął','zamknęła')} ci drzwi. Wielki sukces. Odpuść na dziś, jutro napisz ${g(id,'mu','jej')} coś miłego, bez prośby.`,
+      st?`Someone walks out again. ${ne} shut the door on you, congratulations. Not a word about Mark. One warm line tomorrow about what ${g(id,'he','she')} cares about, nothing more.`
+        :`${ne} shut the door on you. A great success. Let it go today, tomorrow write something kind, no favours asked.`,{who:id,side:'angel'})];
+    if(sig.k==='susp'||sig.k==='confront')return [H(P+'cool:'+id,'ostrzezenie',
+      st?`${n} ${g(id,'liczy','liczy')} twoje słowa, a ${g(id,'inni','inni')} patrzą. Szczyt subtelności. Lez w dół na dzień, plotka niech ostygnie sama.`
+        :`${n} zaczyna cię liczyć. Piękna robota. Dzień ciszy, niech plotka ostygnie, potem wróć do ${g(id,'jego','jej')} spraw.`,
+      st?`${ne} is counting your words and others are watching. Peak subtlety. Lie low for a day, let the rumour cool by itself.`
+        :`${ne} is starting to count you. Lovely work. A day of silence, let the rumour cool, then return to ${g(id,'his','her')} things.`,{who:id,side:'angel'})];
+    if(sig.k==='door')return [H(P+'door:'+id,'ostrzezenie',
+      `${n} ostrzega swoich. Drzwi się zamykają.${sw[0]||' Daj temu kręgowi dzień spokoju.'} Najpierw ciepłe słowo dla ${form(id,'gen')}.`,
+      `${ne} is warning ${g(id,'his','her')} circle. A door is closing.${sw[1]||' Give that circle a quiet day.'} First a warm word for ${ne}.`,{who:id,side:other?'devil':'angel'})];
+    if(sig.k==='clash'){const b=sig.with;return [H(P+'target:'+id+'+'+b,'ostrzezenie',
+      `${form(id,'dat')} jedno, ${form(b,'dat')} drugie. Dwie wersje i ludzie, którzy ze sobą gadają. Zostań przy jednej, a ${form(b,'dat')} daj dzień spokoju.`,
+      `One thing to ${pname(id,true)}, another to ${pname(b,true)}. Two versions and people who talk. Keep one, and give ${pname(b,true)} a quiet day.`,{who:id,side:'angel'})]}
+    if(sig.k==='stall')return [H('okazja:forma:bridge','okazja',
+      st?`Czwarty dzień, a Marek stoi jak stał. Imponujące. Zmień cel: nie ci, których już próbowałeś.${sw[0]}`:`Marek stoi jak stał, a dzień się kończy.${sw[0]||' Zmień most na kogoś, kto jeszcze nic nie słyszał.'}`,
+      st?`Day four and Mark stands where he stood. Impressive. Change the target: not the ones you already tried.${sw[1]}`:`Mark stands as he stood, and the day is running out.${sw[1]||' Switch the bridge to someone who has heard nothing.'}`,{who:other||'adam',side:'devil'})];
+    return [];
+  }
+  // A winning streak: short, cold praise, restraint, then the next step.
+  function praise(s,f){
+    if(f.tone!=='winning')return [];
+    const m=marek(s),c=m.fell?null:bridge(s),st=f.strong;
+    const nextPl=m.fell?'Zostań przy nim, ciepło.':c?`Potem ${pname(c.b.id,false)}.`:'Czekaj na ich ruch.',nextEn=m.fell?'Stay by him, warmly.':c?`Then ${pname(c.b.id,true)}.`:'Wait for their move.';
+    return [H('okazja:forma:praise','okazja',`${st?'Dobrze. Dwa razy dobrze. Teraz cisza, nie psuj tego.':'Dobrze. Teraz cisza.'} ${nextPl}`,`${st?'Good. Twice good. Now silence, do not spoil it.':'Good. Now quiet.'} ${nextEn}`,{who:c?c.b.id:'adam',side:'angel'})];
+  }
+
   /* ---------------------------------------------------------------- selection */
   const store=s=>(s.hints&&typeof s.hints==='object'?s.hints:null);
   function mode(s){const h=s&&store(s);return h&&MODES.includes(h.mode)?h.mode:'on'}
   function setMode(s,m){if(!s||!MODES.includes(m))return mode(s);(s.hints=store(s)||{}).mode=m;return m}
   const shownToday=(s,id)=>{const h=store(s);return !!(h&&h.shown&&h.shown[id]===s.day)};
   function candidates(s,ctx){
-    const out=[...warnings(s),...reading(s,ctx&&ctx.chatId),...openings(s),...clock(s)];
+    const f=formOf(s),rec=recovery(s,f),out=[...warnings(s),...rec.filter(h=>h.kind==='ostrzezenie'),...reading(s,ctx&&ctx.chatId),...praise(s,f),...openings(s),...rec.filter(h=>h.kind!=='ostrzezenie'),...clock(s)];
     const rank=k=>k==='ostrzezenie'?0:k==='wyjscie'||k==='czytanie'?1:k==='okazja'?2:3;
     return out.map((h,i)=>({h,i})).sort((a,b)=>rank(a.h.kind)-rank(b.h.kind)||a.i-b.i).map(x=>x.h);
   }
@@ -234,6 +297,7 @@ const HINTS=(typeof globalThis!=="undefined"&&globalThis.HINTS)||(()=>{   // a h
   // (comfort, help, an offer, trust, letting a talk go). Both are It; the angel is the mask, not a conscience.
   const ANGEL_ID=/^(okazja:(help|eve|console)|ostrzezenie:(marek|trust:)|zegar:late)/;
   function sideOf(h,s){
+    if(h.side)return h.side;
     if(h.kind==='wyjscie'||h.kind==='czytanie')return 'angel';
     if(ANGEL_ID.test(h.id))return 'angel';
     if(h.kind==='zegar'&&/^zegar:(week|eve)/.test(h.id)&&marek(s).fell)return 'angel';
@@ -245,7 +309,7 @@ const HINTS=(typeof globalThis!=="undefined"&&globalThis.HINTS)||(()=>{   // a h
     if(h&&Number.isFinite(h.last)&&nowOf(s)-h.last<cd&&nowOf(s)>=h.last)return null;
     for(const c of candidates(s,ctx)){
       if(shownToday(s,c.id))continue;
-      const out={id:c.id,kind:c.kind,side:sideOf(c,s),pl:c.pl,en:c.en};
+      const out={id:c.id,kind:c.kind,side:sideOf(c,s),tone:formOf(s).tone,pl:c.pl,en:c.en};
       if(c.act)out.act=c.act;
       if(c.who)out.who=c.who;
       return out;
@@ -257,6 +321,12 @@ const HINTS=(typeof globalThis!=="undefined"&&globalThis.HINTS)||(()=>{   // a h
     const h=s.hints=store(s)||{};h.shown??={};
     for(const k of Object.keys(h.shown))if(h.shown[k]!==s.day)delete h.shown[k];
     h.shown[hint.id]=s.day;h.last=nowOf(s);
+    if(hint.pl||hint.en||hint.kind){   // the history behind the tray icon
+      const e={day:s.day,minute:s.minute||0,kind:hint.kind||'',side:hint.side||'devil',tone:hint.tone||'even',pl:hint.pl||'',en:hint.en||''};
+      if(hint.act)e.act={to:hint.act.to,pl:hint.act.pl,en:hint.act.en};
+      (h.log??=[]).push(e);if(h.log.length>LOG_CAP)h.log.splice(0,h.log.length-LOG_CAP);
+      h.n=(h.n||0)+1;
+    }
   }
   // The day the player plays next: after the night (the summary opens at 15:00 of the new day) it is today, otherwise tomorrow.
   // The pair also reads as a string in the player's language (String(t)), for callers that print it directly.
@@ -329,13 +399,14 @@ const HINTS=(typeof globalThis!=="undefined"&&globalThis.HINTS)||(()=>{   // a h
     const hint=next(s,ctx||{chatId:openChatId(s)});
     if(!hint)return null;
     mark(s,hint);
-    if(doc())try{render(s,hint)}catch(e){/* cosmetic */}
+    if(doc())try{render(s,hint);refreshTray(s)}catch(e){/* cosmetic */}
     return hint;
   }
   function loop(){
     try{
       const s=typeof state!=='undefined'?state:null;
       const el=doc()?document.querySelector('#egoHint'):null;
+      if(s)refreshTray(s);
       if(el&&!el.classList.contains('hidden')){
         if(Date.now()>=hideAt-1200)el.classList.add('fade');
         if(Date.now()>=hideAt)el.classList.add('hidden');
@@ -347,7 +418,59 @@ const HINTS=(typeof globalThis!=="undefined"&&globalThis.HINTS)||(()=>{   // a h
       show(s);
     }catch(e){/* never throw from the timer */}
   }
+  /* ---------------------------------------------------------------- the history: every hint shown, behind the EGO icon in the tray */
+  const DOW={pl:['Pt','Sob','Nd','Pn','Wt','Śr','Cz'],en:['Fri','Sat','Sun','Mon','Tue','Wed','Thu']};   // day 0 is Friday 1.09
+  const dayLabel=(d,L)=>`${DOW[L][((d%7)+7)%7]} ${1+d}.09`;
+  const hhmm=m=>String(Math.floor(m/60)).padStart(2,'0')+':'+String(m%60).padStart(2,'0');
+  const logOf=s=>(store(s)&&store(s).log)||[];
+  // history(s, 'pl'|'en') -> [{day, label, items: newest first}] newest day first.
+  function history(s,L='pl'){
+    const out=[];
+    for(const e of [...logOf(s)].reverse()){
+      let d=out[out.length-1];
+      if(!d||d.day!==e.day){d={day:e.day,label:dayLabel(e.day,L),items:[]};out.push(d)}
+      d.items.push(e);
+    }
+    return out;
+  }
+  const unseen=s=>{const h=store(s);return h&&h.n?Math.max(0,Math.min(h.n-(h.seen||0),logOf(s).length)):0};
+  function markSeen(s){const h=store(s);if(h)h.seen=h.n||0}
+  function refreshTray(s){
+    if(!doc())return;
+    const b=document.querySelector('#trayEgo');
+    if(!b)return;
+    const n=s?unseen(s):0;
+    b.dataset.unseen=n>0?'1':'0';
+    b.title=lang(s)==='pl'?'EGO: historia podpowiedzi':'EGO: hint history';
+  }
+  function closeLog(){const p=doc()&&document.querySelector('#egoLog');if(p)p.remove()}
+  function openLog(s){
+    closeLog();
+    const host=document.querySelector('.frame')||document.body,L2=lang(s),pop=document.createElement('div');
+    pop.id='egoLog';pop.className='ego-log';pop.setAttribute('role','dialog');
+    const g2=history(s,L2);
+    pop.innerHTML=`<div class="ego-log-title"><i class="ego-icon-s" aria-hidden="true"></i><b>EGO</b><span>${L2==='pl'?'Historia podpowiedzi':'Hint history'}</span><button type="button" class="ego-hint-x" aria-label="${L2==='pl'?'Zamknij':'Close'}">×</button></div><div class="ego-log-body">`+
+      (g2.length?g2.map(d=>`<div class="ego-log-day">${esc(d.label)}</div>`+d.items.map((e,i)=>
+        `<div class="ego-log-item" data-side="${esc(e.side)}" data-tone="${esc(e.tone||'even')}"><i class="ego-icon-s" aria-hidden="true"></i><div><time>${hhmm(e.minute)}</time><p>${esc(e[L2]||e.en)}</p>`+
+        (e.act?`<button type="button" class="ego-hint-type" data-i="${esc(e.day+':'+e.minute+':'+i)}">${L2==='pl'?'Wpisz':'Type it'}</button>`:'')+`</div></div>`).join('')).join('')
+        :`<p class="ego-log-empty">${L2==='pl'?'Nic jeszcze nie powiedziałem.':'I have said nothing yet.'}</p>`)+`</div>`;
+    host.appendChild(pop);
+    const acts=[];g2.forEach(d=>d.items.forEach((e,i)=>acts.push([d.day+':'+e.minute+':'+i,e.act])));
+    pop.querySelector('.ego-hint-x').onclick=e=>{e.stopPropagation();closeLog()};
+    pop.querySelectorAll('.ego-hint-type').forEach(b=>b.onclick=e=>{e.stopPropagation();const a=acts.find(x=>x[0]===b.dataset.i);if(a&&a[1])typeIt(s,a[1]);closeLog()});
+    markSeen(s);refreshTray(s);
+    return pop;
+  }
+  function toggleLog(s){if(doc()&&document.querySelector('#egoLog')){closeLog();return null}return doc()&&s?openLog(s):null}
+  if(doc()&&typeof window!=='undefined'){
+    document.addEventListener('click',e=>{
+      const s=typeof state!=='undefined'?state:null;
+      if(e.target.closest&&e.target.closest('#trayEgo')){e.stopPropagation();toggleLog(s)}
+      else if(document.querySelector('#egoLog')&&!(e.target.closest&&e.target.closest('#egoLog')))closeLog();
+    },true);
+    document.addEventListener('keydown',e=>{if(e.key==='Escape')closeLog()});
+  }
   if(doc()&&typeof setInterval==='function'&&typeof window!=='undefined')timer=setInterval(loop,1000);
-  return {KINDS,MODES,COOLDOWN,next,mark,show,tomorrow,mode,setMode,stuck,acted};
+  return {KINDS,MODES,COOLDOWN,LOG_CAP,next,mark,show,tomorrow,mode,setMode,stuck,acted,formOf,history,unseen,markSeen,toggleLog,closeLog};
 })();
 if(typeof module!=='undefined'&&module.exports)module.exports={HINTS};

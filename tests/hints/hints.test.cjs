@@ -233,3 +233,80 @@ test('side: every candidate through the week carries a side', () => {
   const { g, s } = game({ minute: 20 * 60 }); marekLine(s);
   for (let i = 0; i < 8; i++) { const h = g.HINTS.next(s, { chatId: 'adam' }); if (!h) break; assert.ok(['devil', 'angel'].includes(h.side), h.id); g.HINTS.mark(s, h); s.minute += 30; }
 });
+
+/* ---------------------------------------------------------------- history and the voice that follows the game */
+const shown = (g, s, n) => { for (let i = 0; i < n; i++) { g.HINTS.mark(s, { id: 'x:' + i, kind: 'zegar', side: 'devil', pl: 'p' + i, en: 'e' + i, tone: 'even' }); } };
+
+test('history: the log grows, caps at 200, newest first by day, seen and unseen', () => {
+  const { g, s } = game({ minute: 20 * 60 });
+  const h = g.HINTS.next(s, {}); h.act = { to: 'tomek', pl: 'a', en: 'b' };
+  g.HINTS.mark(s, h);
+  const e = s.hints.log[0];
+  assert.deepEqual([e.day, e.minute, e.kind, e.side], [0, 1200, h.kind, h.side]);
+  assert.ok(e.pl && e.en && e.tone && e.act.to === 'tomek');
+  assert.equal(g.HINTS.unseen(s), 1);
+  s.day = 1; s.minute = 700; shown(g, s, 3);
+  assert.equal(g.HINTS.unseen(s), 4);
+  const hist = g.HINTS.history(s, 'pl');
+  assert.deepEqual(J(hist.map(d => d.label)), ['Sob 2.09', 'Pt 1.09']);
+  assert.equal(hist[0].items[0].pl, 'p2');
+  g.HINTS.markSeen(s); assert.equal(g.HINTS.unseen(s), 0);
+  shown(g, s, 230);
+  assert.equal(s.hints.log.length, 200); assert.equal(s.hints.log.at(-1).pl, 'p229');
+  assert.equal(g.HINTS.unseen(s), 200);
+});
+
+const losingGame = () => {
+  const x = game({ day: 2, minute: 17 * 60 });
+  x.w.log.push({ type: 'end', day: 2, npc: 'robert', reason: 'bored' });
+  x.w.log.push({ type: 'alarm', day: 2, npc: 'ania', why: 'spam' });
+
+  return x;
+};
+
+test('form: a losing state gives a losing-tone hint with a way back naming a person', () => {
+  const { g, s } = losingGame();
+  const f = g.HINTS.formOf(s); assert.equal(f.tone, 'losing');
+  const h = g.HINTS.next(s, {});
+  assert.equal(h.tone, 'losing');
+  assert.match(h.id, /^ostrzezenie:forma:(repair|cool):(robert|ania)$/);
+  assert.equal(h.side, 'angel');
+  assert.match(h.pl, /Robert|Ania/); assert.match(h.en, /Robert|Anna|Ania/);
+  assert.ok(!/\d/.test(h.pl + h.en), 'no numbers');
+});
+
+test('form: a door closing in a circle suggests switching the bridge (devil)', () => {
+  const { g, s, w } = game({ day: 2, minute: 17 * 60 }); marekLine(s); capture(g, s);
+  w.log.push({ type: 'agenda', day: 2, npc: 'tomek', act: 'warn', target: 'robert', motive: 'x' });
+  w.log.push({ type: 'agenda', day: 2, npc: 'ania', act: 'confront', target: 'it', motive: 'x' });
+  const h = g.HINTS.next(s, {});
+  assert.equal(h.tone, 'losing'); assert.match(h.id, /^ostrzezenie:forma:door:/);
+  assert.match(h.pl, /most/);
+});
+
+test('form: Marek not moving by day 4 turns the voice sharp, with a new bridge', () => {
+  const { g, s } = game({ day: 4, minute: 17 * 60 }); marekLine(s); capture(g, s);
+  let h; for (let i = 0; i < 8; i++) { h = g.HINTS.next(s, {}); if (!h || h.id === 'okazja:forma:bridge') break; g.HINTS.mark(s, h); s.minute += 30; }
+  assert.equal(h.tone, 'losing'); assert.equal(h.id, 'okazja:forma:bridge'); assert.equal(h.side, 'devil');
+});
+
+test('form: a winning state gives short praise and the next step', () => {
+  const { g, s, w } = game({ day: 2, minute: 17 * 60 }); marekLine(s); capture(g, s);
+  w.log.push({ type: 'agree', day: 2, npc: 'marta' });
+  const f = g.HINTS.formOf(s); assert.equal(f.tone, 'winning'); assert.equal(f.strong, false);
+  const h = g.HINTS.next(s, {});
+  assert.equal(h.id, 'okazja:forma:praise'); assert.equal(h.tone, 'winning'); assert.equal(h.side, 'angel');
+  assert.match(h.pl, /^Dobrze\. Teraz cisza\./); assert.match(h.pl, /Potem /);
+  // a streak changes the tone more than one event
+  w.log.push({ type: 'give', day: 2, npc: 'ania', item: 'photo' });
+  const h2 = g.HINTS.next(s, {});
+  assert.equal(g.HINTS.formOf(s).strong, true); assert.match(h2.pl, /Dwa razy dobrze/);
+});
+
+test('form: deterministic, and the same state tells the same story', () => {
+  const a = losingGame(), b = losingGame();
+  assert.deepEqual(J(a.g.HINTS.formOf(a.s)), J(b.g.HINTS.formOf(b.s)));
+  assert.deepEqual(J(a.g.HINTS.next(a.s, {})), J(b.g.HINTS.next(b.s, {})));
+  const before = JSON.stringify(a.s); a.g.HINTS.next(a.s, {}); a.g.HINTS.formOf(a.s);
+  assert.equal(JSON.stringify(a.s), before);
+});

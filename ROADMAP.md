@@ -17,7 +17,7 @@ State on 2026-12-13.
 ## 1. What we are building
 
 CHAOTIC EVIL is a **prototype of an LLM RPG**: an LLM-driven social RPG on a 2006 desktop.
-- The player is **It**, a manipulator behind a mask name in town (D1, open).
+- The player is **Artur** ("It" in design docs), a manipulator who always inflates his own past (D1, decided).
 - It feeds on other people's falls in the small fictional town of Wierzbin to rise as its prophet.
 - People are simulated lives; the messenger is a keyhole onto them.
 - **The engine and the Overmind decide; the language model voices.**
@@ -95,7 +95,7 @@ Only the **browser prototype** is built (`prototype/`). It is a living prototype
 
 Never commit `.env` or `tools/generate-avatar-samples.dart`.
 
-**Tests at last run:** `npm test` 491 pass, 0 fail, 3 skip; browser suite green (one-week runs reach the ending). A headless week gives: passive → Cień, determined → Prorok, spammer → Zdemaskowany.
+**Tests at last run:** `npm test` 507 pass, 0 fail, 3 skip; browser suite green (one-week runs reach the ending). A headless week gives: passive → Cień, determined → Prorok, spammer → Zdemaskowany.
 
 ## 4. Principles and limits (short; full text in game-model.md 2 and 15)
 
@@ -253,6 +253,10 @@ Needs: W1 plan, WE. Docs: [game-model.md](docs/game-model.md) 7.7.
 - [x] The hint balloon fixed in the bottom right corner with a devil or angel icon (game-model 7.7).
 - [x] The screen is alive: typing indicators, the model icon, flashing taskbar, unread counts (game-model 12.1).
 - [x] The calendar as a diary: past days, plans ahead, real events of 1–8 Sep 2006 with sources; `@NEWS` for small talk (game-model 12.2).
+- [x] EGO history: a tray icon opens the log of hints (game-model 7.7 item 4).
+- [x] EGO follows the game: losing and winning tones, a way back after mistakes (game-model 7.7 item 5).
+- [x] The Overmind in play: hourly agenda acts, reactions to It, director pressure, budget (game-model 10).
+- [ ] The legend: It always inflates its past; the boast ledger, effects, gossip about It, `@LEGEND`, EGO suggestions, the reckoning (game-model 8.3a).
 - **Done when:** a scripted first-time run guided only by the hints reaches an outcome other than Cień. **Met:** the hint-guided bot ends as Prorok on four seeds, PL and EN; Marek falls on day 3 (`tests/hints/hints.test.cjs`).
 - [ ] A human playtest of the demo with a real model; tune hint wording and frequency.
 - [ ] The reckoning's "nietknięty(a)": gendered forms per person.
@@ -337,6 +341,7 @@ Add new ideas at the top with a date. Move them into a wave when agreed.
 
 | Date | Idea | Where it goes |
 |---|---|---|
+| 2026-12-13 | It always lies about its experience to inflate its skills; people gossip about it | Demo |
 | 2026-12-13 | Dynamic hints as It's inner voice, from the live state | Demo |
 | 2026-12-13 | The collective mind: circles know things together | W2 |
 | 2026-12-13 | Chapter 1 is a week; ticks inside the day | WT |
@@ -388,13 +393,14 @@ Add new ideas at the top with a date. Move them into a wave when agreed.
 | 2026-12-13 | People have a collective consciousness: circles share knowledge. |
 | 2026-12-13 | Accepted the audit's proposals (D10–D12): the 14 club episodes are retired as the calendar and reused as threads; Chapter 1 runs Fri 1 Sep to the club meeting on Fri 8 Sep 2006, live window 15:00–01:00, one game minute in 3 real seconds, "Czekaj" and "Idź spać"; five outcomes (Prorok, Dobry kolega, Dziel i rządź, Cień, Zdemaskowany). |
 | 2026-12-13 | The docs call this a **prototype of an LLM RPG**. |
+| 2026-12-13 | D1: the main character is officially **Artur** ("It" in design docs). First name only; no surname or real-life details. |
+| 2026-12-13 | It's fixed trait: it always talks nonsense about its own experience to inflate its skills, consistently, even in the demo; the town gossips about it. |
 | 2026-12-13 | Chapter 1 is the project demo of the **neural-rpg** concept; the whole play, with dynamic hints, fits one game week. |
 
 **Open:**
 
 | # | Question | Proposal |
 |---|---|---|
-| D1 | The main character's name | It has no name in narration and docs; in town It uses a mask name, chosen later (placeholder nick "Nowy"). |
 | D2 | Real hand-overs | yes: files arrive in Documents |
 | D3 | Hints | tutorial cards, then EGO skill voices only |
 | D4 | A second account | yes, in W8, with style-detection risk |
