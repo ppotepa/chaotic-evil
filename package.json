@@ -4,6 +4,7 @@
     "test": "node --test --test-reporter=./tests/helpers/summary-reporter.mjs \"tests/**/*.test.{cjs,mjs}\"",
     "test:verbose": "node --test \"tests/**/*.test.{cjs,mjs}\"",
     "test:browser": "node tests/browser/run.mjs",
+    "test:one": "node --test --test-reporter=./tests/helpers/summary-reporter.mjs",
     "overmind:train": "node tools/overmind/train.mjs --n 200000 --epochs 40 --hidden 96",
     "check": "npm test && npm run test:browser",
     "start": "node ruin/server.mjs",

@@ -20,8 +20,9 @@ if (!chromePath) { console.log('browser suite skipped: no Chrome or Edge found (
 mkdirSync(out, { recursive: true });
 const sleep = ms => new Promise(r => setTimeout(r, ms));
 
+let nextPort = Math.floor(Math.random() * 300);
 async function session(fn, url = page) {
-  const port = 9600 + Math.floor(Math.random() * 300);
+  const port = 9600 + (nextPort++ % 300);
   const profile = mkdtempSync(join(tmpdir(), 'ce-chrome-'));
   const chrome = spawn(chromePath, ['--headless=new', `--remote-debugging-port=${port}`, `--user-data-dir=${profile}`,
     '--window-size=1366,800', '--no-first-run', '--no-default-browser-check', 'about:blank'], { stdio: 'ignore' });
@@ -67,7 +68,7 @@ async function session(fn, url = page) {
 
 // Starts the local server with the stub provider on a free port; returns {url, stop}.
 async function startServer(stubText) {
-  const port = 9900 + Math.floor(Math.random() * 90);
+  const port = 9900 + (nextPort++ % 90);
   const logDir = mkdtempSync(join(tmpdir(), 'ce-logs-'));
   const child = spawn(process.execPath, [join(root, 'ruin/server.mjs')], {
     cwd: root, stdio: 'ignore',
@@ -241,8 +242,49 @@ const scenarios = {
     if (hit) throw new Error('EGO overlay covers the message list or input');
     return 'profile opens, 2 tabs, menu 4 entries';
   },
+  // EGO "Zrób to": a hint with a step; one click types the line (visible typing) and sends it through the chat pipeline.
+  async egoDoIt({ js, start, shot }) {
+    await start('PL');
+    await js(`state.day=1;state.minute=20*60;state.hints={shown:{}};state.settings={autopilot:false};document.querySelector('#egoHint')?.remove();
+      let h=null;for(let i=0;i<14&&!(h&&/^okazja:boast/.test(h.id));i++){state.minute=20*60+i*30;h=HINTS.show(state,{chatId:null})}window.__h=h;!!h`);
+    await sleep(500);
+    const hint = await js(`({id:window.__h&&window.__h.id,npc:window.__h&&window.__h.act&&window.__h.act.npc,type:window.__h&&window.__h.act&&window.__h.act.type,btn:!!document.querySelector('#egoHint .ego-hint-do'),wpisz:!!document.querySelector('#egoHint .ego-hint-type'),label:document.querySelector('#egoHint .ego-hint-do')?.textContent})`);
+    if (!hint.btn || hint.label !== 'Zrób to' || !hint.wpisz || hint.type !== 'say') throw new Error('hint without its buttons: ' + JSON.stringify(hint));
+    const before = await js(`state.chats['${hint.npc}'].filter(m=>m.who==='it').length`);
+    await js(`document.querySelector('#egoHint .ego-hint-do').click()`);
+    await sleep(500);
+    if (!await js(`document.querySelector('#egoHint .ego-hint-do')?.disabled!==false`)) throw new Error('button not disabled while it runs');
+    await shot('ego-doit-typing-PL');
+    for (let i = 0; i < 40 && await js(`state.chats['${hint.npc}'].filter(m=>m.who==='it').length`) === before; i++) await sleep(250);
+    const line = await js(`state.chats['${hint.npc}'].filter(m=>m.who==='it').at(-1)?.text`);
+    if (await js(`state.chats['${hint.npc}'].filter(m=>m.who==='it').length`) !== before + 1) throw new Error('It\'s line did not arrive in the chat');
+    await sleep(400);
+    if (!await js(`document.querySelector('#win-chat .messages').innerText.includes(${JSON.stringify(String(line).slice(0, 25))})`)) throw new Error('line not shown in the chat window');
+    if (!await js(`HINTS.history(state,'pl')[0].items.some(e=>e.done_for_you)`)) throw new Error('history misses done_for_you');
+    await shot('ego-doit-PL');
+    await js(`document.querySelector('#trayEgo').click()`); await sleep(200);
+    const log = await js(`document.querySelector('#egoLog').innerText`);
+    if (!/zrobione za ciebie/.test(log)) throw new Error('history popup lacks "zrobione za ciebie"');
+    await js(`document.dispatchEvent(new KeyboardEvent('keydown',{key:'Escape'}))`);
+    return 'Zrób to typed and sent: ' + String(line).slice(0, 40);
+  },
   async weekPL(ctx) { return week(ctx, 'PL'); },
-  async weekEN(ctx) { return week(ctx, 'US'); }
+  async weekEN(ctx) { return week(ctx, 'US'); },
+  // Sky: the wallpaper follows the clock (afternoon, evening, dusk, night); one screenshot per period.
+  async sky({ js, shot, start }) {
+    await start('PL');
+    const seen = [];
+    for (const [h, name] of [[15, 'afternoon'], [18, 'evening'], [20, 'dusk'], [23, 'night']]) {
+      await js(`state.minute=${h * 60};SKY.paint(state)`); await sleep(2600);
+      if (await js('SKY.period(state.minute)') !== name) throw new Error('wrong period at ' + h);
+      const bg = await js(`[...document.querySelectorAll('.sky-layer.on')].map(l=>l.style.backgroundImage.length).join()`);
+      if (!/^\d{3,}$/.test(bg) || bg.length < 4) throw new Error('no sky layer shown at ' + h + ': ' + bg);
+      seen.push(bg);
+      await shot('sky-' + h + '00');
+    }
+    if (new Set(seen).size < 4) throw new Error('sky variants are not distinct');
+    return 'four skies';
+  }
 };
 
 // The whole week through the UI path, in one language: "Czekaj" on the first evening, then "Idź spać" each night (the day summary
@@ -290,9 +332,9 @@ async function week({ js, shot, start }, lang) {
 }
 
 const only = process.argv.slice(2).filter(a => !a.startsWith('--'));
+const jobs = process.argv.includes('--serial') ? 1 : Number((process.argv.find(a => a.startsWith('--jobs=')) || '--jobs=4').slice(7)) || 4;
 let failed = 0;
-for (const [name, fn] of Object.entries(scenarios)) {
-  if (only.length && !only.includes(name)) continue;
+async function runOne(name, fn) {
   const t = Date.now();
   try {
     const server = ['chatModel', 'devPanel'].includes(name) ? await startServer(`SAY adam "${MODEL_LINE}"`) : null;
@@ -302,5 +344,10 @@ for (const [name, fn] of Object.entries(scenarios)) {
     console.log(`✔ ${name} (${Date.now() - t} ms) ${note ?? ''}`);
   } catch (e) { failed++; console.log(`✖ ${name} (${Date.now() - t} ms) ${e.message}`); }
 }
+// Scenarios are independent (own Chrome, own profile, own port): run them in a small pool.
+const queue = Object.entries(scenarios).filter(([name]) => !only.length || only.includes(name));
+const started = Date.now();
+await Promise.all(Array.from({ length: Math.min(jobs, queue.length) }, async () => { while (queue.length) { const [name, fn] = queue.shift(); await runOne(name, fn); } }));
+console.log(`browser: ${Date.now() - started} ms with ${jobs} at once`);
 console.log(failed ? `browser: ${failed} failed` : 'browser: all passed');
 process.exit(failed ? 1 : 0);

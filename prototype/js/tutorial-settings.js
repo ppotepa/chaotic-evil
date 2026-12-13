@@ -68,7 +68,7 @@ function freshDesktop(){
   const o=$('#overlay');o.classList.add('hidden');o.innerHTML='';
   refreshAll();
 }
-function endBooting(){if(state.ui)state.ui.booting=false;if(typeof document!=='undefined'){const f=$('.frame');if(f)f.classList.remove('booting','crt-off','crt-on')}}
+function endBooting(){if(state.ui)state.ui.booting=false;if(typeof document!=='undefined'){const f=$('.frame');if(f)f.classList.remove('booting','crt-off','crt-on')}if(typeof HINTS!=='undefined'&&HINTS.flush)HINTS.flush(state)}
 function playSleep(){
   if(state.over||sleeping)return;
   closeTimeMenus();

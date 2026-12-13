@@ -48,3 +48,5 @@ function snipChatFrame(npc,idx,o={}){const all=state.chats[npc]||[],keep=idx.fil
  const omitted=all.filter((m,i)=>days.has(m.day??0)&&!keep.includes(i)).length;
  return storeSnip(makeSnipArchive({npc,appKey:'chat',app:profile('chat'),id:o.id,messages,omitted,partial:o.partial||0,items:[{k:'chat',n:npc,i:keep}]}))}
 function snipImage(a){if(snapCache.has(a.id))return snapCache.get(a.id);let c=document.createElement('canvas'),x=c.getContext('2d');c.width=a.w;c.height=a.h;x.textBaseline='middle';for(const it of a.items){if(it.k==='b'){x.fillStyle=it.c;x.fillRect(it.x,it.y,it.w,it.h)}else{x.font=a.fonts[it.f];x.fillStyle=it.c;x.fillText(it.t,it.x,it.y,it.w+2)}}let u=c.toDataURL('image/png');snapCache.set(a.id,u);return u}
+// Captures a whole window the way a click in snip mode does (EGO's "Zrób to"): the same record, the same archive. Returns false when it could not.
+function captureWindow(el){if(!el||!state.started||typeof document==='undefined')return false;const b=el.getBoundingClientRect();if(b.width<4||b.height<4)return false;takeSnip({left:b.left,top:b.top,right:b.right,bottom:b.bottom},(b.left+b.right)/2,(b.top+b.bottom)/2);return true}

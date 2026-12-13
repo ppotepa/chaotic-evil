@@ -144,7 +144,7 @@ test('both languages, words only, and act only on days 0-1 or when stuck', () =>
   for (const [day, h] of seen) {
     assert.ok(h.pl && h.en && h.pl !== h.en, h.id);
     assert.ok(!/\d/.test(h.pl + h.en), 'no numbers: ' + h.id);
-    if (h.act) { assert.ok(h.act.to && h.act.pl && h.act.en, h.id); assert.ok(day <= 1, 'a line to send only on days 0-1 here: ' + h.id); }
+    if (h.act && h.act.line) { assert.ok(h.act.to && h.act.pl && h.act.en, h.id); assert.ok(day <= 1, 'a line offered (Wpisz) only on days 0-1 here: ' + h.id); }
   }
   // stuck: nothing done yesterday nor today -> the line comes back
   const { g, s } = game({ day: 3, minute: 20 * 60 });
@@ -153,12 +153,12 @@ test('both languages, words only, and act only on days 0-1 or when stuck', () =>
   assert.equal(g.HINTS.stuck(s), true);
   const plant = () => { for (let i = 0; i < 10; i++) { const x = g.HINTS.next(s, {}); if (x && x.kind === 'okazja' && /plant/.test(x.id)) return x; if (x) g.HINTS.mark(s, x); s.minute += 20; } };
   const h = plant();
-  assert.ok(h && h.act, 'a stuck player gets a line to send');
+  assert.ok(h && h.act && h.act.line, 'a stuck player gets a line to send');
   itSays(s, 'jacek', 'hej');
   assert.equal(g.HINTS.stuck(s), false);
   s.hints = { shown: {} };
   const v = plant();
-  assert.ok(v && !v.act, 'not stuck on day three: the voice only');
+  assert.ok(v && !(v.act && v.act.line), 'not stuck on day three: the voice only (the step stays, the line is not offered)');
 });
 
 // The demo check (ROADMAP "Demo: dynamic hints"): a first-time player who only does what the hints say.
@@ -184,7 +184,7 @@ function firstTimer(seed, region) {
     if (h) {
       g.HINTS.mark(s, h); kinds.add(h.kind);
       if (h.id === 'okazja:capture') g.storeSnip(g.makeSnipArchive({ id: 'cap_' + s.day + '_' + s.minute, npc: 'adam', messages: s.chats.adam.slice(-2) }));
-      else if (h.act) { send(h.act.to, h.act[lang]); chatId = h.act.to; }
+      else if (h.act && h.act.pl) { send(h.act.to, h.act[lang]); chatId = h.act.to; }
       else if (h.kind === 'okazja' && h.who) {
         const t = /^okazja:(plant|remind)/.test(h.id) ? OWN.files : /^okazja:(help|console|eve)/.test(h.id) ? OWN.warm : OWN.hello;
         send(h.who, t[lang === 'pl' ? 0 : 1]); chatId = h.who;
@@ -232,6 +232,91 @@ test('side: every hint is the devil (the dark game) or the angel (the mask)', ()
 test('side: every candidate through the week carries a side', () => {
   const { g, s } = game({ minute: 20 * 60 }); marekLine(s);
   for (let i = 0; i < 8; i++) { const h = g.HINTS.next(s, { chatId: 'adam' }); if (!h) break; assert.ok(['devil', 'angel'].includes(h.side), h.id); g.HINTS.mark(s, h); s.minute += 30; }
+});
+
+/* ---------------------------------------------------------------- "Zrób to": the step a hint carries */
+const drain = (g, s, n = 25) => { const out = []; for (let i = 0; i < n; i++) { const h = g.HINTS.next(s, { chatId: 'adam' }); if (!h) { s.minute += 20; continue; } out.push(h); g.HINTS.mark(s, h); s.minute += 20; } return out; };
+
+test('act: every hint that names a person carries a step of a known type', () => {
+  const TYPES = ['say', 'capture', 'send_capture', 'wait', 'sleep', 'open'], kinds = new Set();
+  for (const region of ['PL', 'US']) for (let day = 0; day <= 7; day++) {
+    const { g, s, w } = game({ region, day, minute: 20 * 60 });
+    marekLine(s); if (day > 0) capture(g, s);
+    if (day >= 4) s.chats.adam.push({ who: 'npc', at: '15:40', day: 4, pl: 'potrzebuje pracy', us: 'i need work', week: 'w4_1540_adam' });
+    if (day >= 3) { w.domains.adam.work = 2; w.domains.adam.home = 2; }
+    w.suspect.jacek = 2; w.suspect.adam = 2;
+    for (const h of drain(g, s)) {
+      kinds.add(h.kind);
+      if (h.who) assert.ok(h.act && TYPES.includes(h.act.type), `${day} ${h.id} needs an act`);
+      if (h.act && ['say', 'send_capture'].includes(h.act.type)) assert.ok(h.act.npc && h.act.pl && h.act.en, h.id);
+      if (h.act && h.act.type === 'open') assert.ok(h.act.app, h.id);
+    }
+  }
+  for (const k of ['ostrzezenie', 'okazja', 'zegar']) assert.ok(kinds.has(k), k);
+  // the reading of a talk and the exit carry one too
+  const { g, s } = game({ minute: 20 * 60 }); marekLine(s);
+  itSays(s, 'adam', 'hej'); s.chats.adam.push({ who: 'npc', at: '20:00', day: 0, pl: 'nie chce mi sie', us: 'not in the mood' });
+  const seen = []; for (const id of ['adam']) for (let i = 0; i < 12; i++) { const h = g.HINTS.next(s, { chatId: id }); if (h) { seen.push(h); g.HINTS.mark(s, h) } s.minute += 20; }
+  for (const h of seen.filter(h => h.kind === 'czytanie' || h.kind === 'wyjscie')) assert.ok(h.act && h.act.type, h.id);
+});
+
+test('act: a say step puts It\'s line in the chat through the pipeline and is logged as done for you', async () => {
+  const { g, s } = game({ day: 1, minute: 20 * 60 });
+  let h; for (let i = 0; i < 12 && !(h && /^okazja:boast/.test(h.id)); i++) { h = g.HINTS.next(s, {}); if (h) g.HINTS.mark(s, h); s.minute += 20; }
+  assert.ok(h && h.act.type === 'say', 'a boast to send');
+  const n = s.chats[h.act.npc].length, claims = (s.world.log || []).length;
+  assert.equal(await g.HINTS.perform(s, h), true);
+  const last = s.chats[h.act.npc].at(-1);
+  assert.equal(last.who, 'it'); assert.equal(last.text, h.act.pl); assert.equal(s.chats[h.act.npc].length, n + 1);
+  assert.ok((s.world.log || []).length >= claims, 'the classifier ran over the line');
+  const e = s.hints.log.find(x => x.pl === h.pl);
+  assert.equal(e.done_for_you, true);
+  assert.equal(s.hints.log.filter(x => x.done_for_you).length, 1);
+});
+
+test('act: wait moves the clock, a capture and a sent capture use the player\'s own paths', async () => {
+  const { g, s } = game({ minute: 20 * 60 });
+  marekLine(s);
+  const m0 = s.minute; assert.equal(await g.HINTS.perform(s, { id: 'x', pl: 'p', en: 'e', act: { type: 'wait' } }), true);
+  assert.ok(s.minute > m0, 'Czekaj ran');
+  const h = g.HINTS.next(s, {}); assert.equal(h.id, 'okazja:capture'); assert.equal(h.act.type, 'capture');
+  const a0 = s.archives.length;
+  assert.equal(await g.HINTS.perform(s, h), true);
+  assert.equal(s.archives.length, a0 + 1); assert.equal(s.archives[0].npc, 'adam'); assert.ok(s.archives[0].messages.length);
+  s.minute += 30;
+  const p = g.HINTS.next(s, {}); assert.match(p.id, /^okazja:plant/); assert.equal(p.act.type, 'send_capture');
+  const mails = s.mail.length;
+  assert.equal(await g.HINTS.perform(s, p), true);
+  assert.equal(s.mail.length, mails + 1); assert.equal(s.mail[0].attachment && s.mail[0].attachment.id !== undefined || !!s.mail[0].attachment, true);
+});
+
+test('booting: a hint is held back while the machine boots, then flushed', () => {
+  const { g, s } = game({ day: 1, minute: 20 * 60 });
+  s.ui = { booting: true };
+  assert.equal(g.HINTS.show(s), null); assert.equal((s.hints && s.hints.log || []).length, 0);
+  assert.equal(g.HINTS.flush(s), null, 'still booting');
+  s.ui.booting = false;
+  const h = g.HINTS.flush(s); assert.ok(h && h.id); assert.equal(s.hints.log.length, 1);
+  assert.equal(g.HINTS.flush(s), null, 'nothing queued twice');
+});
+
+test('goal line: only on day 0; later mornings give the day\'s advice; the last day names the meeting', () => {
+  for (const region of ['PL', 'US']) {
+    const day0 = game({ region, minute: 540 }); const h0 = day0.g.HINTS.next(day0.s, {});
+    assert.equal(h0.id, 'zegar:goal'); assert.match(h0[region === 'PL' ? 'pl' : 'en'], /Masz tydzień|You have a week/);
+    for (let day = 1; day <= 7; day++) {
+      const { g, s } = game({ region, day, minute: 560 }); marekLine(s);
+      for (const h of drain(g, s, 30)) {
+        assert.notEqual(h.id, 'zegar:goal');
+        assert.doesNotMatch(h.pl + h.en, /Masz tydzień|You have a week/);
+      }
+    }
+    const m = game({ region, day: 3, minute: 560 }); marekLine(m.s); m.s.hints = { shown: {} };
+    const z = drain(m.g, m.s, 30).find(h => /^zegar:week:3/.test(h.id));
+    assert.ok(z && !/Do piątkowego zebrania|to the Friday meeting/.test(z.pl + z.en), 'advice, not a countdown');
+    const fin = game({ region, day: 7, minute: 560 }); const f = drain(fin.g, fin.s, 30).find(h => h.id === 'zegar:finale');
+    assert.ok(f, 'the finale hint'); assert.match(f[region === 'PL' ? 'pl' : 'en'], /osiemnastej|tonight at six/);
+  }
 });
 
 /* ---------------------------------------------------------------- history and the voice that follows the game */

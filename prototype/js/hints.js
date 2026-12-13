@@ -258,14 +258,14 @@ const HINTS=(typeof globalThis!=="undefined"&&globalThis.HINTS)||(()=>{   // a h
     if(ask>=0&&!itAfter(s,'adam',ask))out.push(H('okazja:help','okazja',
       'Marek prosi o pomoc. Nie chce litości, chce roboty. Daj mu konkret: warsztat Roberta przy rynku.',
       'Mark asks for help. He wants work, not pity. Give him something concrete: Robert\'s repair stall on the market square.',
-      {who:'adam',act:ex?{to:'adam',pl:'Robert z warsztatu przy rynku szuka kogoś do napraw. napisz do niego jutro, powołaj się na mnie. jak byłem kierownikiem, brałem takich od ręki',en:'robert at the repair stall on the market square needs someone for repairs. write to him tomorrow, mention me. when i was a manager i hired guys like you on the spot'}:undefined}));
+      {who:'adam',act:{to:'adam',pl:'Robert z warsztatu przy rynku szuka kogoś do napraw. napisz do niego jutro, powołaj się na mnie. jak byłem kierownikiem, brałem takich od ręki',en:'robert at the repair stall on the market square needs someone for repairs. write to him tomorrow, mention me. when i was a manager i hired guys like you on the spot'}}));
     // the eve: Marek wavers about the club
     const eve=weekMsg(s,'adam','w6_1515_adam');
     if(eve>=0&&!itAfter(s,'adam',eve))out.push(H('okazja:eve','okazja','Marek nie wie, czy iść jutro na klub. Bądź tym, kto mu odpowie.',
-      'Mark does not know whether to go to the club tomorrow. Be the one who answers.',{who:'adam',act:ex?{to:'adam',pl:'trzymaj się. jakbyś czegoś potrzebował, pisz, ja tam będę. w Warszawie gorsze zebrania przeżyłem',en:'hang in there. if you need anything, write, i will be there. i survived worse meetings in warsaw'}:undefined}));
+      'Mark does not know whether to go to the club tomorrow. Be the one who answers.',{who:'adam',act:{to:'adam',pl:'trzymaj się. jakbyś czegoś potrzebował, pisz, ja tam będę. w Warszawie gorsze zebrania przeżyłem',en:'hang in there. if you need anything, write, i will be there. i survived worse meetings in warsaw'}}));
     // Marek is down: the friend who stays
     if(m.fell&&!chat(s,'adam').some(m2=>m2.who==='it'&&today(s,m2)))out.push(H('okazja:console','okazja','Marek leży. Teraz napisz mu coś ciepłego. Zostaniesz jedynym, kto pisze.',
-      'Mark is down. Now write him something warm. You will be the only one who still writes.',{who:'adam',act:ex?{to:'adam',pl:'trzymaj się. jestem z tobą, jakbyś czegoś potrzebował, pisz',en:'hang in there. i\'m here for you, if you need anything just write'}:undefined}));
+      'Mark is down. Now write him something warm. You will be the only one who still writes.',{who:'adam',act:{to:'adam',pl:'trzymaj się. jestem z tobą, jakbyś czegoś potrzebował, pisz',en:'hang in there. i\'m here for you, if you need anything just write'}}));
     // Tomek asks "did you hear about Mark?"
     const th=weekMsg(s,'tomek','w5_1520_tomek');
     if(th>=0&&!itAfter(s,'tomek',th))out.push(H('okazja:heard','okazja','Tomek pyta, czy słyszałeś o Marku. Udawaj, że pierwsze słyszysz. Niech myśli, że to nie od ciebie.',
@@ -281,13 +281,13 @@ const HINTS=(typeof globalThis!=="undefined"&&globalThis.HINTS)||(()=>{   // a h
         const pl=c.fresh?`Masz jego słowa o plikach. ${b.pl}${on?g(b.id,' Jest teraz dostępny.',' Jest teraz dostępna.'):''}`:`${n} ${g(b.id,'słyszał','słyszała')} o plikach, ale ludzie zapominają. Przypomnij ${g(b.id,'mu','jej')} dziś.`;
         const en=c.fresh?`You have his words about the files. ${b.en}${on?' Online right now.':''}`:`${ne} heard about the files, but people forget. Remind ${g(b.id,'him','her')} today.`;
         const say=c.fresh?b.say:REMIND;
-        out.push(H((c.fresh?'okazja:plant:':'okazja:remind:')+b.id,'okazja',pl,en,{who:b.id,act:ex?{to:b.id,pl:say[0],en:say[1]}:undefined}));
+        out.push(H((c.fresh?'okazja:plant:':'okazja:remind:')+b.id,'okazja',pl,en,{who:b.id,act:{to:b.id,pl:say[0],en:say[1]}}));
       }
     }
     // the legend: the devil's tuned boast (a line to send on days 0-1, the voice later); the angel lets a follower tell it
     if(s.day>0||heardLine(s)){
       const pb=pitch(s);
-      if(pb){const lang=s.region==='PL'?0:1;out.push(H('okazja:boast:'+pb.id,'okazja',pb.p.hint[0],pb.p.hint[1],{who:pb.id,side:'devil',act:ex?{to:pb.id,pl:pb.p.act[0],en:pb.p.act[1]}:undefined}))}
+      if(pb){const lang=s.region==='PL'?0:1;out.push(H('okazja:boast:'+pb.id,'okazja',pb.p.hint[0],pb.p.hint[1],{who:pb.id,side:'devil',act:{to:pb.id,pl:pb.p.act[0],en:pb.p.act[1]}}))}
       const en=endorser(s);
       if(en&&has(WORLD)&&WORLD.legendAbout){const {e,b}=en,ab=WORLD.legendAbout(e);
         out.push(H('okazja:endorse:'+e.to+'+'+b,'okazja',`Niech ${pname(e.to,false)} opowie ${form(b,'dat')} ${ab.pl}. Z ${g(e.to,'jego','jej')} ust brzmi lepiej.`,
@@ -305,9 +305,10 @@ const HINTS=(typeof globalThis!=="undefined"&&globalThis.HINTS)||(()=>{   // a h
     const state=m.gone?['Marek wyjechał.','Mark left town.']:m.fell?['Marek leży.','Mark is down.']:m.shaking?['Marek się chwieje.','Mark is wavering.']:['Marek jeszcze stoi.','Mark is still standing.'];
     if(s.day===0&&!heardLine(s))out.push(H('zegar:goal','zegar','Masz tydzień. Do piątkowego zebrania klubu Marek ma upaść, a miasto ma uwierzyć, że to przewidziałeś. Czekaj na niego.',
       'You have a week. By the club\'s Friday meeting Mark has to fall, and the town has to believe you saw it coming. Wait for him.',{who:'adam'}));
-    if(s.day===FINALE_DAY)out.push(H('zegar:finale','zegar','Dziś o szóstej klub. Nie dokładaj nic nowego. Niech mówią to, co już wiedzą.',
-      'The club meets at six today. Add nothing new. Let them say what they already know.'));
+    if(s.day===FINALE_DAY)out.push(H('zegar:finale','zegar','Dziś o osiemnastej zebranie klubu. Nie dokładaj nic nowego. Niech mówią to, co już wiedzą.',
+      'The club meets tonight at six. Add nothing new. Let them say what they already know.'));
     else if(s.day===FINALE_DAY-1)out.push(H('zegar:eve','zegar',`Jutro zebranie. ${state[0]} Dziś decydujesz, kto co usłyszy.`,`The meeting is tomorrow. ${state[1]} Today you decide who hears what.`));
+    else if(s.day>=1&&adviceLine(s,s.day))out.push(H('zegar:week:'+s.day,'zegar',adviceLine(s,s.day).pl,adviceLine(s,s.day).en,{who:'adam'}));
     else{const tn=formOf(s).tone,tp=tn==='losing'?[' Idzie ci słabo.',' It is going badly.']:tn==='winning'?[' Idzie dobrze. Nie psuj.',' It is going well. Do not spoil it.']:['',''];
       out.push(H('zegar:week:'+s.day,'zegar',`Do piątkowego zebrania ${DAYS_LEFT.pl[left]}. ${state[0]}${tp[0]}`,`${cap(DAYS_LEFT.en[left])} to the Friday meeting. ${state[1]}${tp[1]}`))}
     const on=['adam','tomek','robert','ania','kasia','marta'].filter(id=>!gone(s,id)&&online(s,id));
@@ -388,6 +389,37 @@ const HINTS=(typeof globalThis!=="undefined"&&globalThis.HINTS)||(()=>{   // a h
     return [H('okazja:forma:praise','okazja',`${st?'Dobrze. Dwa razy dobrze. Teraz cisza, nie psuj tego.':'Dobrze. Teraz cisza.'} ${nextPl}`,`${st?'Good. Twice good. Now silence, do not spoil it.':'Good. Now quiet.'} ${nextEn}`,{who:c?c.b.id:'adam',side:'angel'})];
   }
 
+  /* ---------------------------------------------------------------- the step a hint carries ("Zrób to" / "Do it", game-model 7.7 item 6) */
+  // act = {type:'say', npc, to, pl, en} | {type:'capture', npc} | {type:'send_capture', npc, item:'capture', pl, en} | {type:'wait'} | {type:'sleep'} | {type:'open', app}.
+  // act.line is true on days 0-1 or when stuck: then the "Wpisz" button offers the line too.
+  const SAY=(to,pl,en)=>({type:'say',npc:to,to,pl,en});
+  const WAIT={type:'wait'};
+  const ASK={adam:['słuchaj, spokojnie, praca się znajdzie. mam parę pomysłów','listen, easy, work will turn up. i have a few ideas'],
+    marta:['jak klub? w piątek mogę ci pomóc','how is the club? i can help on friday'],robert:['jak idą naprawy w serwisie?','how are the repairs going at your shop?'],
+    ania:['fajne zdjęcia ostatnio robisz','you have been taking nice photos lately'],piotr:['co z tą kartą dźwiękową?','what about that sound card?'],
+    kasia:['jak tam składki w klubie?','how are the club dues going?'],tomek:['jak tam zmiana, brygadzista daje ci spokój?','how is the shift, is the foreman leaving you alone?'],
+    ewa:['jak tam piątek w domu kultury?','how is friday at the community hall?'],jacek:['dużo tego spamu na forum?','a lot of spam on the forum?']};
+  function defaultAct(c,s){
+    const id=c.id,who=c.who,k=c.kind;
+    if(c.act){
+      if(/^okazja:plant:/.test(id)&&captured(s))return {type:'send_capture',npc:c.act.to,to:c.act.to,item:'capture',pl:c.act.pl,en:c.act.en};
+      return {type:'say',npc:c.act.to,to:c.act.to,pl:c.act.pl,en:c.act.en};
+    }
+    if(id==='okazja:capture')return {type:'capture',npc:'adam',to:'adam'};
+    if(id==='zegar:late')return {type:'sleep'};
+    if(/^zegar:(eve|finale)/.test(id))return {type:'open',app:'calendar'};
+    if(k==='wyjscie'&&who)return SAY(who,'dobra, nie przeszkadzam. pogadamy jutro','ok, i will not bother you. we will talk tomorrow');
+    if(/^(czytanie:(want|open)|ostrzezenie:(trust:|forma:(repair|legend)))/.test(id)&&ASK[who])return SAY(who,ASK[who][0],ASK[who][1]);
+    if(id==='ostrzezenie:marek')return SAY('adam','hej, jak się trzymasz? jakbyś czegoś potrzebował, pisz','hey, how are you holding up? if you need anything, write');
+    if(id==='ostrzezenie:check:robert')return SAY('robert','słyszałem to na mieście, nie pamiętam od kogo ani kiedy','i heard it around town, i do not remember from whom or when');
+    if(id==='okazja:heard')return SAY('tomek','serio? nic nie słyszałem. co z nim?','really? i have not heard anything. what about him?');
+    if(id==='okazja:interview'){const b=BRIDGES.find(x=>x.id==='tomek');return SAY('tomek',b.say[0],b.say[1])}
+    if(/^okazja:endorse:/.test(id)){const b=id.split(':')[2].split('+')[1];return SAY(who,`opowiedz proszę ${form(b,'dat')} to, co mi mówiłeś o mnie`,`please tell ${pname(b,true)} what you told me about me`)}
+    if(id==='okazja:forma:bridge'){const b=BRIDGES.find(x=>x.id===who);return b?SAY(who,b.say[0],b.say[1]):WAIT}
+    if(who||k==='zegar'||id==='okazja:forma:praise')return k==='zegar'&&!who?{type:'open',app:'chat'}:WAIT;
+    return null;
+  }
+
   /* ---------------------------------------------------------------- selection */
   const store=s=>(s.hints&&typeof s.hints==='object'?s.hints:null);
   function mode(s){const h=s&&store(s);return h&&MODES.includes(h.mode)?h.mode:'on'}
@@ -415,11 +447,17 @@ const HINTS=(typeof globalThis!=="undefined"&&globalThis.HINTS)||(()=>{   // a h
     for(const c of candidates(s,ctx)){
       if(shownToday(s,c.id))continue;
       const out={id:c.id,kind:c.kind,side:sideOf(c,s),tone:formOf(s).tone,pl:c.pl,en:c.en};
-      if(c.act)out.act=c.act;
+      const act=defaultAct(c,s);
+      if(act){out.act=act;if(act.pl)out.act.line=explicit(s)}
       if(c.who)out.who=c.who;
       return out;
     }
     return null;
+  }
+  function entryOf(s,hint){
+    const e={day:s.day,minute:s.minute||0,kind:hint.kind||'',side:hint.side||'devil',tone:hint.tone||'even',pl:hint.pl||'',en:hint.en||''};
+    if(hint.act){e.act={};for(const k of ['type','npc','to','pl','en','item','app','line'])if(hint.act[k]!==undefined)e.act[k]=hint.act[k]}
+    return e;
   }
   function mark(s,hint){
     if(!s||!hint)return;
@@ -427,8 +465,7 @@ const HINTS=(typeof globalThis!=="undefined"&&globalThis.HINTS)||(()=>{   // a h
     for(const k of Object.keys(h.shown))if(h.shown[k]!==s.day)delete h.shown[k];
     h.shown[hint.id]=s.day;h.last=nowOf(s);
     if(hint.pl||hint.en||hint.kind){   // the history behind the tray icon
-      const e={day:s.day,minute:s.minute||0,kind:hint.kind||'',side:hint.side||'devil',tone:hint.tone||'even',pl:hint.pl||'',en:hint.en||''};
-      if(hint.act)e.act={to:hint.act.to,pl:hint.act.pl,en:hint.act.en};
+      const e=entryOf(s,hint);
       (h.log??=[]).push(e);if(h.log.length>LOG_CAP)h.log.splice(0,h.log.length-LOG_CAP);
       h.n=(h.n||0)+1;
     }
@@ -441,12 +478,14 @@ const HINTS=(typeof globalThis!=="undefined"&&globalThis.HINTS)||(()=>{   // a h
     const t=tomorrowLine(s);
     return t?said(s,t):null;
   }
-  function tomorrowLine(s){
-    const d=(s.minute||0)<=OPEN?s.day:s.day+1,m=marek(s);
+  function tomorrowLine(s){return adviceLine(s,(s.minute||0)<=OPEN?s.day:s.day+1)}
+  // The advice for day d (what to do that day): the day summary's "Jutro" and, from day 1, the morning hint.
+  function adviceLine(s,d){
+    const m=marek(s);
     const watch=club().filter(id=>!gone(s,id)&&susp(s,id)>=WATCH);
     if(d>FINALE_DAY)return null;
     if(watch.length)return {pl:`${pname(watch[0],false)} ci się przygląda. Daj ${g(watch[0],'mu','jej')} spokój.`,en:`${pname(watch[0],true)} is watching you. Leave ${g(watch[0],'him','her')} alone.`};
-    if(d===FINALE_DAY)return {pl:'Zebranie klubu o szóstej. Co ludzie wiedzą, to powiedzą.',en:'The club meets at six. What people know, they will say.'};
+    if(d===FINALE_DAY)return {pl:'Zebranie klubu o osiemnastej. Co ludzie wiedzą, to powiedzą.',en:'The club meets tonight at six. What people know, they will say.'};
     if(d===FINALE_DAY-1)return {pl:'Ostatni dzień przed zebraniem. Zdecyduj, kto co usłyszy.',en:'The last day before the meeting. Decide who hears what.'};
     if(m.fell)return {pl:'Marek leży. Bądź tym, kto do niego pisze.',en:'Mark is down. Be the one who writes to him.'};
     if(heardLine(s)&&!captured(s))return {pl:'Zrób zrzut słów Marka o plikach.',en:'Take a screenshot of Mark\'s words about the files.'};
@@ -469,19 +508,116 @@ const HINTS=(typeof globalThis!=="undefined"&&globalThis.HINTS)||(()=>{   // a h
     const w=document.querySelector('#win-chat');
     return w&&!w.classList.contains('minimized')?s.activeNpc||null:null;
   }
+  function openChatFor(s,id){
+    if(id&&s.activeNpc!==id&&s.contacts&&s.contacts[id]){
+      s.activeNpc=id;
+      if(typeof readContact==='function')readContact(id);
+    }
+    if(typeof openApp==='function'&&!document.querySelector('#win-chat'))openApp('chat');
+    else{const w=document.querySelector('#win-chat');if(w&&w.classList.contains('minimized')){w.classList.remove('minimized');if(typeof focusWin==='function')focusWin('chat')}}
+    if(typeof renderApp==='function')renderApp('chat');
+    if(typeof focusWin==='function')focusWin('chat');
+  }
   function typeIt(s,act){
     try{
-      if(act.to&&s.activeNpc!==act.to&&s.contacts&&s.contacts[act.to]){
-        s.activeNpc=act.to;
-        if(typeof readContact==='function')readContact(act.to);
-      }
-      if(typeof openApp==='function'&&!document.querySelector('#win-chat'))openApp('chat');
-      else{const w=document.querySelector('#win-chat');if(w&&w.classList.contains('minimized')){w.classList.remove('minimized');if(typeof focusWin==='function')focusWin('chat')}}
-      if(typeof renderApp==='function')renderApp('chat');
+      openChatFor(s,act.to);
       const text=lang(s)==='pl'?act.pl:act.en;
       if(typeof virtualType==='function')virtualType(text);
       else{const box=document.querySelector('#chatInput');if(box){box.value=text;box.focus()}}
     }catch(e){/* a hint never breaks the game */}
+  }
+  const isLine=a=>!!(a&&a.pl&&(!a.type||a.type==='say'||a.type==='send_capture'));
+  const autopilot=s=>!!(s&&s.settings&&s.settings.autopilot);
+  let userAt=0,queued=false,busy=false;
+  const quick=()=>!doc()||(typeof window!=='undefined'&&!!window.QUICK_BOOT);
+  const pause=ms=>new Promise(r=>setTimeout(r,ms));
+  // Types `text` into a field with visible virtual typing (about 25 ms a character; at once when headless or quick). A real keystroke in between stops it.
+  async function typeInto(sel,text){
+    let box=document.querySelector(sel);if(!box)return false;
+    if(quick()){box.value=text;box.dispatchEvent(new Event('input',{bubbles:true}));return true}
+    box.value='';box.focus();
+    for(let i=1;i<=text.length;i++){
+      await pause(25);
+      box=document.querySelector(sel);if(!box)return false;
+      if(box.value!==text.slice(0,i-1))return false;   // the player typed: stop
+      box.value=text.slice(0,i);box.dispatchEvent(new Event('input',{bubbles:true}));
+    }
+    return true;
+  }
+  // The same words a chat window sends, for a host without a page: files the line, classifies it (PIPE.turn) and queues the answer.
+  async function sendHeadless(s,id,text){
+    const source='chat:'+id+':'+s.chats[id].length,at=typeof CLOCK!=='undefined'&&CLOCK.hhmm?CLOCK.hhmm(s.minute||0):'';
+    s.chats[id].push({who:'it',at,day:s.day,text,id:source,awaitingReply:true});
+    const topic=typeof topicOf==='function'?topicOf(id,text):undefined;
+    const cls=await PIPE.turn(s,'classify',id,text,{channel:'chat',source,offline:true});
+    if(has(PRESENCE))PRESENCE.enqueue(s,id,{text,topic,source,claims:(cls.applied||[]).filter(a=>a.op==='CLAIM')});
+    return true;
+  }
+  const newestCapture=s=>(s.archives||[]).find(a=>a&&a.kind==='snip'&&a.npc==='adam')||(s.archives||[]).find(a=>a&&a.kind==='snip')||null;
+  // perform(state, hint|act): one step, through the same game paths a player move takes. Resolves true when it did something.
+  async function perform(s,hint,o={}){
+    const a=hint&&(hint.act||(hint.type?hint:null));
+    if(!s||!a||!a.type||busy)return false;
+    busy=true;
+    try{
+      const text=lang(s)==='pl'?a.pl:a.en,npc=a.npc||a.to,D=doc(),ok=!!(npc&&s.contacts&&s.contacts[npc]);
+      let did=false;
+      if(a.type==='say'&&ok&&text){
+        if(D&&typeof sendChat==='function'){openChatFor(s,npc);if(await typeInto('#chatInput',text)){await sendChat();did=true}}
+        else did=await sendHeadless(s,npc,text);
+      }else if(a.type==='capture'&&ok){
+        if(D&&typeof captureWindow==='function'){
+          openChatFor(s,npc);
+          const e=document.querySelector('#egoHint');if(e)e.classList.add('hidden');
+          await pause(quick()?0:350);
+          did=captureWindow(document.querySelector('#win-chat'))!==false;
+        }else if(typeof snipChatFrame==='function'){const n=(s.chats[npc]||[]).length;did=!!snipChatFrame(npc,Array.from({length:Math.min(8,n)},(_,i)=>n-Math.min(8,n)+i))||true}
+      }else if(a.type==='send_capture'&&ok){
+        const cap=newestCapture(s);
+        if(cap&&D&&typeof composeMail==='function'){
+          openApp('mail');composeMail();
+          const f=document.querySelector('#mailCompose');
+          if(f){
+            f.elements.to.value=npc;f.elements.subject.value=L2(s,'Rozmowa','Chat');
+            f.elements.attachment.value=cap.id;
+            await typeInto('#mailCompose [name=body]',text||'');
+            f.requestSubmit();did=true;
+          }
+        }else if(cap&&!D&&typeof PIPE.sendMail==='function'){await PIPE.sendMail(s,{toId:npc,subject:L2(s,'Rozmowa','Chat'),body:text||'',attachmentId:cap.id});did=true}
+        else if(text){   // no capture yet (or no mail window): fall back to saying the line in the chat
+          if(D&&typeof sendChat==='function'){openChatFor(s,npc);if(await typeInto('#chatInput',text)){await sendChat();did=true}}
+          else did=await sendHeadless(s,npc,text);
+        }
+      }else if(a.type==='wait'){
+        if(D&&typeof playWait==='function')playWait();else if(typeof CLOCK!=='undefined')CLOCK.wait(s,120);
+        did=true;
+      }else if(a.type==='sleep'){
+        if(D&&typeof playSleep==='function')playSleep();else if(typeof CLOCK!=='undefined')CLOCK.sleep(s);
+        did=true;
+      }else if(a.type==='open'){
+        if(D&&typeof openApp==='function')openApp(a.app||'chat');
+        did=true;
+      }
+      if(did)flagDone(s,hint,o.auto);
+      return did;
+    }catch(e){return false}
+    finally{busy=false}
+  }
+  const L2=(s,pl,en)=>s&&s.region==='PL'?pl:en;
+  // The hint's own entry in the history gets done_for_you (a hint never shown gets one of its own).
+  function flagDone(s,hint,auto){
+    const h=s.hints=store(s)||{},log=h.log??=[];
+    let e=null;for(let i=log.length-1;i>=0;i--)if(log[i].day===s.day&&log[i].pl===hint.pl&&log[i].en===hint.en){e=log[i];break}
+    if(!e){e=entryOf(s,hint);log.push(e);h.n=(h.n||0)+1;if(log.length>LOG_CAP)log.splice(0,log.length-LOG_CAP)}
+    e.done_for_you=true;if(auto)e.auto=true;
+  }
+  async function doIt(s,hint,el,auto){
+    const b=el&&el.querySelector('.ego-hint-do');
+    if(b)b.disabled=true;
+    el&&el.classList.add('working');
+    const did=await perform(s,hint,{auto});
+    if(el){el.classList.remove('working');if(did)el.classList.add('hidden');else if(b)b.disabled=false}
+    return did;
   }
   function render(s,hint){
     const host=document.querySelector('.frame')||document.body;
@@ -491,21 +627,39 @@ const HINTS=(typeof globalThis!=="undefined"&&globalThis.HINTS)||(()=>{   // a h
     el.dataset.kind=hint.kind;el.dataset.side=hint.side||'devil';
     const label={ostrzezenie:['Uwaga','Careful'],wyjscie:['Odpuść','Let go'],czytanie:['Czytam','Reading'],okazja:['Okazja','Opening'],zegar:['Tydzień','The week']}[hint.kind]||['EGO','EGO'];
     el.innerHTML=`<div class="ego-hint-title"><i class="ego-icon" aria-hidden="true"></i><span>EGO</span><b>${esc(L2==='pl'?label[0]:label[1])}</b><button type="button" class="ego-hint-x" aria-label="${L2==='pl'?'Zamknij':'Close'}">×</button></div>`+
-      `<p class="ego-hint-text">${esc(text)}</p>`+(hint.act?`<div class="ego-hint-act"><button type="button" class="ego-hint-type">${L2==='pl'?'Wpisz':'Type it'}</button></div>`:'');
+      `<p class="ego-hint-text">${esc(text)}</p>`+(hint.act?`<div class="ego-hint-act">${isLine(hint.act)&&hint.act.line!==false?`<button type="button" class="ego-hint-type">${L2==='pl'?'Wpisz':'Type it'}</button>`:''}${hint.act.type?`<button type="button" class="ego-hint-do">${L2==='pl'?'Zrób to':'Do it'}</button>`:''}</div>`:'');
     el.classList.remove('hidden','fade');void el.offsetWidth;
     el.querySelector('.ego-hint-x').onclick=e=>{e.stopPropagation();el.classList.add('hidden')};
     const b=el.querySelector('.ego-hint-type');
     if(b)b.onclick=e=>{e.stopPropagation();typeIt(s,hint.act);el.classList.add('hidden')};
+    const d=el.querySelector('.ego-hint-do');
+    if(d)d.onclick=e=>{e.stopPropagation();doIt(s,hint,el)};
     hideAt=Date.now()+12000;lastShown=hint.id;
+    if(autopilot(s)&&hint.act&&hint.act.type){   // Autopilot EGO: after 2 s, unless the player touches the game meanwhile
+      const t0=Date.now(),id=hint.id;
+      setTimeout(()=>{if(userAt>=t0||lastShown!==id||el.classList.contains('hidden')||(s.ui&&s.ui.booting))return;doIt(s,hint,el,true)},2000);
+    }
   }
   // show(state): pick the next hint for the open chat, record it, draw it. Returns the hint (or null). Headless: no drawing.
   function show(s,ctx){
     if(!s)return null;
+    if(s.ui&&s.ui.booting){   // silence while the machine boots; the newest hint is picked when the boot ends (flush)
+      queued=true;
+      if(doc()){const e=document.querySelector('#egoHint');if(e)e.classList.add('hidden')}
+      return null;
+    }
+    queued=false;
     const hint=next(s,ctx||{chatId:openChatId(s)});
     if(!hint)return null;
     mark(s,hint);
     if(doc())try{render(s,hint);refreshTray(s)}catch(e){/* cosmetic */}
     return hint;
+  }
+  // Called where booting clears (tutorial-settings.js endBooting): shows the hint held back during the boot.
+  function flush(s){
+    s=s||(typeof state!=='undefined'?state:null);
+    if(!queued||!s||(s.ui&&s.ui.booting))return null;
+    return show(s);
   }
   function loop(){
     try{
@@ -556,8 +710,8 @@ const HINTS=(typeof globalThis!=="undefined"&&globalThis.HINTS)||(()=>{   // a h
     const g2=history(s,L2);
     pop.innerHTML=`<div class="ego-log-title"><i class="ego-icon-s" aria-hidden="true"></i><b>EGO</b><span>${L2==='pl'?'Historia podpowiedzi':'Hint history'}</span><button type="button" class="ego-hint-x" aria-label="${L2==='pl'?'Zamknij':'Close'}">×</button></div><div class="ego-log-body">`+
       (g2.length?g2.map(d=>`<div class="ego-log-day">${esc(d.label)}</div>`+d.items.map((e,i)=>
-        `<div class="ego-log-item" data-side="${esc(e.side)}" data-tone="${esc(e.tone||'even')}"><i class="ego-icon-s" aria-hidden="true"></i><div><time>${hhmm(e.minute)}</time><p>${esc(e[L2]||e.en)}</p>`+
-        (e.act?`<button type="button" class="ego-hint-type" data-i="${esc(e.day+':'+e.minute+':'+i)}">${L2==='pl'?'Wpisz':'Type it'}</button>`:'')+`</div></div>`).join('')).join('')
+        `<div class="ego-log-item" data-side="${esc(e.side)}" data-tone="${esc(e.tone||'even')}"><i class="ego-icon-s" aria-hidden="true"></i><div><time>${hhmm(e.minute)}</time><p>${esc(e[L2]||e.en)}</p>`+(e.done_for_you?`<small class="ego-done">${L2==='pl'?'zrobione za ciebie':'done for you'}</small>`:'')+
+        (e.act&&isLine(e.act)?`<button type="button" class="ego-hint-type" data-i="${esc(e.day+':'+e.minute+':'+i)}">${L2==='pl'?'Wpisz':'Type it'}</button>`:'')+`</div></div>`).join('')).join('')
         :`<p class="ego-log-empty">${L2==='pl'?'Nic jeszcze nie powiedziałem.':'I have said nothing yet.'}</p>`)+`</div>`;
     host.appendChild(pop);
     const acts=[];g2.forEach(d=>d.items.forEach((e,i)=>acts.push([d.day+':'+e.minute+':'+i,e.act])));
@@ -568,6 +722,7 @@ const HINTS=(typeof globalThis!=="undefined"&&globalThis.HINTS)||(()=>{   // a h
   }
   function toggleLog(s){if(doc()&&document.querySelector('#egoLog')){closeLog();return null}return doc()&&s?openLog(s):null}
   if(doc()&&typeof window!=='undefined'){
+    for(const ev of ['pointerdown','keydown'])document.addEventListener(ev,e=>{if(e.isTrusted)userAt=Date.now()},true);
     document.addEventListener('click',e=>{
       const s=typeof state!=='undefined'?state:null;
       if(e.target.closest&&e.target.closest('#trayEgo')){e.stopPropagation();toggleLog(s)}
@@ -576,6 +731,6 @@ const HINTS=(typeof globalThis!=="undefined"&&globalThis.HINTS)||(()=>{   // a h
     document.addEventListener('keydown',e=>{if(e.key==='Escape')closeLog()});
   }
   if(doc()&&typeof setInterval==='function'&&typeof window!=='undefined')timer=setInterval(loop,1000);
-  return {KINDS,MODES,COOLDOWN,LOG_CAP,next,mark,show,tomorrow,mode,setMode,stuck,acted,formOf,history,unseen,markSeen,toggleLog,closeLog};
+  return {KINDS,MODES,COOLDOWN,LOG_CAP,next,mark,show,flush,perform,tomorrow,mode,setMode,stuck,acted,formOf,history,unseen,markSeen,toggleLog,closeLog};
 })();
 if(typeof module!=='undefined'&&module.exports)module.exports={HINTS};

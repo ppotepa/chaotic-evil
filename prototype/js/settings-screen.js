@@ -48,6 +48,8 @@ const SettingsScreen = (() => {
           <div class="set-c">${sel('egoFx', ego, [['full', L('Pełne', 'Full')], ['reduced', L('Ograniczone', 'Reduced')], ['off', L('Wyłączone', 'Off')]])}</div>
           <label class="set-l" for="hintsMode">${L('Podpowiedzi', 'Hints')}</label>
           <div class="set-c">${sel('hintsMode', typeof HINTS !== 'undefined' ? HINTS.mode(state) : 'on', [['on', L('Włączone', 'On')], ['rare', L('Rzadko', 'Rare')], ['off', L('Wyłączone', 'Off')]])}</div>
+          <span class="set-l">${L('Autopilot EGO', 'EGO autopilot')}</span>
+          <div class="set-c">${check('autopilotSetting', state.settings && state.settings.autopilot, L('EGO sam wykonuje swoje podpowiedzi po 2 sekundach', 'EGO carries out its own hints after 2 seconds'))}</div>
           <span class="set-l">${L('Początek gry', 'Start of a game')}</span>
           <div class="set-c">${check('introSetting', state.intro, L('Intro i logowanie przy nowej grze', 'Intro and login on new game'))}</div>
           <span class="set-l">${L('Animacje', 'Animations')}</span>
@@ -77,6 +79,7 @@ const SettingsScreen = (() => {
     if (id === 'replySpeed') state.replySpeed = e.target.value === 'fast' ? 'fast' : 'real';
     else if (id === 'textSize') state.textSize = SIZES.includes(Number(e.target.value)) ? Number(e.target.value) : 100;
     else if (id === 'egoFx') state.egoFx = EGO.includes(e.target.value) ? e.target.value : 'full';
+    else if (id === 'autopilotSetting') { (state.settings = state.settings || {}).autopilot = !!e.target.checked; }
     else if (id === 'hintsMode') { if (typeof HINTS !== 'undefined') HINTS.setMode(state, e.target.value); }
     else return;
     apply(); save();
