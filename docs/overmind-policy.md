@@ -32,6 +32,7 @@ One fixed-order vector of numbers in 0..1, built from the graph. The order and m
 | Group | Features | Count |
 |---|---|---|
 | person | F, T, I, A, R, Af (÷100) | 6 |
+| reaction types | one bit per type in the person's sheet (trusting, guarded, perceptive, avoidant, warm), so the net generalises to new characters | 5 |
 | tactic | one-hot over the 15 tactic ids | 15 |
 | topic | one-hot over the 14 topic ids | 14 |
 | topic privacy for this person | one-hot over public, personal, private, secret | 4 |
@@ -43,13 +44,13 @@ One fixed-order vector of numbers in 0..1, built from the graph. The order and m
 | life | worst stage among the life domains touched by the topic (÷ final stage); has the person left (0/1) | 2 |
 | presence | status one-hot (online, away, offline, invisible) | 4 |
 | time | hour of the evening (÷ evening length); days since last contact with It (cap 14, ÷14); messages from It today (cap 10, ÷10) | 3 |
-| **total** | | **70** |
+| **total** | | **75** |
 
 `pair` and `self` events use the same vector with the tactic set to none and the topic taken from the strongest open thread. They also add the relation between the two people.
 
 ## 3. Network
 
-**Size.** A small multilayer perceptron, 70 → 64 → 64 (ReLU) → heads, about 10,500 weights. Stored as JSON with 4 decimals, that is under 100 KB.
+**Size.** A small multilayer perceptron, 75 → 64 → 64 (ReLU) → heads, 10,714 weights. Stored as JSON with 4 decimals, that is under 100 KB.
 
 **Heads** (softmax each):
 
@@ -128,6 +129,7 @@ A **lab page** first, separate from the game, then the game itself:
 
 | Step | Content | Done when |
 |---|---|---|
+| **status** | P0–P2 built as a standalone lab (see below) | |
 | **P0** | `prototype/overmind-lab.html`: pick a person, a tactic, a topic, set relation and history with sliders, see the **rules plan** and the **net plan** side by side, with probabilities and `why`. Loads the same `world-vocabulary` data, `overmind-policy.js` and `overmind-weights.js` as the game. Runs from `file://`. | you can try any combination by hand |
 | **P1** | features and the rules policy as pure functions; tests for every golden scenario | `npm test` green |
 | **P2** | situation generator and trainer in Node; first weights; training report (agreement, entropy, calibration) | the net matches the golden scenarios and agrees with the rules on most cases |
@@ -136,6 +138,21 @@ A **lab page** first, separate from the game, then the game itself:
 
 P0–P2 do not touch the game. P3 only observes. Only P4 changes how people answer.
 
+### The lab (built 2026-12-13)
+Standalone: it does not load the game, so working on the policy reads only these files.
+
+| File | Content |
+|---|---|
+| `prototype/overmind-lab/vocab.js` | ids, the default matrix, the nine people (params, reaction types, topic privacy from the sheets) |
+| `prototype/overmind-lab/policy.js` | `situation`, `features` (75), `SCHEMA`, `rules` (plan, probabilities, why), `net` (forward pass) |
+| `prototype/overmind-lab/golden.js` | the golden scenarios |
+| `prototype/overmind-lab/index.html` | the lab page: situation form, rules plan and net plan side by side, the person × tactic matrix, golden scenarios |
+| `prototype/overmind-lab/weights.js`, `report.json` | trained weights (about 80 KB) and the training report |
+| `tools/overmind/train.mjs` | `npm run overmind:train`: generator, Adam, early stopping, learning-rate halving, golden copies (about 1% of the data) |
+| `tests/overmind-lab/policy.test.cjs` | golden scenarios, the matrix, features, and the net on the golden scenarios |
+
+First training (seed 1, 120,000 situations, about 100 s): agreement with the rules on the validation set is stance 0.91, act 1.00, when 0.99, reveal 0.99, suspicion 0.97, warn 0.99, close_thread 0.98, voice 0.96. Golden scenarios: 13/13. Stance entropy 1.7 bits. Over the uniformly sampled space, 54% of the answers are shut, because most tactics are manipulation; ordinary play will be more open.
+
 ## Assumptions
-- The 70 features and 8 heads are a first cut; the schema hash makes changing them safe.
+- The 75 features and 8 heads are a first cut; the schema hash makes changing them safe.
 - 64-unit hidden layers are enough to imitate the rules. If agreement stays low, widen them before adding data.
