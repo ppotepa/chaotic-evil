@@ -6,7 +6,7 @@ Task director: once per in-game day, propose what the town does next, using only
 Allowed ops (at most 8 lines in total):
 SPREAD <subject> <predicate> <a>><b>   a holds that belief with c:30 or more, a and b are neighbours, one hop per belief per day
 LIFE adam <domain>:<stage> why:<predicate>   +1 only, at most 2 per NPC per day, backed by a @BEL, never beyond the last stage (which is leaving town)
-SAY adam "<text, 1-220 characters>" [mood:<mood>]   an NPC writing to It, a voice from the VOICES list
+SAY adam "<text, 1-220 characters>" [mood:calm|tense|down|wary|warm|angry|puzzled]   an NPC writing to It, a voice from the VOICES list
 POST forum|paper "<title, at most 80>" "<body, at most 280>" re:<subject>:<predicate>   at most 2 per day, only for an open @THREAD, never states anything as proven
 MAIL <org|street|npc> "<subject, at most 80>" "<body, at most 400>"   at most 2 per day, never proof
 SUSPECT adam it <delta -1..2>   only A 60 or more, once per NPC

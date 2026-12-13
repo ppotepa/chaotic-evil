@@ -420,6 +420,16 @@
     return null;
   }
   const knownId = (st, id) => st.ids.has(id);
+  // A mood outside the list never costs the line: common synonyms map onto the list, anything else is dropped (mood null).
+  const MOOD_ALIAS = { curious: 'puzzled', confused: 'puzzled', surprised: 'puzzled', happy: 'warm', friendly: 'warm', cheerful: 'warm',
+    sad: 'down', tired: 'down', worried: 'tense', nervous: 'tense', anxious: 'tense', suspicious: 'wary', cautious: 'wary',
+    annoyed: 'angry', irritated: 'angry', neutral: 'calm', relaxed: 'calm' };
+  const DEFAULT_MOODS = new Set(['calm', 'tense', 'down', 'wary', 'warm', 'angry', 'puzzled']);   // = CATALOG_DATA.MOODS when ctx has none
+  const moodOf = (st, m) => {
+    if (m === undefined) return null;
+    const k = String(m).toLowerCase(), a = MOOD_ALIAS[k] || k;
+    return (st.moods || DEFAULT_MOODS).has(a) ? a : null;
+  };
   const knownPredicate = (st, p) => Object.prototype.hasOwnProperty.call(st.catalog, p);
 
   const HANDLERS = {
@@ -431,9 +441,8 @@
       if (npc === 'it') return fail('wrong_addressee');
       if (st.task === 'director') { if (st.writers && !st.writers.has(npc)) return fail('wrong_addressee'); }
       else if (st.task && npc !== st.addressed) return fail('wrong_addressee');
-      if ('mood' in r.attrs && (!ID_RE.test(r.attrs.mood) || (st.moods && !st.moods.has(r.attrs.mood)))) return fail('bad_attr', 'mood');
       const t = checkText(text, st, { max: LIM.say, lang: true, names: true });
-      return t || { data: { npc, text, mood: r.attrs.mood || null } };
+      return t || { data: { npc, text, mood: moodOf(st, r.attrs.mood) } };
     },
 
     CLAIM(r, st) {

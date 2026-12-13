@@ -110,7 +110,7 @@ const scenarios = {
     if (!st.available || !st.enabled) throw new Error('model not on by default: ' + JSON.stringify(st));
     await js(`state.activeNpc='adam';openApp('chat');renderApp('chat')`); await sleep(5200);
     await js(`document.querySelector('#chatInput').focus()`);
-    await type('hej, co tam u ciebie?'); await press('Enter', 'Enter', 13);
+    await type(process.env.RUIN_BROWSER_MSG || 'hej, co tam u ciebie?'); await press('Enter', 'Enter', 13);   // RUIN_BROWSER_MSG: try your own line live
     await sleep(300);
     if (await js(`state.chats.adam.at(-1).who`) !== 'it' || await js(`pending.has('adam')`)) throw new Error('answered or typing at once (no notice delay)');
     for (let i = 0; i < 200 && await js(`state.chats.adam.at(-1).who!=='npc'`); i++) await sleep(150);

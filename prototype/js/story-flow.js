@@ -38,7 +38,8 @@ function freeReply(id,t,topic){
   if(/(dysk|drive)/i.test(t)&&['piotr','robert'].includes(id))return state.day>=49?B('dysk wrocil do wlasciciela, temat zamkniety','drive returned to its owner, case closed'):B('najpierw trzeba ustalic do kogo nalezy','first need to find out who owns it');
   if(/(forum|plotk|rumor|rumour)/i.test(t)&&['jacek','robert'].includes(id))return B('nie rozstrzygam plotek. pelne watki zostaja w archiwum','not adjudicating rumors. full threads stay in the archive');
   if(/(zdjec|zdjęc|photo)/i.test(t)&&id==='ania')return B('wolalabym sama decydowac gdzie trafia moje zdjecia','i’d rather decide where my photos go myself');
-  if(e?.focus===id&&!state.choices[e.key]&&e.choices.length){return B('Mogę powiedzieć tylko tyle, ile wiem na ten moment.','I can only tell you what I know right now.');}
+  // A casual speaker (no diacritics, short) does not answer in the formal register.
+  if(e?.focus===id&&!state.choices[e.key]&&e.choices.length){return LADDER_CASUAL.has(id)?B('hmm, nie wiem za duzo. a co, cos slyszales?','hmm, don’t know much. why, heard something?'):B('Mogę powiedzieć tylko tyle, ile wiem na ten moment.','I can only tell you what I know right now.');}
   let generic=n.params[5]<50?[B('nie mam teraz za duzo czasu','don’t have much time right now'),B('moze innym razem','maybe another time'),B('nie wiem, nie bylem przy tym','i don’t know, wasn’t there')]:[B('hmm, musze sie zastanowic','hmm, need to think about that'),B('dobra, odezwe sie wieczorem :)','alright, talk later tonight :)'),B('no jasne. a co u ciebie?','sure. how are things with you?'),B('nie jestem pewien, sprawdze to pozniej','not sure, will check later')];
   return generic[state.chats[id].length%generic.length];
 }

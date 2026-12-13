@@ -58,7 +58,10 @@ test('SAY rules', () => {
   assert.equal(reason('SAY adam "' + 'a'.repeat(221) + '"'), 'too_long');
   assert.equal(reason('SAY adam "hej" colour:red'), 'bad_attr');
   assert.equal(reason('SAY adam hej'), 'bad_attr');
-  assert.equal(reason('SAY adam "hej" mood:BIG'), 'bad_attr');
+  // An unknown mood keeps the line: synonyms map onto the list, the rest is dropped (a model saying mood:curious was rejected whole).
+  assert.equal(ok('SAY adam "hej" mood:BIG').data.mood, null);
+  assert.equal(ok('SAY adam "hej" mood:curious').data.mood, 'puzzled');
+  assert.equal(ok('SAY adam "hej" mood:wary').data.mood, 'wary');
   assert.equal(reason('SAY adam "hej\u0007 co"'), 'control_chars');
   assert.equal(reason('SAY adam "zobacz http://example.test/x"'), 'markup_or_url');
   assert.equal(reason('SAY adam "wejdz na www.cos.pl"'), 'markup_or_url');
