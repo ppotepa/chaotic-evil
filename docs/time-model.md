@@ -1,5 +1,7 @@
 # Time model
 
+> The current plan is [ROADMAP.md](../ROADMAP.md). The current clock is `prototype/js/clock.js` (one game week, minute, hour and day ticks). Tables below that mention `MAX_DAY = 90` describe the earlier scaffolding.
+
 Expands section 3 and 4 of [overmind-architecture.md](overmind-architecture.md). Time decides **when** things happen; the Overmind and the engine decide **what**. The graph it reads and writes is in [world-graph.md](world-graph.md). Design only; the phone is parked (section 12).
 
 ## 1. The clock

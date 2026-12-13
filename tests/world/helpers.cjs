@@ -4,9 +4,9 @@ const { load } = require('../helpers/load-game.cjs');
 
 const campaign = load({ suffix: `
   refreshAll=save; renderApp=refreshIcons=()=>{};
-  ({state, initial, advanceTo, resolveChoice, WORLD, WCL, CATALOG_DATA, STORY, PEOPLE, SPREAD, OVERMIND, NAME_FORMS,
-    LADDER_LINES, LADDER_MAIL, LADDER_STREET, LADDER_DESC, LADDER_EPILOGUE, TOWN_AMBIENT, LADDER_TOPIC,
-    PIPE, OFFLINE, DRIVER, LLMHOOK, advanceToAsync, snipChatFrame, makeSnipArchive, storeSnip, freeReply, episodeEffect, ladderStage, MAX_DAY})
+  ({state, initial, advanceTo, WORLD, WCL, CATALOG_DATA, STORY, PEOPLE, SPREAD, OVERMIND, NAME_FORMS,
+    LADDER_LINES, LADDER_MAIL, LADDER_STREET, LADDER_DESC, LADDER_EPILOGUE, LADDER_TOPIC,
+    PIPE, OFFLINE, DRIVER, LLMHOOK, advanceToAsync, snipChatFrame, makeSnipArchive, storeSnip, freeReply, MAX_DAY, CLOCK})
 ` });
 
 const J = x => JSON.parse(JSON.stringify(x));

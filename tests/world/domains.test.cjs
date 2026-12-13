@@ -71,8 +71,8 @@ test('lifeCheck reasons: skip, weight, domain, thresholds', () => {
 test('circle gating: a belief that stays among friends cannot move club or institutions', () => {
   const { s, W } = fresh(10);
   // took_club_money: money, club, institutions. Holders: tomek's friends only, none on the club board.
-  refresh(W, s, 'adam', 'took_club_money', ['piotr', 'robert', 'jacek', 'ania'], 90);
-  for (let d = 11; d < 25; d++) { s.day = d; refresh(W, s, 'adam', 'took_club_money', ['piotr', 'robert', 'jacek', 'ania'], 90); W.dayTick(s, d); }
+  refresh(W, s, 'adam', 'took_club_money', ['piotr', 'robert', 'jacek'], 90);
+  for (let d = 11; d < 25; d++) { s.day = d; refresh(W, s, 'adam', 'took_club_money', ['piotr', 'robert', 'jacek'], 90); W.dayTick(s, d); }
   assert.equal(s.world.domains.adam.club, 0, 'club stays closed');
   assert.equal(s.world.domains.adam.institutions, 0, 'institutions stays closed');
   assert.equal(s.world.domains.adam.money, 1, 'money stage 1 needs no circle, stage 2 does');
@@ -82,9 +82,8 @@ test('circle gating: a belief that stays among friends cannot move club or insti
   refresh(W, s, 'adam', 'took_club_money', ['kasia', 'marta'], 90);
   assert.equal(W.lifeCheck(s, 'adam', 'club', 1, 'took_club_money').ok, true);
   assert.equal(W.lifeCheck(s, 'adam', 'money', 2, 'took_club_money').ok, true);
-  assert.equal(W.lifeCheck(s, 'adam', 'institutions', 1, 'took_club_money').reason, 'engine_circle', 'institutions needs HR, the constable or the editor');
-  refresh(W, s, 'adam', 'took_club_money', ['hr_bielak'], 90);
-  assert.equal(W.lifeCheck(s, 'adam', 'institutions', 1, 'took_club_money').ok, true);
+  // Marta (the chair) and Kasia (the treasurer) deal with institutions for the club: they bridge that circle too
+  assert.equal(W.lifeCheck(s, 'adam', 'institutions', 1, 'took_club_money').ok, true, 'the club board bridges to institutions');
 });
 
 test('the subject never counts as a holder of their own label', () => {

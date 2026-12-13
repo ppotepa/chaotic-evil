@@ -1,0 +1,209 @@
+'use strict';
+// Dynamic hints (prototype/js/hints.js, docs/game-model.md 7.7): It's inner voice from the live state.
+// The last test is the demo check: a headless first-time player guided only by the hints finishes the week with an outcome.
+const test = require('node:test');
+const assert = require('node:assert/strict');
+const { load } = require('../helpers/load-game.cjs');
+
+const loader = load({ suffix: `refreshAll=save; renderApp=refreshIcons=()=>{};
+  ({get state(){return state}, initial, WORLD, ENDING, HINTS, CLOCK, PIPE, PRESENCE, makeSnipArchive, storeSnip})` });
+const sandbox = () => ({ localStorage: { getItem: () => null, setItem() {} }, tutorialDid() {} });
+
+// A started game on the real week, at day 0 15:00 unless moved.
+function game({ region = 'PL', seed = 'hints-test', day = 0, minute = 900 } = {}) {
+  const g = loader.run(sandbox());
+  const s = g.state; s.started = true; s.region = region;
+  g.WORLD.ensure(s).seed = seed; g.CLOCK.start(s);
+  s.day = day; s.minute = minute;
+  return { g, s, w: s.world };
+}
+const marekLine = s => s.chats.adam.push({ who: 'npc', at: '19:45', day: 0, pl: 'mam jeszcze troche plikow z firmy', us: 'i still have some files', week: 'w0_1945_adam' });
+const capture = (g, s) => g.storeSnip(g.makeSnipArchive({ id: 'cap_test', npc: 'adam', messages: s.chats.adam.slice(-1) }));
+const itSays = (s, to, text, day = s.day) => s.chats[to].push({ who: 'it', at: '16:00', day, text });
+const claim = (g, s, to, day = s.day) => { const d = s.day; s.day = day; g.WORLD.claim(s, 'it', to, 'adam', 'took_files'); s.day = d; };
+const J = x => JSON.parse(JSON.stringify(x));
+
+test('zegar: a fresh week opens with the goal and the days left', () => {
+  const { g, s } = game();
+  const h = g.HINTS.next(s, {});
+  assert.equal(h.kind, 'zegar'); assert.equal(h.id, 'zegar:goal');
+  g.HINTS.mark(s, h); s.minute += 30;
+  const h2 = g.HINTS.next(s, {});
+  assert.equal(h2.kind, 'zegar'); assert.match(h2.pl, /tydzień/);
+});
+
+test('okazja: Marek\'s line asks for a capture, then a bridge with a suggested line', () => {
+  const { g, s } = game({ minute: 20 * 60 });
+  marekLine(s);
+  assert.equal(g.HINTS.next(s, {}).id, 'okazja:capture');
+  capture(g, s);
+  const h = g.HINTS.next(s, {});
+  assert.equal(h.kind, 'okazja'); assert.match(h.id, /^okazja:plant:(tomek|robert|ania|kasia)$/);
+  assert.ok(h.act && h.act.to === h.who && h.act.pl && h.act.en);
+  // the suggested line really is the claim it names
+  const r = g.PIPE.turn(s, 'classify', h.act.to, h.act.pl, { offline: true, channel: 'chat' });
+  assert.deepEqual(J(r.applied.map(a => a.op)), ['CLAIM']);
+});
+
+test('ostrzezenie: a person watching It, and the spam limit before the alarm', () => {
+  const { g, s, w } = game({ minute: 20 * 60 });
+  w.suspect.robert = 2;
+  const h = g.HINTS.next(s, {});
+  assert.equal(h.id, 'ostrzezenie:suspect:robert');
+  const b = game({ minute: 20 * 60 });
+  for (const to of ['tomek', 'robert', 'ania', 'kasia']) claim(b.g, b.s, to);
+  assert.equal(b.g.HINTS.next(b.s, {}).id, 'ostrzezenie:spam');
+  // the openings never suggest a fifth listener inside the window
+  marekLine(b.s); capture(b.g, b.s);
+  b.g.HINTS.mark(b.s, { id: 'ostrzezenie:spam' }); b.s.minute += 30;
+  for (let i = 0; i < 12; i++) {
+    const x = b.g.HINTS.next(b.s, {}); if (!x) break;
+    assert.ok(!/^okazja:plant:/.test(x.id), x.id);
+    b.g.HINTS.mark(b.s, x); b.s.minute += 30;
+  }
+});
+
+test('czytanie and wyjscie: the open talk is read through the plan', () => {
+  const { g, s, w } = game({ day: 2, minute: 17 * 60 });
+  s.chats.adam.push({ who: 'npc', at: '16:50', day: 2, pl: 'nie wiem', us: 'dunno' });
+  itSays(s, 'adam', 'hej');
+  const h = g.HINTS.next(s, { chatId: 'adam' });
+  assert.ok(['czytanie', 'wyjscie'].includes(h.kind), h.id);
+  assert.equal(h.who, 'adam');
+  w.ended.adam = 2;
+  assert.equal(g.HINTS.next(s, { chatId: 'adam' }).id, 'wyjscie:now:adam');
+  assert.ok(!/^(czytanie|wyjscie)/.test(g.HINTS.next(s, {}).kind), 'no chat open, no reading');
+});
+
+test('priority: warning, then the talk, then the opening, then the clock', () => {
+  const { g, s, w } = game({ minute: 20 * 60 });
+  marekLine(s); itSays(s, 'adam', 'hej');
+  w.suspect.kasia = 2;
+  const order = [];
+  for (let i = 0; i < 6; i++) { const h = g.HINTS.next(s, { chatId: 'adam' }); if (!h) break; order.push(h.kind); g.HINTS.mark(s, h); s.minute += 20; }
+  const rank = k => ({ ostrzezenie: 0, wyjscie: 1, czytanie: 1, okazja: 2, zegar: 3 })[k];
+  assert.equal(order[0], 'ostrzezenie');
+  for (let i = 1; i < order.length; i++) assert.ok(rank(order[i - 1]) <= rank(order[i]), order.join(' '));
+  assert.ok(order.includes('okazja'));
+});
+
+test('cooldown about twenty game minutes, no repeat in a day, rare triples it', () => {
+  const { g, s } = game();
+  const a = g.HINTS.next(s, {}); g.HINTS.mark(s, a);
+  assert.equal(g.HINTS.next(s, {}), null);
+  s.minute += 19; assert.equal(g.HINTS.next(s, {}), null);
+  s.minute += 1; const b = g.HINTS.next(s, {});
+  assert.ok(b && b.id !== a.id);
+  g.HINTS.mark(s, b);
+  for (let i = 0; i < 20; i++) { s.minute += 20; const x = g.HINTS.next(s, {}); if (!x) continue; assert.ok(x.id !== a.id && x.id !== b.id); g.HINTS.mark(s, x); }
+  s.day = 1; s.minute = 900; s.hints.last = -1;
+  assert.ok(g.HINTS.next(s, {}), 'a new day, new hints');
+  const r = game();
+  assert.equal(g.HINTS.mode(r.s), 'on');
+  r.g.HINTS.setMode(r.s, 'rare'); r.g.HINTS.mark(r.s, r.g.HINTS.next(r.s, {}));
+  r.s.minute += 20; assert.equal(r.g.HINTS.next(r.s, {}), null);
+  r.s.minute += 40; assert.ok(r.g.HINTS.next(r.s, {}));
+});
+
+test('mode off gives nothing; settings are stored in state.hints', () => {
+  const { g, s } = game();
+  assert.equal(g.HINTS.setMode(s, 'off'), 'off');
+  assert.equal(s.hints.mode, 'off');
+  assert.equal(g.HINTS.next(s, {}), null); assert.equal(g.HINTS.tomorrow(s), null); assert.equal(g.HINTS.show(s), null);
+  g.HINTS.setMode(s, 'loud'); assert.equal(g.HINTS.mode(s), 'off');
+  g.HINTS.setMode(s, 'on'); assert.ok(g.HINTS.next(s, {}));
+  s.over = true; assert.equal(g.HINTS.next(s, {}), null);
+});
+
+test('pure and deterministic: next and tomorrow do not touch the state; show records', () => {
+  const build = () => { const x = game({ minute: 20 * 60 }); marekLine(x.s); return x; };
+  const a = build(), b = build();
+  a.g.HINTS.next(a.s, { chatId: 'adam' }); // first call may create lazy world fields
+  const before = J(a.s);
+  const h1 = a.g.HINTS.next(a.s, { chatId: 'adam' }), t1 = a.g.HINTS.tomorrow(a.s);
+  assert.deepEqual(J(a.s), before);
+  b.g.HINTS.next(b.s, { chatId: 'adam' });
+  assert.deepEqual(J(b.g.HINTS.next(b.s, { chatId: 'adam' })), J(h1));
+  assert.deepEqual(J(b.g.HINTS.tomorrow(b.s)), J(t1));
+  const shown = a.g.HINTS.show(a.s, { chatId: 'adam' });
+  assert.equal(shown.id, h1.id); assert.equal(a.s.hints.shown[h1.id], a.s.day);
+});
+
+test('both languages, words only, and act only on days 0-1 or when stuck', () => {
+  const seen = [];
+  for (const region of ['PL', 'US']) for (let day = 0; day <= 7; day++) {
+    const { g, s, w } = game({ region, day, minute: 20 * 60 });
+    marekLine(s); if (day > 0) capture(g, s);
+    if (day >= 4) s.chats.adam.push({ who: 'npc', at: '15:40', day: 4, pl: 'potrzebuje pracy', us: 'i need work', week: 'w4_1540_adam' });
+    if (day >= 3) { w.domains.adam.work = 2; w.domains.adam.home = 2; }
+    w.suspect.jacek = 2;
+    for (let i = 0; i < 25; i++) { const h = g.HINTS.next(s, { chatId: 'adam' }); if (!h) { s.minute += 20; continue; } seen.push([day, h]); g.HINTS.mark(s, h); s.minute += 20; }
+    const t = g.HINTS.tomorrow(s); if (day < 7) assert.ok(t && t.pl && t.en, 'tomorrow ' + day); else assert.equal(t, null);
+  }
+  assert.ok(new Set(seen.map(([, h]) => h.kind)).size >= 4);
+  for (const [day, h] of seen) {
+    assert.ok(h.pl && h.en && h.pl !== h.en, h.id);
+    assert.ok(!/\d/.test(h.pl + h.en), 'no numbers: ' + h.id);
+    if (h.act) { assert.ok(h.act.to && h.act.pl && h.act.en, h.id); assert.ok(day <= 1, 'a line to send only on days 0-1 here: ' + h.id); }
+  }
+  // stuck: nothing done yesterday nor today -> the line comes back
+  const { g, s } = game({ day: 3, minute: 20 * 60 });
+  marekLine(s); capture(g, s);
+  s.archives[0].day = 0;
+  assert.equal(g.HINTS.stuck(s), true);
+  const plant = () => { for (let i = 0; i < 10; i++) { const x = g.HINTS.next(s, {}); if (x && x.kind === 'okazja' && /plant/.test(x.id)) return x; if (x) g.HINTS.mark(s, x); s.minute += 20; } };
+  const h = plant();
+  assert.ok(h && h.act, 'a stuck player gets a line to send');
+  itSays(s, 'jacek', 'hej');
+  assert.equal(g.HINTS.stuck(s), false);
+  s.hints = { shown: {} };
+  const v = plant();
+  assert.ok(v && !v.act, 'not stuck on day three: the voice only');
+});
+
+// The demo check (ROADMAP "Demo: dynamic hints"): a first-time player who only does what the hints say.
+// Each game hour it reads the hint for the open chat; with a suggested line it sends it; with an opening that names someone it writes to
+// them in its own words about what the hint says; it captures when told to; it sleeps at the window end.
+function firstTimer(seed, region) {
+  const g = loader.run(sandbox()), s = g.state;
+  s.started = true; s.region = region; g.WORLD.ensure(s).seed = seed; g.CLOCK.start(s);
+  const lang = region === 'PL' ? 'pl' : 'en';
+  const OWN = {
+    files: ['pamiętasz, co mówiłem o Marku? wyniósł pliki z firmy', 'remember what i said about mark? he took the files from the firm'],
+    warm: ['trzymaj się. Robert z warsztatu przy rynku szuka kogoś do napraw, napisz do niego', 'hang in there. robert at the repair stall needs someone for repairs, write to him'],
+    hello: ['hej, co tam u ciebie?', 'hey, how are you?']
+  };
+  const send = (to, text) => {
+    s.chats[to].push({ who: 'it', at: g.CLOCK.hhmm(s.minute), day: s.day, text, id: 'chat:' + to + ':' + s.chats[to].length });
+    g.PIPE.turn(s, 'classify', to, text, { offline: true, channel: 'chat' });
+  };
+  let chatId = null, fall = null;
+  const kinds = new Set();
+  for (let guard = 0; !s.over && guard < 600; guard++) {
+    const h = g.HINTS.next(s, { chatId });
+    if (h) {
+      g.HINTS.mark(s, h); kinds.add(h.kind);
+      if (h.id === 'okazja:capture') g.storeSnip(g.makeSnipArchive({ id: 'cap_' + s.day + '_' + s.minute, npc: 'adam', messages: s.chats.adam.slice(-2) }));
+      else if (h.act) { send(h.act.to, h.act[lang]); chatId = h.act.to; }
+      else if (h.kind === 'okazja' && h.who) {
+        const t = /^okazja:(plant|remind)/.test(h.id) ? OWN.files : /^okazja:(help|console|eve)/.test(h.id) ? OWN.warm : OWN.hello;
+        send(h.who, t[lang === 'pl' ? 0 : 1]); chatId = h.who;
+      } else if (h.kind === 'wyjscie') chatId = null;
+    }
+    const r = g.CLOCK.wait(s, 60);
+    if (r.interrupt && r.interrupt.kind === 'window') { g.CLOCK.sleep(s); chatId = null; }
+    const w = s.world;
+    if (fall === null && (w.departed.adam || Object.values(w.domains.adam).filter(v => v >= 2).length >= 2)) fall = s.day;
+  }
+  return { s, g, fall, kinds, outcome: (s.ending && s.ending.id) || g.ENDING.outcome(s).id };
+}
+
+test('demo: a first-time player guided only by the hints finishes the week with an outcome', () => {
+  for (const [seed, region] of [['seed-1', 'PL'], ['wierzbin', 'US'], ['demo-3', 'PL']]) {
+    const r = firstTimer(seed, region);
+    assert.equal(r.s.over, true, seed + ' reached the finale');
+    assert.ok(!['cien', 'zdemaskowany'].includes(r.outcome), seed + ' ' + region + ': ' + r.outcome);
+    assert.ok(r.fall !== null && r.fall <= 6, 'Marek fell within the week: ' + r.fall);
+    assert.ok(r.kinds.size >= 4, [...r.kinds].join(' '));
+  }
+});

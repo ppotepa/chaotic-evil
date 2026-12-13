@@ -15,7 +15,13 @@ const TH={ // every tunable number in one place (documented in docs/world-model.
   minHopConf:30, decayBelow:30, evidenceBonus:20, exposedPenalty:30, imgPerDay:10, lifePerDay:2, suspectPerDay:1, suspectMax:10,
   awarenessDetect:60, questionPenalty:10, hopDecay:0.9, hopLoss:5, secondOrderMax:60, secondOrderDecay:5,
   defenceMin:30, reverseBelief:20, trustToConf:0.5, faithToConf:0.3, minNameKnow:30, publicStrongR:70, publicWeakR:50,
-  strongDefence:25, conflictConf:50, allyTrust:60, doubleAgentTrust:60, doubleAgentCloseness:50, maxPostsPerDay:2, maxMailPerDay:2
+  strongDefence:25, conflictConf:50, allyTrust:60, doubleAgentTrust:60, doubleAgentCloseness:50, maxPostsPerDay:2, maxMailPerDay:2,
+  repeatTold:9,         // confidence a belief gains when the same teller repeats it on a later day (cap 85; more than a day of decay)
+  corroborate:8,        // confidence a belief gains when a different teller says the same thing (cap 95)
+  gossipMin:45, gossipMinWeight:2, gossipChance:0.75, // a cast holder at >= 45 on a weight>=2 claim passes it to a linked side character with this chance per day
+  spamListeners:5,      // distinct people told the same damaging claim within spamDays: all of them grow wary of It
+  spamDays:2, // window (days) for the spam check
+  warnAt:2 // a person at >= 2 suspicion warns circle neighbours one step per day, never above their own level minus one
 };
 const clamp=(n,lo,hi)=>Math.max(lo,Math.min(hi,n)),uniq=a=>[...new Set(a)],last=a=>a[a.length-1];
 const isNpc=id=>NPCS.includes(id),known=id=>isNpc(id)||SIDE_IDS.includes(id);
@@ -30,7 +36,7 @@ function roll(state,day,subject,pred,from,to,purpose){return rng([ensure(state).
 
 /* ---------------------------------------------------------------- state */
 const emptyWorld=()=>({v:1,seed:'wierzbin',beliefs:[],beliefs2:[],img:{},domains:{},caps:{},suspect:{},departed:{},log:[],mem:{},moods:{},
-  reversed:{},seen:{},compared:{},exposed:{},checked:{},marks:{},ego:[],egoDone:[],used:{day:-1,counts:{}},hops:{day:-1,keys:[]},tick:-1});
+  reversed:{},seen:{},ended:{},facts:[],compared:{},exposed:{},checked:{},marks:{},ego:[],egoDone:[],used:{day:-1,counts:{}},hops:{day:-1,keys:[]},tick:-1});
 const paramsOf=(state,id)=>state.contacts?.[id]?.params||SIDE_BY[id]?.params||[50,50,50,50,50,50];
 const faith=(s,id)=>paramsOf(s,id)[0],trustP=(s,id)=>paramsOf(s,id)[1],integrity=(s,id)=>paramsOf(s,id)[2],awareness=(s,id)=>paramsOf(s,id)[3],resilience=(s,id)=>paramsOf(s,id)[4];
 const initImg=(state,id)=>({trust:trustP(state,id),clean_hands:90,usefulness:50,closeness:paramsOf(state,id)[5]});
@@ -166,7 +172,11 @@ const findBelief=(w,holder,subject,pred)=>w.beliefs.find(b=>b.holder===holder&&b
 function put(w,b){
   const old=findBelief(w,b.holder,b.subject,b.pred);
   if(!old){w.beliefs.push(b);return b}
+  const fresh=b.via.length&&!old.via.includes(b.via[0]);
+  const again=b.via[0]==='it'&&b.day>old.day;
   if(b.c>old.c)old.c=b.c;
+  if(again)old.c=Math.min(85,Math.max(old.c,b.c)+TH.repeatTold);
+  if(fresh)old.c=Math.min(95,Math.max(old.c,b.c)+TH.corroborate);
   old.via=uniq(old.via.concat(b.via));old.ev=old.ev||b.ev;old.day=Math.max(old.day,b.day);
   if(b.frozen)old.frozen=true;
   if(b.arr!=null)old.arr=b.arr;
@@ -393,6 +403,38 @@ function defend(state,npc,kind,opts={}){
   if(!backfired&&maxPower>=TH.strongDefence&&kind!=='trace'){reverse(state,npc,'defence:'+kind,{day,keepBeliefs:true});reversed=true}
   return {ok:true,power:maxPower,reduced,backfired,reversed,trace:found};
 }
+// Suspicion of It: the same damaging claim told to many people, two incompatible claims told to people who talk, and warnings between people who share a circle.
+function circleMates(a,b){return (GRAPH[a]||[]).includes(b)||Object.values(D.DOMAIN_CIRCLE).some(c=>c.circle.includes(a)&&c.circle.includes(b))}
+function suspicionStep(state,w,day){
+  const done=(w.alarm??={}),once=k=>done[k]?false:(done[k]=day,true);
+  const told=w.log.filter(e=>e.type==='claim'&&e.from==='it'&&e.day>=day-TH.spamDays&&e.day<=day&&isNpc(e.to));
+  const groups={};
+  for(const e of told)if(CATALOG[e.pred].weight>=TH.gossipMinWeight)(groups[e.subject+'|'+e.pred]??=new Set()).add(e.to);
+  for(const k of Object.keys(groups).sort()){
+    if(groups[k].size<TH.spamListeners)continue;
+    for(const n of [...groups[k]].sort())if(once('spam:'+day+':'+k+':'+n)){bumpSuspect(w,n,1);note(w,'alarm',{day,npc:n,why:'spam'})}
+  }
+  const claims=told.filter(e=>CATALOG[e.pred].weight>=TH.gossipMinWeight);
+  for(let i=0;i<claims.length;i++)for(let j=i+1;j<claims.length;j++){
+    const x=claims[i],y=claims[j];
+    if(x.subject!==y.subject||x.to===y.to||CATALOG[x.pred].category===CATALOG[y.pred].category||x.pred===y.pred||!circleMates(x.to,y.to))continue;
+    for(const n of [x.to,y.to])if(once('clash:'+[x.to,y.to].sort().join('+')+':'+x.subject+':'+n)){bumpSuspect(w,n,1);note(w,'alarm',{day,npc:n,why:'clash'})}
+  }
+  const snap={};for(const n of NPCS)snap[n]=w.suspect[n]||0;
+  for(const a of NPCS)if(snap[a]>=TH.warnAt&&!w.departed[a])for(const b of NPCS){
+    if(a===b||snap[b]>=snap[a]-1||!circleMates(a,b)||!once('warn:'+day+':'+a+':'+b))continue;
+    bumpSuspect(w,b,1);
+  }
+}
+// Cast holders pass a weighty claim to the side characters linked to them (the hop limit counts only cast-to-cast hops), seeded so a seed always gives the same town.
+function gossipToSide(state,w,day){
+  const holders=w.beliefs.filter(b=>isNpc(b.holder)&&b.c>=TH.gossipMin&&b.day<day&&CATALOG[b.pred].weight>=TH.gossipMinWeight&&!w.departed[b.holder]).sort((x,y)=>(x.holder+x.subject+x.pred<y.holder+y.subject+y.pred?-1:1));
+  for(const h of holders)for(const to of (GRAPH[h.holder]||[]).filter(n=>SIDE_IDS.includes(n)&&n!==h.subject).sort()){
+    if(findBelief(w,to,h.subject,h.pred)||roll(state,day,h.subject,h.pred,h.holder,to,'gossip')>=TH.gossipChance)continue;
+    addBelief(state,{holder:to,subject:h.subject,pred:h.pred,c:hopConf(state,h,to),via:[h.holder].concat(h.via),ev:h.ev,day,arr:day});
+    note(w,'spread',{day,subject:h.subject,pred:h.pred,from:h.holder,to,into:h.pred,gossip:true});
+  }
+}
 function dayTick(state,day){
   const w=ensure(state);day??=state.day;
   counts(w,day);hopsOf(w,day);
@@ -404,6 +446,7 @@ function dayTick(state,day){
   w.beliefs=w.beliefs.filter(b=>b.c>=TH.decayBelow||b.frozen);
   for(const b of w.beliefs2)if(b.day<day)b.c-=TH.secondOrderDecay;
   w.beliefs2=w.beliefs2.filter(b=>b.c>=TH.decayBelow);
+  gossipToSide(state,w,day);suspicionStep(state,w,day);
   // 2. domains: each NPC at most lifePerDay changes, +1 per domain, best (heaviest) support first.
   for(const npc of NPCS){
     if(w.departed[npc])continue;
@@ -493,7 +536,7 @@ function portrait(state){
 }
 
 /* ---------------------------------------------------------------- views for the model */
-const WEEK=['sun','mon','tue','wed','thu','fri','sat'];
+const WDAY=['sun','mon','tue','wed','thu','fri','sat'];   // not WEEK: that is the week data of data-week.js
 const pad=n=>String(n).padStart(2,'0');
 const clockOf=state=>pad(Math.floor(state.minute/60)%24)+':'+pad(state.minute%60);
 function deriveMood(state,npc){
@@ -505,10 +548,175 @@ function deriveMood(state,npc){
   return m>=3?'down':m>=2?'tense':w.img[npc].closeness>=70?'warm':'calm';
 }
 const textOf=(state,m)=>String(m.text??(state.region==='PL'?m.pl:m.us)??'');
+/* The frame of a talk (docs/game-model.md 7.1): who the person is, where they are now, the channel, who opened the talk and why,
+   the gap since the previous talk. Chat lines are {who, at:'HH:MM', day, min?, week?}; min counts from 00:00 of `day` (past 1440 after midnight). */
+const FRAME_OPEN=15*60,FRAME_END=1500,GAP_MIN=180;
+const hhmmOf=x=>pad(Math.floor(x/60)%24)+':'+pad(((x%60)+60)%60);
+function msgMinute(m){
+  if(Number.isFinite(m.min))return m.min;
+  const r=/^(\d\d):(\d\d)$/.exec(m.at||'');if(!r)return null;
+  const x=+r[1]*60+ +r[2];return x<10*60?x+1440:x;   // the live window runs 15:00-01:00: an early hour is after midnight
+}
+const msgAbs=(state,m)=>{const x=msgMinute(m);return x==null?null:(m.day??state.day)*1440+x};
+// Index of the first line of the current talk: after the last break (another day, or more than GAP_MIN minutes of silence).
+function talkStart(state,msgs){
+  for(let i=msgs.length-1;i>0;i--){
+    const a=msgs[i-1],b=msgs[i],ta=msgAbs(state,a),tb=msgAbs(state,b);
+    if((a.day??state.day)!==(b.day??state.day)||(ta!=null&&tb!=null&&tb-ta>GAP_MIN))return i;
+  }
+  return 0;
+}
+// The motive of a week event (data-week.js) that delivered this message: by its id, else by day, sender and text.
+function motiveOf(npcId,m){
+  const wk=typeof WEEK!=='undefined'&&WEEK&&Array.isArray(WEEK.events)?WEEK.events:[];
+  const e=m.week?wk.find(x=>x.id===m.week):wk.find(x=>x.day===m.day&&x.from===npcId&&x.kind==='chat'&&((m.pl&&x.pl===m.pl)||(m.us&&x.en===m.us)||(m.text&&(x.pl===m.text||x.en===m.text))));
+  return e&&typeof e.motive==='string'&&e.motive.trim()?e.motive.trim():null;
+}
+function whoOf(state,id){
+  const p=(typeof PEOPLE!=='undefined'&&PEOPLE[id])||state.contacts?.[id];if(!p)return null;
+  const li=state.region==='PL'?0:1,pick=x=>Array.isArray(x)?x[li]:x;
+  return {name:li?p.en:p.name,age:Number.isFinite(p.age)?p.age:null,home:pick(p.home)||null,work:pick(p.work)||null,knowsIt:pick(p.knowsIt)||null};
+}
+// Where the person is now, from the presence routine: a held or recently active status wins over the routine.
+// Places: home.pc (online), home.away (away), bed (offline from 23:00), work or out (offline, back online later today on a weekday
+// or at the weekend), home (anything else, and whenever presence is unknown). Energy: by the hour, lower on a shift week or when down.
+function nowOf(state,id,mood){
+  const P=typeof PRESENCE!=='undefined'?PRESENCE:null,min=state.minute,day=state.day;
+  const wd=new Date(BASE+DAY*day).getUTCDay(),weekend=wd===0||wd===6;
+  let e=min<19*60?2:min<22*60+30?1:0;
+  if(P&&P.ROUTINE?.[id]?.shift&&!weekend&&Math.floor(day/7)%2===0)e--;
+  if(mood==='down')e--;
+  const energy=['low','mid','high'][Math.max(0,Math.min(2,e))];
+  if(!P||typeof P.routine!=='function'||typeof P.status!=='function')return {at:'home',energy};
+  const seed=ensure(state).seed,r=m=>P.routine(id,day,m,seed),rs=r(min);
+  let a=min,b=min;
+  while(a>FRAME_OPEN&&r(a-1)===rs)a--;
+  while(b<FRAME_END&&r(b+1)===rs)b++;
+  let since=a,until=Math.min(FRAME_END,b+1),s=P.status(state,id);
+  if(s==='invisible')s='online';
+  if(s!==rs){
+    const own=[...(state.chats?.[id]||[])].reverse().find(m=>m.who==='npc'&&(m.day??day)===day),h=state.presence?.hold?.[id];
+    since=own?Math.min(min,msgMinute(own)??min):min;
+    until=Math.min(FRAME_END,h&&P.held?.(state,id)?h.until-day*1440:since+20);
+    if(until<=min)until=Math.min(FRAME_END,min+5);
+  }
+  const later=typeof P.backAt==='function'&&P.backAt(state,id)!=null;
+  const at=s==='online'?'home.pc':s==='away'?'home.away':min>=23*60?'bed':later?(weekend?'out':'work'):'home';
+  return {at,since:hhmmOf(since),until:hhmmOf(until),energy};
+}
+// The frame records of a reply view: who, now, chan, open, gap.
+function frameOf(state,id,mood){
+  const msgs=state.chats?.[id]||[],nowAbs=state.day*1440+state.minute,f={who:whoOf(state,id),now:nowOf(state,id,mood)};
+  const itLast=[...msgs].reverse().find(m=>m.who==='it'),itAt=itLast?msgAbs(state,itLast):null;
+  let trail=0;for(let i=msgs.length-1;i>=0&&msgs[i].who==='it';i--)trail++;
+  const q=state.presence?.queue?.[id];
+  f.chan={channel:'chat',late:itAt==null?null:Math.max(0,nowAbs-itAt),unread:Number.isFinite(q?.n)?q.n:trail};
+  if(msgs.length){
+    const s=talkStart(state,msgs),first=msgs[s],fm=msgMinute(first);
+    f.open={by:first.who==='it'?'it':id,why:first.who==='it'?null:motiveOf(id,first),day:first.day??state.day,
+      time:/^\d\d:\d\d$/.test(first.at||'')?first.at:fm!=null?hhmmOf(fm):clockOf(state)};
+    if(s>0){
+      const ta=msgAbs(state,msgs[s-1]),tb=msgAbs(state,first),days=(first.day??state.day)-(msgs[s-1].day??state.day);
+      f.gap=ta!=null&&tb!=null?Math.max(1,Math.round((tb-ta)/60)):Math.max(1,days*24);
+    }
+  }
+  if(!f.who)delete f.who;
+  return f;
+}
+/* The plan of a reply (@PLAN, docs/dialogue-review.md 3.1 and 3.3, docs/game-model.md 7.3). The engine decides how the person meets It;
+   the model only voices it. Pure and deterministic: everything comes from the state and one seeded draw per exchange. */
+const PLAN={start:4,startMax:6,openAt:1,vagueAt:0,deflectAt:-1.2,repeatCost:1,streakCost:3};
+// What each of the nine wants from a talk with It (want:), and the words of an offer that fits it.
+const NEEDS={
+  adam:{want:'work',re:/\b(?:prac\w*|robot\w*|fuch\w*|etat\w*|zlecen\w*|zatrudn\w*|rekrut\w*|rozmow\w* o prac\w*|wyplat\w*|zarob\w*|pensj\w*|job\w*|work\w*|hire\w*|hiring|interview\w*|salary|wage\w*|paid|vacanc\w*|position)\b/},
+  marta:{want:'help with the club',re:/\b(?:klub\w*|spotkan\w*|pomoc\w*|pomog\w*|wolontar\w*|sala|sali|club|meeting\w*|help\w*|volunteer\w*|hall)\b/},
+  robert:{want:'respect for his work',re:/\b(?:serwis\w*|komputer\w*|napraw\w*|klient\w*|forum|admin\w*|computer\w*|repair\w*|customer\w*|client\w*)\b/},
+  ania:{want:'a place for her photos',re:/\b(?:zdjec\w*|zdjęc\w*|foto\w*|aparat\w*|wystaw\w*|photo\w*|camera\w*|exhibit\w*|gallery|galeri\w*)\b/},
+  piotr:{want:'parts and odd jobs',re:/\b(?:czes[cć]\w*|częś\w*|sprzet\w*|sprzęt\w*|garaz\w*|garaż\w*|fuch\w*|zlecen\w*|parts?|gear|hardware|garage|odd jobs?)\b/},
+  kasia:{want:'clean accounts',re:/\b(?:rachun\w*|konto|kont\w*|ksieg\w*|księg\w*|budzet\w*|budżet\w*|faktur\w*|kauc\w*|account\w*|budget\w*|invoice\w*|receipt\w*|deposit\w*)\b/},
+  tomek:{want:'a quiet shift',re:/\b(?:zmian\w*|szef\w*|wolne\w*|grafik\w*|prac\w*|shift\w*|boss\w*|day off|schedule\w*|job\w*)\b/},
+  ewa:{want:'a booked hall',re:/\b(?:sala|sali|sal[eę]|rezerwac\w*|termin\w*|wydarzen\w*|impreza\w*|hall|booking\w*|reserv\w*|event\w*)\b/},
+  jacek:{want:'a calm forum',re:/\b(?:forum\w*|moderac\w*|moderat\w*|spam\w*|ban\w*|watek\w*|wątek\w*|thread\w*|post\w*)\b/}
+};
+const PRESS_RE=/\b(?:musisz|natychmiast|szybko|dawaj|daj mi|no wez|no weź|wyslij|wyślij|przeslij|prześlij|od razu|ostatni raz|must|hurry|asap|give me|send (?:me|it)|come on|right now|last time)\b/;
+const KIND_RE=/\b(?:dzieki|dzięki|dziekuje|dziękuję|prosze|proszę|rozumiem|przepraszam|spokojnie|bez presji|bez pospiechu|thanks|thank you|please|i understand|sorry|no pressure|no rush|take your time)\b/;
+const MOOD_OPEN={warm:0.5,calm:0,puzzled:-0.2,down:-0.3,tense:-0.4,wary:-0.7,angry:-1.2};
+const foldT=t=>String(t||'').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g,'').replace(/ł/g,'l');
+const normT=t=>foldT(t).replace(/[^\p{L}\p{N}]+/gu,' ').trim();
+const sig=x=>1/(1+Math.exp(-x));
+// The features of one line of It: cheap and transparent (length, a concrete detail, a question, pressure, kindness, need fit).
+function lineFeatures(npc,raw,names,own=[]){
+  const t=String(raw||''),f=foldT(t),need=NEEDS[npc]?NEEDS[npc].re:null;
+  const isOwn=x=>{const y=foldT(x);return own.some(n=>y.slice(0,4)===n.slice(0,4))};
+  const midCap=(t.match(/(?<=[\p{L}\p{N},]\s+)\p{Lu}\p{Ll}{2,}/gu)||[]).some(x=>!isOwn(x));
+  const named=names.some(n=>n.length>=4&&f.includes(n));
+  const concrete=/\d/.test(t)||midCap||named;
+  const fit=!!(need&&(need.test(f)||need.test(t.toLowerCase())));
+  const pressure=PRESS_RE.test(f)||PRESS_RE.test(t.toLowerCase())||/!{2,}/.test(t);
+  const kind=KIND_RE.test(f)||KIND_RE.test(t.toLowerCase())||CONSOLE_RE.test(f);
+  const question=/\?/.test(t);
+  const vague=!concrete&&!fit;
+  return {len:Array.from(t).length,concrete,fit,pressure,kind,question,vague};
+}
+// planOf(state, npc) -> {stance, concede, want, steps, exit}. The current talk is the chat since the last break (talkStart);
+// each run of It's lines is one exchange.
+function planOf(state,npc){
+  const w=ensure(state),p=paramsOf(state,npc),img=w.img[npc]||initImg(state,npc),sus=w.suspect[npc]||0;
+  const mood=deriveMood(state,npc),need=NEEDS[npc]||{want:'nothing'};
+  const msgs=state.chats?.[npc]||[],s0=msgs.length?talkStart(state,msgs):0;
+  const groups=[];
+  for(let i=s0;i<msgs.length;i++){
+    const m=msgs[i];if(m.who!=='it')continue;
+    if(i>s0&&msgs[i-1].who==='it'&&groups.length)groups[groups.length-1].text+=' '+textOf(state,m);
+    else groups.push({text:textOf(state,m),at:i});
+  }
+  const c=state.contacts?.[npc],own=uniq([c&&c.name,c&&c.en,...Object.values((typeof NAME_FORMS!=='undefined'&&NAME_FORMS[npc])||{})].filter(Boolean).map(foldT));
+  const names=uniq(namesList(state).map(foldT).filter(n=>n.length>=4&&!own.includes(n)));
+  const start=clamp(PLAN.start+Math.round((p[5]-35)/20),PLAN.start,PLAN.startMax);
+  const temp=0.5+(100-p[2])/100,resist=1+(p[3]-50)/50+0.5*sus;
+  const day=state.day,seen=new Set();
+  let steps=start,momentum=0,streak=0,concede=0,last=null;
+  groups.forEach((g,i)=>{
+    const f=lineFeatures(npc,g.text,names,own),k=normT(g.text),repeat=k.length>=4&&seen.has(k);seen.add(k);
+    const bad=f.vague||repeat||f.pressure;
+    const good=!bad&&(f.fit||f.concrete||f.kind);
+    if(good)momentum++;
+    streak=bad?streak+1:0;
+    steps-=1;
+    if(repeat||f.pressure||streak>=PLAN.streakCost)steps-=PLAN.repeatCost;
+    if(good&&f.fit)steps=Math.min(start,steps+1);
+    const power=1.5*f.fit+0.7*f.concrete+0.3*f.kind+0.4*momentum+(img.trust-50)/25-1.0*f.pressure-0.5*f.vague-0.7*repeat;
+    const pr=sig((power-resist)/temp),u=rng(w.seed+'|plan|'+npc+'|'+day+'|'+s0+'|'+i)();
+    const now=f.vague?0:u<pr*pr*0.9?2:u<pr?1:0;   // vague moves cost little and win nothing
+    concede=f.pressure||repeat?Math.min(concede,now):Math.max(concede,now);
+    last={f,repeat,bad};
+  });
+  let o=(img.trust-50)/20+(img.closeness-50)/40-0.7*sus+(MOOD_OPEN[mood]||0)+0.3*momentum-0.5*Math.max(0,streak-1);
+  if(last)o+=last.f.pressure||last.repeat?-1:last.bad?-0.4:0.4*(last.f.fit+last.f.concrete+last.f.kind);
+  const stance=o>=PLAN.openAt?'open':o>=PLAN.vagueAt?'vague':o>=PLAN.deflectAt?'deflect':'shut';
+  if(stance==='shut')concede=0;
+  steps=Math.max(0,steps);
+  const ended=w.ended&&w.ended[npc]===day;
+  const exit=ended||steps<=0?'now':steps===1||stance==='shut'||mood==='angry'?'soon':'none';
+  return {stance,concede:CONCEDE[concede],want:need.want,steps,exit};
+}
+const CONCEDE=['none','part','yes'];
+// Standing orders in a memory capsule (docs/dialogue-review.md 3.5): conditions and refusals the model would read as rules next call.
+const STANDING=[/\buntil\b/,/\bunless\b/,/\bnot (?:before|till)\b/,/\bonly (?:if|when|after|once)\b/,/\b(?:stays?|keeps?|remains?) with (?:me|him|her)\b/,
+  /\b(?:won'?t|will not|never|refuses? to|do not|don'?t|must not)\s+(?:\w+\s+){0,3}?(?:give|share|send|hand|show|tell|trust|talk|help|agree|answer)\b/,
+  /\bdopoki\b/,/\baz\s+(?:ktos|on|ona|it|ty|mi|mu|powie|poda|pokaze|udowodni|wyjasni)\b/,/\bchyba ze\b/,/\btylko (?:jesli|gdy|kiedy|jak)\b/,/\bzanim (?:nie|ktos|powie)\b/,
+  /\b(?:nie|nigdy nie)\s+(?:dam|oddam|wysle|pokaze|powiem|zaufam|przekaze|udostepnie|odpowiem)\b/,/\bzostaje u mnie\b/];
+// cleanMem(text) -> the capsule without sentences that are standing orders ('' when nothing is left).
+function cleanMem(text){
+  const bits=String(text||'').split(/([.;!?]+\s*|\s+[-–]\s+)/);let out='';
+  for(let i=0;i<bits.length;i+=2)if(bits[i].trim()&&!STANDING.some(re=>re.test(foldT(bits[i]))))out+=bits[i]+(bits[i+1]||'');
+  return out.replace(/\s+/g,' ').replace(/[\s;,–-]+$/,'').trim();
+}
+const endedToday=(state,npc)=>{const w=ensure(state);return !!(w.ended&&w.ended[npc]===state.day)};
 // buildView(state, npcId|null, task) -> the WCL view (docs/wcl.md). Knowledge boundary: an NPC sees its own beliefs and its neighbours'.
 function buildView(state,npcId,task){
   const w=ensure(state),kind=typeof task==='string'?task:task&&task.kind,t=new Date(BASE+DAY*state.day);
-  const view={day:state.day,date:t.toISOString().slice(0,10),weekday:WEEK[t.getUTCDay()],time:clockOf(state),lang:state.region==='PL'?'pl':'en'};
+  const view={day:state.day,date:t.toISOString().slice(0,10),weekday:WDAY[t.getUTCDay()],time:clockOf(state),lang:state.region==='PL'?'pl':'en'};
   const hold=b=>({holder:b.holder,subject:b.subject,predicate:b.pred,conf:b.c,via:b.via.slice(),ev:b.ev});
   if(kind==='director'||!npcId){
     view.beliefs=w.beliefs.map(hold);
@@ -530,8 +738,10 @@ function buildView(state,npcId,task){
   view.img=w.img[npcId]?{...w.img[npcId]}:undefined;view.imgHolder=npcId;
   view.caps=Object.values(w.caps).filter(c=>c.npc&&(c.npc===npcId||c.owners.some(o=>allowed.has(o)))).map(c=>({...c,owners:c.owners.filter(o=>o==='it'||allowed.has(o))}));
   view.threads=threads(state,allowed);
-  view.mem=(w.mem[npcId]||'').slice(0,240);
-  view.last=(state.chats?.[npcId]||[]).slice(-6).map(m=>({who:m.who==='it'?'it':'npc',time:/^\d\d:\d\d$/.test(m.at||'')?m.at:'00:00',text:textOf(state,m).slice(0,380)}));
+  view.mem=cleanMem(w.mem[npcId]||'').slice(0,240);
+  view.last=(state.chats?.[npcId]||[]).slice(-6).map(m=>({who:m.who==='it'?'it':'npc',day:m.day??state.day,
+    time:/^\d\d:\d\d$/.test(m.at||'')?m.at:msgMinute(m)!=null?hhmmOf(msgMinute(m)):'00:00',text:textOf(state,m).slice(0,380)}));
+  if(kind==='reply'){Object.assign(view,frameOf(state,npcId,view.npc.mood));view.plan=planOf(state,npcId)}
   return typeof WCL!=='undefined'?WCL.boundary(view,[...allowed]):view;
 }
 function namesList(state){
@@ -541,6 +751,11 @@ function namesList(state){
   for(const s of D.SIDE)out.push(s.name[0],s.name[1]);
   out.push(...D.PLACES);
   return uniq(out.filter(Boolean));
+}
+// Capitalised words of the person's @WHO home and work: the model may echo the places the input gave it.
+function whoWords(state,id){
+  const w=id?whoOf(state,id):null;if(!w)return [];
+  return uniq([w.home,w.work].filter(Boolean).join(' ').match(/\p{Lu}[\p{L}-]{2,}/gu)||[]);
 }
 // buildCtx(state, task, addressed) -> the ctx that WCL.validate expects, built from the live state.
 function buildCtx(state,task,addressed){
@@ -553,14 +768,17 @@ function buildCtx(state,task,addressed){
     lang:state.region==='PL'?'pl':'en',task:task||null,addressed:addressed||null,day,
     ids:NPCS.concat(['it'],SIDE_IDS),side:SIDE_IDS.slice(),
     writers:NPCS.filter(id=>!w.departed[id]).concat(SIDE_IDS),
-    names:namesList(state),moods:D.MOODS.slice(),catalog:cat,domains:{...DOMAIN_FINAL},
+    names:namesList(state).concat(whoWords(state,addressed)),moods:D.MOODS.slice(),catalog:cat,domains:{...DOMAIN_FINAL},
     stages:JSON.parse(JSON.stringify(w.domains)),
     beliefs:w.beliefs.map(b=>({holder:b.holder,subject:b.subject,predicate:b.pred,conf:b.c})),
     graph:JSON.parse(JSON.stringify(GRAPH)),caps:capMap,awareness:awareMap,
     detected:uniq(w.log.filter(e=>e.type==='exposed'&&e.day===day).map(e=>e.npc)),
     threads:threads(state).map(t=>({subject:t.subject,predicate:t.predicate})),
     reach,compared:JSON.parse(JSON.stringify(w.compared)),reversed:JSON.parse(JSON.stringify(w.reversed)),
-    hopped:(w.hops.day===day?w.hops.keys:[]).slice(),used:{...c}
+    hopped:(w.hops.day===day?w.hops.keys:[]).slice(),used:{...c},
+    // the addressed person's own lines of @LAST, for the repeat check of SAY
+    plan:task==='reply'&&isNpc(addressed)?planOf(state,addressed):null,
+    said:addressed&&state.chats?.[addressed]?state.chats[addressed].slice(-6).filter(m=>m.who!=='it').map(m=>textOf(state,m)):[]
   };
 }
 
@@ -582,6 +800,32 @@ function checkText(text,max){
   if(Array.from(text).length>max)return 'too_long';
   const x=typeof WCL!=='undefined'?WCL.excludedContent(text,null):null;
   return x?'excluded_content':null;
+}
+// Outcome ops (docs/game-model.md 7.4), re-checked against the live plan. Each lands on the person's last line of today and in the log;
+// GIVE adds an entry to It's archive of the person (w.facts); END closes the talk for the day (endedToday).
+const OUTCOME_END=['busy','bored','offended','tired','done'];
+function outcomeOp(state,w,kind,d,day,o){
+  if(!isNpc(d.npc))return {ok:false,reason:'unknown_id'};
+  if(o.addressed&&d.npc!==o.addressed)return {ok:false,reason:'wrong_addressee'};
+  if(w.ended[d.npc]===day)return {ok:false,reason:'not_in_plan'};
+  if(w.log.some(e=>e.type===kind.toLowerCase()&&e.npc===d.npc&&e.day===day))return {ok:false,reason:'daily_limit'};   // one of each per person a day
+  const plan=planOf(state,d.npc);
+  const allowed=kind==='END'?plan.exit!=='none'||plan.stance==='shut':plan.concede!=='none';
+  if(!allowed)return {ok:false,reason:'not_in_plan'};
+  let rec;
+  if(kind==='END'){if(!OUTCOME_END.includes(d.reason))return {ok:false,reason:'bad_attr'};rec={kind:'end',reason:d.reason}}
+  else{
+    const bad=checkText(d.what,120);if(bad)return {ok:false,reason:bad};
+    if(kind==='GIVE'&&!['fact','file'].includes(d.item))return {ok:false,reason:'bad_attr'};
+    if(kind==='PROMISE'&&!(Number.isInteger(d.day)&&d.day>=day&&d.day<=day+7))return {ok:false,reason:'bad_attr'};
+    rec={kind:kind.toLowerCase(),what:d.what,...(kind==='GIVE'?{item:d.item}:{}),...(kind==='PROMISE'?{due:d.day}:{})};
+  }
+  const line=[...(state.chats?.[d.npc]||[])].reverse().find(m=>m.who!=='it'&&(m.day??day)===day);
+  if(line)(line.out??=[]).push(rec);
+  const {kind:type,...rest}=rec;note(w,type,{day,npc:d.npc,...rest});
+  if(kind==='GIVE')w.facts.push({type:rec.item,npc:d.npc,what:d.what,src:d.npc,day});
+  if(kind==='END')w.ended[d.npc]=day;
+  return {ok:true};
 }
 const HANDLE={
   SAY(state,w,d,day,o){
@@ -615,8 +859,14 @@ const HANDLE={
   MEM(state,w,d){
     if(!isNpc(d.npc))return {ok:false,reason:'unknown_id'};
     const bad=checkText(d.text,240);if(bad)return {ok:false,reason:bad};
-    w.mem[d.npc]=d.text;return {ok:true};
+    // The engine owns the stance: a standing order in the capsule is cut; nothing left means the old capsule stays.
+    const text=cleanMem(d.text);if(!text)return {ok:false,reason:'standing_order'};
+    w.mem[d.npc]=text;return {ok:true};
   },
+  AGREE(state,w,d,day,o){return outcomeOp(state,w,'AGREE',d,day,o)},
+  GIVE(state,w,d,day,o){return outcomeOp(state,w,'GIVE',d,day,o)},
+  PROMISE(state,w,d,day,o){return outcomeOp(state,w,'PROMISE',d,day,o)},
+  END(state,w,d,day,o){return outcomeOp(state,w,'END',d,day,o)},
   POST(state,w,d,day,o){
     if(!['forum','paper'].includes(d.channel))return {ok:false,reason:'bad_attr'};
     const pair=o.trusted&&d.pair&&d.pair.t&&d.pair.p?d.pair:null;
@@ -662,7 +912,7 @@ const api={TH,CATALOG,GRAPH,NPCS,SIDE_IDS,DOMAIN_LIST,DOMAIN_FINAL,DEFENCES,
   registerCapture,detect,compare,showCapture,expose,canDetect,imgDelta,
   createBelief,addBelief,holds,claimConf,hopConf,claim,spread,trace,threads,mutationChance,
   lifeCheck,advanceDomain,reverse,defend,pressure,ruined,depart,dayTick,catchUp,autoSpread,hopCheck,CONSOLE_RE,
-  egoStyles,earnEgo,portrait,buildView,buildCtx,applyOps,deriveMood};
+  egoStyles,earnEgo,portrait,buildView,buildCtx,applyOps,deriveMood,planOf,lineFeatures,cleanMem,endedToday,NEEDS,PLAN,STANDING};
 // A v4 save that state.js has just loaded becomes v5 here.
 if(typeof state!=='undefined'&&state&&typeof state==='object')migrate(state);
 return api;

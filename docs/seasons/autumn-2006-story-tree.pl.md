@@ -1,4 +1,6 @@
 # CHAOTIC EVIL — Autumn 2006
+
+> The current plan is [ROADMAP.md](../../ROADMAP.md). This page describes the earlier 91-day season as a plan; where it differs, ROADMAP.md and the [game model](../game-model.md) win.
 ## Drzewo fabularne makiety
 
 **SPOILERY.** Dokument dla twórców, nie dla gracza. Wszystkie osoby, organizacje fabularne i wydarzenia są fikcyjne.

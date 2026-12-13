@@ -11,6 +11,7 @@ import { createTokenHarborProvider } from './tokenharbor.mjs';
 import { createOpencodeProvider } from './opencode.mjs';
 import { createClaudeProvider } from './claude.mjs';
 import { createCodexProvider } from './codex.mjs';
+import { createLocalProvider } from './local.mjs';
 
 const registry = new Map();
 
@@ -33,6 +34,7 @@ registerProvider('tokenharbor', config => createTokenHarborProvider({ apiKey: co
 registerProvider('opencode', createOpencodeProvider);
 registerProvider('claude', createClaudeProvider);
 registerProvider('codex', createCodexProvider);
+registerProvider('local', config => createLocalProvider(config));
 
 /** config.provider picks the factory. An unregistered name yields a non-configured provider. */
 export function createProvider(config) {

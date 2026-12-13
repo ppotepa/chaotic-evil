@@ -1,45 +1,166 @@
-/* Settings row for the opt-in model-written replies (browser only; tutorial-settings.js calls LLMSettings.row() when present). Neutral status line, no HUD, no toasts.
- * On by default whenever the local server has a model (the calls are recorded as training data for the future offline model,
- * docs/run-local.md "Dataset"); turning it off is remembered in localStorage ('ce.llm' = 'off'). Needs llm-client.js (LLM) and L() from ui.js. */
+/* Engine rows of the Settings screen (browser only; settings-screen.js calls LLMSettings.rows()). Neutral status line, no HUD, no toasts.
+ * A model is required: it is switched on whenever the local server has a source (the calls are recorded as training data for the future
+ * offline model, docs/run-local.md "Dataset"); the game still falls back silently to scripted text when a call fails.
+ * The player picks the source, tests it and pastes an API key here. Words only: no file paths, no word "provider".
+ * Needs llm-client.js (LLM) and L() from ui.js. */
 const LLMSettings = (() => {
   const lang = () => (typeof L === 'function' ? L : (pl, en) => en);
-  const text = st => {
+  const CLI = n => n === 'claude' || n === 'codex';
+  /** One plain sentence for the status line. Never a path or an internal name. */
+  function text(st) {
     const t = lang();
-    if (!st.probed) return t('Sprawdzanie serwera lokalnego…', 'Checking the local server…');
-    if (!st.available) return t('Niedostępne: brak serwera lokalnego lub modelu.', 'Unavailable: no local server or model.');
-    if (!st.enabled) return t('Wyłączone. Postacie odpowiadają z gotowych tekstów.', 'Off. Characters use scripted text.');
-    if (st.cooling) return t('Model chwilowo wstrzymany, gra korzysta z gotowych tekstów.', 'Model paused for a while, the game uses scripted text.');
-    return t('Włączone w tej karcie.', 'On in this tab.');
+    if (!st.probed) return t('Sprawdzanie silnika…', 'Checking the engine…');
+    if (st.loading) return t(`Wczytywanie modelu… ${st.loading.seconds} s. Do tego czasu odpowiadają gotowe teksty.`, `Loading the model… ${st.loading.seconds} s. Until then, scripted text answers.`);
+    const err = st.engineError || '';
+    if (st.lastError === 'local_error' || err) {
+      if (err === 'port_busy') return t('Model lokalny nie wystartował: port jest zajęty przez inny program. Zamknij go albo uruchom grę ponownie.', 'The local model did not start: another program is using its port. Close it or restart the game.');
+      return t('Model lokalny nie wystartował. Szczegóły w trybie deweloperskim.', 'The local model did not start. Details are in developer mode.');
+    }
+    if (!st.available || st.cooling || st.lastError === 'cooldown') {
+      if (CLI(st.active) || st.cooling || st.lastError === 'cooldown') return t('Silnik nie odpowiada. Sprawdź, czy jesteś zalogowany w CLI.', 'The engine does not answer. Check that you are logged in to the CLI.');
+      if (st.active === 'tokenharbor') return t('Silnik nie odpowiada. Sprawdź klucz API.', 'The engine does not answer. Check the API key.');
+      return t('Brak silnika. Wybierz źródło albo wpisz klucz API.', 'No engine. Pick a source or enter an API key.');
+    }
+    return t('Silnik gotowy.', 'The engine is ready.');
+  }
+  const SOURCE_KEY = 'ce.llm.source';
+  const KEY_RE = /^[A-Za-z0-9_\-.]{16,200}$/;
+  let pickApi = false, testing = false, tested = null, keyNote = '';
+  const shortModel = m => String(m || '').replace(/-UD-Q\w+$|-Q\d\w*$/i, '');
+  /** Player-facing name of a source from /api/health choices. */
+  const sourceName = (c, t = lang()) => !c ? '' : c.name === 'local' ? t('Model lokalny', 'Local model') + (c.model ? ` (${shortModel(c.model)})` : '')
+    : c.name === 'tokenharbor' ? t('API (klucz)', 'API (key)') + (c.model ? ` · ${c.model}` : '')
+    : c.name === 'claude' ? 'Claude Code (CLI)' : c.name === 'codex' ? 'Codex (CLI)' : c.name === 'stub' ? t('Silnik testowy', 'Test engine') : c.name;
+  const hasKey = st => (st.choices || []).some(c => c.name === 'tokenharbor' && c.configured === 'yes');
+  /** The sources as the player sees them: the API is always offered (it asks for a key when there is none). */
+  const sources = st => {
+    const list = (st.choices || []).filter(c => c.name !== 'off');
+    return list.some(c => c.name === 'tokenharbor') ? list : [...list.filter(c => c.tier !== 'hardware'), { name: 'tokenharbor', tier: 'recommended', configured: 'no', model: null }, ...list.filter(c => c.tier === 'hardware')];
+  };
+  const shown = st => (pickApi && !hasKey(st) ? 'tokenharbor' : st.active);
+  const hint = st => {
+    const t = lang(), now = shown(st);
+    if (now === 'local') return t('Mały model lokalny często pisze nie w charakterze postaci, za długo albo nie tym tonem. Może psuć immersję.', 'A small local model often writes out of character, too long, or in the wrong tone. It can break immersion.');
+    if (CLI(now)) return t('Używa Twojego zalogowanego programu w terminalu.', 'Uses the program you are logged in to in the terminal.');
+    if (now === 'tokenharbor') return t('Płatne wywołania. Licznik jest niżej.', 'Calls cost money. The counter is below.');
+    return '';
+  };
+  /** One line for the title screen: is everything loaded? */
+  function bootText(st) {
+    const t = lang();
+    const game = t('Gra wczytana ✓', 'Game loaded ✓');
+    if (typeof location === 'undefined' || !/^https?:$/.test(location.protocol)) return game + ' · ' + t('bez serwera: gotowe teksty', 'no server: scripted text');
+    if (!st.probed) return game + ' · ' + t('sprawdzanie silnika…', 'checking the engine…');
+    const cur = (st.choices || []).find(c => c.name === st.active);
+    const who = cur ? sourceName(cur) : t('silnik', 'engine');
+    if (st.loading) return game + ' · ' + who + ': ' + t(`wczytywanie… ${st.loading.seconds} s`, `loading… ${st.loading.seconds} s`);
+    if (st.enabled) return game + ' · ' + who + ': ' + t('gotowy ✓', 'ready ✓');
+    if (st.lastError === 'local_error') return game + ' · ' + who + ': ' + t('nie wystartował, gotowe teksty', 'failed, scripted text');
+    if (!st.available) return game + ' · ' + t('brak silnika: gotowe teksty', 'no engine: scripted text');
+    return game + ' · ' + t('silnik wyłączony: gotowe teksty', 'engine off: scripted text');
+  }
+  /** Tray icon: three bars that pulse while the model loads, steady while it answers, hidden otherwise. */
+  function tray() {
+    const el = typeof document !== 'undefined' && document.getElementById('trayModel');
+    if (!el || typeof LLM === 'undefined') return;
+    const st = LLM.status(), t = lang();
+    const on = st.loading || st.enabled || st.lastError === 'local_error';
+    el.classList.toggle('hidden', !on);
+    el.classList.toggle('loading', !!st.loading);
+    el.classList.toggle('failed', !st.loading && !st.enabled && st.lastError === 'local_error');
+    el.title = st.loading ? t(`Wczytywanie modelu… ${st.loading.seconds} s`, `Loading the model… ${st.loading.seconds} s`)
+      : st.enabled ? t('Model gotowy', 'Model ready') : t('Model nie wystartował', 'The model failed to start');
+  }
+  const testText = () => {
+    const t = lang();
+    if (testing) return t('Sprawdzanie…', 'Testing…');
+    if (!tested) return '';
+    if (!tested.ok) return t('Silnik nie odpowiada. Sprawdź, czy jesteś zalogowany w CLI.', 'The engine does not answer. Check that you are logged in to the CLI.');
+    return `${tested.ms} ms · „${tested.line}” · ` + (tested.valid ? t('poprawna odpowiedź', 'valid reply') : t('odpowiedź odrzucona przez grę', 'reply rejected by the game'));
+  };
+  const usageText = st => {
+    const t = lang(), u = st.usage;
+    if (!u) return '–';
+    const day = typeof state !== 'undefined' && state ? state.day : null;
+    const today = u.byDay && day != null ? (u.byDay[day] || 0) : 0;
+    return t(`dziś ${today}, razem ${u.total || 0}`, `today ${today}, in all ${u.total || 0}`);
   };
   function paint() {
-    const el = document.getElementById('llmStatus'), box = document.getElementById('llmSetting');
-    if (!el || !box || typeof LLM === 'undefined') return;
-    const st = LLM.status();
+    tray();
+    const boot = typeof document !== 'undefined' && document.getElementById('bootStatus');
+    if (boot && typeof LLM !== 'undefined') { const st = LLM.status(); boot.textContent = bootText(st); boot.classList.toggle('loading', !!st.loading); }
+    const el = typeof document !== 'undefined' && document.getElementById('llmStatus');
+    if (!el || typeof LLM === 'undefined') return;
+    const st = LLM.status(), set = (id, v) => { const n = document.getElementById(id); if (n) n.textContent = v; };
     el.textContent = text(st);
-    box.checked = st.enabled;
-    box.disabled = st.probed && !st.available;
+    set('llmHint', hint(st)); set('llmTestOut', testText()); set('llmUsage', usageText(st)); set('llmKeyNote', keyNote);
+    const sel = document.getElementById('llmSource');
+    if (sel) { sel.value = shown(st) || ''; sel.disabled = !!st.loading; }
+    const key = document.getElementById('llmKeyRow'); if (key) key.classList.toggle('hidden', !(shown(st) === 'tokenharbor' && !hasKey(st)));
+    const btn = document.getElementById('llmTest'); if (btn) btn.disabled = testing || !st.available || !!st.loading;
   }
-  /** HTML of one option row. Starts the one-time health probe; the status line fills in when it answers. */
-  function row() {
+  /** Grid cells (label, control, label, control…) of the Engine section. Starts the one-time health probe; the status line fills in when it answers. */
+  function rows() {
     if (typeof LLM === 'undefined') return '';
     const t = lang(), st = LLM.status();
     if (!st.probed) LLM.probe().then(paint, paint);
-    return `<div class="online-chat" id="llmRow">
-      <label class="settings"><input id="llmSetting" type="checkbox" aria-describedby="llmStatus" ${st.enabled ? 'checked' : ''}${st.probed && !st.available ? ' disabled' : ''}>
-        ${t('Odpowiedzi postaci pisane przez model (lokalny serwer)', 'Model-written character replies (local server)')}</label>
-      <div id="llmStatus" role="status">${text(st)}</div>
-    </div>`;
+    const opt = c => `<option value="${c.name}"${c.name === shown(st) ? ' selected' : ''}${c.configured === 'yes' || c.name === 'tokenharbor' ? '' : ' disabled'}>${sourceName(c, t)}</option>`;
+    const list = sources(st), rec = list.filter(c => c.tier !== 'hardware'), hw = list.filter(c => c.tier === 'hardware');
+    return `<label class="set-l" for="llmSource">${t('Źródło odpowiedzi', 'Reply source')}</label>
+      <div class="set-c"><select id="llmSource"${st.loading ? ' disabled' : ''}>
+        ${rec.length ? `<optgroup label="${t('Zalecane', 'Recommended')}">${rec.map(opt).join('')}</optgroup>` : ''}
+        ${hw.length ? `<optgroup label="${t('Wymaga sprzętu', 'Needs hardware')}">${hw.map(opt).join('')}</optgroup>` : ''}
+      </select><div class="set-hint" id="llmHint">${hint(st)}</div></div>
+      <label class="set-l" for="llmTest">${t('Próba', 'Test')}</label>
+      <div class="set-c"><button id="llmTest" type="button" data-llm="test"${st.available && !st.loading ? '' : ' disabled'}>${t('Sprawdź', 'Check')}</button> <span id="llmTestOut" class="set-out" role="status">${testText()}</span></div>
+      <div id="llmKeyRow" class="set-row-contents${shown(st) === 'tokenharbor' && !hasKey(st) ? '' : ' hidden'}">
+        <label class="set-l" for="llmKey">${t('Klucz API', 'API key')}</label>
+        <div class="set-c"><input id="llmKey" type="password" autocomplete="off" spellcheck="false" maxlength="200"> <button type="button" data-llm="key">${t('Zapisz klucz', 'Save key')}</button>
+          <div class="set-hint" id="llmKeyNote">${keyNote}</div></div>
+      </div>
+      <span class="set-l">${t('Wywołania', 'Calls')}</span><div class="set-c" id="llmUsage">${usageText(st)}</div>
+      <span class="set-l">${t('Stan', 'Status')}</span><div class="set-c"><div id="llmStatus" role="status">${text(st)}</div></div>`;
   }
+  const remember = name => { try { localStorage.setItem(SOURCE_KEY, name); } catch {} };
   if (typeof document !== 'undefined') {
     document.addEventListener('change', e => {
-      if (!e.target || e.target.id !== 'llmSetting' || typeof LLM === 'undefined') return;
-      try { e.target.checked ? localStorage.removeItem('ce.llm') : localStorage.setItem('ce.llm', 'off'); } catch {}
-      LLM.enable(e.target.checked).then(paint, paint);
+      if (!e.target || e.target.id !== 'llmSource' || typeof LLM === 'undefined') return;
+      const name = e.target.value, st = LLM.status();
+      tested = null;
+      pickApi = name === 'tokenharbor' && !hasKey(st);
+      if (pickApi) { paint(); return; }
+      remember(name);
+      LLM.choose(name).then(paint, paint);
+      paint();
     });
-    // Default on: probe the server once at load and enable when a model answers (file:// and a server without a model stay off quietly).
-    let off = false;
-    try { off = localStorage.getItem('ce.llm') === 'off'; } catch {}
-    if (typeof LLM !== 'undefined' && !off && /^https?:$/.test(location.protocol)) LLM.enable(true).then(paint, paint);
+    document.addEventListener('click', e => {
+      const b = e.target && e.target.closest && e.target.closest('[data-llm]');
+      if (!b || typeof LLM === 'undefined') return;
+      const t = lang();
+      if (b.dataset.llm === 'test') {
+        testing = true; tested = null; paint();
+        LLM.testEngine().then(r => { testing = false; tested = r; paint(); });
+      } else if (b.dataset.llm === 'key') {
+        const input = document.getElementById('llmKey'), key = input ? input.value.trim() : '';
+        if (input) input.value = '';
+        if (!KEY_RE.test(key)) { keyNote = t('To nie wygląda na cały klucz. Wklej go jeszcze raz.', 'That does not look like a whole key. Paste it again.'); paint(); return; }
+        keyNote = t('Zapisywanie…', 'Saving…'); paint();
+        LLM.saveKey(key).then(ok => {
+          if (!ok) { keyNote = t('Nie udało się zapisać klucza.', 'The key could not be saved.'); paint(); return; }
+          keyNote = ''; pickApi = false; remember('tokenharbor');
+          return LLM.choose('tokenharbor').then(paint, paint);
+        });
+      }
+    });
+    // A model is required: probe the server once at load and switch on when a source answers (file:// and a server without a source stay quiet).
+    let source = null;
+    try { source = localStorage.getItem(SOURCE_KEY); } catch {}
+    if (typeof LLM !== 'undefined' && /^https?:$/.test(location.protocol)) LLM.enable(true).then(st => {
+      // The source picked last time wins over the server's default, when the server still offers it.
+      const want = (st.choices || []).find(c => c.name === source && c.configured === 'yes');
+      return want && st.active !== want.name ? LLM.choose(want.name) : st;
+    }).then(paint, paint);
   }
-  return { row, paint };
+  if (typeof LLM !== 'undefined' && LLM.onChange) LLM.onChange(paint);
+  return { rows, paint, tray, bootText, text };
 })();

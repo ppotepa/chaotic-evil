@@ -1,5 +1,7 @@
 # Chapter 1 roadmap: Autumn 2006 in Wierzbin
 
+> The current plan is [ROADMAP.md](../ROADMAP.md). Where this page differs, ROADMAP.md wins. Notably: Chapter 1 is now about a week, not 91 days; a model is required and the offline rules are only a fallback; the 14 authored episodes are no longer the calendar.
+
 **Goal:** one complete, shippable chapter of the game. A player starts the launcher (or opens the file), plays 1 September to 30 November 2006 in Wierzbin, and every feature described in the design documents works in PL and EN, online with a model and fully offline.
 
 This document is the plan to get there. The technical graph behind it is [llm-roadmap.md](llm-roadmap.md). Design: [game-design.md](game-design.md), [overmind-llm.md](overmind-llm.md), [world-model.md](world-model.md), [consequences.md](consequences.md), [rumour-catalog.md](rumour-catalog.md), [it-image.md](it-image.md), [town.md](town.md), [wcl.md](wcl.md), [run-local.md](run-local.md), and the season itself in [seasons/autumn-2006.md](seasons/autumn-2006.md).

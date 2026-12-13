@@ -14,27 +14,42 @@
   const DOMAINS = Object.keys(DOMAIN_FINAL);
   const DIMENSIONS = ['trust', 'clean_hands', 'usefulness', 'closeness'];
   const TASKS = ['reply', 'classify', 'director', 'memory'];
-  const OPS = ['SAY', 'CLAIM', 'SPREAD', 'LIFE', 'SUSPECT', 'IMG', 'EXPOSE', 'MEM', 'POST', 'MAIL', 'NONE'];
+  const OPS = ['SAY', 'CLAIM', 'SPREAD', 'LIFE', 'SUSPECT', 'IMG', 'EXPOSE', 'MEM', 'POST', 'MAIL', 'AGREE', 'GIVE', 'PROMISE', 'END', 'NONE'];
   // Which ops each task may produce (docs/overmind-llm.md call table). Unset task: all ops.
   const TASK_OPS = {
-    reply: ['SAY', 'LIFE', 'SUSPECT', 'IMG', 'EXPOSE', 'MEM'],
+    reply: ['SAY', 'LIFE', 'SUSPECT', 'IMG', 'EXPOSE', 'MEM', 'AGREE', 'GIVE', 'PROMISE', 'END'],
     classify: ['CLAIM', 'NONE'],
     director: ['SAY', 'SPREAD', 'LIFE', 'POST', 'MAIL', 'SUSPECT', 'IMG'],
     memory: ['MEM']
   };
   const LIM = {
-    say: 220, mem: 240, postTitle: 80, postBody: 280, mailSubject: 80, mailBody: 400, frame: 220,
+    say: 220, mem: 240, outcome: 120, promiseDays: 7, postTitle: 80, postBody: 280, mailSubject: 80, mailBody: 400, frame: 220,
     perDay: { LIFE: 2, SUSPECT: 1, POST: 2, MAIL: 2, IMG: 10 },
     minSpreadConf: 30, minAwareness: 60, maxOps: 40,
-    maxInput: 100000, maxLines: 1000, maxLine: 2000
+    maxInput: 100000, maxLines: 1000, maxLine: 2000,
+    // encode: total input budget (= WCL_MAX_CHARS of ruin/lib/wcl-endpoints.mjs, tested), @WHO line, @OPEN why, the
+    // @LAST lines never dropped by the budget, and the shortest normalised line the repeat check compares.
+    budget: 12000, who: 210, why: 90, keepLast: 2, repeatMin: 8
   };
+  // The engine's plan for a reply (@PLAN, docs/dialogue-review.md 3.1). Outcome ops are gated by it.
+  const STANCES = ['open', 'vague', 'deflect', 'shut'];
+  const CONCEDES = ['none', 'part', 'yes'];
+  const EXITS = ['none', 'soon', 'now'];
+  const END_REASONS = ['busy', 'bored', 'offended', 'tired', 'done'];
+  const GIVE_KINDS = ['fact', 'file'];
+  // Over budget, encode drops whole lines, least important first: kinds in this order; within a kind the last line
+  // first, except @LAST, which loses its oldest lines and keeps the newest LIM.keepLast. Never dropped:
+  // @WCL @D @TASK @NPC @LIFE @IMG @MEM @OPEN @GAP @PLAN @TOWN.
+  const DROP_ORDER = ['@CAP', '@THREAD', '@BEL2', '@KNOWS', '@BEL', '@LAST', '@CHAN', '@NOW', '@WHO'];
+  const ENERGY = ['low', 'mid', 'high'];
+  const CHANNELS = ['chat', 'mail'];
   const REASONS = [
     'unknown_op', 'op_not_allowed', 'too_many_ops', 'unknown_id', 'bad_attr', 'too_long', 'control_chars',
     'markup_or_url', 'wrong_lang', 'unknown_name', 'excluded_content', 'claims_proof', 'wrong_addressee',
     'unknown_predicate', 'holder_lacks_belief', 'low_confidence', 'not_adjacent', 'hop_limit', 'no_such_capture',
     'capture_mismatch', 'capture_not_manipulated', 'cannot_reach_original', 'domain_mismatch', 'weight_too_low',
     'no_supporting_belief', 'stage_skip', 'stage_not_increase', 'stage_beyond_final', 'reversed_domain',
-    'daily_limit', 'delta_range', 'awareness_too_low', 'no_open_thread',
+    'daily_limit', 'delta_range', 'awareness_too_low', 'no_open_thread', 'repeated_line', 'not_in_plan',
     // parser errors, surfaced as rejections by validate
     'unterminated_string', 'bad_token', 'duplicate_attr', 'line_too_long', 'input_too_large', 'too_many_lines'
   ];
@@ -174,8 +189,52 @@
     return v;
   }
 
-  /* encode(view, task) -> string. See docs/wcl.md "Reference implementation" for the view shape. */
-  function encode(view, task) {
+  const HHMM_RE = /^\d\d:\d\d$/;
+  const encTime = (x, what) => { need(HHMM_RE.test(x || ''), `${what} must be HH:MM`); return x; };
+  // @WHO: the person's public facts in the game language, one line of at most LIM.who characters
+  // (the longest of home, work, knows_it is shortened until it fits).
+  function whoLine(id, who) {
+    const txt = {};
+    for (const [k, src] of [['name', who.name], ['home', who.home], ['work', who.work], ['knows_it', who.knowsIt]]) {
+      if (src != null && String(src).trim()) txt[k] = String(src).replace(/[\u0000-\u001f\u007f]/g, ' ').trim();
+    }
+    const build = () => `@WHO ${id}` + (txt.name ? ` name:${encStr(txt.name, 40)}` : '') +
+      (who.age != null ? ` age:${encInt(who.age, 'age')}` : '') +
+      ['home', 'work', 'knows_it'].map((k) => (txt[k] ? ` ${k}:${encStr(txt[k])}` : '')).join('');
+    let line = build();
+    for (let n = 0; n < 6 && line.length > LIM.who; n++) {
+      const k = ['home', 'work', 'knows_it'].filter((x) => txt[x]).sort((a, b) => txt[b].length - txt[a].length)[0];
+      if (!k) break;
+      const chars = Array.from(txt[k]);
+      txt[k] = chars.slice(0, Math.max(12, chars.length - (line.length - LIM.who))).join('').replace(/[\s,.;:-]+$/, '');
+      line = build();
+    }
+    return line;
+  }
+  // Drops lines by DROP_ORDER until the text (lines + newlines) fits `budget`.
+  function fit(L, budget) {
+    let size = L.reduce((n, l) => n + l.length + 1, 0);
+    if (size <= budget) return L;
+    const out = L.slice();
+    const kindOf = (l) => l.split(' ', 1)[0];
+    for (const kind of DROP_ORDER) {
+      while (size > budget) {
+        const at = [];
+        out.forEach((l, i) => { if (kindOf(l) === kind) at.push(i); });
+        if (kind === '@LAST' ? at.length <= LIM.keepLast : !at.length) break;
+        const i = kind === '@LAST' ? at[0] : at[at.length - 1];
+        size -= out[i].length + 1;
+        out.splice(i, 1);
+      }
+      if (size <= budget) break;
+    }
+    return out;
+  }
+
+  /* encode(view, task, {budget}) -> string. See docs/wcl.md "Reference implementation" for the view shape.
+   * Order: @WCL @D @TASK @NPC @LIFE @KNOWS @WHO @NOW @BEL @BEL2 @IMG @CAP @THREAD @MEM @CHAN @OPEN @GAP @PLAN @LAST @TOWN.
+   * The frame records (@WHO @NOW @CHAN @OPEN @GAP) appear when the view carries them (buildView: reply only). */
+  function encode(view, task, opts) {
     need(view && typeof view === 'object', 'view must be an object');
     const t = normTask(task, view);
     if (t.kind !== 'director') {
@@ -204,6 +263,13 @@
         const ks = v.knows.map((k) => `${encId(k.topic, 'topic')}(src:${encId(k.src, 'src')},d${encInt(k.day, 'day')})`);
         L.push(`@KNOWS ${id} ${byLine(ks).join(' ')}`);
       }
+      if (v.who) L.push(whoLine(id, v.who));
+      if (v.now) {
+        const n = v.now;
+        need(ENERGY.includes(n.energy), 'now.energy must be low, mid or high');
+        L.push(`@NOW ${id} at:${encId(n.at || 'home', 'now.at')}` + (n.since ? ` since:${encTime(n.since, 'now.since')}` : '') +
+          (n.until ? ` until:${encTime(n.until, 'now.until')}` : '') + ` energy:${n.energy}`);
+      }
     }
     L.push(...byLine((v.beliefs || []).map((b) => {
       const via = (b.via || []).length ? ` via:${list(b.via, 'via').replace(/,/g, '<')}` : '';
@@ -226,10 +292,27 @@
     L.push(...byLine((v.threads || []).map((th) =>
       `@THREAD ${encId(th.subject, 'subject')} ${encId(th.predicate, 'predicate')} kn:${list(th.kn, 'kn')} heat:${encInt(th.heat, 'heat')}`)));
     if (v.mem != null && npc) L.push(`@MEM ${npc.id} ${encStr(v.mem, LIM.mem)}`);
+    if (v.chan) {
+      const c = v.chan;
+      need(CHANNELS.includes(c.channel), 'chan.channel must be chat or mail');
+      L.push(`@CHAN ${c.channel}` + (c.late != null ? ` late:${encInt(Math.max(0, c.late), 'chan.late')}` : '') +
+        (c.unread != null ? ` unread:${encInt(Math.max(0, c.unread), 'chan.unread')}` : ''));
+    }
+    if (v.open) {
+      const o = v.open;
+      const why = o.why != null && String(o.why).trim() ? encStr(o.why, LIM.why) : 'none';
+      L.push(`@OPEN by:${encId(o.by, 'open.by')} why:${why} day:${encInt(o.day, 'open.day')} ${encTime(o.time, 'open.time')}`);
+    }
+    if (v.gap != null) L.push(`@GAP ${encInt(Math.max(1, v.gap), 'gap')}`);
+    if (v.plan) {
+      const p = v.plan;
+      need(STANCES.includes(p.stance) && CONCEDES.includes(p.concede) && EXITS.includes(p.exit), 'plan stance/concede/exit');
+      L.push(`@PLAN stance:${p.stance} concede:${p.concede} want:${encStr(p.want || 'nothing', 40)} steps_left:${encInt(Math.max(0, p.steps), 'plan.steps')} exit:${p.exit}`);
+    }
     for (const m of v.last || []) {
       const who = m.who === 'it' ? '>it' : '<' + encId(m.who === 'npc' || m.who == null ? npc && npc.id : m.who, 'speaker');
-      need(/^\d\d:\d\d$/.test(m.time || ''), 'last.time must be HH:MM');
-      L.push(`@LAST ${who} ${m.time} ${encStr(m.text, 400)}`);
+      encTime(m.time, 'last.time');
+      L.push(`@LAST ${who} d${encInt(m.day != null ? m.day : v.day, 'last.day')} ${m.time} ${encStr(m.text, 400)}`);
     }
     if (v.town) {
       const tw = v.town;
@@ -239,7 +322,8 @@
       }
       L.push(line);
     }
-    return L.join('\n') + '\n';
+    const budget = opts && Number.isFinite(opts.budget) ? opts.budget : LIM.budget;
+    return fit(L, budget).join('\n') + '\n';
   }
 
   /* ------------------------------------------------------------ text checks */
@@ -383,8 +467,9 @@
       caps: c.caps || {}, awareness: c.awareness || {}, detected: toSet(c.detected), beliefs: c.beliefs,
       reversed: c.reversed || {}, threads: c.threads || [], reach: c.reach || {}, compared: c.compared || {},
       hopped: toSet(c.hopped), used: Object.assign({}, c.used || {}), local: new Map(), maxOps: c.maxOps || LIM.maxOps,
-      names: null
+      names: null, said: new Set()
     };
+    for (const t of Array.isArray(c.said) ? c.said : []) { const k = sameLine(t); if (k.length >= LIM.repeatMin) st.said.add(k); }
     if (c.names) {
       st.names = [];
       for (const n of [...toSet(c.names), ...st.ids]) for (const part of fold(n).split(/[\s'’-]+/)) if (part.length >= 3) st.names.push(part);
@@ -420,6 +505,8 @@
     return null;
   }
   const knownId = (st, id) => st.ids.has(id);
+  // Normalised form for the repeat check: folded, letters and digits only, single spaces.
+  function sameLine(t) { return fold(String(t == null ? '' : t)).replace(/[^\p{L}\p{N}]+/gu, ' ').trim(); }
   // A mood outside the list never costs the line: common synonyms map onto the list, anything else is dropped (mood null).
   const MOOD_ALIAS = { curious: 'puzzled', confused: 'puzzled', surprised: 'puzzled', happy: 'warm', friendly: 'warm', cheerful: 'warm',
     sad: 'down', tired: 'down', worried: 'tense', nervous: 'tense', anxious: 'tense', suspicious: 'wary', cautious: 'wary',
@@ -432,6 +519,46 @@
   };
   const knownPredicate = (st, p) => Object.prototype.hasOwnProperty.call(st.catalog, p);
 
+  // planAllows(plan, kind) -> bool. AGREE/GIVE/PROMISE need concede part|yes; END needs exit soon|now or stance shut.
+  function planAllows(plan, kind) {
+    if (!plan || typeof plan !== 'object') return false;
+    if (kind === 'END') return plan.exit === 'soon' || plan.exit === 'now' || plan.stance === 'shut';
+    return plan.concede === 'part' || plan.concede === 'yes';
+  }
+  function outcome(r, st, kind, nargs, keys, req) {
+    const e = shape(r, nargs, keys, req);
+    if (e) return e;
+    const npc = r.args[0];
+    if (!knownId(st, npc) || npc === 'it') return fail('unknown_id', npc);
+    if (st.task && npc !== st.addressed) return fail('wrong_addressee');
+    if (!planAllows(st.ctx.plan, kind)) return fail('not_in_plan');
+    if (useCount(st, kind) >= 1) return fail('daily_limit', 'one per reply');
+    const data = { npc };
+    if (kind === 'END') {
+      if (!END_REASONS.includes(r.args[1])) return fail('bad_attr', 'reason');
+      data.reason = r.args[1];
+    } else {
+      if (kind === 'GIVE') {
+        if (!GIVE_KINDS.includes(r.args[1])) return fail('bad_attr', 'fact|file');
+        data.item = r.args[1];
+      }
+      const idx = kind === 'GIVE' ? 2 : 1;
+      if (!r.quoted[idx]) return fail('bad_attr', 'what must be quoted');
+      const t = checkText(r.args[idx], st, { max: LIM.outcome, lang: true, names: true });
+      if (t) return t;
+      data.what = r.args[idx];
+      if (kind === 'PROMISE') {
+        const today = Number.isFinite(st.ctx.day) ? st.ctx.day : 0, d = r.attrs.day;
+        if (!isInt(d) || /^[+-]/.test(d)) return fail('bad_attr', 'day');
+        const n = parseInt(d, 10);
+        if (n < today || n > today + LIM.promiseDays) return fail('bad_attr', 'day range');
+        data.day = n;
+      }
+    }
+    bump(st, kind);
+    return { data };
+  }
+
   const HANDLERS = {
     SAY(r, st) {
       const e = shape(r, 2, ['mood']) || (!r.quoted[1] && fail('bad_attr', 'text must be quoted'));
@@ -442,7 +569,10 @@
       if (st.task === 'director') { if (st.writers && !st.writers.has(npc)) return fail('wrong_addressee'); }
       else if (st.task && npc !== st.addressed) return fail('wrong_addressee');
       const t = checkText(text, st, { max: LIM.say, lang: true, names: true });
-      return t || { data: { npc, text, mood: moodOf(st, r.attrs.mood) } };
+      if (t) return t;
+      // ctx.said: the person's own earlier lines (from @LAST); saying one again word for word is a stuck loop.
+      if (st.said.size && st.said.has(sameLine(text))) return fail('repeated_line');
+      return { data: { npc, text, mood: moodOf(st, r.attrs.mood) } };
     },
 
     CLAIM(r, st) {
@@ -606,6 +736,12 @@
       return { data: { sender, subject, body } };
     },
 
+    // Outcome ops (docs/game-model.md 7.4): only the addressed person, only what ctx.plan allows.
+    AGREE(r, st) { return outcome(r, st, 'AGREE', 2, []); },
+    GIVE(r, st) { return outcome(r, st, 'GIVE', 3, []); },
+    PROMISE(r, st) { return outcome(r, st, 'PROMISE', 2, ['day'], ['day']); },
+    END(r, st) { return outcome(r, st, 'END', 2, []); },
+
     NONE(r) {
       return r.args.length || Object.keys(r.attrs).length ? fail('bad_attr', 'NONE takes no arguments') : { data: {} };
     }
@@ -659,7 +795,8 @@
   }
 
   return {
-    VERSION, NPC_IDS, DOMAINS, DOMAIN_FINAL, DIMENSIONS, TASKS, OPS, TASK_OPS, REASONS, LIMITS: LIM,
+    VERSION, NPC_IDS, DOMAINS, DOMAIN_FINAL, DIMENSIONS, TASKS, OPS, TASK_OPS, REASONS, LIMITS: LIM, DROP_ORDER,
+    STANCES, CONCEDES, EXITS, END_REASONS, GIVE_KINDS, planAllows,
     parse, encode, boundary, validate, excludedContent, stats, languageOf
   };
 });

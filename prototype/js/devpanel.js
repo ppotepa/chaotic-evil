@@ -12,16 +12,16 @@ const esc=s=>String(s??'').replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&g
 const short=(o,n=140)=>{let s=typeof o==='string'?o:JSON.stringify(o);return s&&s.length>n?s.slice(0,n)+'…':s||''};
 const hhmm=t=>new Date(t).toTimeString().slice(0,8);
 const open=new Set();   // keys of <details> the user opened; kept across re-renders
-let tab='model',server={seq:0,items:[],state:'…',provider:null,model:null,calls:null},sig='';
+let tab='live',server={seq:0,items:[],state:'…',provider:null,model:null,calls:null},sig='';
 
 const el=document.createElement('aside');
 el.id='devPanel';
 el.innerHTML=`<header><b>OVERMIND</b><span id="dvHead"></span><button data-dv="close" title="Hide until reload">×</button></header>
-<nav>${['model','engine','world','presence','overmind','server'].map(t=>`<button data-dv-tab="${t}">${t}</button>`).join('')}</nav><main id="dvBody"></main>`;
+<nav>${['live','model','engine','world','presence','overmind','server'].map(t=>`<button data-dv-tab="${t}">${t}</button>`).join('')}</nav><main id="dvBody"></main><div id="dvLive"></div>`;
 document.body.appendChild(el);
 el.addEventListener('click',e=>{
   const t=e.target.closest('[data-dv-tab]');if(t){tab=t.dataset.dvTab;sig='';paint()}
-  if(e.target.closest('[data-dv="close"]')){el.remove();document.body.classList.remove('devmode');resizeFrame()}
+  if(e.target.closest('[data-dv="close"]')){el.remove();if(typeof DebugPanels!=='undefined')DebugPanels.off();document.body.classList.remove('devmode');resizeFrame()}
   if(e.target.closest('[data-dv="fast"]')){PRESENCE.speed=20;sig=''}
   if(e.target.closest('[data-dv="slow"]')){PRESENCE.speed=1;sig=''}
   if(e.target.closest('[data-dv="model-on"]'))LLM.enable(true).then(()=>{sig='';paint()});
@@ -136,6 +136,9 @@ function paint(){
   const s=[tab,state.day,state.minute,tab==='presence'?Math.floor(Date.now()/2000):0,JSON.stringify(state.presence||{}),st.calls,st.busy,st.enabled,server.seq,server.state,(PIPE.record||[]).length,WORLD.ensure(state).log.length,(LLM.traces?LLM.traces().length:0),typeof OVERMIND_BRIDGE!=='undefined'?OVERMIND_BRIDGE.log.length:0].join('|');
   el.querySelector('#dvHead').innerHTML=head();
   el.querySelectorAll('[data-dv-tab]').forEach(b=>b.classList.toggle('on',b.dataset.dvTab===tab));
+  const lv=el.querySelector('#dvLive'),isLive=tab==='live';
+  lv.hidden=!isLive;el.querySelector('#dvBody').hidden=isLive;
+  if(isLive){if(typeof DebugPanels!=='undefined')DebugPanels.mountRight(lv);return}
   if(s===sig)return;
   sig=s;
   const body=el.querySelector('#dvBody'),y=body.scrollTop;

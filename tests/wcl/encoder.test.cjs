@@ -31,8 +31,8 @@ const GOLDEN = [
   '@CAP cap_034 day:20 app:chat npc:adam shown:3 omitted:4 partial:0 owners:adam,it',
   '@THREAD adam stole.files kn:tomek,piotr heat:3',
   '@MEM adam "left the firm, still has his own notes, trusts It"',
-  '@LAST <adam 19:37 "slyszales cos o mnie?"',
-  '@LAST >it 19:38 "no, a co?"',
+  '@LAST <adam d34 19:37 "slyszales cos o mnie?"',
+  '@LAST >it d34 19:38 "no, a co?"',
   ''
 ].join('\n');
 

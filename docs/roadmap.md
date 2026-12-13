@@ -1,5 +1,7 @@
 # Delivery graph
 
+> The current plan is [ROADMAP.md](../ROADMAP.md). This page records the earlier plan for the native mod; only the browser prototype is built now.
+
 ```mermaid
 flowchart TD
   P0[Browser baseline] --> P1[Audit and acceptance fixtures]

@@ -1,0 +1,32 @@
+/* Messenger: date lines, typing indicator, character counter, EGO overlay modes, profile window, contact menu. */
+.messages{padding-top:0}
+.messages .dayline{position:sticky;top:0;z-index:2;margin:0 -12px 8px;padding:8px 12px 6px;background:#f6f5eb}
+.messages .msg:first-child{margin-top:6px}
+.typing{min-height:16px;font-style:italic}
+.charleft{font-size:10px;color:#747f8d;white-space:nowrap}
+.charleft.low{color:#b0452f;font-weight:bold}
+.convhead[data-profile]{cursor:pointer}
+.convhead[data-profile]:hover{background:linear-gradient(#fff,#eaf1f9)}
+.ego.ego-reduced .ego-rays,.ego.ego-reduced small{display:none}
+.ego.ego-reduced.pop{animation-duration:.9s}
+.ctxmenu{position:fixed;z-index:9500;min-width:160px;background:#f6f5eb;border:1px solid #555;box-shadow:3px 3px #0006;padding:2px;font:12px Tahoma,Verdana,sans-serif}
+.ctxmenu button{display:block;width:100%;text-align:left;border:0;background:none;padding:4px 14px;font:inherit;cursor:pointer}
+.ctxmenu button:hover{background:#2455ce;color:#fff}
+.profile{display:flex;flex-direction:column;height:100%;min-height:0;background:#f6f5eb}
+.profile-head{display:flex;gap:10px;align-items:center;padding:10px 12px;border-bottom:1px solid #c5ccc2}
+.profile-head .avatar{width:44px;height:44px;font-size:22px}
+.profile-tabs{display:flex;gap:2px;padding:6px 10px 0;border-bottom:1px solid #8a9b9f}
+.profile-tabs button{padding:4px 12px;border:1px solid #8a9b9f;border-bottom:0;background:#dfe3da;font:inherit;cursor:pointer}
+.profile-tabs button.on{background:#fffef8;font-weight:bold;position:relative;top:1px}
+.profile-body{flex:1;min-height:0;overflow:auto;padding:10px 12px;line-height:1.4}
+.profile-body dl{display:grid;grid-template-columns:110px 1fr;gap:4px 8px;margin:0}
+.profile-body dt{color:#6b7672}.profile-body dd{margin:0}
+.profile-body h4{margin:10px 0 4px;font-size:12px}
+.profile-body ul{margin:0;padding:0;list-style:none}
+.profile-body li{padding:3px 0;border-bottom:1px dotted #b1b8ae}
+.profile-body .conf{display:inline-block;min-width:44px;font-weight:bold}
+.profile-body .conf.pewne{color:#2b6b2b}.profile-body .conf.chyba{color:#9a6b00}.profile-body .conf.plotka{color:#a23b2a}
+.profile-foot{padding:5px 12px;border-top:1px solid #c5ccc2;font-size:10px;color:#6b7672;font-style:italic}
+/* Presence notices: small toasts bottom right */
+#presenceToasts{position:fixed;right:12px;bottom:44px;z-index:9400;display:flex;flex-direction:column;gap:6px;pointer-events:none}
+.ptoast{display:flex;align-items:center;gap:6px;min-width:190px;max-width:280px;padding:6px 10px;background:#ffffe1;border:1px solid #000;box-shadow:2px 2px 0 rgba(0,0,0,.35);font:11px Tahoma,Verdana,sans-serif;color:#000}

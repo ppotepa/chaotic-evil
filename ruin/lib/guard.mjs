@@ -49,7 +49,7 @@ export async function guardedCall(ctx, { endpoint, day, wclIn = 0, wclText }, fn
     const result = await fn(bound);
     return done('ok', result);
   } catch (error) {
-    const unavailable = error?.name === 'AbortError' || error?.code === 'timeout' || error?.code === 'network';
+    const unavailable = error?.name === 'AbortError' || error?.code === 'timeout' || error?.code === 'network' || error?.code === 'loading';
     return done(unavailable ? 'unavailable' : 'error');
   } finally {
     clearTimeout(timer);

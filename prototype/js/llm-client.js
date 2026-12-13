@@ -38,6 +38,11 @@
     const cooldownMs = deps.cooldownMs || COOLDOWN_MS;
 
     let enabled = false, available = false, probed = false, probePromise = null;
+    // A local model loads for tens of seconds: while the server says 'loading', the client re-probes and turns on when ready.
+    let loading = null, wanted = false, repoll = null, choices = [], active = null, engineError = null, calls_ = null;
+    const listeners = new Set();
+    const notify = () => { for (const fn of listeners) { try { fn(status()); } catch {} } };
+    const repollMs = deps.repollMs || 2000;
     let session = 0, calls = 0, fallbacks = 0, lastError = null;
     let failures = 0, coolUntil = 0, busy = 0;
     const controllers = new Set();
@@ -88,16 +93,24 @@
       probePromise = (async () => {
         const r = await send('/api/health', { method: 'GET', headers: { Accept: 'application/json' } }, undefined, PROBE_TIMEOUT_MS);
         const b = r.body;
-        available = !!(b && !r.error && b.configured === 'yes' && b.provider && String(b.provider).toLowerCase() !== 'off');
+        const ok = !!(b && !r.error && b.configured === 'yes' && b.provider && String(b.provider).toLowerCase() !== 'off');
+        const st = b && b.state;
+        choices = (b && Array.isArray(b.choices)) ? b.choices : [];
+        active = (b && b.provider) || null;
+        engineError = (b && b.loading && b.loading.error) || null;
+        calls_ = (b && b.calls) || null;
+        loading = ok && st === 'loading' ? { seconds: (b.loading && b.loading.seconds) || 0, model: b.model || null } : null;
+        available = ok && (!st || st === 'ready');
         probed = true;
-        if (!available) lastError = r.error || 'provider_off';
+        if (!available) lastError = loading ? 'loading' : (st === 'error' ? 'local_error' : (r.error || 'provider_off'));
+        if (loading && !repoll) repoll = setT(() => { repoll = null; probePromise = null; probe(true).then(() => { if (available && wanted && !enabled) { enabled = true; lastError = null; failures = 0; coolUntil = 0; install(); } notify(); }); }, repollMs);
         return available;
       })();
       return probePromise;
     }
 
     function status() {
-      return { available, enabled, lastError, calls, fallbacks, busy: busy > 0, cooling: cooling(), coolUntil: cooling() ? coolUntil : 0, probed };
+      return { available, enabled, lastError, calls, fallbacks, busy: busy > 0, cooling: cooling(), coolUntil: cooling() ? coolUntil : 0, probed, loading, choices, active, engineError, usage: calls_ };
     }
 
     /** Toggle the opt-in. Resolves to status(). Disabling aborts outstanding requests and discards late replies. */
@@ -106,6 +119,7 @@
       abortAll();
       busy = 0;
       resetContext();
+      wanted = !!on;
       if (!on) { enabled = false; return status(); }
       if (!secureContext()) { enabled = false; available = false; lastError = 'unavailable'; return status(); }
       const token = session;
@@ -114,6 +128,17 @@
       enabled = available;
       if (enabled) { lastError = null; failures = 0; coolUntil = 0; install(); }
       return status();
+    }
+
+    /** Settings: make `name` ('tokenharbor' = API, 'local') the server's source, then turn on (a local model may load first). */
+    async function choose(name) {
+      if (!secureContext()) return status();
+      const r = await send('/api/provider', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ name }) }, undefined, PROBE_TIMEOUT_MS);
+      if (r.error) { lastError = r.error === 'http_400' ? 'unknown_choice' : r.error; notify(); return status(); }
+      probePromise = null; probed = false; available = false; enabled = false;
+      const st = await enable(true);
+      notify();
+      return st;
     }
 
     function resetContext() {
@@ -158,7 +183,7 @@
       if (pendingVerdicts.size > 50) pendingVerdicts.delete(pendingVerdicts.keys().next().value);
     }
     const trace = [];   // last model calls, for the dev panel (devpanel.js); nothing here reaches the player
-    async function run(task, state, npc) {
+    async function run(task, state, npc, opts) {
       if (!enabled || !available) return null;
       if (cooling()) return skip('cooldown');
       const W = getWORLD(), C = getWCL();
@@ -166,6 +191,7 @@
       let wcl;
       try {
         const view = W.buildView(state, task === 'director' ? null : npc, task);
+        if (task === 'reply' && opts && opts.channel === 'mail' && view.chan) view.chan = { ...view.chan, channel: 'mail' };
         wcl = C.encode(view, task === 'director' ? 'director' : { kind: task, npc });
       } catch { return skip('encode'); }
       const token = session;
@@ -224,10 +250,13 @@
     // Hook signatures (state first, as G1 calls them): reply(state, npc, text?), classify(state, npc, text), director(state).
     async function reply(state, npc, ...rest) {
       if (!enabled || !available) return null;
-      const key = keyOf(state, npc, messageText(rest));
+      const W = getWORLD();
+      if (W && W.endedToday && W.endedToday(state, npc)) return null;   // the person ended the talk today: no call
+      const opts = rest.find(x => x && typeof x === 'object' && !Array.isArray(x));
+      const key = keyOf(state, npc, messageText(rest)) + (opts && opts.channel === 'mail' ? '|mail' : '');
       if (lastKey.reply === key) return skip();          // budget: one reply per player message
       lastKey.reply = key;
-      return run('reply', state, npc);
+      return run('reply', state, npc, opts);
     }
     async function classify(state, npc, ...rest) {
       if (!enabled || !available) return null;
@@ -258,6 +287,23 @@
       } catch { return { status: 0 }; }
     }
 
+    /** Settings "Test": one real reply through the active source. Resolves {ok, ms, line, valid, error?}; never throws. */
+    async function testEngine() {
+      if (!secureContext()) return { ok: false, ms: 0, line: '', valid: false, error: 'unavailable' };
+      const r = await send('/api/provider/test', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: '{}' }, undefined, timeoutMs + 5000);
+      if (r.error || !r.body) return { ok: false, ms: 0, line: '', valid: false, error: r.error || 'network' };
+      return r.body;
+    }
+
+    /** Settings: send the API key to the local server (it is written to .env and never returned). Resolves true when saved. */
+    async function saveKey(key) {
+      if (!secureContext()) return false;
+      const r = await send('/api/engine/key', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ provider: 'tokenharbor', key }) }, undefined, PROBE_TIMEOUT_MS);
+      if (r.error || !r.body || !r.body.ok) return false;
+      probePromise = null; await probe(true); notify();
+      return true;
+    }
+
     /** Sets LLMHOOK.reply / classify / director (creating LLMHOOK when the engine has not). Idempotent. */
     function install() {
       const hook = deps.hook || (typeof LLMHOOK !== 'undefined' ? LLMHOOK : (root.LLMHOOK = { reply: null, classify: null, director: null }));
@@ -266,7 +312,7 @@
     }
 
     return {
-      enable, status, install, reset, probe, traces: () => trace.slice(), devTrace, done,
+      enable, choose, status, testEngine, saveKey, install, reset, probe, onChange: fn => { listeners.add(fn); return () => listeners.delete(fn); }, traces: () => trace.slice(), devTrace, done,
       reply, classify, director, mayClaim,
       get busy() { return busy > 0; },
       get enabled() { return enabled; }

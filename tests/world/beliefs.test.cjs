@@ -12,12 +12,12 @@ test('createBelief normalises and rejects unknown predicates and ids', () => {
   assert.equal(W.createBelief(s, { holder: 'tomek', subject: 'adam', predicate: 'liar', c: -5 }).c, 0);
 });
 
-test('beliefs merge by holder+subject+pred: higher confidence wins, via is extended, evidence kept', () => {
+test('beliefs merge by holder+subject+pred: a second teller corroborates, via is extended, evidence kept', () => {
   const { s, W } = fresh();
   W.addBelief(s, { holder: 'tomek', subject: 'adam', pred: 'liar', c: 50, via: ['piotr'], ev: 'cap_1', day: 8 });
   const m = W.addBelief(s, { holder: 'tomek', subject: 'adam', pred: 'liar', c: 40, via: ['marta', 'it'], day: 10 });
   assert.equal(s.world.beliefs.length, 1);
-  assert.equal(m.c, 50);
+  assert.equal(m.c, 58, 'the higher confidence plus corroboration from a different teller');
   assert.deepEqual(J(m.via), ['piotr', 'marta', 'it']);
   assert.equal(m.ev, 'cap_1');
   assert.equal(m.day, 10);

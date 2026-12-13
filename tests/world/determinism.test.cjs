@@ -68,23 +68,24 @@ test('a time skip equals daily stepping', () => {
   assert.equal(JSON.stringify(skipped.s), before);
 });
 
-test('the real campaign plus the world: the same play gives the same save', () => {
-  const season = () => {
+test('the real week plus the world: the same play gives the same save', () => {
+  const week = () => {
     const g = game();
     g.state.started = true;
-    for (const e of g.STORY) {
-      if (e.day > 60) break;
-      g.advanceTo(e.day);
-      const i = e.choices.findIndex(c => c[2] === 'doubt');
-      if (i >= 0) { g.state.activeNpc = e.focus; g.resolveChoice(i); g.WORLD.claim(g.state, 'it', e.focus === 'adam' ? 'tomek' : 'adam', e.focus, 'evasive'); }
+    g.WORLD.ensure(g.state).seed = 'determinism';
+    g.CLOCK.start(g.state);
+    for (let day = 1; day <= g.MAX_DAY; day++) {
+      g.WORLD.claim(g.state, 'it', day % 2 ? 'tomek' : 'marta', 'adam', 'evasive');
       g.WORLD.autoSpread(g.state);
-      g.WORLD.catchUp(g.state);
+      g.advanceTo(day);
     }
-    g.advanceTo(90); g.WORLD.catchUp(g.state);
+    g.advanceTo(g.MAX_DAY + 1);
+    assert.equal(g.state.over, true);
+    g.WORLD.catchUp(g.state);
     return JSON.stringify(g.state);
   };
-  const a = season();
-  assert.equal(a, season());
+  const a = week();
+  assert.equal(a, week());
   assert.ok(JSON.parse(a).world.log.length > 5);
 });
 

@@ -30,7 +30,9 @@ export async function start(env = {}, files) {
     env: {
       PATH: process.env.PATH, SystemRoot: process.env.SystemRoot,
       RUIN_ROOT: dir.root, RUIN_STATIC_DIR: dir.web, RUIN_LOG: dir.logs, RUIN_PORT: '0', RUIN_NO_OPEN: '1',
-      RUIN_CLIENT_FILE: join(dir.root, 'client.js'), RUIN_DATASET: '0', ...env
+      RUIN_CLIENT_FILE: join(dir.root, 'client.js'), RUIN_DATASET: '0',
+      // The CLIs of the developer's machine must not show up as sources in tests.
+      RUIN_CLAUDE_BIN: join(dir.root, 'no-claude'), RUIN_CODEX_BIN: join(dir.root, 'no-codex'), ...env
     },
     stdio: ['ignore', 'pipe', 'pipe']
   });

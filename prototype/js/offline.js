@@ -79,6 +79,34 @@ function classify(st,npcId,text,opts={}){
 }
 
 /* ------------------------------------------------------------------ reply */
+// Short lines per stance and outcome (the offline voice of @PLAN). [pl, en]; casual, no diacritics in Polish.
+const BANK={
+  deflect:[['moze pogadamy o czyms innym','maybe let’s talk about something else'],['nie wiem do czego zmierzasz','not sure where you’re going with this'],['hmm, nie teraz','hmm, not now']],
+  shut:[['nie mam ochoty o tym gadac','don’t feel like talking about it'],['daj spokoj','leave it'],['nie.','no.']],
+  part:[['dobra, cos ci powiem','ok, i’ll tell you something'],['brzmi ciekawie, mow dalej','sounds interesting, go on']],
+  yes:[['dobra, wchodze w to','ok, i’m in'],['brzmi dobrze, zgoda','sounds good, deal']],
+  bye:{busy:['musze leciec, pogadamy innym razem','got to go, talk another time'],bored:['dobra, ja juz koncze. nara','ok, i’m done for now. bye'],
+    offended:['wiesz co, nie chce mi sie tego sluchac. nara','you know what, i don’t want to hear this. bye']}
+};
+const WANT_PL={work:'praca','help with the club':'pomoc w klubie','respect for his work':'szacunek dla jego pracy','a place for her photos':'miejsce na jej zdjecia',
+  'parts and odd jobs':'czesci i fuchy','clean accounts':'czyste rachunki','a quiet shift':'spokojna zmiana','a booked hall':'zarezerwowana sala','a calm forum':'spokojne forum'};
+const doneToday=(st,npc,type)=>WORLD.ensure(st).log.some(e=>e.type===type&&e.npc===npc&&e.day===st.day);
+// planned(state, npc, text, opts) -> the reply ops the engine's plan asks for: a goodbye and END, a concession (GIVE a fact, AGREE),
+// a deflection, or the scripted line (freeReply) when the person is open.
+function planned(st,npcId,text,opts){
+  const plan=WORLD.planOf(st,npcId),n=(st.chats?.[npcId]||[]).length,pick=a=>a[n%a.length],li=lang(st);
+  if(plan.exit==='now'||(plan.stance==='shut'&&plan.exit==='soon')){
+    const reason=plan.stance==='shut'?'offended':plan.steps<=0?'bored':'busy';
+    return [sayOp(st,npcId,BANK.bye[reason]),{kind:'END',data:{npc:npcId,reason}}];
+  }
+  const want=[WANT_PL[plan.want]||plan.want,plan.want];
+  if(plan.concede==='yes'&&!doneToday(st,npcId,'agree'))
+    return [sayOp(st,npcId,pick(BANK.yes)),{kind:'AGREE',data:{npc:npcId,what:['rozwazy propozycje: '+want[0],'will consider the offer: '+want[1]][li]}}];
+  if(plan.concede!=='none'&&!doneToday(st,npcId,'give'))
+    return [sayOp(st,npcId,pick(BANK.part)),{kind:'GIVE',data:{npc:npcId,item:'fact',what:['teraz liczy sie: '+want[0],'what matters now: '+want[1]][li]}}];
+  if(plan.stance==='shut'||plan.stance==='deflect')return [sayOp(st,npcId,pick(BANK[plan.stance]))];
+  return [sayOp(st,npcId,freeReply(npcId,text,opts.topic))];
+}
 // reply(state, npcId, text, opts) -> accepted ops: [SAY (+ MEM / IMG / SUSPECT)].
 // The words are the existing scripted ones (freeReply and the Overmind relays); a cropped capture the NPC owns gets the authored "busted" line.
 // opts: {topic} (Overmind topic of the message), {claims} (the CLAIM ops that were applied for this message), {busted:{subject}} .
@@ -93,9 +121,7 @@ function reply(st,npcId,text,opts={}){
       ops.push({kind:'SUSPECT',data:{npc:npcId,delta:1}});
       ops.push({kind:'IMG',data:{npc:npcId,dim:'usefulness',delta:-2}});
     }
-  }else{
-    ops.push(sayOp(st,npcId,freeReply(npcId,String(text||''),opts.topic)));
-  }
+  }else ops.push(...planned(st,npcId,String(text||''),opts));
   for(const c of opts.claims||[]){
     const d=c.data;
     if(d.to===npcId)ops.push({kind:'MEM',data:{npc:npcId,text:('It said '+d.subject+' is '+d.predicate+(d.ev?' (shown a capture)':'')+'.').slice(0,240)}});
@@ -181,5 +207,5 @@ function epilogue(st){
   });
   return ops;
 }
-return {classify,reply,director,epilogue,spreadOps,traceOps,sayOp,subjectIn,claimFor};
+return {classify,reply,director,epilogue,spreadOps,traceOps,sayOp,subjectIn,claimFor,BANK,planned};
 })();

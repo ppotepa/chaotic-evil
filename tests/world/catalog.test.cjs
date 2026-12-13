@@ -75,7 +75,7 @@ test('no self-harm or other excluded text in the new data nor in the existing la
   const g = game();
   const strings = [];
   (function walk(x) { if (typeof x === 'string') strings.push(x); else if (x && typeof x === 'object') for (const v of Object.values(x)) walk(v); })(
-    J([g.LADDER_LINES, g.LADDER_MAIL, g.LADDER_STREET, g.LADDER_DESC, g.LADDER_EPILOGUE, g.TOWN_AMBIENT, g.LADDER_TOPIC]));
+    J([g.LADDER_LINES, g.LADDER_MAIL, g.LADDER_STREET, g.LADDER_DESC, g.LADDER_EPILOGUE, g.LADDER_TOPIC]));
   assert.ok(strings.length > 100);
   for (const s of strings) {
     const hit = g.WCL.excludedContent(s.replace(/\{[^}]*\}/g, 'x'), null);

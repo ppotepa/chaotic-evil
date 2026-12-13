@@ -122,13 +122,13 @@
   // (holders are counted from the nine plus side characters; the subject never counts). friends needs no circle: it is the nine.
   const DOMAIN_CIRCLE = {
     friends: { needFrom: 99, circle: [] },
-    work: { needFrom: 2, circle: ['boss_elektrobud', 'hr_bielak', 'tomek'] },
+    work: { needFrom: 2, circle: ['boss_elektrobud', 'hr_bielak', 'tomek', 'robert'] },
     money: { needFrom: 2, circle: ['kasia', 'ewa', 'hr_bielak', 'shop_irena', 'boss_elektrobud'] },
-    home: { needFrom: 2, circle: ['mother_teresa', 'father_stefan', 'neighbour_halina', 'priest_henryk'] },
-    club: { needFrom: 1, circle: ['marta', 'kasia', 'ewa'] },
-    institutions: { needFrom: 1, circle: ['hr_bielak', 'constable_nowak', 'editor_wojcik'] },
+    home: { needFrom: 2, circle: ['mother_teresa', 'father_stefan', 'neighbour_halina', 'priest_henryk', 'ania'] },
+    club: { needFrom: 1, circle: ['marta', 'kasia', 'ewa', 'ania'] },
+    institutions: { needFrom: 1, circle: ['hr_bielak', 'constable_nowak', 'editor_wojcik', 'marta', 'kasia'] },
     digital: { needFrom: 2, circle: ['jacek', 'robert', 'nick_bartek_w'] },
-    street: { needFrom: 1, circle: ['shop_irena', 'neighbour_halina', 'priest_henryk', 'editor_wojcik', 'nick_bartek_w'] }
+    street: { needFrom: 1, circle: ['shop_irena', 'neighbour_halina', 'priest_henryk', 'editor_wojcik', 'nick_bartek_w', 'ania'] }
   };
 
   const NPC_IDS = ['adam', 'marta', 'robert', 'ania', 'piotr', 'kasia', 'tomek', 'ewa', 'jacek'];

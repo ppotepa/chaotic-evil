@@ -1,0 +1,722 @@
+# The game model: CHAOTIC EVIL as an LLM-driven social RPG
+
+State on 2026-12-13. This is the **model of record**: one place that says what the game is, how its parts work together, what limits it keeps and what is left to build.
+
+It composes these documents, which keep the detail:
+
+| Document | Detail |
+|---|---|
+| [dialogue-review.md](dialogue-review.md) | why talks stalled (cases Marek, Robert) |
+| [rpg-model.md](rpg-model.md) | traits, levers, the contest |
+| [research.md](research.md) | lessons from other games, the prophet, the sociopath, the messenger, strangers |
+| [living-world.md](living-world.md) | life first, level of detail, the life brief |
+| [interface-review.md](interface-review.md) | screens |
+| [gap-review.md](gap-review.md) | the audit of the prototype: every gap against this model, with evidence |
+
+Where they differ, this document wins.
+
+Status marks used below:
+- **game**: in the prototype;
+- **lab**: in `prototype/overmind-lab`, not yet in the game;
+- **doc**: designed only;
+- **new**: proposed here.
+
+---
+
+## 1. What the game is
+
+A villain's life in a small town, played through a 2006 desktop. The player is **It**: a manipulator who feeds on other people's falls to rise as the town's prophet. The town knows It as It (D1). People are simulated as lives, not as chatbots. The language model gives them a voice, while the rules decide what they do.
+
+**The experience target:**
+- **arcade immersion:** talks resolve in a few exchanges, every move has a felt effect, and the default difficulty is Normal;
+- **organic:** nothing runs on a rota, nothing is a visible die roll, and every surprise has a cause that can be found later;
+- **readable:** difficulty is felt from the talk itself, never shown as a label or a meter.
+
+## 2. Pillars
+
+1. **Life first, the messenger is a keyhole.**
+   - Every person lives in the town all the time: a home, work, a day plan, threads, moods.
+   - Messages, statuses, silences and exits are consequences of that life.
+2. **The engine decides, the model voices.**
+   - Rules and the trained Overmind decide stance, concession, ending and consequences.
+   - The LLM turns a plan into words, in character, and is validated.
+   - The model never owns difficulty, memory locks or truth.
+3. **Organic, not dice.**
+   - State is continuous; outcomes come from soft curves with seeded, hidden chance.
+   - Results are graded, there is momentum, and moods change like weather.
+4. **Talks resolve.**
+   - A talk ends in a result: a hand-over, an agreement, a promise, a refusal, an exit, or cooling.
+   - No loops.
+5. **The prophet fantasy.**
+   - Ruin others' reputations through captures taken out of context.
+   - Be the one who "saw it coming".
+   - Collect followers, hooks and aura.
+   - Leave traces that come back.
+6. **Limits are part of the design** (section 15).
+
+## 3. One turn, end to end
+
+```
+It types a line
+ → READ      the Overmind reads the move on every axis (section 10.1)               [new; lab has tactic labels]
+ → CONTEST   person policy: power vs resistance, the pool, a seeded soft draw     [new; lab has rules + net]
+ → PLAN      reaction, openness, concede, want, reveal, steps_left, exit          [doc]
+ → BRIEF     the life brief and the knowledge boundary for this person            [new; game has a thin WCL view]
+ → VOICE     the LLM writes SAY plus outcome ops                                    [game: SAY, MEM, IMG...; outcome ops new]
+ → VALIDATE  format, boundary, register, consistency with @NOW, no repeats        [game: WCL.validate; checks new]
+ → APPLY     beliefs, image of It, hooks, hand-overs, endings, the scheme tracker  [game partly]
+ → TOWN      people meet, gossip, compare notes, reflect at night                  [lab]
+ → DIRECTOR  beats, openings, resistance, events, strangers                        [lab]
+```
+
+Without a model (budget, failure), rules choose the plan and an offline line bank voices it. The game always continues.
+
+## 4. The world
+
+1. **The town, Wierzbin** [lab → game in W0]:
+   - districts, streets, buildings, units;
+   - places: shop, plant, bank, school, culture house, club (Piksel), bar, church, garage, `net_serwis`, Elektrobud, the courier, police;
+   - the fixed test-cast anchors ([town-map.md](town-map.md)).
+2. **Population and level of detail** [new; owner 2026-12-13: "we are not modelling 3000 people"]:
+   - **the cast (the nine)** is full;
+   - **the side cast** (about a dozen: Halina, Teresa, the shop, the boss, the priest, the constable, the editor, HR...) is medium;
+   - **everybody else does not exist until needed.** The map keeps places, buildings and free units, not people.
+   - A person is **minted on demand** (section 5.4) when a talk names them, a stranger writes, or the director needs one. They get a name, a link to whoever mentioned them, and a unit and job only if it matters.
+   - A minted person who becomes a contact is **promoted** to medium detail.
+   - The lab generator's ~320 background residents are not imported into the game.
+3. **Time** [game: evenings only, a 30 s minute, no ticks; the rest new, wave WT]:
+   - **Chapter 1 lasts about a week:** seven days, Friday 1 September to the club meeting on Friday 8 September 2006 (owner, 2026-12-13; D11).
+   - **Three ticks** ([time-model.md](time-model.md)):
+     - the **minute** tick delivers what is due: a message, a mail, a status change;
+     - the **hour** tick moves people between places, lets them meet and gossip, and makes decisions: who writes to whom and why;
+     - the **day** tick does decay, reflection and the next day's plans.
+   - **The whole 24 hours are simulated.** The player lives in a long live window (proposal: 15:00 to 01:00); the night and the working morning run offstage in hour ticks.
+   - **The clock is fast enough to matter.** Proposal: one game minute in 3 real seconds, so an evening is about 30 minutes of play and the chapter about 3 hours. A setting changes the speed.
+   - **"Czekaj"** runs the same ticks fast and stops at the first interrupt:
+     - a message or mail to It;
+     - a watched contact coming online;
+     - a story event;
+     - an exposure.
+   - **"Idź spać"** ends the day. The morning shows what arrived overnight.
+   - A skip is never another code path: the world after waiting equals the world after stepping.
+4. **The calendar** [new]:
+   - payday, club meetings, the club board election, the festyn, a wedding, a funeral, a match, the school start;
+   - weather runs of days.
+
+   Events gather people, give topics and shift moods.
+5. **Institutions** [doc]:
+   - the club and its board;
+   - the forum and its moderators;
+   - the culture house;
+   - employers (net_serwis, Elektrobud, the plant, the bank);
+   - the local paper.
+
+   Each makes decisions It can steer: votes, hires, bans, publications.
+6. **Channels** [game partly]:
+   - the messenger [game];
+   - mail [game];
+   - the forum [doc, F2];
+   - SMS and phone [game: "Brak środków na koncie"];
+   - the paper [new].
+
+## 5. People
+
+### 5.1 The sheet (nine layers)
+
+| # | Layer | Contents | Changes | Status |
+|---|---|---|---|---|
+| 1 | Identity | archetype, role, age, circles, standing per circle, home, work, register, routine | never per timeline | game partly, lab |
+| 2 | Temperament | trust in the world, in It and in institutions; awareness, integrity, resilience, affinity, faith; vanity, greed, fear, curiosity, loyalty, conformity, discretion; impulsiveness | drifts over a season | game: 6 params; rest new |
+| 3 | Values | 2–3 of: family, job, honour, friends, money, the club, truth, faith, comfort | rarely | new |
+| 4 | State | needs (work, money, belonging, status, safety, love), worry, mood, energy, streak, suspicion of It, grudge, topic resistance | hourly, daily | game: mood, suspect; rest new |
+| 5 | Secrets | hidden facts with severity and who else knows | by events | doc (character sheets) |
+| 6 | Relations | to each person: affinity, trust, respect, fear, rivalry, debt; the image of It | by events | lab: closeness, trust; game: image of It |
+| 7 | Agenda | a season goal and the acts it drives | weekly | lab (minds) |
+| 8 | Memory | a stream of events with importance; nightly reflection; grudges | continuous | game: capsule; rest new |
+| 9 | Voice | persona card: register, signature phrases, emoticon budget, length range, typing habits | never | game: personas; card new |
+
+**Start set that drives play first:**
+- trust split;
+- vanity, greed, fear, loyalty;
+- impulsiveness;
+- values;
+- secrets;
+- needs and streak.
+
+The others default from the archetype until the net learns them.
+
+### 5.2 Life
+
+1. **Day plan** [lab]: slots with place, activity and whether the person is at a computer.
+2. **Day journal** [new]: what happened today (work went well or badly, met someone, a bill, a quarrel, a win). Seeded and coarse.
+3. **Life threads** [new]: 2–3 stories with stages and moods per person. Examples:
+   - Robert: PC build, a slow month at the stall;
+   - Marek: job search;
+   - Tomek: shifts;
+   - Kasia: the bank;
+   - Ania: music;
+   - Marta: club events;
+   - Ewa: her father;
+   - Jacek: the forum update;
+   - Piotr: the garage.
+4. **Things and tech** [new]:
+   - the PC and its parts;
+   - the connection (dial-up or DSL);
+   - the phone and its credit;
+   - money this month.
+5. **Habits** [new]:
+   - when online;
+   - typing speed;
+   - typos;
+   - emoticons;
+   - how tiredness and the hour change writing.
+6. **Offscreen life** [lab]:
+   - people meet by plan (same place, same hour);
+   - they talk, gossip and compare notes;
+   - CiF-style social exchanges among themselves: befriend, quarrel, confide, warn, recruit, mock [new].
+7. **Reflection** [new]: at night each cast member forms a few conclusions about It and others. They are validated into beliefs and feed the next day's plan.
+
+### 5.3 Knowledge
+
+**Three layers** [lab, game partly]:
+- the truth;
+- each person's beliefs (with origin, via, evidence, confidence);
+- It's copies of those beliefs, shown in the Aktówka.
+
+**Lies are caught** when people compare notes, when a detail meets someone who knows the truth, or when a perceptive person checks.
+
+### 5.4 Facts that grow (emergent canon) [new]
+
+The world is not authored in full. Small facts come into being the first time a talk needs them, and from then on they are canon.
+
+Examples:
+- Robert has a hamster called Bajt;
+- the name of a friend of Piotr's wife;
+- what Tomek drives;
+- Kasia's favourite band.
+
+1. **The canon ledger.** Each entry holds:
+   - subject;
+   - slot (`pet`, `car`, `band`, `relative.sister`, `friend_of.wife`...);
+   - value in PL and EN;
+   - the day it appeared;
+   - its source (the engine, authored, or the model);
+   - who knows it.
+2. **Who may create what:**
+   - **The model may propose** a fact with the op `BIO <subject> <slot> "<value>"` (the op first proposed in [core-review.md](core-review.md)) only when:
+     - the slot is on the **low-stakes list** (pets, hobbies, things, tastes, food, minor relatives and acquaintances, places they like);
+     - the slot is empty;
+     - nothing in the ledger or the sheets contradicts it;
+     - the daily budget allows it.
+   - **High-stakes facts** come only from the engine and the authored sheets: secrets, money trouble, work, love, health, crimes, anything a rumour could be built on.
+   - The model may not invent them.
+3. **People minted from facts.** A value that names a person ("Iza, a friend of Piotr's wife") mints a person:
+   - id, name, the link that created them, and who mentioned them;
+   - no life is simulated for them until they matter (promotion).
+4. **Knowledge stays honest.**
+   - A new fact is known to its subject and to whoever was told.
+   - It enters others' briefs only through the knowledge boundary, like any fact.
+   - It is stalking material: "Robert ma chomika" can show up in a status text.
+5. **Retrieval.** The brief carries the canon facts relevant to the talk, so the hamster stays a hamster forever.
+6. **The validator rejects** a SAY that contradicts the ledger: Robert cannot later say he has no pets.
+
+### 5.5 The collective mind [new]
+
+People in a circle share something like one mind (owner, 2026-12-13). What one member knows soon becomes what the circle knows, and the circle pulls its members toward one view.
+
+1. **Circles** are things that know: the club (Piksel), the forum, the former firm (Net-SERWIS), Lipowa (the staircase and the shop), the culture house, each household. A person is usually in two or three; those people are the **bridges**.
+2. **A circle holds:**
+   - members with standing;
+   - **common knowledge** (claims the circle "knows");
+   - a mood;
+   - a **stance toward It** (unknown, liked, trusted, doubted, hostile);
+   - norms;
+   - a rhythm of contact: the club on Fridays at 18:00; the forum always; the staircase and the shop daily; the plant by shift.
+3. **Four levels of knowledge:**
+
+   | Level | Reached when |
+   |---|---|
+   | private | one person believes it |
+   | shared | they told one other person |
+   | circle knowledge | it was said where the circle gathers (a meeting, a group chat, a forum thread), or about a third of the members (at least two) hold it |
+   | town truth | three or more people across circles hold it strongly, one of them respected (the lab's rule) |
+
+4. **Speed by channel:**
+   - a meeting reaches everyone present at once;
+   - a forum thread or a group chat reaches each member at their next login;
+   - the staircase and the shop take hours;
+   - between circles, only a bridge carries it, by their own choice (discretion, loyalty).
+5. **The pull:**
+   - a member's belief drifts toward the circle's, more with high conformity;
+   - a claim heard from two members counts for more ("wszyscy mówią");
+   - members speak for the circle ("u nas w klubie mówią...").
+6. **The circle's memory of It:**
+   - one member who catches It warns the rest;
+   - one who is charmed vouches for It;
+   - the stance toward It is the circle's, and a new member inherits it.
+7. **No telepathy.** Circle knowledge comes only from real events with a chain of who told whom. A member who was away learns at their next contact with the circle. A secret told to a discreet person may stay private.
+8. **For the player:**
+   - plant once, and the circle echoes it;
+   - two versions told inside one circle collide within a day (mask strain, 8.3);
+   - isolating a person means cutting them off from their circle's knowledge;
+   - the Aktówka draws circles as hulls with what each holds.
+9. **The meeting is the chapter's finale:** on Friday the club pools everything it has heard about Marek and about It (section 13).
+10. **Language:** every call carries the circles of the speaker.
+
+   ```
+   @CIRCLE club members:6 present:4 knows:adam.took_files(c:70,via:halina) mood:uneasy it:trusted next:fri18:00
+   ```
+
+## 6. The messenger
+
+### 6.1 What it shows, and where it comes from
+
+| Surface | Source | Status |
+|---|---|---|
+| presence | the current day-plan slot; invisible from suspicion of It | game: fixed routines; plan in W0 |
+| status text and history | day journal, threads, events | doc; game partly |
+| nick, avatar | threads, mood | new |
+| a message first | an agenda reason with a want | new (replaces the `AMBIENT` rota) |
+| latency, "pisze…", "pisze…" that stops | slot, mood, hesitation | game: typing; rest new |
+| an exit mid-talk | the slot ending, then interest | new |
+| silence | offline by plan, or avoiding It | new |
+
+### 6.2 Accounts and numbers [new, W3]
+
+The 2006 messengers identified people by **account numbers** (GG) or **screen names** (AIM). Both work the same way in the game: an address you must obtain before you can write.
+
+1. **Every person has an account:**
+   - PL: a number of 4-8 digits;
+   - EN: a screen name;
+   - fixed by the seed for the cast and side cast;
+   - minted with the person for everyone else.
+2. **It cannot write to anyone without their number.** Numbers are found:
+   - in a forum signature;
+   - on a profile page;
+   - on a business card or a shop sign;
+   - through a friend ("dam ci numer Kasi"; asking is a move with a cost);
+   - through a group chat;
+   - in the **public directory** (search by town, age and sex; only people who chose to be listed appear).
+3. **A number tells a little.** A low number is an old account (a veteran user). A new number is a newcomer, or a second account.
+4. **Wrong numbers:** a mistyped digit reaches a stranger, which is one source of strangers.
+5. **It's own number** is what people pass on. It spreads as aura grows, and a second account is a second number (D4).
+6. The brand names stay placeholders (owner decision 2). The final names are fictional.
+
+### 6.3 Features to add [new, W3]
+
+1. Contacts by number (6.2); requests and authorisation (both ways).
+2. Strangers who write first: wrong number, friend of a friend, rumour-checker, a person in need, the journalist, a recruiter or boss, a rival manipulator, spam, an anonymous account. All are side-cast people or people minted on demand (4.2, 5.4).
+3. **It's status text as a broadcast:** prophecies, digs, victim posts, read and captured by others.
+4. Invisible mode, ignore list, blocking.
+5. File transfer: real hand-overs into Documents (D2).
+6. Offline messages.
+7. Group chats: versions collide and mask strain bites.
+8. Nudge or buzz.
+9. Away auto-replies.
+10. Searchable history.
+11. A second account, unlocked later (D4, W8).
+
+## 7. Conversation
+
+### 7.1 The frame
+
+**The life brief** goes into every reply call [new]:
+
+| Record | Contents |
+|---|---|
+| `@NOW` | place, activity, computer, energy, busy, next slot |
+| `@TODAY` | today's journal line |
+| `@THREAD` | live threads with stage and mood |
+| `@STATE` | mood, needs, worry, streak |
+| `@REL` | relations to everyone in the talk or mentioned |
+| `@OPEN` | who opened, when, why, and the person's own want |
+| `@GAP` | days since the last line; day marks on every `@LAST` |
+| `@PLAN` | the Overmind's decision |
+
+### 7.2 Life cycle
+
+```
+opened → warm ⇄ hot → cooling → ended (by them | by It | by life | by time)
+```
+
+**Endings by them**, chosen by life first, then by interest and traits:
+- a polite exit;
+- busy;
+- a fade (away, then gone);
+- a **brush-off** (stays online, chats with others);
+- cold ("aha.");
+- hostile;
+- a block (only after serious harm).
+
+**Cooling without an ending:** later and shorter replies. Something new the next day can reheat the talk.
+
+**After the talk:**
+- the person may gossip about It;
+- what It did becomes a belief in others;
+- a fragment can be captured.
+
+### 7.3 The contest (hidden)
+
+1. **Levers a move pulls:**
+   - need;
+   - flattery;
+   - reciprocity;
+   - authority;
+   - social proof;
+   - scarcity;
+   - liking;
+   - fear (social only);
+   - guilt;
+   - curiosity bait;
+   - divide;
+   - proof.
+2. **Susceptibility** per lever comes from temperament and state. It is computed, never authored.
+3. **Power** = Σ lever × susceptibility + specificity + need fit, minus suspicion, topic resistance and inconsistency with It's earlier words.
+4. **The pool:**
+   - a conversation pool moves with each exchange;
+   - `p(concede) = σ((power − resistance) / temperature)`;
+   - an impulsive person has high temperature (unpredictable), a careful person low;
+   - one seeded hidden draw per exchange;
+   - results are graded: a hint, a part, the whole.
+5. **Momentum:** rapport after success; a misstep costs for a while.
+6. **Normal tuning:**
+   - a fitting lever with one concrete detail wins a partial concession by the 2nd or 3rd try;
+   - vague moves cost little and win nothing;
+   - pushy repeats cost a lot;
+   - a perfect fit gives a full concession ("MA CIĘ!");
+   - a caught lie on a perceptive person ends the talk or turns it ("BACKFIRE!").
+
+### 7.4 Outcomes the engine understands [new ops]
+
+| Op | Meaning |
+|---|---|
+| `GIVE` | a note, a file, a number, a secret |
+| `AGREE` | an act: meet, introduce, ask someone, keep quiet, vote |
+| `PROMISE` | a later act the engine checks |
+| `END` | an exit with a reason |
+| `STATUS` | a status change |
+| `REVEAL` | the person told It a fact from their biography that the plan allowed; it enters It's archive with its source and day |
+
+These come with the existing `SAY`, `MEM` (facts only, never standing orders), `IMG`, `SUSPECT`, `LIFE` and `EXPOSE`.
+
+### 7.5 Talk hygiene (prompt and validator)
+
+- Stay inside `@NOW` and the `@OPEN` frame.
+- Never ask the same thing twice.
+- React to It's actual words: a misread, a non sequitur or a contradiction is noticed in character.
+- Answer before asking; vary openings.
+- Emoticon budget; length by voice card; register (casual: no diacritics in Polish, no "Pan").
+- Do not mention anything outside the brief.
+
+### 7.6 Signals the player reads
+
+1. Latency, length, emoticons appearing or vanishing.
+2. "pisze…" that stops; a status change mid-talk.
+3. A status text later; gossip captured later.
+4. EGO voices.
+5. Beat overlays ("WAHA SIĘ!", "MA CIĘ!", "BACKFIRE!"), beside the window, never over text.
+
+**A wall shows a tell within three exchanges.**
+
+### 7.7 Dynamic hints [new, demo]
+
+The demo must be finished by a first-time player within the week, without a manual. Hints are **It's inner voice** (EGO), computed by the engine from the live state, never from a script and never with numbers.
+
+1. **Kinds:**
+
+   | Kind | Reads | Example |
+   |---|---|---|
+   | **Czytanie** (read the person) | the plan of the open talk: stance, want, concede, steps left | "Marek nie chce współczucia. Chce roboty. Daj mu konkret." |
+   | **Okazja** (an opening) | what It holds (captures, given facts), who bridges to the right circle, week events just delivered | "Masz jego słowa o plikach. Tomek siedzi w Net-SERWIS." |
+   | **Ostrzeżenie** (risk) | It's spam and contradictions, suspicion, a person checking details | "Trzy osoby usłyszały to samo w dwa dni. Ktoś zacznie liczyć." |
+   | **Zegar** (the week) | days left, the finale, Marek's state, who is online now | "Do piątku trzy dni. Marek jeszcze stoi." |
+   | **Wyjście** (the talk is ending) | exit soon/now | "Zbywa cię. Odpuść na dziś." |
+
+2. **Rules:**
+   - one hint at a time, a cooldown of about 20 game minutes, never the same hint twice in a day;
+   - priority: warning, then the talk being read, then an opening, then the clock;
+   - day 0–1: more explicit, with a suggested line the player may send through virtual typing (the tutorial cards, D3); from day 2 only the voice;
+   - a setting: hints on (default), rare, off;
+   - deterministic from the state and the seed.
+3. **Where:** a small EGO line beside the messenger, and on the day summary ("Jutro: …"). Never over the chat text.
+4. **The goal is stated once** at the start, in It's voice: "Masz tydzień. Do piątkowego zebrania klubu Marek ma upaść, a miasto ma uwierzyć, że to przewidziałeś."
+
+## 8. It
+
+### 8.1 True state and It's picture [doc, game partly]
+
+**True state:**
+- the image of It in each person (trust, clean hands, usefulness, closeness);
+- suspicion;
+- traces;
+- aura;
+- hooks;
+- versions told.
+
+**It's picture:** what the player sees. It is biased by ego (15–30%) and corrected in the reckoning.
+
+### 8.2 The prophet economy [new, W4]
+
+1. **Standing flows on a fall:**
+   - to whoever "warned";
+   - to the "victim";
+   - to whoever "helps" after.
+
+   It tries to be all three.
+2. **Aura** is a belief ("he sees things coming"), held per person and spread by gossip.
+3. **Moves that build aura:**
+   - prophecy: said in advance in a capturable place, then made true;
+   - a private warning;
+   - told-you-so;
+   - the helping hand;
+   - confessions that come to It.
+4. **Tiers**, felt through the town:
+   - nobody;
+   - a source (people ask "heard anything?");
+   - an advisor;
+   - an oracle (people quote It);
+   - a prophet (a following).
+5. **Hooks** (from CK3):
+   - captures, secrets and debts;
+   - a weak hook is spent when used;
+   - a strong hook cools down after use;
+   - calling a hook is social pressure only;
+   - overuse makes an enemy.
+6. **Followers:** dependency through love bombing, doubt about other sources, information control, and highs and lows. A follower shown the truth breaks and becomes the strongest enemy.
+7. **The truth-teller:** a rival whose aura is honesty (default Ewa, D6). Breaking their credibility is the season's boss fight. If they win, It's prophecies are re-read as manipulation.
+
+### 8.3 The sociopath's skills [new, W5]
+
+Fifteen skills in three branches. They grow by use and decay slowly. Each speaks as an EGO voice; numbers appear only in the Pip-Boy.
+
+| Branch | Skills |
+|---|---|
+| **Mask** (strategist) | Legenda (pretexts), Wiele twarzy (many versions), Długa gra (long con), Dziel i rządź (divide), Pisanie historii (rewriting) |
+| **Charm** (performer) | Gadane, Najlepszy przyjaciel (love bombing), Ofiara (victim play), Prorok (prophecy), Pochlebca (flattery) |
+| **Cold** (predator) | Czytanie ludzi (reading), Zimna krew (composure), Węch (weak moments), Haki (hooks), Bez skrupułów (no remorse) |
+
+**Mask strain:**
+- every live version adds strain, more when the holders of different versions are close or in one group chat;
+- high strain shows as rare typos, a jumpy EGO and weaker hints;
+- strain falls when a version is closed (made true, the holder leaves, or a smaller confession covers it).
+
+**It's beliefs** (thought cabinet): convictions adopted at milestones, each with a gain and a cost:
+- "Wszyscy kłamią";
+- "Ludzie to narzędzia";
+- "Jestem niezastąpiony";
+- "Prawda to to, co zapamiętają";
+- "Nikt mnie nie złapie".
+
+### 8.4 It's daily life [D5]
+
+Light: time slots, a background job, phone credit and small money as pressure. Not an economy game.
+
+## 9. Progression and difficulty
+
+1. **No tiers on people.** Difficulty is emergent from temperament, state and history, and is felt in the talk.
+2. **Default difficulty:** Normal. Easy and Hard move thresholds, `steps_left`, how often hints come, and how fast the town compares notes.
+3. **It grows** through skills, beliefs, aura and network (contacts, followers, informants).
+4. **The visibility tax:** every win raises It's visibility, so the town watches more. Harder obstacles come from It's own success.
+5. **The director** acts as a drama manager:
+   - it keeps tension rising and falling;
+   - after losses it opens an opportunity (someone in need writes);
+   - after easy wins it sends resistance (a rival, a verifier, a careful newcomer).
+6. **The season arc:**
+   - early: open needs and simple schemes;
+   - middle: schemes over days, the town compares notes;
+   - late: the truth-teller and their circle, open defence.
+7. **Nemesis:** burned people keep grudge records, can rise, and come back with warnings, sarcastic statuses, public posts, or a question in a group chat at the worst moment.
+8. **The chapter's ending** [new, wave WE] comes from the world, never from dialogue choices. Chapter 1 ends at the club meeting on Friday. The reckoning weighs:
+   - what happened to Marek;
+   - what the circles believe about It (aura against suspicion);
+   - who is a follower and who is an enemy;
+   - the traces left.
+
+   Outcomes (working names):
+
+   | Outcome | When |
+   |---|---|
+   | **Prorok** | Marek fell, the club believes It saw it coming, nobody suspects |
+   | **Dobry kolega** | Marek fell and now depends on It; the town is neutral |
+   | **Dziel i rządź** | the club split and both sides count It as theirs |
+   | **Cień** | nothing landed; It is still nobody |
+   | **Zdemaskowany** | versions collided; a circle turned against It; a nemesis is born |
+
+   - Every outcome shows the truth next to It's picture (the reckoning) and the portrait of It.
+   - The state carries into the next chapter.
+9. **Something can be lost.** Exposure closes doors: a circle's stance turns, people block It, hooks stop working. The game always reaches an ending.
+10. **The long finale** ([director.md](director.md)) weighs It's height against traces and enemies across the seasons, 2006 to 2026.
+
+## 10. The Overmind
+
+The function-by-function audit (design, lab, game) is in [gap-review.md](gap-review.md) 10. Its main finding: the lab holds most of the Overmind and passes its tests, but **none of it runs the game**. The game only observes it in the dev panel, and the model's director task is never called in play. Integration comes before new functions.
+
+1. **Move reading**, multi-axis [new]:
+   - intent;
+   - scheme;
+   - levers;
+   - truth;
+   - target;
+   - specificity;
+   - pressure;
+   - consistency with It's past words;
+   - fit to needs.
+2. **Scheme tracker** [new]: pretext, bait, foot in the door, elicitation, document phishing, long con, sting. Recognised as sequences across messages. A noticed scheme hurts more than a noticed lie.
+3. **Deception check** [new]: each lie is checked against what the listener knows, what others told them, and It's earlier words. Perceptive people check details.
+4. **Person policy** [lab → game in W1]: the rules now, the net later. It drives every reply through `@PLAN`.
+5. **Features** [lab, 122 inputs]: extended with temperament, levers, the scheme tracker, state, `@NOW`, threads, specificity. Then retrain.
+6. **Director** [lab]: beats, the tension curve, events, strangers, openings, resistance.
+7. **The town tick** [lab]: talk, gossip, compare notes, warnings, departures.
+
+## 11. The LLM layer
+
+1. **Tasks:**
+   - classify (move reading);
+   - reply (voice);
+   - director;
+   - mail and post;
+   - reflection (nightly) [new];
+   - opener (first message) [new];
+   - offscreen talk summary (only when It can capture it) [new];
+   - status text, and a mail reply in the person's voice [new].
+2. **WCL records** (the list includes `@BIO` for the relevant sheet facts and ledger entries, and the op `BIO`, section 5.4):
+   - existing: `@D`, `@TASK`, `@NPC`, `@LIFE`, `@KNOWS`, `@BEL`, `@BEL2`, `@IMG`, `@CAP`, `@THREAD` (rumour), `@MEM`, `@LAST`, `@TOWN`;
+   - new: `@NOW`, `@TODAY`, `@THREAD` (life; renamed from the rumour record if needed), `@STATE`, `@REL`, `@OPEN`, `@GAP`, `@PLAN`, `@CIRCLE`, `@WHO` (name, role, age, home district, work, how they know It and since when), `@CHAN` (chat, mail, forum; how late; unread count), day marks.
+   - **Layers.** One call describes:
+     - who (`@WHO`, `@NPC`, `@BIO`);
+     - where and when (`@D`, `@NOW`, `@TODAY`);
+     - the inner state (`@STATE`, `@LIFE`, `@THREAD`);
+     - with whom (`@REL`, `@IMG`, `@CIRCLE`);
+     - what is known (`@KNOWS`, `@BEL`, `@CAP`);
+     - what was said (`@OPEN`, `@GAP`, `@LAST`, `@MEM`);
+     - what the engine decided (`@PLAN`).
+3. **The validator** checks:
+   - existing: format, the knowledge boundary, excluded content, language, length;
+   - new: consistency with `@NOW`, time order, no repeated question, register, emoticon budget, the ops allowed by `@PLAN`.
+4. **Engines:** CLI (Claude Code, Codex) and API are recommended. A local model is a hardware requirement, with an immersion warning [game]. Voice tasks need a strong model; classification can use a cheaper one; reflection runs in a nightly batch.
+5. **Context:**
+   - the model is stateless; the engine keeps memory;
+   - retrieval picks the top memories by relevance, recency and importance;
+   - no CLI sessions (they would leak knowledge between people).
+6. **Fallback:** rules plus offline lines. A budget per day and in total [game].
+7. **The dataset** records every call with the verdicts [game]. **The bench** [game: 16 cases] grows with the persuasion and organic cases from section 16.
+
+## 12. The interface
+
+1. **No meters in normal play.** Debug panels with `?dev` only:
+   - IT-BOY on the left;
+   - the Overmind's live view on the right [game].
+2. **EGO voices** beside the chat window: skill voices, hints, overconfidence. After the tutorial they are the only hints [game: labels; voices new].
+3. **Profile** with "Profil" and "Archiwum IT" tabs, showing what It believes and how sure It is; soft spots once known [game; soft spots new].
+4. **Aktówka**:
+   - a crime map, a list, "Gdzie uderzyć";
+   - copies with the states Aktualny, Wymaga aktualizacji, Sierota;
+   - hooks, aura and versions told [game; hooks and versions new].
+5. **Day summary** ("Dziennik"): what was won and lost, and the town's new version [game; content grows].
+6. **Documents:** received files, captures, It's notes; forgeries later.
+7. **Settings:** engine, key, speed, text size, EGO effects; difficulty [game; difficulty new].
+8. **Tutorial** cards beside the window, with virtual typing [game; arc new].
+
+## 13. The spine of Chapter 1: Marek, ruined and returning [new, W6]
+
+The owner's tutorial idea is the whole chapter: one week, one victim, the first step of the prophet. The beats are **openings the director offers**, not a script: the player may hit them early, late or not at all, and the ending follows (section 9).
+
+| Day | Beat | Teaches |
+|---|---|---|
+| 0, Fri | Marek says he left Net-SERWIS, still has company files, and hopes for work at Elektrobud. It captures the line. | capture, archive |
+| 0–1 | It "warns" someone on the way to the boss: Halina on the staircase, Tomek from the old firm, or HR by mail. | the leak, letting others do the damage |
+| 1–2, weekend | The claim travels: the staircase, the shop, Sunday. People come and go online. A first stranger writes. It can post a prophecy in its status: "niektorzy zawsze koncza tak samo". | the collective mind, presence, prophecy |
+| 3, Mon | Elektrobud withdraws; the old firm writes about the files (mail, live). Marek's status turns to "szukam pracy". | consequences, reading statuses, live mail |
+| 4, Tue | Marek writes first: he needs help. He is losing; It holds the capture. Cards: "Potrzebuje pracy." "Masz coś na niego." "Daj mu konkret." It offers a contact with one concrete detail; Marek sends part of his notes. | need, the hook, specificity, a hand-over |
+| 5, Wed | The town talks. People ask It "słyszałeś o Marku?". A careful person (Robert) checks one detail of It's story. | aura, the risk of being checked |
+| 6, Thu | The eve of the meeting. It decides who hears what, covers a trace or sets two people against each other. | versions, mask strain, divide |
+| 7, Fri 18:00 | The club meets offscreen and pools what it knows. The results arrive live: messages, a forum thread, statuses. Then the reckoning. | the collective mind, the ending |
+
+The 14 authored club episodes of the 91-day season are no longer the calendar. Their material (the deposit, the drive, the photo, the forum thread) becomes life threads and events for this week and later chapters (D10).
+
+## 14. Content to produce
+
+1. The nine's life threads, values, secrets, habits and voice cards, from the character sheets.
+2. Thread templates per archetype, for the side cast and minted people who get promoted.
+3. A daily-life event pool and place scenes.
+4. Stranger seeds.
+5. Status-text banks by thread and stage (replacing `AMBIENT`).
+6. EGO voice lines per skill and branch, PL and EN.
+7. Prophecy and told-you-so patterns.
+8. The calendar of the first season.
+9. Offline line banks for the fallback, per reaction and outcome.
+
+## 15. Limits
+
+**Content (unchanged):**
+- no accusations about identity, health, sexual offences;
+- minors only as background;
+- no self-harm (ruin means leaving town);
+- intimidation and hooks are social only;
+- no physical threats;
+- cult-lite stays social;
+- no real platforms or brands in final content (placeholders allowed now).
+
+**Design limits:**
+1. The model never decides stance, concession, ending, truth or memory locks.
+2. The model says nothing outside the brief; the validator drops what breaks a rule.
+3. The engine is deterministic from the seed (replays and tests). Chance is seeded and hidden.
+4. Meters, numbers and rolls appear only in dev panels.
+5. Every surprise has a findable cause.
+6. Budgets: model calls per day and in total; the offline fallback always works.
+7. No version labels in the game or docs; the prototype is living.
+
+## 16. Quality process
+
+1. Every bad talk the owner finds becomes a case in [dialogue-review.md](dialogue-review.md) and a bench scenario. Cases so far: Marek (unwinnable loop), Robert (canned opener, no frame).
+2. **Bench groups:**
+   - format and boundary (exists);
+   - persuasion against plans;
+   - organicness: an opener with a reason, consistency with `@NOW`, time order, misreads noticed, no repeats, endings in range, register and length.
+3. Each engine (DeepSeek, Claude, Codex, local) is scored on the same plans.
+4. A human review pass of recorded talks after each wave.
+5. Unit and browser tests for every rule; the lab's golden report stays green.
+
+## 17. The work ahead
+
+**Chapter 1 first.** The goal is a game that can be finished: one week, an ending from the world, events inside every day. WT and WE come first, because without them nothing else can be played to the end. From W4, W5 and W7 only the cut named in [../ROADMAP.md](../ROADMAP.md) belongs to Chapter 1.
+
+| Wave | Contents | Done when | Depends on |
+|---|---|---|---|
+| **WT the week and the ticks** | seven days; minute, hour and day ticks; the fast clock, "Czekaj" and "Idź spać"; interrupts; the 91-day scaffolding and the second engine removed | a week can be played from start to the last day with things arriving inside each day; waiting equals stepping | — |
+| **WE the ending** | the finale event; outcomes from world state; the reckoning and portrait screen; exposure as a real loss | every game reaches one of the outcomes and shows why | WT |
+| **W0 the world in the game** | places, units and the cast and side-cast anchors from the lab (no background residents); the character sheets compiled into the game as one source per person; day plans; presence, status texts and profiles from the plan; accounts; level of detail | presence follows the plan; Robert is at the stall by day and home in the evening; tests | — |
+| **W1 the framed talk** | the layered language (`@WHO`, `@BIO`, `@NOW`, `@TODAY`, `@STATE`, `@REL`, `@OPEN`, `@GAP`, `@CHAN`, day marks); the move reader beyond accusations; the model's director in play; `REVEAL` into It's archive; short bursts; `@PLAN` from rules; outcome ops; endings from life and interest; hygiene rules and validator checks; `MEM` without locks; `AMBIENT` removed; Normal tuning; bench cases Marek and Robert | Marek is winnable with one concrete detail in about 4 exchanges and exits after vague pushing; Robert's opener has a reason and he does not ask "need something?" after opening | W0 |
+| **W2 lives** | day journal, life threads, habits, the start trait set, values, secrets, needs, streak, everyday relations, offscreen meetings, memory stream, nightly reflection; the canon ledger, `@BIO` and the `BIO` op, minting people on demand; circles and the collective mind (`@CIRCLE`) | statuses and openers come from threads; people mention their day consistently | W1 |
+| **W3 the messenger** | visible status changes (sound, notice, watch a contact); live mail with motives and replies in the person's voice; captures sent in the messenger; accounts and numbers, the public directory, contacts by number and authorisation, strangers, It's status as broadcast, invisible, blocking, file transfer, offline messages, group chats | a stranger can become a contact; a hand-over lands in Documents | W1 (W2 for strangers' lives) |
+| **W4 the prophet** | aura, prophecy capture and fulfilment, told-you-so, standing flow, hooks, followers | a prophecy that comes true raises aura in its witnesses | W1, W2 |
+| **W5 It the sociopath** | 15 skills with voices, mask strain, It's beliefs, Pip-Boy numbers | skills grow by use and change hints | W4 |
+| **W6 the tutorial arc** | Marek ruined and returning | a new player completes it and learns the loop | W1, W3, W4 |
+| **W7 the town** | calendar, institutions' decisions, the forum (F2), the paper, NPC social exchanges, nemesis returns, the truth-teller | the club vote can be steered; a burned person returns | W2, W4 |
+| **W8 depth** | the second account, forgeries, followers breaking, the director as drama manager, retrained net on the full features | sockpuppet style detection works; the net beats the rules on the bench | W5, W7 |
+
+**Leftovers carried in:**
+- C2 and C3 (from [todo-graph.md](todo-graph.md));
+- hosted Marek remnants on the server;
+- the old phone code in `flow.js`;
+- "Aktualizuj wszystko" in the Aktówka;
+- text size;
+- OBRAZ in the Pip-Boy;
+- prompt quality (length, "Pan", diacritics, director format).
+
+## 18. Open decisions
+
+| # | Question | Proposal |
+|---|---|---|
+| D1 | The main character's name | It has no name in narration and docs; in town It uses a mask name, chosen later (placeholder nick "Nowy"). |
+| D2 | Real hand-overs | yes, files in Documents |
+| D3 | Hints | tutorial cards, then EGO skill voices only |
+| D4 | A second account | yes, in W8, with style-detection risk |
+| D5 | It's daily life | light |
+| D6 | The truth-teller | Ewa by default; the director may promote another |
+| D7 | Account format | PL numbers, EN screen names; one mechanic |
+| D8 | What the model may invent | low-stakes slots only, through `BIO` |
+| D9 | Side-cast size | about a dozen |
+| D10 | The 14 authored episodes | retired as the calendar; reused as threads and events |
+| D11 | Chapter 1 dates | Fri 1 Sep to the club meeting on Fri 8 Sep 2006; live window 15:00–01:00; one game minute in 3 real seconds |
+| D12 | Ending names and count | the five working outcomes in section 9 |

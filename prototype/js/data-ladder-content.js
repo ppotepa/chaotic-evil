@@ -207,32 +207,25 @@ const LADDER_EPILOGUE=[
   B("{n} pracuje w Niemczech u dalekiej rodziny. Wysyła kartki, ale bez nadawcy.","{n} works in Germany for distant relatives. Sends postcards, but with no return address.")
 ];
 
-const TOWN_AMBIENT=[
-  {from:"street",s:B("Zmiana rozkładu autobusów","Bus timetable change"),
-   b:B("Od poniedziałku autobus na Lipową odjeżdża o 6.40, a nie o 6.45. Kurs o 17.10 odwołany. Dworzec PKS.","From Monday the bus to Lipowa leaves at 6:40, not 6:45. The 5:10 pm run is canceled. Bus station.")},
-  {from:"street",s:B("Wyłączenie prądu na Lipowej","Power outage on Lipowa St."),
-   b:B("W środę od 9.00 do 14.00 nie będzie prądu na ulicy Lipowej i okolicach. Prosimy zabezpieczyć lodówki i komputery.","Wednesday from 9 am to 2 pm there will be no power on Lipowa St. and nearby. Please protect fridges and computers.")},
-  {from:"street",s:B("Dożynki w niedzielę","Harvest festival on Sunday"),
-   b:B("W niedzielę dożynki na rynku. Msza o 11.00, potem korowód, wieńce i orkiestra. Zapraszamy całą rodziną!","Harvest festival on the market square Sunday. Mass at 11, then a parade, wreaths and a band. Bring the whole family!")},
-  {from:"street",s:B("Nowa pizzeria przy rynku","New pizzeria on the square"),
-   b:B("W piątek otwarcie pizzerii „Rynek” przy rynku. Pierwszego dnia druga pizza za pół ceny. Dowóz do godziny 22.","Pizzeria Rynek opens Friday on the square. On opening day the second pizza is half price. Delivery until 10 pm.")},
-  {from:"street",s:B("Kiermasz szkolny","School fair"),
-   b:B("W sobotę kiermasz w szkole podstawowej. Ciasta, książki, stare płyty. Dochód idzie na wyjazd klas czwartych.","School fair Saturday at the elementary school. Cakes, books, old records. Proceeds go to the fourth-grade trip.")},
-  {from:"street",s:B("Ogłoszenia parafialne","Parish notices"),
-   b:B("W niedzielę zbiórka na remont dachu kościoła. W czwartek o 17.00 próba chóru. Spowiedź przed każdą mszą.","Sunday collection for the church roof repair. Choir rehearsal Thursday at 5 pm. Confession before every Mass.")},
-  {from:"street",s:B("Sklep spożywczy: nowa dostawa","Grocery store: new delivery"),
-   b:B("Od środy świeże pieczywo od 6.00 i nowa dostawa jabłek z sadu pod miastem. Ceny bez zmian. Zapraszamy.","From Wednesday fresh bread from 6 am and a new delivery of apples from the orchard outside town. Prices unchanged. Welcome.")},
-  {from:"street",s:B("Zebranie rodziców","Parents' meeting"),
-   b:B("Zebranie rodziców klas pierwszych w czwartek o 17.30 w liceum. Obecność mile widziana, kawa i herbata w sekretariacie.","Parents' meeting for first-year classes Thursday at 5:30 pm at the high school. Attendance welcome, coffee and tea at the office.")},
-  {from:"street",s:B("Remont rynku","Market square works"),
-   b:B("Do końca miesiąca trwa wymiana płyt chodnikowych na rynku. Prosimy o ostrożność i parkowanie przy ulicy Szkolnej.","Paving stones on the market square are being replaced until month's end. Please be careful and park on Szkolna St.")},
-  {from:"street",s:B("Zgubiony kot","Lost cat"),
-   b:B("Zaginął rudy kot z białą łapką, okolice Wierzbowej. Odpowiada na imię Mruczek. Znalazcy czeka nagroda.","Lost: ginger cat with a white paw, near Wierzbowa St. Answers to Mruczek. Reward for the finder.")},
-  {from:"street",s:B("Internet na osiedlu","Internet in the neighborhood"),
-   b:B("Neostrada podobno ruszy na Wierzbowej od listopada. Lista chętnych leży w kiosku. Kto pierwszy, ten pierwszy w sieci.","DSL is said to reach Wierzbowa St. from November. A sign-up list is at the newsstand. First come, first online.")},
-  {from:"street",s:B("Pogoda na weekend","Weekend weather"),
-   b:B("W weekend zimno i deszcz, w niedzielę możliwe przymrozki. Radzimy zabrać parasol i zakryć rośliny w ogródkach.","Cold and rain this weekend, possible frost Sunday. Take an umbrella and cover your garden plants.")},
-  {from:"street",s:B("Sprzedam rower","Bike for sale"),
-   b:B("Sprzedam rower górski, rama 19 cali, stan dobry, 250 zł. Kontakt przez kiosk przy przystanku.","Mountain bike for sale, 19-inch frame, good condition, 250 zloty. Contact via the newsstand at the bus stop.")}
-];
+// Who a thread belongs to, who types casually, and the filler that puts names and topics into the authored lines.
+const LADDER_ORG={adam:'firm',tomek:'firm',kasia:'club',marta:'club',piotr:'club',ania:'club',ewa:'hall',jacek:'club',robert:'club'};
+const LADDER_PLACE=new Set(['marta','kasia','jacek','robert','ewa','tomek']);
+const LADDER_CASUAL=new Set(['adam','robert','piotr','tomek','jacek']);
+const ladderSubject=key=>key==='handover'?'adam':STORY.find(e=>e.key===key)?.focus;
+function ladderFill(pair,ctx){
+  const out=[0,1].map(i=>String(pair[i]??'').replace(/\{(n|k|t|town)(?:\.(\w+))?\}/g,(m,w,c)=>{
+    if(w==='town')return TOWN.name;
+    if(w==='t'){const t=LADDER_TOPIC[ctx.key];return t?(c==='loc'?t.loc:t.nom)[i]:m}
+    const id=w==='n'?ctx.n:ctx.k,person=state.contacts[id];
+    if(!person)return m;
+    return i===0?(NAME_FORMS[id]?.[c||'nom']??person.name):person.en;
+  }));
+  return B(out[0],out[1]);
+}
+// Deterministic rotation by subject, stage and episode. c = casual speaker, p = proper speaker.
+function ladderPick(list,th,speaker){
+  const i=Object.keys(PEOPLE).indexOf(th.subject)+th.stage+STORY.findIndex(e=>e.key===th.key);
+  const e=list[((i%list.length)+list.length)%list.length];
+  return e.c?(LADDER_CASUAL.has(speaker)?e.c:e.p??e.c):e;
+}
 /* LADDER_CONTENT_END */

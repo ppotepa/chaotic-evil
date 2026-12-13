@@ -1,5 +1,9 @@
 # Game design
 
+> The current plan is [ROADMAP.md](../ROADMAP.md). This page describes the earlier 91-day season as a plan; where it differs, ROADMAP.md and the [game model](game-model.md) win.
+
+Parts of this page (quick replies, Next Day / Time Skip, three endings, the 30 November end) describe the earlier season. The current time controls are "Czekaj" and "Idź spać"; there are five endings.
+
 ## Experience
 The computer is the playable environment. The player opens applications, reads ordinary messages, chooses or types replies, saves conversations as in-world files, checks email, reads forums and advances time. Stories unfold across days; other characters have lives outside the player's attention. The protagonist It is a chronic liar and unreliable narrator, not a clinical diagnosis. Its claims and self-image are not facts. The story depicts the effects of dishonesty without making real-world harm an instruction manual.
 
@@ -37,7 +41,7 @@ The tray button PrtSc (or the Print Screen key) dims the desktop. The player dra
 Low-fi arcade, 4:3 logical canvas (prototype 960 x 720). Pixel-like icons, limited era palette, readable typography, restrained scanlines, stylized XP-era shell rather than exact branded OS. No photorealism. Use scalable rendering while maintaining legibility. Later eras may change devices, app features and social context, but share the same world contracts; upgrades need not occur automatically.
 
 ## EGO
-Expressive Gameplay Overlay: transient stylized typography, particles and optional original short arcade sounds. Examples: INTERESTING!, NOTED!, PLOT TWIST!, CHAIN REACTION!, BACKFIRE!, RUINED!!. These are subjective story beats, not a validation of claims or a reward for harm to real people. RUINED!! is a fictional finale reaction; the finale rule is scripted and archive-aware, not a finalized reputation model. Do not add strategies for increasing real-world damage, targeting vulnerable people, or measuring success by harm. No permanent HUD. Effects must not obscure reading or permanently alter virtual screenshots; allow disabling effects.
+Expressive Gameplay Overlay: transient stylized typography, particles and optional original short arcade sounds. Examples: INTERESTING!, NOTED!, PLOT TWIST!, CHAIN REACTION!, BACKFIRE!, RUINED!!. These are subjective story beats, not a validation of claims or a reward for harm to real people. RUINED!! is a fictional finale reaction; the finale rule is scripted and archive-aware, not a finalized reputation model. Do not add strategies for increasing real-world damage, targeting vulnerable people, or measuring success by harm. No permanent HUD. Overlays play beside the active window or on its title bar, never over messages or the input, and Settings offers full, reduced or off. Effects must not obscure reading or permanently alter virtual screenshots; allow disabling effects.
 
 ## Audio
 

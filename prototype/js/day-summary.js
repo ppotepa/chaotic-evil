@@ -1,0 +1,72 @@
+'use strict';
+/* The diary window that closes a day: what It did, in Its own voice, and what It thinks it achieved. Words only, no numbers or meters.
+   lines(state,day) is pure text (headless-safe); show(state,day) opens the window. */
+const DaySummary=(()=>{
+  const times=n=>n<=1?L('raz','once'):n===2?L('dwa razy','twice'):n===3?L('trzy razy','three times'):L('wiele razy','many times');
+  const list=a=>a.length<3?a.join(L(' i ',' and ')):a.slice(0,-1).join(', ')+L(' i ',' and ')+a.at(-1);
+  const who=id=>typeof name==='function'?name(id):id;
+  const dayIs=(x,day)=>(x.day??-1)===day;
+  function lines(state,day){
+    const out=[];
+    const sent={};
+    for(const id of Object.keys(state.chats||{}))for(const m of state.chats[id]||[])if(m.who==='it'&&dayIs(m,day))sent[id]=(sent[id]||0)+1;
+    for(const id of Object.keys(sent))out.push(L(`Pisałem do: ${who(id)} (${times(sent[id])}).`,`I wrote to ${who(id)} ${times(sent[id])}.`));
+    const shots=(state.archives||[]).filter(a=>a.kind==='snip'&&dayIs(a,day)).length;
+    if(shots)out.push(shots===1?L('Zrobiłem zrzut ekranu.','I took a screenshot.'):L(`Zrobiłem zrzuty ekranu (${times(shots)}).`,`I took screenshots (${times(shots)}).`));
+    const mails=(state.mail||[]).filter(m=>m.folder==='sent'&&dayIs(m,day)).map(m=>m.toId).filter(Boolean);
+    if(mails.length)out.push(L(`Wysłałem listy: ${list([...new Set(mails)].map(who))}.`,`I sent letters to ${list([...new Set(mails)].map(who))}.`));
+    const w=state.world,log=(w&&w.log||[]).filter(e=>dayIs(e,day));
+    const seen=new Set();
+    for(const e of log){
+      let t=null;
+      if(e.type==='post')t=L('Na forum trafiła moja wzmianka.','A line of mine went up on the forum.');
+      else if(e.type==='claim'&&e.from==='it'&&e.subject)t=L(`Podsunąłem coś o: ${who(e.subject)}.`,`I planted something about ${who(e.subject)}.`);
+      else if(e.type==='exposed'&&e.npc)t=L(`${who(e.npc)} chyba coś zauważył${/a$/.test(who(e.npc))?'a':''}.`,`${who(e.npc)} may have noticed something.`);
+      else if(e.type==='departure'&&e.npc)t=L(`${who(e.npc)} zniknął z mojego świata.`,`${who(e.npc)} dropped out of my world.`);
+      else if(e.type==='defend'&&e.npc)t=L(`Osłoniłem się przed: ${who(e.npc)}.`,`I covered myself with ${who(e.npc)}.`);
+      else if(e.type==='reversal'&&e.npc)t=L(`Sytuacja: ${who(e.npc)} odwróciła się.`,`Things turned around with ${who(e.npc)}.`);
+      if(t&&!seen.has(t)){seen.add(t);out.push(t)}
+    }
+    // Gains and losses of the day, from the world log: words only.
+    const fem=id=>/a$/.test(who(id)),gain=[],loss=[],add=(arr,t)=>{if(!arr.includes(t))arr.push(t)};
+    for(const e of log){
+      if(e.type==='claim'&&e.from==='it')add(gain,L('nowa wieść o '+who(e.subject)+' poszła w świat','a new story about '+who(e.subject)+' is out there'));
+      else if(e.type==='life'&&e.npc==='adam')add(gain,L('grunt pod Markiem zaczął się ruszać','the ground under Mark began to move'));
+      else if(e.type==='life'&&e.npc)add(gain,L(who(e.npc)+' stoi po mojej stronie','someone new stands with me: '+who(e.npc)));
+      else if(e.type==='give'&&e.npc)add(gain,L(who(e.npc)+' powierzył'+(fem(e.npc)?'a':'')+' mi coś',who(e.npc)+' trusted me with something'));
+      else if(e.type==='alarm'&&e.npc)add(loss,L('podejrzliwość: '+who(e.npc),'suspicion is rising: '+who(e.npc)));
+      else if(e.type==='traced'&&e.npc)add(loss,L(who(e.npc)+' wpadł'+(fem(e.npc)?'a':'')+' na mój trop',who(e.npc)+' picked up my trail'));
+      else if(e.type==='exposed'&&e.npc)add(loss,L('zdradziłem się przed: '+who(e.npc),'I gave myself away to '+who(e.npc)));
+      else if(e.type==='end'&&e.npc)add(loss,L(who(e.npc)+' zakończył'+(fem(e.npc)?'a':'')+' rozmowę',who(e.npc)+' ended the talk'));
+    }
+    if(gain.length)out.push(L('Zyski: ','Gains: ')+gain.join('; ')+'.');
+    if(loss.length)out.push(L('Straty: ','Losses: ')+loss.join('; ')+'.');
+    const tomorrow=()=>{try{const t=typeof HINTS!=='undefined'&&HINTS&&typeof HINTS.tomorrow==='function'?HINTS.tomorrow(state):null;return t?L('Jutro: ','Tomorrow: ')+String(t).replace(/^(Jutro|Tomorrow):?\s*/i,''):null}catch(e){return null}};
+    if(!out.length){const q=[L('Spokojny dzień.','A quiet day.')],t=tomorrow();if(t)q.push(t);return q}
+    const img=w&&w.img||{},v=Object.values(img);
+    if(v.length){
+      const avg=k=>v.reduce((a,x)=>a+(x[k]??50),0)/v.length;
+      const t=avg('trust'),c=avg('closeness');
+      out.push(t>=65&&c>=55?L('Myślę, że idzie dobrze: ufają mi.','I think it goes well: they trust me.'):t>=45?L('Myślę, że niczego nie zepsułem.','I think I did not spoil anything.'):L('Myślę, że muszę być ostrożniejszy.','I think I must be more careful.'));
+    }
+    {const t=tomorrow();if(t)out.push(t)}
+    return out;
+  }
+  function show(state,day){
+    if(typeof document==='undefined')return;
+    const host=document.querySelector('#windows')||document.body;
+    document.querySelector('#daySummary')?.remove();
+    const el=document.createElement('section');
+    el.className='ds-win';el.id='daySummary';el.setAttribute('role','dialog');
+    el.setAttribute('aria-label',L('Dziennik','Diary'));
+    const title=L('Dziennik: ','Diary: ')+dateAt(day);
+    const esc2=s=>String(s).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'})[c]);
+    el.innerHTML=`<div class="ds-title"><span>${esc2(title)}</span></div><div class="ds-body"><ul>${lines(state,day).map(x=>`<li>${esc2(x)}</li>`).join('')}</ul><div class="ds-actions"><button class="classic" data-ds="ok">OK</button></div></div>`;
+    host.append(el);
+    const close=()=>{el.remove();if(typeof queueTutorial==='function')queueTutorial()};
+    el.querySelector('[data-ds="ok"]').addEventListener('click',e=>{e.stopPropagation();close()});
+    el.addEventListener('keydown',e=>{if(e.key==='Escape')close()});
+    el.querySelector('[data-ds="ok"]').focus();
+  }
+  return {lines,show};
+})();

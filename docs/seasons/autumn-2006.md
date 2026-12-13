@@ -1,5 +1,7 @@
 # Autumn 2006
 
+> The current plan is [ROADMAP.md](../../ROADMAP.md). This page describes the earlier 91-day season as a plan; where it differs, ROADMAP.md and the [game model](../game-model.md) win.
+
 **Scope:** 1 September–30 November 2006, 91 calendar days. Nine fictional NPCs, 14 authored event dates, 13 decision nodes with three authored responses each, three endings. Local branches converge onto a shared calendar; this is not a fully divergent simulation.
 
 ## Story structure

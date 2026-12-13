@@ -43,22 +43,22 @@ Reversal is possible until a domain reaches stage 3 in work, friends or club (im
 | My Documents | captures with their provenance, never the hidden state |
 | Phone | numbers that stop answering, a voicemail from a side character |
 
-## Implemented
+## The earlier ladder (removed)
 
-The prototype contains a first form: a 12-step ladder per rumour thread (`advanceLadder` in `prototype/index.html`, tests in `tests/ladder.test.cjs`). It is the scaffold that the domains above replace.
+The first form was a 12-step ladder per rumour thread. The ladder engine has been removed from the game; only its authored lines remain as data in `prototype/js/data-ladder-content.js`. The domains above replaced it. The description below is kept as history.
 
 - A doubt choice seeds a thread on the episode's focus person. Knowers are added from Overmind relays and then from a fixed spread order per person.
 - Heat (doubt choices on the same person, own relays, cropped captures mailed to someone) decides the pace and the outcome of the confrontation. A thread climbs at most one stage per day.
 - A confrontation after stage 7 resolves by comparing the target's Integrity and Resilience (plus context choices) with pressure from heat. The target either reverses it, or is cut off. A cropped capture shown to a contact with Awareness 75 or more reverses it against It (`BUSTED!`).
-- Stages 8 to 11 (cut off, cornered, the street talks, ruined) produce a message, a mail, a forum post, a Courier note and a final departure message. `RUINED!!` in the finale now depends on this ladder.
+- Stages 8 to 11 (cut off, cornered, the street talks, ruined) produce a message, a mail, a forum post, a Courier note and a final departure message. `RUINED!!` in the finale depended on this ladder.
 - Authored content is in the block between `LADDER_CONTENT_START` and `LADDER_CONTENT_END`, in two registers (casual and proper) with declined Polish names.
 - Playtest sample (all-doubt run): one NPC reaches the end, two are reversed, the rest stall in the middle. All-context play creates no threads.
 
-The plan is in [llm-roadmap.md](llm-roadmap.md): the ladder becomes the offline fallback, and the domains replace stages 5 to 11 once WCL and the catalog exist.
+The domains replaced stages 5 to 11.
 
-## Implemented in the world model (v5 save)
+## Implemented in the world model
 
-The domains, the gating and ruin as departure are implemented in `prototype/js/world.js` (`dayTick`, `lifeCheck`, `reverse`, `defend`), tested in `tests/world/`. The ladder above is untouched. Chosen numbers:
+The domains, the gating and ruin as departure are implemented in `prototype/js/world.js` (`dayTick`, `lifeCheck`, `reverse`, `defend`), tested in `tests/world/`. Chosen numbers:
 
 | Rule | Value |
 |---|---|

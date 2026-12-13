@@ -113,6 +113,45 @@ function observe(state,npcId,text){
     return o;
   }catch(e){try{log.push({at:Date.now(),npc:npcId,error:String(e&&e.message||e)});if(log.length>30)log.shift()}catch{}return null}
 }
-return {recognise,situationFor,observe,log,mem};
+
+// Per-layer activations for one situation (same arithmetic as NET.forward in the lab), for the debug panels.
+// Returns null when the weights do not match the lab schema. layers[0] is the input (121), layers[1..2] the hidden layers (96, 96).
+function activations(situation,weights){
+  try{
+    const W=weights||(typeof OVERMIND_WEIGHTS!=='undefined'?OVERMIND_WEIGHTS:null);
+    if(!W||typeof FEATURES==='undefined'||typeof VOCAB==='undefined'||W.schema!==FEATURES.SCHEMA)return null;
+    const x=FEATURES.features(FEATURES.situation(situation));
+    const mv=(M,b,v)=>b.map((bi,i)=>{let a=bi;const r=M[i];for(let j=0;j<v.length;j++)a+=r[j]*v[j];return a});
+    const layers=[x],pre=[];
+    for(const L of W.layers){const z=mv(L.W,L.b,layers[layers.length-1]);pre.push(z);layers.push(z.map(v=>v>0?v:0))}
+    const h=layers[layers.length-1],heads={};
+    for(const name of Object.keys(W.heads)){
+      const z=mv(W.heads[name].W,W.heads[name].b,h),m=Math.max(...z),e=z.map(v=>Math.exp(v-m)),t=e.reduce((a,b)=>a+b,0),probs=e.map(v=>v/t);
+      const arg=probs.indexOf(Math.max(...probs));
+      heads[name]={probs,labels:VOCAB.HEADS[name],argmax:arg,label:VOCAB.HEADS[name][arg]};
+    }
+    return {names:FEATURES.FEATURE_NAMES,layers,heads};
+  }catch{return null}
+}
+// The k strongest contributions (|weight x input|) into each node of layer l (1-based hidden layers; 'head:<name>' via headEdges).
+function topEdges(act,weights,l,k){
+  const W=weights||(typeof OVERMIND_WEIGHTS!=='undefined'?OVERMIND_WEIGHTS:null),Lw=W.layers[l-1],x=act.layers[l-1],out=[];
+  for(let i=0;i<Lw.W.length;i++){
+    const c=[];for(let j=0;j<x.length;j++){const v=Lw.W[i][j]*x[j];if(v)c.push([j,v])}
+    c.sort((a,b)=>Math.abs(b[1])-Math.abs(a[1]));out.push(c.slice(0,k).map(([j,v])=>({from:j,to:i,v})));
+  }
+  return out;
+}
+function headEdges(act,weights,k){
+  const W=weights||(typeof OVERMIND_WEIGHTS!=='undefined'?OVERMIND_WEIGHTS:null),h=act.layers[act.layers.length-1],out={};
+  for(const name of Object.keys(act.heads)){
+    const row=W.heads[name].W[act.heads[name].argmax],c=[];
+    for(let j=0;j<h.length;j++){const v=row[j]*h[j];if(v)c.push([j,v])}
+    c.sort((a,b)=>Math.abs(b[1])-Math.abs(a[1]));out[name]=c.slice(0,k).map(([j,v])=>({from:j,v}));
+  }
+  return out;
+}
+
+return {recognise,situationFor,observe,activations,topEdges,headEdges,log,mem};
 })();
 if(typeof module!=='undefined')module.exports=OVERMIND_BRIDGE;

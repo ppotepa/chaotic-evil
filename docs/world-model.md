@@ -42,7 +42,7 @@ Randomness: `rng(seed)`, `roll(state, day, subject, pred, from, to, purpose)`. S
 | mutation | 15 + 15 (teller Integrity under 60) + 15 (listener Faith over 75) + 10 (stake) percent, one step along the path, never beyond it; listener Awareness over 80 logs a `question` instead |
 | decay | a belief not refreshed that day loses 5 / 3 / 2 / 1 (short / medium / long / permanent); forgotten under 30; `frozen` beliefs do not decay |
 | accumulation | both labels held by one listener at 40 or more; product keeps the stronger confidence and only the nearest tellers in `via` |
-| domain stage rules | see [consequences.md](consequences.md#implemented-in-the-world-model-v5-save) |
+| domain stage rules | see [consequences.md](consequences.md#implemented-in-the-world-model) |
 | image | at most 10 per day per dimension, values 0..100 |
 | detection | the capture is cropped (`omitted > 0` or `partial > 0`), the NPC is in `owners`, Awareness 60 or more. Effect: `exposed` log entry, suspect +2, trust -10 and clean_hands -10 for the finder, closeness -10 for the person framed, beliefs of the finder resting on the capture -30 |
 | comparison | two captures of one NPC on different days, each cited as evidence for a claim of the same category, both shown to one NPC: both exposed for that NPC |

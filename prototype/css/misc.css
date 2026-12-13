@@ -1,0 +1,10 @@
+.ds-win{position:absolute;left:50%;top:50%;width:360px;transform:translate(-50%,-50%);z-index:900;background:var(--cream,#ece9d8);border:2px solid var(--blue,#2455ce);box-shadow:3px 3px 0 rgba(0,0,0,.35)}
+.ds-title{background:var(--blue,#2455ce);color:#fff;font-weight:bold;padding:4px 8px}
+.ds-body{padding:10px 14px}
+.ds-body ul{margin:0 0 10px;padding-left:18px;line-height:1.5}
+.ds-actions{text-align:center}
+.cal-grid .week{background:#2b3a2e;color:#e6efe0}.cal-grid .today{outline:2px solid #e0b84a;font-weight:700}.cal-grid .club{grid-column:span 3;text-align:left;padding:0 4px}.cal-grid .club small{display:block;font-size:10px;color:#e0b84a}
+.cal-left{margin:6px 0 2px;font-weight:700}.cal-plans{margin:4px 0;padding-left:16px}
+.main-demo{margin:2px 0 10px;color:#c1ced2;font-size:12px}.main-demo small{display:block;margin-top:3px;color:#8d999d;font-size:11px;line-height:1.4}
+.goal-card{position:absolute;inset:0;z-index:60;display:grid;place-items:center;background:rgba(8,10,13,.8)}.goal-card div{width:min(420px,90vw);padding:22px 26px;background:#1a222b;border:2px solid #6f7a7f;box-shadow:6px 6px #080a0d;text-align:center}.goal-card p{margin:0 0 16px;font-size:15px;line-height:1.45;color:#ddd9c8}
+.ds-gain,.ds-loss{list-style:none}.ds-h{font-weight:700;margin-top:8px}.ds-tomorrow{margin-top:8px;font-style:italic}

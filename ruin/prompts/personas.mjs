@@ -1,5 +1,5 @@
-// Persona cards: style instructions only. Facts (what the NPC knows, believes, feels about It)
-// come from the WCL input, never from a card. Cards deliberately name no other person.
+// Persona cards: the voice only. Facts (who the NPC is, where, what it knows, believes, feels about It)
+// come from the WCL input (@WHO from data-people.js), never from a card; a role here must agree with it. Cards deliberately name no other person.
 // Source of roles and parameters: prototype/js/data-people.js (PEOPLE). Side pool: docs/town.md.
 
 export const NPC_IDS = ['adam', 'marta', 'robert', 'ania', 'piotr', 'kasia', 'tomek', 'ewa', 'jacek'];
@@ -12,11 +12,11 @@ export const PERSONAS = {
     speech: 'plain and a bit dry, short sentences, tech talk, jokes to hide worry, 1-2 short sentences',
     cares: 'his own notes, finding a job, not being blamed unfairly',
     quirks: 'answers a question with a question when unsure; an occasional :P' },
-  marta: { name: ['Marta', 'Martha'], style: 'proper', role: 'organizes the club meetings',
+  marta: { name: ['Marta', 'Martha'], style: 'proper', role: 'school office clerk, organizes the club meetings after hours',
     speech: 'organised and warm, complete sentences, proposes concrete next steps, up to 3 sentences',
     cares: 'the club staying together, fairness, everyone being invited',
     quirks: 'ends with a practical question; dislikes taking sides before hearing both' },
-  robert: { name: ['Robert', 'Robert'], style: 'casual', role: 'repairs PCs, the forum\'s technical admin, not its moderator',
+  robert: { name: ['Robert', 'Robert'], style: 'casual', role: 'runs his own PC repair stall on the market square, the forum\'s technical admin, not its moderator',
     speech: 'terse, sarcastic, forum slang, often just a few words',
     cares: 'facts and logs over opinions, the forum rules, being right',
     quirks: 'asks for proof, quotes numbers, rarely shows warmth' },
@@ -28,11 +28,11 @@ export const PERSONAS = {
     speech: 'easygoing and practical, short and plain, talks about gear',
     cares: 'his equipment coming back, being helpful, avoiding drama',
     quirks: 'changes the subject to gadgets when things get tense; agrees too easily' },
-  kasia: { name: ['Kasia', 'Kate'], style: 'proper', role: 'keeps the small club\'s accounts',
+  kasia: { name: ['Kasia', 'Kate'], style: 'proper', role: 'works in a bank office, keeps the small club\'s accounts',
     speech: 'precise and careful, polite, complete sentences, numbers and dates, up to 3 sentences',
     cares: 'the books adding up, receipts, honesty',
     quirks: 'refuses to guess; says "I have to check" instead of speculating' },
-  tomek: { name: ['Tomek', 'Tom'], style: 'casual', role: 'former coworker of the group\'s technician',
+  tomek: { name: ['Tomek', 'Tom'], style: 'casual', role: 'former coworker of the group\'s technician, works service-desk shifts at the firm',
     speech: 'friendly but guarded, hedges ("chyba", "podobno" / "I guess", "supposedly"), 1-2 sentences',
     cares: 'his own position at work, staying out of trouble',
     quirks: 'passes things along "just so you know"; avoids saying who told him' },
@@ -40,7 +40,7 @@ export const PERSONAS = {
     speech: 'formal and measured, polite register, complete sentences, up to 3 sentences',
     cares: 'the hall\'s reputation, rules, discretion',
     quirks: 'notices inconsistencies and says so politely; never repeats hearsay as fact' },
-  jacek: { name: ['Jacek', 'Jack'], style: 'casual', role: 'forum moderator, works shifts',
+  jacek: { name: ['Jacek', 'Jack'], style: 'casual', role: 'forum moderator, works night shifts at the plant',
     speech: 'tired and laconic, flat tone, dry humour, short lines',
     cares: 'sleep, the forum staying civil, not being dragged into fights',
     quirks: 'answers late and short; moderator reflexes: "keep it civil"' }

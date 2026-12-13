@@ -316,7 +316,7 @@ const soundscape=(()=>{
     if(finale)stop('notice');
     speak(label,finale);
     if(label==='NOTED!')return;
-    const track=finale?state.ending:
+    const track=finale?({dobry_kolega:'reconnect',dziel_i_rzadz:'fracture',zdemaskowany:'fracture'})[state.ending?.id]||'distance':
       ['BACKFIRE!','BUSTED!','ECHO!'].includes(label)?'reflection':
       ['WICKED!','CHAOS!','CHAIN REACTION!','BRUTAL!'].includes(label)?'conflict':'discovery';
     if(track)play('score','music',track,finale ? .26:0);

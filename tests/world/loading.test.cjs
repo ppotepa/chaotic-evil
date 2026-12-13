@@ -15,12 +15,13 @@ test('index.html loads wcl, the catalog and the world as headless scripts in a s
   assert.ok(at('world.js') < at('story-flow.js'));
 });
 
-test('the headless game exposes WORLD, WCL and the catalog data, and the old ladder still runs', () => {
+test('the headless game exposes WORLD, WCL and the catalog data, and the week runs to its last day', () => {
   const g = game();
   assert.equal(typeof g.WORLD.applyOps, 'function');
   assert.equal(typeof g.WCL.validate, 'function');
   assert.ok(Object.keys(g.CATALOG_DATA.CATALOG).length >= 40);
   g.state.started = true;
   g.advanceTo(40);
-  assert.equal(g.state.day, 40);
+  assert.equal(g.state.day, g.MAX_DAY);
+  assert.equal(g.state.over, true, 'a target past the last day sleeps through the finale');
 });

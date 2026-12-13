@@ -1,0 +1,10 @@
+/* Tutorial card and focus ring. The card sits outside the window it points at; the rest of the screen is dimmed lightly. */
+.tutorial-layer{overflow:hidden}
+.tutorial-focus{box-shadow:0 0 0 2px #473c21,0 0 15px #f7d66599,0 0 0 4000px rgba(8,12,18,.28)}
+.tutorial-card .tut-bottom{justify-content:space-between;margin-top:8px}
+.tutorial-card button{pointer-events:auto}
+.tutorial-card.bar{display:flex;align-items:center;gap:12px;padding:6px 12px;width:auto;box-sizing:border-box}
+.tutorial-card.bar .tut-kicker{white-space:nowrap}
+.tutorial-card.bar h3{margin:0;font-size:12px;white-space:nowrap}
+.tutorial-card.bar p{margin:0;flex:1;font-size:11px;line-height:1.3}
+.tutorial-card.bar .tut-bottom{margin:0;gap:6px;flex-shrink:0}

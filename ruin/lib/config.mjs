@@ -5,6 +5,7 @@
 import { readFileSync } from 'node:fs';
 import { dirname, isAbsolute, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { LOCAL_DEFAULTS, defaultLogFile } from '../providers/local.mjs';
 
 export const REPO_ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '..', '..');
 
@@ -52,14 +53,26 @@ export function loadConfig({ root, env = process.env } = {}) {
   }
 
   const logSetting = get('RUIN_LOG') || 'ruin/logs';
+  const provider = (get('RUIN_LLM') || (key ? 'tokenharbor' : 'off')).toLowerCase();
+  // A local model costs nothing per call: its limits only stop runaway loops.
+  const isLocal = provider === 'local';
+  const path = s => (s ? (isAbsolute(s) ? s : join(root, s)) : '');
   const config = {
     root,
-    provider: (get('RUIN_LLM') || (key ? 'tokenharbor' : 'off')).toLowerCase(),
+    provider,
     model: get('RUIN_MODEL') || '',
     port: int(get('RUIN_PORT'), 8787),
-    callLimitDay: int(get('RUIN_CALL_LIMIT_DAY'), 60),
-    callLimitTotal: int(get('RUIN_CALL_LIMIT_TOTAL'), 5000),
-    timeoutMs: int(get('RUIN_TIMEOUT_MS'), 20000, 1),
+    callLimitDay: int(get('RUIN_CALL_LIMIT_DAY'), isLocal ? 1000 : 60),
+    callLimitTotal: int(get('RUIN_CALL_LIMIT_TOTAL'), isLocal ? 100000 : 5000),
+    timeoutMs: int(get('RUIN_TIMEOUT_MS'), isLocal ? 45000 : 20000, 1),
+    // Local model (ruin/providers/local.mjs, docs/run-local.md "Local model").
+    local: {
+      modelPath: path(get('RUIN_LOCAL_MODEL')), url: get('RUIN_LOCAL_URL') || '',
+      port: int(get('RUIN_LOCAL_PORT'), LOCAL_DEFAULTS.port, 1), ctx: int(get('RUIN_LOCAL_CTX'), LOCAL_DEFAULTS.ctx, 512),
+      gpuLayers: int(get('RUIN_LOCAL_GPU_LAYERS'), LOCAL_DEFAULTS.gpuLayers), slots: int(get('RUIN_LOCAL_SLOTS'), LOCAL_DEFAULTS.slots, 1),
+      cpuMoe: get('RUIN_LOCAL_CPU_MOE') || LOCAL_DEFAULTS.cpuMoe, bin: get('RUIN_LLAMA_BIN') || 'llama-server',
+      logFile: defaultLogFile(root)
+    },
     logDir: isAbsolute(logSetting) ? logSetting : join(root, logSetting),
     logWcl: get('RUIN_LOG_WCL') === '1',
     noOpen: get('RUIN_NO_OPEN') === '1',

@@ -36,7 +36,7 @@ test('buildView gives the WCL view of the doc example and WCL.encode accepts it'
   assert.match(text, /@BEL tomek>adam fired.for_cause c:70 via:it\n/);
   assert.match(text, /@IMG adam>it trust:66 clean_hands:90 usefulness:50 closeness:65\n/);
   assert.match(text, /@MEM adam "left the firm, still has his own notes, trusts It"\n/);
-  assert.match(text, /@LAST <adam 19:37 "slyszales cos o mnie\?"\n@LAST >it 19:38 "no, a co\?"\n$/);
+  assert.match(text, /@LAST <adam d34 19:37 "slyszales cos o mnie\?"\n@LAST >it d34 19:38 "no, a co\?"\n$/);
 });
 
 test('knowledge boundary: an NPC view holds no belief of a non-neighbour', () => {

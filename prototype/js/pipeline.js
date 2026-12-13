@@ -27,6 +27,10 @@ function wclLine(op){
     case 'SAY':return 'SAY '+d.npc+' '+q(d.text)+(d.mood?' mood:'+d.mood:'');
     case 'POST':return 'POST '+d.channel+' '+q(d.title)+' '+q(d.body)+' re:'+d.subject+':'+d.predicate;
     case 'MAIL':return 'MAIL '+d.sender+' '+q(d.subject)+' '+q(d.body);
+    case 'AGREE':return 'AGREE '+d.npc+' '+q(d.what);
+    case 'GIVE':return 'GIVE '+d.npc+' '+d.item+' '+q(d.what);
+    case 'PROMISE':return 'PROMISE '+d.npc+' '+q(d.what)+' day:'+d.day;
+    case 'END':return 'END '+d.npc+' '+d.reason;
     default:return 'NONE';
   }
 }
@@ -45,7 +49,7 @@ function admit(st,task,addressed,ops){
 
 /* ------------------------------------------------------------------ apply */
 let rec=null;
-const TEXT_KEYS={SAY:['text','pair','tag'],MAIL:['subject','body','pair'],POST:['title','body','pair'],MEM:['text']};
+const TEXT_KEYS={SAY:['text','pair','tag'],MAIL:['subject','body','pair'],POST:['title','body','pair'],MEM:['text'],AGREE:['what'],GIVE:['what'],PROMISE:['what']};
 const strip=(kind,d)=>{const o={...d};for(const k of TEXT_KEYS[kind]||[])delete o[k];return o};
 const lastSubject=(st,since)=>{const l=[...WORLD.ensure(st).log.slice(since)].reverse().find(e=>['life','reversal','departure'].includes(e.type));return l&&l.npc};
 // The institution that writes in a MAIL of the day: the one of the person the day's last event was about (the club when there is none).
@@ -173,9 +177,13 @@ function report(callId,res){if(callId&&typeof LLMHOOK.done==='function'){try{LLM
 // opts.offline = true ignores the hooks. A hook answer null / throwing / malformed means the offline driver answers.
 function turn(st,task,npcId,text,opts={}){
   // opts.answer: the hook's answer fetched earlier (PRESENCE asks the model when the person notices the message); null means offline.
+  // A person who ended the talk (END) does not answer again today.
+  if(task==='reply'&&WORLD.endedToday(st,npcId))return {ops:[],applied:[],dropped:[],via:'ended'};
   const hook=!opts.offline&&('answer' in opts?()=>opts.answer:LLMHOOK[task]),lang=st.region==='PL'?0:1;
   const offline=()=>task==='classify'?OFFLINE.classify(st,npcId,text,opts):OFFLINE.reply(st,npcId,text,opts);
+  const OUT=['AGREE','GIVE','PROMISE','END'];
   const done=(ops,via)=>{
+    ops=[...ops.filter(o=>!OUT.includes(o.kind)),...ops.filter(o=>OUT.includes(o.kind))];   // the line first, then what it settles
     let res=apply(st,ops,{task,addressed:npcId});
     // A reply must always say something: when the model's ops carry no line, the scripted one is added.
     if(task==='reply'&&via==='model'&&!res.applied.some(a=>a.op==='SAY')){const extra=offline().filter(o=>o.kind==='SAY');const r2=apply(st,extra,{task,addressed:npcId});res={applied:[...res.applied,...r2.applied],dropped:[...res.dropped,...r2.dropped]};ops=[...ops,...extra]}

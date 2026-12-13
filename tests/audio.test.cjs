@@ -101,7 +101,7 @@ test('voices work without animation, serialize bursts and give the finale priori
   assert.equal(live.size, 1);
   assert.ok([...live][0].buffer.duration > first.buffer.duration);
   ego('NOTED!');
-  state.ending = 'distance';
+  state.ending = {id: 'cien'};
   ego('SEASON END!');
   assert.equal(live.size, 1);
   [...live][0].stop();

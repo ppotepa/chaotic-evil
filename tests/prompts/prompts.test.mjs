@@ -21,15 +21,15 @@ function loadPeople() {
 }
 
 // Documented caps on the whole system prompt incl. persona/catalog/side pool, and on system + user.
-const FULL_CAP = { reply: 3600, classify: 3400, director: 5200, memory: 2400 };
-const TOTAL_CAP = { reply: 5200, classify: 4800, director: 8000, memory: 3600 };
+const FULL_CAP = { reply: 5500, classify: 3400, director: 5200, memory: 2400 };   // reply +1000: the frame rules (2026-12-13)
+const TOTAL_CAP = { reply: 7500, classify: 4800, director: 8000, memory: 3600 };
 
 test('system prompt budgets (characters, English instructions)', () => {
   for (const lang of ['pl', 'en']) for (const task of TASKS) {
     const n = systemPrompt(task, lang).length;
     assert.ok(n <= SYSTEM_BUDGET[task], `${task}/${lang} is ${n} > ${SYSTEM_BUDGET[task]}`);
   }
-  assert.deepEqual(SYSTEM_BUDGET, { reply: 2900, classify: 2800, director: 3600, memory: 2200 });
+  assert.deepEqual(SYSTEM_BUDGET, { reply: 4800, classify: 2800, director: 3600, memory: 2200 });
   assert.throws(() => systemPrompt('nope'));
 });
 
@@ -190,4 +190,32 @@ test('fixture inputs are valid WCL: the encoder output parses without errors', (
     assert.ok(text.startsWith('@WCL 0\n'));
     assert.deepEqual(WCL.parse(text).errors, []);
   }
+});
+
+test('frame rules: the reply prompt explains the frame records and how to play them; other tasks do not', async () => {
+  for (const lang of ['pl', 'en']) {
+    const s = systemPrompt('reply', lang);
+    for (const rec of ['@WHO', '@NOW', '@CHAN', '@OPEN', '@GAP', 'd<day> HH:MM']) assert.ok(s.includes(rec), `${lang} ${rec}`);
+    assert.match(s, /in this place, at this hour, with this energy/);
+    assert.match(s, /React to It's actual last words/);
+    assert.match(s, /Never repeat your own line or a question you already asked in @LAST/);
+    assert.match(s, /If @OPEN by is the NPC[^\n]*pursue its own reason, never ask It what it wants/);
+    assert.match(s, /@LAST >it d3 19:38 "/, 'examples carry day marks');
+  }
+  for (const task of ['classify', 'director', 'memory']) assert.ok(!systemPrompt(task).includes('Frame records'), task);
+  // the reply fixture carries every frame record, and the server's request cap equals the encoder budget
+  for (const rec of ['@WHO', '@NOW', '@CHAN', '@OPEN', '@GAP']) assert.match(inputs().reply, new RegExp(`^${rec} `, 'm'));
+  const { WCL_MAX_CHARS } = await import('../../ruin/lib/wcl-endpoints.mjs');
+  assert.equal(WCL.LIMITS.budget, WCL_MAX_CHARS);
+});
+
+test('persona cards agree with data-people facts (work and role)', () => {
+  assert.match(PERSONAS.robert.role, /his own PC repair stall on the market square/);
+  assert.match(PEOPLE.robert.work.en, /stall on the market square/);
+  assert.match(PERSONAS.jacek.role, /night shifts at the plant/);
+  assert.match(PEOPLE.jacek.work.en, /night shift/);
+  assert.match(PERSONAS.kasia.role, /bank office/);
+  assert.match(PEOPLE.kasia.work.en, /Bank office/);
+  assert.match(PERSONAS.marta.role, /school office clerk/);
+  assert.match(PEOPLE.marta.work.en, /School office clerk/);
 });

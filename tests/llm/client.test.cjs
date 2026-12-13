@@ -204,3 +204,22 @@ test('two clients do not share context, counters or sessions', async () => {
   b.s.day = 20; assert.ok(await b.client.director(b.s));
   assert.equal(typeof createLlmClient, 'function');
 });
+
+test('testEngine posts to the test endpoint and returns its answer; saveKey sends only the key and refreshes the sources', async () => {
+  const seen = [];
+  const { client, apiCalls } = await ready({ handler: (path, body) => {
+    seen.push([path, body]);
+    return path === '/api/provider/test' ? Response.json({ ok: true, ms: 12, line: 'hej', valid: true }) : Response.json({ ok: true, choices: [] });
+  } });
+  assert.deepEqual(await client.testEngine(), { ok: true, ms: 12, line: 'hej', valid: true });
+  assert.equal(await client.saveKey('abcdefghijklmnop1234'), true);
+  assert.deepEqual(seen[1], ['/api/engine/key', { provider: 'tokenharbor', key: 'abcdefghijklmnop1234' }]);
+  assert.ok(apiCalls().every(c => c.init.credentials === 'omit'));
+});
+
+test('testEngine fails softly when the server is not there', async () => {
+  const { client } = await ready({ handler: () => { throw new Error('down'); } });
+  const r = await client.testEngine();
+  assert.equal(r.ok, false);
+  assert.equal(r.valid, false);
+});

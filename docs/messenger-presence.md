@@ -8,7 +8,7 @@ Each person has a weekly routine. Their status follows the game clock: the eveni
 | Status | Shown as | Meaning |
 |---|---|---|
 | online | green, "Dostępny" | at the computer |
-| away | yellow, "Zaraz wracam" | at the computer but busy (dinner, phone, kids) |
+| away | yellow, "Zaraz wracam" | at the computer but busy (dinner, phone, kids), or at work at a computer job ([town-map.md](town-map.md)) |
 | offline | grey, "Niedostępny" | not logged in (work, shift, out) |
 | invisible | grey, like offline | logged in, hidden: reads, may answer suddenly or stay silent |
 

@@ -1,6 +1,6 @@
 # Wierzbin
 
-**Status:** setting definition. The prototype uses the name in the portal banner and in the ladder content. The side characters and districts are proposals.
+**Status:** setting definition. The prototype uses the name in the portal banner and in the authored content. The side characters and districts are proposals.
 
 The whole game happens in one fictional Polish town of about 8,000 people, autumn 2006. The player never sees a map. The town feels like a whole world because everything in it is connected to everything else: a remark in a shop reaches the forum, the forum reaches the hall office, the hall office reaches a mother. Overmind drives this, see [overmind-llm.md](overmind-llm.md).
 

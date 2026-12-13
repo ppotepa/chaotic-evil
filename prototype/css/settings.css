@@ -1,0 +1,24 @@
+/* Settings screen: one form, two columns (label | control) per section. */
+.frame{--text-scale:1;font-size:calc(12px*var(--text-scale))}
+.ce-settings{width:min(560px,94vw);max-height:min(690px,94dvh);padding:20px 24px;overflow:auto}
+.ce-settings .set-form{margin:0}
+.ce-settings .set-sec{margin:0 0 14px;padding:0 0 12px;border-bottom:1px solid #394955}
+.ce-settings .set-sec:last-of-type{border-bottom:0}
+.ce-settings .set-sec h3{margin:0 0 9px;font:700 12px Tahoma,Arial;letter-spacing:.08em;text-transform:uppercase;color:#e4b471}
+.ce-settings .set-grid{display:grid;grid-template-columns:minmax(120px,170px) minmax(0,1fr);gap:9px 14px;align-items:center}
+.ce-settings .set-l{color:#c1ced2;font-size:12px}
+.ce-settings .set-c{min-width:0;display:flex;flex-wrap:wrap;gap:6px 8px;align-items:center}
+.ce-settings .set-c select{flex:1 1 180px;min-width:0;max-width:100%}
+.ce-settings .set-c input[type=password]{flex:1 1 160px;min-width:0;padding:8px;background:#0f161d;border:1px solid #536872;color:#e8e9e9}
+.ce-settings .set-c button{padding:7px 12px}
+.ce-settings .set-hint{flex:1 0 100%;font-size:11px;line-height:1.45;color:#b7a47a}
+.ce-settings .set-hint:empty{display:none}
+.ce-settings .set-out{font-size:11px;color:#c1ced2;min-width:0;overflow-wrap:anywhere}
+.ce-settings .set-check{display:flex;gap:8px;align-items:center;margin:0;cursor:pointer}
+.ce-settings #llmStatus{font-size:12px;color:#eddfbf;line-height:1.45}
+.ce-settings .set-row-contents{display:contents}
+.ce-settings .set-row-contents.hidden{display:none!important}
+.ce-settings .mixer{margin-top:0}
+.ce-settings .main-language{justify-content:flex-start;flex-wrap:nowrap}
+.ce-settings .settings-actions{display:flex;justify-content:flex-end;margin:6px 0 0}
+@media(max-width:520px){.ce-settings .set-grid{grid-template-columns:1fr}}

@@ -36,12 +36,15 @@ test('a v4 save loads into v5 with a default world and an image seeded from the 
   assert.deepEqual(J(st.world.caps.a1), { id: 'a1', day: 20, app: 'desktop', npc: 'adam', shown: 1, omitted: 2, partial: 1, owners: ['adam', 'it'] });
 });
 
-test('a migrated save plays on to the end of the season, and the world keeps working', () => {
+test('a migrated save past the week reaches the finale on its first minute, and the world keeps working', () => {
   const g = game(v4);
-  g.advanceTo(90);
-  assert.equal(g.state.day, 90);
+  const day = g.state.day;
+  assert.ok(day > g.MAX_DAY);
+  g.CLOCK.tick(g.state);
+  assert.equal(g.state.over, true);
+  assert.equal(g.state.day, day);
   g.WORLD.catchUp(g.state);
-  assert.equal(g.state.world.tick, 90);
+  assert.equal(g.state.world.tick, day);
   assert.equal(g.state.version, 5);
   assert.equal(g.WORLD.claim(g.state, 'it', 'marta', 'adam', 'gossip').ok, true);
 });

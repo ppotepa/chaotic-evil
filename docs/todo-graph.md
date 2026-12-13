@@ -1,5 +1,7 @@
 # What is left to do
 
+> The current plan is [ROADMAP.md](../ROADMAP.md). Mapping: C2 → W1; C3 → WT, W0 and W2; C4 → W0 and W2; C5 → WE and W4; C6 → W3; the W records → W1.
+
 State on 2026-12-13, after the second working session. An arrow means "needs". Work starts from nodes with nothing left to wait for. The game changes only in group C; everything before it is documents and the standalone lab.
 
 ```mermaid

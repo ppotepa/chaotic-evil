@@ -13,6 +13,7 @@ import { dialogue } from './lib/dialogue.mjs';
 import { ENDPOINTS, wclEndpoint } from './lib/wcl-endpoints.mjs';
 import { serveStatic } from './lib/static.mjs';
 import { createProvider } from './providers/index.mjs';
+import { writeEnvKey, engineTest, KEY_PATTERN } from './lib/engine-admin.mjs';
 
 const HOST = '127.0.0.1';
 const BASE_HEADERS = { 'X-Content-Type-Options': 'nosniff', 'Referrer-Policy': 'no-referrer' };
@@ -44,12 +45,52 @@ const json = (res, status, body, head) =>
 
 /** createApp(config) -> {server, provider, limits, listen(), close()}. Does not listen until asked. */
 export function createApp(config = loadConfig()) {
-  const provider = createProvider(config);
+  // Every source the player may pick in Settings: the configured one, the API when a key exists, the local model when set,
+  // and each CLI (claude, codex) whose binary is found. Only the active one is used; a local model is loaded only while it is active.
+  let apiKey = config.tokenharborKey;
+  // The key is non-enumerable on config (never printed): a spread would drop it, so each source gets it back the same way.
+  const configFor = name => Object.defineProperty({ ...config, provider: name }, 'tokenharborKey', { value: apiKey, enumerable: false });
+  const providers = {};
+  const names = [];
+  const add = (name, onlyIfFound) => {
+    if (!name || providers[name]) return;
+    const p = createProvider(configFor(name));
+    if (onlyIfFound && !p.configured) return;
+    providers[name] = p; names.push(name);
+  };
+  add(config.provider);
+  if (config.keyPresent) add('tokenharbor');
+  if (config.local?.modelPath || config.local?.url) add('local');
+  add('claude', true); add('codex', true);
+  let provider = providers[config.provider];
   const limits = createLimits({ perDay: config.callLimitDay, total: config.callLimitTotal });
   const log = createLogger({ dir: config.logDir, logWcl: config.logWcl });
   const trace = config.dev ? createTrace() : null;
   const dataset = config.dataset ? createDataset({ dir: config.datasetDir }) : null;
   const ctx = { provider, limits, log, timeoutMs: config.timeoutMs, trace, dataset };
+  const tierOf = n => (n === 'local' ? 'hardware' : 'recommended');
+  const choices = () => names.filter(n => n !== 'off').map(n => {
+    const p = providers[n];
+    return { name: n, tier: tierOf(n), model: p.model || null, configured: p.configured ? 'yes' : 'no', state: p.status ? p.status().state : (p.configured ? 'ready' : 'off') };
+  });
+  /** The player typed an API key: it is saved to .env and the API source appears (never echoed back). */
+  function setKey(key) {
+    if (!writeEnvKey(config.root, key)) return false;
+    apiKey = key;
+    const wasActive = providers.tokenharbor === provider;
+    providers.tokenharbor = createProvider(configFor('tokenharbor'));
+    if (!names.includes('tokenharbor')) names.push('tokenharbor');
+    if (wasActive) provider = ctx.provider = providers.tokenharbor;
+    return true;
+  }
+  /** Switch the active source. Stops a local model that is left (frees its memory), starts the chosen one. */
+  function choose(name) {
+    const next = providers[name];
+    if (!next || !next.configured) return false;
+    if (next !== provider) { provider.stop?.(); provider = ctx.provider = next; }
+    provider.start?.();
+    return true;
+  }
   let client = '';
   try { client = readFileSync(config.clientFile, 'utf8'); } catch { /* no client: injection stays off */ }
   const allowedHosts = new Set();
@@ -67,8 +108,40 @@ export function createApp(config = loadConfig()) {
         return json(res, 200, {
           ok: true, provider: provider.name, model: provider.model || null,
           configured: provider.configured ? 'yes' : 'no', reason: provider.reason ?? null,
-          reachable: 'not_probed', calls: limits.snapshot()
+          // loading | ready | error for a local model; ready for a remote one that is configured.
+          state: provider.status ? provider.status().state : (provider.configured ? 'ready' : 'off'),
+          ...(provider.status ? { loading: provider.status() } : {}),
+          reachable: 'not_probed', calls: limits.snapshot(), choices: choices()
         }, head);
+      }
+      // Settings: the player picks the source of character replies (API or local model). Loopback and same origin only.
+      if (pathname === '/api/provider') {
+        if (req.method !== 'POST') return json(res, 405, { error: 'method_not_allowed' });
+        const origin = req.headers.origin;
+        if (origin && origin !== 'http://' + req.headers.host) return json(res, 403, { error: 'forbidden_origin' });
+        let v;
+        try { v = JSON.parse(String(await readBody(req, 1024))); } catch { return json(res, 400, { error: 'bad_request' }); }
+        if (!v || typeof v.name !== 'string' || !choose(v.name)) return json(res, 400, { error: 'unknown_choice', choices: choices() });
+        return json(res, 200, { ok: true, provider: provider.name, model: provider.model || null, state: provider.status ? provider.status().state : 'ready', choices: choices() });
+      }
+      // Settings: one real reply through the whole path for the active source. Counts against the limits.
+      if (pathname === '/api/provider/test') {
+        if (req.method !== 'POST') return json(res, 405, { error: 'method_not_allowed' });
+        const origin = req.headers.origin;
+        if (origin && origin !== 'http://' + req.headers.host) return json(res, 403, { error: 'forbidden_origin' });
+        if (!provider.configured) return json(res, 200, { ok: false, ms: 0, line: '', valid: false, error: 'not_configured' });
+        return json(res, 200, await engineTest(ctx));
+      }
+      // Settings: the player pastes an API key. It goes into .env and is never sent back.
+      if (pathname === '/api/engine/key') {
+        if (req.method !== 'POST') return json(res, 405, { error: 'method_not_allowed' });
+        const origin = req.headers.origin;
+        if (origin && origin !== 'http://' + req.headers.host) return json(res, 403, { error: 'forbidden_origin' });
+        let v;
+        try { v = JSON.parse(String(await readBody(req, 1024))); } catch { return json(res, 400, { error: 'bad_request' }); }
+        if (!v || v.provider !== 'tokenharbor' || typeof v.key !== 'string' || !KEY_PATTERN.test(v.key)) return json(res, 400, { error: 'bad_key' });
+        if (!setKey(v.key)) return json(res, 500, { error: 'not_saved' });
+        return json(res, 200, { ok: true, choices: choices() });
       }
       // Dev panel feed (RUIN_DEV=1): recent model calls with prompt and raw answer. Loopback only, like everything here.
       if (pathname === '/api/dev/trace') {
@@ -114,18 +187,20 @@ export function createApp(config = loadConfig()) {
   });
 
   return {
-    server, provider, limits, config,
+    server, limits, config, choose, choices,
+    get provider() { return provider; },
     listen(port = config.port) {
       return new Promise((resolve, reject) => {
         server.once('error', reject);
         server.listen(port, HOST, () => {
           const actual = server.address().port;
           for (const name of ['127.0.0.1', 'localhost']) allowedHosts.add(`${name}:${actual}`);
+          provider.start?.();
           resolve(actual);
         });
       });
     },
-    close: () => new Promise(resolve => { server.close(resolve); server.closeAllConnections(); })
+    close: () => new Promise(resolve => { for (const p of Object.values(providers)) p.stop?.(); server.close(resolve); server.closeAllConnections(); })
   };
 }
 
@@ -150,4 +225,15 @@ if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) 
     process.exit(1);
   }
   for (const signal of ['SIGINT', 'SIGTERM']) process.on(signal, () => app.close().then(() => process.exit(0)));
+  process.on('exit', () => app.provider.stop?.());
+  console.log('ruin: sources ' + JSON.stringify(app.choices?.() ?? []));
+  const local = app.provider;
+  if (local.name === 'local' && local.configured) {
+    console.log('ruin: loading the local model ' + local.model + ' (the game plays scripted text until it is ready)');
+    local.start().then(ok => {
+      const st = local.status();
+      if (ok) console.log(`ruin: local model ready after ${st.seconds}s`);
+      else if (st.state === 'error') console.log('ruin: local model failed: ' + st.error + ' (see ruin/logs/llama-server.log)');
+    });
+  }
 }

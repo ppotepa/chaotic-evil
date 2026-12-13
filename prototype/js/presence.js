@@ -5,7 +5,7 @@
    answer is typed, asks the model early so its latency hides in the wait, then lets PIPE.turn apply the reply. */
 const PRESENCE=(()=>{
 const M=(h,m=0)=>h*60+m;
-// Evening routines (the game day runs from 18:15). [from minute, status]; wd = Monday–Friday, we = weekend.
+// Evening routines (the live window runs 15:00-01:00; minutes past 1440 keep the last slot). [from minute, status]; wd = Monday–Friday, we = weekend.
 const ROUTINE={
   adam:  {wd:[[0,'online'],[M(20,30),'away'],[M(20,50),'online'],[M(23,30),'offline']], we:[[0,'online'],[M(21),'away'],[M(21,30),'online']]},
   marta: {wd:[[0,'away'],[M(19),'online'],[M(21,30),'away'],[M(22),'online'],[M(23),'offline']], we:[[0,'online'],[M(21),'offline']]},
@@ -49,15 +49,19 @@ const world=st=>typeof WORLD!=='undefined'?WORLD.ensure(st):null;
 function recentlyActive(st,id){
   const last=[...(st.chats[id]||[])].reverse().find(m=>m.who==='npc');
   if(!last||last.day!==st.day)return false;
-  const m=minuteOf(last.at);
+  const m=last.min??minuteOf(last.at);
   return m!=null&&st.minute-m>=0&&st.minute-m<ACTIVE_MIN;
 }
 // The true status: online | away | offline | invisible.
 function status(st,id){
   const w=world(st);
   if(w&&w.departed[id])return 'offline';
+  // a person who ended the talk today steps away from the keyboard for the rest of the evening
+  if(w&&typeof WORLD!=='undefined'&&WORLD.endedToday&&WORLD.endedToday(st,id))return 'away';
   let s=routine(id,st.day,st.minute,w&&w.seed);
-  if(recentlyActive(st,id))s='online';
+  const h=held(st,id);
+  if(h)s=h;
+  else if(recentlyActive(st,id))s='online';
   if(w&&(w.suspect[id]||0)>=WARY&&s!=='offline')s='invisible';
   return s;
 }
@@ -65,7 +69,7 @@ function status(st,id){
 const shown=(st,id)=>{const s=status(st,id);return s==='invisible'?'offline':s};
 // The next minute today (>= now) the person is online by routine, or null when not again this evening.
 function backAt(st,id){
-  for(let m=st.minute;m<1440;m+=5)if(routine(id,st.day,m,world(st)?.seed)==='online')return m;
+  for(let m=st.minute;m<1500;m+=5)if(routine(id,st.day,m,world(st)?.seed)==='online')return m;
   return null;
 }
 // Seconds until an online person notices a new message: their base, faster with closeness to It, seeded jitter.
@@ -80,6 +84,10 @@ const typingMs=(id,chars)=>Math.min(20000,Math.max(1800,1000*chars/(TYPE_CPS[id]
 /* ------------------------------------------------------------------ saved queue */
 // state.presence.queue[id] = {since:{day,minute}, n, text, topic, source, claims:[op data]}: messages It sent that have no answer yet.
 function ensure(st){st.presence??={v:1,queue:{}};st.presence.queue??={};return st.presence}
+// A status set by an event of the clock (CLOCK delivers 'online', 'offline', 'status'): it wins over the routine for `minutes`.
+// state.presence.hold[id] = {s, until} with `until` in absolute game minutes (day*1440+minute).
+function hold(st,id,s,minutes=60){const p=ensure(st);(p.hold??={})[id]={s,until:st.day*1440+st.minute+minutes};return p.hold[id]}
+function held(st,id){const h=st.presence?.hold?.[id];return h&&st.day*1440+st.minute<h.until?h.s:null}
 function enqueue(st,id,msg){
   const q=ensure(st).queue,e=q[id]||(q[id]={since:{day:st.day,minute:st.minute},n:0,claims:[]});
   e.n++;e.text=msg.text;e.topic=msg.topic;e.source=msg.source;e.claims=[...e.claims,...(msg.claims||[])].slice(-8);   // applied CLAIM items ({op,data}) of PIPE.turn('classify')
@@ -144,6 +152,6 @@ function pump(st,now,hooks){
 }
 const typing=id=>run.get(id)?.phase==='typing';
 function reset(){run.clear()}
-return {ROUTINE,routine,status,shown,backAt,noticeSeconds,typingMs,ensure,enqueue,tick,pump,typing,reset,lateMinutes,
+return {ROUTINE,routine,status,shown,backAt,noticeSeconds,typingMs,ensure,enqueue,hold,held,tick,pump,typing,reset,lateMinutes,
   get speed(){return speed},set speed(v){speed=Math.max(.1,Number(v)||1)}};
 })();

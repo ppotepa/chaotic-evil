@@ -1,5 +1,7 @@
 # LLM Overmind roadmap
 
+> The current plan is [ROADMAP.md](../ROADMAP.md); the order of work is its section 6. This page keeps the node detail.
+
 Work proceeds test-first. Every node below has a testable exit and leaves the prototype playable. Scope limits: one town, nine named NPCs plus a fixed side pool, 90 days, 13 episodes as the skeleton, the model proposes and the engine decides, the season always completes offline.
 
 ## Dependency graph

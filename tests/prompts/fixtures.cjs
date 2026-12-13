@@ -24,6 +24,15 @@ const base = (over) => Object.assign({
   ]
 }, over || {});
 
+// The frame of a reply talk (docs/game-model.md 7.1): what buildView adds for a reply.
+const frame = () => ({
+  who: { name: 'Marek', age: 22, home: 'Wierzbin, ul. Lipowa', work: 'Właśnie odszedł z Net-SERWIS, szuka pracy', knowsIt: 'Od kilku dni pisze z nim na komunikatorze.' },
+  now: { at: 'home.pc', since: '19:00', until: '20:30', energy: 'mid' },
+  chan: { channel: 'chat', late: 2, unread: 1 },
+  open: { by: 'adam', why: 'just got let go and wants someone to talk to', day: 34, time: '19:34' },
+  gap: 26
+});
+
 const directorView = () => Object.assign(base({
   npc: undefined, life: undefined, knows: undefined, img: undefined, imgHolder: undefined, mem: undefined, last: undefined,
   beliefs: [
@@ -37,10 +46,10 @@ const directorView = () => Object.assign(base({
 }), {});
 
 const inputs = () => ({
-  reply: WCL.encode(base(), 'reply'),
+  reply: WCL.encode(base(frame()), 'reply'),
   classify: WCL.encode(base({ last: [{ who: 'it', time: '19:38', text: 'Tomek podobno zabral pliki z firmy, sam widzialem' }] }), 'classify'),
   director: WCL.encode(directorView(), 'director'),
   memory: WCL.encode(base(), 'memory')
 });
 
-module.exports = { base, directorView, inputs };
+module.exports = { base, frame, directorView, inputs };

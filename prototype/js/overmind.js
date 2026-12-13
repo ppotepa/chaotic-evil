@@ -1,9 +1,9 @@
 'use strict';
-// Overmind. Each topic opens with its episode. Only the listed people can
+// Overmind. Each topic opens on a day of the week (from) and stays open until the last day. Only the listed people can
 // pass it on, and each link has its own voice. No private text travels here.
 const OVERMIND = {
   files: {
-    until:'ownership', words:/\b(?:plik(?:i|u|iem|ow|om|ami|ach)?|notatk\w*|files?|notes?)\b/,
+    from:0, words:/\b(?:plik(?:i|u|iem|ow|om|ami|ach)?|notatk\w*|files?|notes?)\b/,
     links:{
       adam:{
         to:'tomek',
@@ -15,7 +15,7 @@ const OVERMIND = {
     }
   },
   deposit: {
-    until:'receipt', words:/\b(?:kaucj\w*|przelew\w*|rachun\w*|wplat\w*|zaliczk\w*|deposits?|payments?|receipts?)\b/,
+    from:2, words:/\b(?:kaucj\w*|przelew\w*|rachun\w*|wplat\w*|zaliczk\w*|deposits?|payments?|receipts?)\b/,
     links:{
       kasia:{
         to:'marta',
@@ -34,7 +34,7 @@ const OVERMIND = {
     }
   },
   drive: {
-    until:'ownership', words:/\b(?:dysk(?:i|u|iem|ow|om|ami|ach)?|maxtor\w*|drives?|hdd)\b/,
+    from:2, words:/\b(?:dysk(?:i|u|iem|ow|om|ami|ach)?|maxtor\w*|drives?|hdd)\b/,
     links:{
       robert:{
         to:'piotr',
@@ -46,7 +46,7 @@ const OVERMIND = {
     }
   },
   photo: {
-    until:'copies', words:/\b(?:zdjec\w*|fotk\w*|photos?|pictures?)\b/,
+    from:3, words:/\b(?:zdjec\w*|fotk\w*|photos?|pictures?)\b/,
     links:{
       ania:{
         to:'jacek',
@@ -58,7 +58,7 @@ const OVERMIND = {
     }
   },
   handover: {
-    until:'ownership', words:/\b(?:kadr\w*|przekazan\w*|protokol\w*|handover|hr)\b/,
+    from:2, words:/\b(?:kadr\w*|przekazan\w*|protokol\w*|handover|hr)\b/,
     links:{
       tomek:{
         to:'adam',
@@ -70,7 +70,7 @@ const OVERMIND = {
     }
   },
   rumour: {
-    until:'copies', words:/\b(?:forum|watk\w*|watek|plotk\w*|threads?|rumou?rs?)\b/,
+    from:3, words:/\b(?:forum|watk\w*|watek|plotk\w*|threads?|rumou?rs?)\b/,
     links:{
       jacek:{
         to:'robert',
@@ -82,7 +82,7 @@ const OVERMIND = {
     }
   },
   meeting: {
-    until:'last', words:/\b(?:spotkan\w*|zebran\w*|meetings?|meetups?)\b/,
+    from:4, words:/\b(?:spotkan\w*|zebran\w*|meetings?|meetups?)\b/,
     links:{
       marta:{
         to:'ewa',
@@ -94,7 +94,7 @@ const OVERMIND = {
     }
   },
   hall: {
-    until:'last', words:/\b(?:sal[aeiou]|rezerwacj\w*|hall|booking\w*|reservations?)\b/,
+    from:4, words:/\b(?:sal[aeiou]|rezerwacj\w*|hall|booking\w*|reservations?)\b/,
     links:{
       ewa:{
         to:'marta',
@@ -107,9 +107,8 @@ const OVERMIND = {
   }
 };
 
-const storyDay=key=>STORY.find(e=>e.key===key).day;
 function topicOpen(key){
-  return state.day>=storyDay(key) && state.day<storyDay(OVERMIND[key].until);
+  return state.day>=OVERMIND[key].from && state.day<=MAX_DAY;
 }
 function plainWords(text){
   return text.toLowerCase().replaceAll('ł','l').normalize('NFD').replace(/\p{M}/gu,'');
@@ -133,6 +132,7 @@ function rememberTopic(key,from,to,channel,source){
   return id;
 }
 function advanceOvermind(){
+  if(state.day>MAX_DAY)return;
   const yesterday=state.events.filter(event=>event.type==='topic' && event.day===state.day-1);
   for(const event of yesterday){
     const from=event.to, link=OVERMIND[event.key]?.links[from];
@@ -147,5 +147,13 @@ function peerTopic(id,key){
   return state.events.find(event=>event.type==='topic' && event.key===key &&
     event.to===id && event.channel==='peer');
 }
-function addMessage(id,pair,who='npc',at=clock(),extra={}){state.chats[id].push({who,at,day:state.day,pl:pair[0],us:pair[1],...extra});if(who==='npc')state.unread[id]=(state.unread[id]||0)+1;}
+// A stranger (STRANGERS, data-people.js) joins the contact list on their first message, marked as one.
+function ensureStranger(id){
+  const s=STRANGERS[id];
+  if(!s||state.contacts[id])return !!state.contacts[id];
+  state.contacts[id]={...s,status:'online',params:[50,50,50,50,50,50],desc:B('nieznajomy','stranger'),stranger:true};
+  state.chats[id]??=[];state.unread[id]??=0;
+  return true;
+}
+function addMessage(id,pair,who='npc',at=clock(),extra={}){ensureStranger(id);state.chats[id].push({who,at,day:state.day,pl:pair[0],us:pair[1],...extra});if(who==='npc')state.unread[id]=(state.unread[id]||0)+1;}
 function addMail(id,subject,body,extra={}){state.mail.unshift({id:'m'+state.day+'_'+state.mail.length+'_'+id,fromId:id,from:name(id),subjectPL:subject[0],subjectUS:subject[1],pl:body[0],us:body[1],date:clock(),day:state.day,read:false,folder:'inbox',...extra});}

@@ -58,6 +58,7 @@ Order of precedence: process environment, then `.env` in the repository root. On
 | `GET /`, `GET /index.html` | the game. When a provider is configured, the line `// HOSTED_MAREK` in the HTML or in any served `.js` file is replaced by `ruin/client/marek.client.js` (the opt-in Mark chat client). |
 | `GET /js/*` and other files under `prototype/` | static files with content types. Only known extensions, no dotfiles, no traversal. `HEAD` works, any other method is `405`. HTML gets a CSP (`script-src 'self' 'unsafe-inline'`, `connect-src 'self'`). |
 | `GET /api/health` | `provider`, `model`, `configured` (`yes`/`no`), `reason`, `reachable: "not_probed"` (the server never probes the provider), and the call counts per in-game day. No secrets. |
+| `POST /api/provider`, `POST /api/provider/test`, `POST /api/engine/key` | Settings: pick the source, test it, save an API key (same origin only; see "Local model") |
 | `POST /api/npc-dialogue` | the Mark chat. Same request and response shape as the old Worker: `{reply}` on `200`, `{fallback:true}` otherwise (`400` invalid, `403` other origin, `413`, `415`, `429` limit, `502` bad provider output, `503` provider off, timeout or network). |
 | `POST /api/npc/reply` | WCL `reply` and `classify` calls |
 | `POST /api/director/day` | WCL `director` call |
@@ -105,6 +106,62 @@ Live check, opt in (one real request per installed CLI, uses your logged-in CLIs
 ### Model-written replies in the browser
 
 With a provider configured, open Settings and tick **Model-written character replies (local server)**. The option is off on every page load, is never saved, and is unavailable on `file://` or when `GET /api/health` reports `configured: no` or provider `off`. Turning it off cancels requests in flight. Details: [overmind-llm.md](overmind-llm.md#browser-client).
+
+### Local model (`RUIN_LLM=local`)
+
+A model on this machine through [llama.cpp](https://github.com/ggml-org/llama.cpp)'s `llama-server`: no key, no network, no cost per call, and every call still goes to the dataset. It is the model for testing, and the base for the offline model later.
+
+**Chosen models** (2026-12, one bilingual family, Polish and English):
+
+| Model | File (unsloth GGUF) | Use |
+|---|---|---|
+| Qwen3.5-35B-A3B | `Qwen3.5-35B-A3B-UD-Q4_K_XL.gguf` (22 GB) | default: the best voices; MoE, only ~3B active, experts in system memory |
+| Qwen3.5-9B | `Qwen3.5-9B-UD-Q4_K_XL.gguf` (6 GB) | fast iteration: whole model on the card |
+
+**Setup on the owner's machine** (RTX 3070 Ti 8 GB, 128 GB RAM): models in `D:\models`, the CUDA build of llama.cpp in `D:\tools\llama-cuda` (the `winget` package is Vulkan only, about half the speed). Lines for `.env`:
+
+```
+RUIN_LLM=local
+RUIN_LOCAL_MODEL=D:/models/Qwen3.5-35B-A3B-UD-Q4_K_XL.gguf
+RUIN_LLAMA_BIN=D:/tools/llama-cuda/llama-server.exe
+RUIN_LOCAL_CPU_MOE=34
+```
+
+| Variable | Default | Meaning |
+|---|---|---|
+| `RUIN_LOCAL_MODEL` | none | GGUF path; the game server starts `llama-server` with it and stops it on exit |
+| `RUIN_LOCAL_URL` | none | instead of a path: an OpenAI-compatible server already running (llama-server, LM Studio); nothing is started |
+| `RUIN_LLAMA_BIN` | `llama-server` | the binary |
+| `RUIN_LOCAL_PORT` | 8788 | loopback port of `llama-server` |
+| `RUIN_LOCAL_CTX` | 8192 | context, shared by `RUIN_LOCAL_SLOTS` (2) parallel slots |
+| `RUIN_LOCAL_GPU_LAYERS` | 99 | layers on the card |
+| `RUIN_LOCAL_CPU_MOE` | `auto` | MoE experts in system memory: `auto` (all for files over 7 GB, none below), `all`, `0`, or a number of layers |
+
+With a local model the call limits rise to 1000 a day and 100000 in all, and the timeout to 45 s. Thinking is off on every call (`enable_thinking: false`), and a stray `<think>` block is removed.
+
+**Loading.** The server starts `llama-server` as soon as it listens. `GET /api/health` reports `state: loading` with the seconds so far, then `ready` after a one-token warm-up call, or `error` with a code (`port_busy`, `binary_not_found`, `exited_<code>`, `load_timeout`; details in `ruin/logs/llama-server.log`). Calls made while loading answer 503 with `fallback`, so the game plays scripted text. In the browser, the client re-asks every 2 s and turns on by itself when ready; three bars pulse in the tray while the model loads and stay still while it answers.
+
+**Choosing the source in the game.** A model is required; there is no "no model" mode (the game still falls back to scripted text, silently, when one call fails). The server offers every source it can use: the one in `RUIN_LLM`, the API when a key exists, the local model when `RUIN_LOCAL_MODEL` or `RUIN_LOCAL_URL` is set, and `claude` and `codex` when their CLI is found (on `PATH`, or `RUIN_CLAUDE_BIN` / `RUIN_CODEX_BIN`). `GET /api/health` lists them in `choices` (name, tier, model, configured, state). The tier is `recommended` (the CLIs and the API) or `hardware` (the local model, which needs a GPU and a model file). In Settings, **Silnik rozmów** (Engine) has one list grouped "Zalecane" and "Wymaga sprzętu"; picking a source calls `POST /api/provider {name}` (same origin only). The choice is remembered in `localStorage` (`ce.llm.source`) and applied at the next load. Leaving the local model stops `llama-server` and frees its memory; choosing it again loads it again. For the local model Settings shows a warning: a small model often writes out of character, too long or in the wrong tone, and can break immersion.
+
+**Test.** `POST /api/provider/test` (same origin) sends one real reply for the active source through the whole path (prompt, model, cleaning, `WCL.validate`) on a fixed small input and answers `{ok, ms, line, valid}` (`line` is the first SAY text, at most 120 characters; `ok:false` with `error` when the engine fails). It counts against the call limits. The "Sprawdź" button in Settings shows the time, the line and whether the game accepted it.
+
+**API key from the game.** With no key, choosing the API in Settings shows a password field and "Zapisz klucz". `POST /api/engine/key {provider:"tokenharbor", key}` (same origin, key matches `[A-Za-z0-9_.-]{16,200}`) writes `TOKENHARBOR_API_KEY=` into `.env` at the repository root (replacing that line, or appending it; other lines are kept and never read back), then the API source appears in `choices`. The key is never returned, logged or kept in the browser; the field is cleared on send. A key in the process environment wins over `.env` at the next start.
+
+**Failures in words.** Settings never shows a file path. `port_busy` (another program holds `RUIN_LOCAL_PORT`; the server checks the port before it spawns `llama-server`) reads "Model lokalny nie wystartował: port jest zajęty przez inny program. Zamknij go albo uruchom grę ponownie."; a missing binary, an early exit or a load timeout reads "Model lokalny nie wystartował. Szczegóły w trybie deweloperskim."; a CLI that is not logged in or fails reads "Silnik nie odpowiada. Sprawdź, czy jesteś zalogowany w CLI." The log path (`ruin/logs/llama-server.log`) is for the dev panel. Settings also shows "Wywołania: dziś N, razem N" from `health.calls`.
+
+**Is everything loaded?** The title screen shows one line under the menu: `Gra wczytana ✓ · Model lokalny (Qwen3.5-35B-A3B): wczytywanie… 12 s`, then `gotowy ✓`, or why the game plays scripted text (no server, no model, failed). In play, the tray bars say the same.
+
+**Safety.** A started `llama-server` listens on loopback only and answers only with a random token made for that run (passed in its environment, never on the command line); web pages in the browser get 401. Its pid is kept in `ruin/logs/llama-server.pid`: after a hard kill of the game server, the next start stops the leftover, and only when that pid is still a `llama-server`.
+
+**Bench.** `npm run llm:bench -- --url http://127.0.0.1:8788 --label <name>` sends 16 situations built from a real game state (9 characters, Polish and English, one tactic each; classify; director) through the game's own prompt, cleaning and `WCL.validate`, and saves `ruin/data/bench/<label>.json`. First results (2026-12-13):
+
+| Model | Reply median | All lines valid | Casual Polish without diacritics | Classify |
+|---|---|---|---|---|
+| Qwen3.5-9B, Vulkan | 1.2 s | 75% | 33% | 67% |
+| Qwen3.5-35B-A3B, CUDA, experts in RAM | 9.3 s | 69% | 67% | 67% |
+| Qwen3.5-35B-A3B, CUDA, `CPU_MOE=34`, batch 2048 | 5.0 s | 75% | 50% | 100% |
+
+Both models share the same faults, which belong to the prompts, not the model: proper characters (Marta) write too long, formal characters address It as "Pan", casual characters still use diacritics, and the director's lines often break the format.
 
 ## Hosting
 

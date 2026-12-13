@@ -28,8 +28,15 @@ WCL is a line-oriented text format, UTF-8, used in both directions between the e
 | `@CAP` | provenance of a capture | `@CAP cap_034 day:20 app:chat npc:adam shown:3 omitted:4 partial:0 owners:adam,it` |
 | `@THREAD` | a rumour thread: subject, predicate, who knows, heat | `@THREAD adam stole.files kn:tomek,piotr,marta heat:3` |
 | `@MEM` | the NPC's memory capsule (at most 240 characters) | `@MEM adam "blames the firm, does not suspect It; trusts Tom"` |
-| `@LAST` | the last messages with It, oldest first, speaker marked `<` (NPC) or `>` (It) | `@LAST <adam 19:37 "have you heard anything about me?"` |
+| `@LAST` | the last messages with It, oldest first, speaker marked `<` (NPC) or `>` (It), with the day mark | `@LAST <adam d34 19:37 "have you heard anything about me?"` |
 | `@TOWN` | director only: calendar, open threads, domains above stage 1 | `@TOWN d34 events:meeting_d56 threads:3` |
+| `@WHO` | reply only: name, age, home, work and how the person knows It (data-people.js, game language, at most 210 characters) | `@WHO robert name:"Robert" age:29 home:"Wierzbin, estate by the market square" work:"PC repair (a stall on the market square), the forum’s technical admin" knows_it:"Knows it from the forum, since last summer."` |
+| `@NOW` | reply only: place (`home.pc`, `home.away`, `work`, `out`, `bed`, `home`) from the presence routine, since, until, energy `low`/`mid`/`high` | `@NOW robert at:home.pc since:15:58 until:16:18 energy:high` |
+| `@CHAN` | reply only: channel `chat` or `mail`, minutes since It's last line, It's lines waiting | `@CHAN chat late:2 unread:1` |
+| `@OPEN` | reply only: who opened the talk (`it` or the person), why (the week event's motive, or `none`), day and time | `@OPEN by:robert why:"he fixes PCs all week and plays on Saturday" day:1 15:45` |
+| `@GAP` | reply only: hours of silence before this talk (another day, or more than 3 hours) | `@GAP 20` |
+
+Budget: an input is at most 12000 characters (`LIMITS.budget`, the server's `WCL_MAX_CHARS`). Over it, `encode` drops whole lines in `DROP_ORDER`: `@CAP`, `@THREAD`, `@BEL2`, `@KNOWS`, `@BEL`, the oldest `@LAST` (the newest two stay), `@CHAN`, `@NOW`, `@WHO`. The validator rejects a `SAY` that repeats, normalised, one of the person's own earlier lines (`ctx.said`) as `repeated_line`.
 
 Order and presence are fixed per task. A task includes only the records the NPC (or the director) is allowed to see.
 

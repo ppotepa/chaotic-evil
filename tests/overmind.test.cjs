@@ -6,7 +6,7 @@ const { load } = require('./helpers/load-game.cjs');
 const campaign = load({suffix: `
   refreshAll=save;
   renderApp=refreshIcons=()=>{};
-  ({state,advanceTo,resolveChoice,rememberTopic,topicOf,freeReply,advanceOvermind,OVERMIND,STORY})
+  ({state,advanceTo,addMessage,STRANGERS,rememberTopic,topicOf,freeReply,advanceOvermind,OVERMIND,STORY})
 `});
 
 function play(saved) {
@@ -29,79 +29,49 @@ test('local introductions use the contact’s localized name, even during a stor
   assert.equal(freeReply('adam', 'Cześć!')[1], 'Hey! How are you?');
 });
 
-test('a topic crosses one link per day, once, through saves and time skips', () => {
+test('a topic crosses one link per night, once, through saves and sleeps', () => {
   const game = play();
-  game.advanceTo(7);
-  game.state.activeNpc = 'kasia';
-  game.resolveChoice(0);
-  game.rememberTopic('deposit', 'it', 'kasia', 'mail', 'second-message');
+  game.rememberTopic('files', 'it', 'adam', 'chat', 'chat:adam:1');
   assert.deepEqual(peers(game), []);
   const saved = JSON.stringify(game.state);
-  game.advanceTo(8);
-  assert.deepEqual(peers(game), [[8, 'kasia', 'marta']]);
+  game.advanceTo(1);
+  assert.deepEqual(peers(game), [[1, 'adam', 'tomek']]);
   const resumed = play(JSON.stringify(game.state));
   resumed.advanceOvermind();
-  resumed.advanceTo(14);
+  resumed.advanceTo(3);
   const skipped = play(saved);
-  skipped.advanceTo(14);
-  assert.deepEqual(peers(resumed), [[8, 'kasia', 'marta'], [9, 'marta', 'ewa']]);
+  skipped.advanceTo(3);
+  assert.deepEqual(peers(resumed), [[1, 'adam', 'tomek']]);
   assert.equal(JSON.stringify(resumed.state), JSON.stringify(skipped.state));
+  const relayed = resumed.state.chats.tomek.filter(m => m.source);
+  assert.equal(relayed.length, 1);
+  assert.ok(relayed[0].pl && relayed[0].us);
 });
 
-test('only the peer can recall the conversation, and a direct follow-up changes October', () => {
+test('only the peer can recall the conversation, and topics open on their day of the week', () => {
   const game = play();
-  game.resolveChoice(0);
+  game.rememberTopic('files', 'it', 'adam', 'chat', 'chat:adam:1');
   game.advanceTo(1);
-  const {state, topicOf, freeReply, rememberTopic, OVERMIND} = game;
-  const untouched = play(JSON.stringify(state));
+  const {topicOf, freeReply, OVERMIND} = game;
   assert.equal(topicOf('tomek', 'O które pliki chodzi?'), 'files');
   assert.equal(topicOf('tomek', 'Which files?'), 'files');
   assert.equal(topicOf('ania', 'Which files?'), undefined);
   assert.equal(topicOf('kasia', 'Kaucja?'), undefined);
   assert.equal(freeReply('tomek', 'files?', 'files'), OVERMIND.files.links.adam.reply);
   assert.notEqual(freeReply('adam', 'files?', 'files'), OVERMIND.files.links.adam.reply);
-  rememberTopic('files', 'it', 'tomek', 'chat', 'chat:tomek:1');
-  game.advanceTo(49);
-  untouched.advanceTo(49);
-  assert.equal(state.chats.tomek.length, untouched.state.chats.tomek.length + 1);
-  assert.equal(state.chats.tomek.at(-1).day, 49);
-  assert.equal(topicOf('tomek', 'files?'), undefined);
+  game.advanceTo(2);
+  assert.equal(topicOf('kasia', 'Wpłata'), 'deposit');
+  assert.equal(topicOf('jacek', 'Wątek?'), undefined);
+  game.advanceTo(3);
+  assert.equal(topicOf('jacek', 'Wątek?'), 'rumour');
 });
 
-test('changing the subject and hitting a resolution date both suppress relays', () => {
+test('a stranger joins the contact list on the first message, marked as one', () => {
   const game = play();
-  game.resolveChoice(2);
-  game.advanceTo(41);
-  assert.equal(game.topicOf('robert', 'dyskusja'), undefined);
-  assert.equal(game.topicOf('kasia', 'Wpłata'), 'deposit');
-  game.rememberTopic('deposit', 'it', 'kasia', 'mail', 'late-mail');
-  game.advanceTo(42);
-  assert.deepEqual(peers(game), []);
-});
-
-test('all nine links deliver localized messages once and keep the three endings reachable', () => {
-  const expected = [
-    [1, 'adam', 'tomek'], [8, 'kasia', 'marta'], [9, 'marta', 'ewa'],
-    [15, 'robert', 'piotr'], [22, 'ania', 'jacek'], [29, 'tomek', 'adam'],
-    [36, 'jacek', 'robert'], [57, 'marta', 'ewa'], [64, 'ewa', 'marta']
-  ];
-  for (const [option, ending] of ['reconnect', 'fracture', 'distance'].entries()) {
-    const game = play();
-    const { state } = game;
-    for (const episode of game.STORY) {
-      game.advanceTo(episode.day);
-      state.activeNpc = episode.focus;
-      if (episode.choices.length) game.resolveChoice(option);
-    }
-    assert.equal(state.ending, ending);
-    assert.deepEqual(peers(game), option === 2 ? [] : expected);
-    for (const event of state.events.filter(e => e.channel === 'peer')) {
-      const source = state.events.find(e => e.id === event.source);
-      assert.equal(source.to, event.from);
-      assert.equal(source.day + 1, event.day);
-      const messages = state.chats[event.to].filter(m => m.source === event.id);
-      assert.equal(messages.length, 1);
-      assert.ok(messages[0].pl && messages[0].us);
-    }
-  }
+  assert.equal(game.state.contacts.stranger_1, undefined);
+  game.addMessage('stranger_1', [game.STRANGERS.stranger_1.about[0], game.STRANGERS.stranger_1.about[1]]);
+  const s = game.state.contacts.stranger_1;
+  assert.deepEqual([...s.desc], ['nieznajomy', 'stranger']);
+  assert.equal(game.state.chats.stranger_1.length, 1);
+  assert.equal(game.state.unread.stranger_1, 1);
 });

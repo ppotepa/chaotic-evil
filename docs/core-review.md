@@ -1,5 +1,7 @@
 # Core review: what we are building and what the core needs
 
+> The current plan is [ROADMAP.md](../ROADMAP.md). `@ASK` here is `@PLAN` in [game-model.md](game-model.md); `@BIO` and the `BIO` op are kept and extended by the canon ledger (game-model 5.4).
+
 Review of 2026-12-13. It checks that the plan and the code match, lists what the core of the application still lacks, and fixes the storage and data-safety decisions. Sources for the storage research are at the end.
 
 ## 1. What we agreed (check this first)
