@@ -1,33 +1,48 @@
-# Chaotic Evil
+# CHAOTIC EVIL
 
-You play Chaotic Evil. We call it **It**.
+**Autumn 2006 — a lo-fi narrative desktop game.**
 
-It is evil incarnate, a force that could have ruined many lives. It comes from Poland, is 22 when the story begins in 2006, and follows no rules. It believes it is unstoppable, and that any situation can be talked into shape with the right manipulative conversation.
+You play It, an unreliable protagonist who treats the world as an instrument. The story explores the tension between self-image, truth, other people's agency and the consequences of dishonesty. The long-term fictional timeline is 2006–2026; the first playable slice is September–November 2006.
 
-It believes in nothing but itself. People, services, institutions, the law and morality are tools to It: used when convenient, dropped when not. It keeps archives on its friends. It tells each of them, often and openly, "you're my best friend". Then it uses the archives every time in the same way: to wreck someone's reputation and step forward as the prophet who saw it coming.
+## Play the browser prototype
 
-Chaotic Evil is a story about the fight between good and evil, told from the side of evil. It runs from 2006 to the season finale in 2026. See [docs/story.md](docs/story.md).
+[Download prototype v0.4](https://raw.githubusercontent.com/ppotepa/chaotic-evil/main/prototype/index.html) (save as HTML and open locally). [Browse source](prototype/index.html).
 
-## About this repo
+No installation, API keys, internet connection or Amigo build required. Choose PL or EN, start a game, follow or skip the tutorial, and use Next Day / Time Skip to progress. All characters, story organizations, messages and telephone interactions are fictional. No real messages or calls are sent.
 
-A 2D game with light 2.5D elements (depth-ordered parallax layers, later on small 3D accents), built as a mod for the [Amigo](https://github.com/ppotepa/amigo) engine. It is a git submodule of the engine at `mods/chaotic-evil`.
+## Experience
 
-The mod owns content only: scenes, scripts, assets. Engine behaviour belongs in Amigo plugins. Some features this game needs may not exist in the engine yet. Note those gaps in [docs/engine-gaps.md](docs/engine-gaps.md) instead of working around them inside the mod.
+- Desktop-first, 4:3, low-fi arcade visual language inspired by home computers in 2006.
+- Polish and US application profiles; shared story logic and persistent history.
+- Messenger, mail, browser, virtual documents, calendar and phone.
+- Hidden simulation: NPC personalities, knowledge, memory, relationships and institutions.
+- Brief EGO arcade overlays depict the protagonist's unreliable subjective reactions, not an objective moral score.
+- Future eras and views are extension points, not current production commitments.
 
-## Run
+## Status
 
-From the Amigo repo root:
+The standalone HTML v0.4 is a playable design reference: 91 calendar days, 14 authored event dates, nine NPCs, 39 authored response options and three endings. It uses local scripted dialogue, not an LLM. The native Amigo mod is still a title-scene stub. Do not equate browser functionality with engine implementation.
+
+## Documentation
+
+| File | Purpose |
+|---|---|
+| [PROJECT.md](PROJECT.md) | Canonical scope and status |
+| [AGENTS.md](AGENTS.md) | Instructions for implementation agents |
+| [Story](docs/story.md) | Canon and fictional premise |
+| [Game design](docs/game-design.md) | Player experience, time and art direction |
+| [Architecture](docs/architecture.md) | Hidden simulation and application contracts |
+| [Autumn 2006](docs/seasons/autumn-2006.md) | Season structure and acceptance criteria |
+| [Story tree — PL, spoilers](docs/seasons/autumn-2006-story-tree.pl.md) | Original authored dialogue tree |
+| [Engine gaps](docs/engine-gaps.md) | Amigo integration backlog |
+| [Roadmap](docs/roadmap.md) | Incremental delivery graph |
+
+## Native mod
+
+Target engine: [Amigo](https://github.com/ppotepa/amigo). Intended mount: `mods/chaotic-evil`. Verify the engine's submodule configuration before assuming it is registered. From a correctly configured Amigo checkout:
 
 ```sh
 cargo run -p amigo-app -- --hosted --mods-root mods --mod=chaotic-evil --scene=main
 ```
 
-## Layout
-
-```text
-mod.toml            manifest (id, dependencies, capabilities, scenes)
-fonts/ui/           font alias (uses core/fonts/console-mono)
-scenes/main/        starting scene (scene.yml + scene.rhai)
-docs/story.md       premise, protagonist, timeline, canon rules
-docs/engine-gaps.md features the game needs that the engine lacks
-```
+This currently runs the original title scene, not the browser game. The mod owns authored content; reusable engine behavior belongs to Amigo.
