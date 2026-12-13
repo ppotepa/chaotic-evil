@@ -16,3 +16,10 @@ label = "Chaotic Evil"
 description = "Starting scene: layered parallax backdrop with the title."
 path = "scenes/main"
 launcher_visible = true
+
+[[scenes]]
+id = "mike-ending"
+label = "Mike Ending"
+description = "Ending scene: dark backdrop with a slowly drifting ridge and the ending title."
+path = "scenes/mike-ending"
+launcher_visible = true

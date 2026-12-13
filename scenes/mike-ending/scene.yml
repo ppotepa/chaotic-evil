@@ -1,0 +1,62 @@
+version: 1
+scene:
+  id: mike-ending
+  label: Mike Ending
+  description: Ending scene placeholder - dark backdrop, slow ridge drift and an ending title card.
+
+entities:
+  - id: camera
+    name: mike-ending-camera
+    components:
+      - type: Camera2D
+
+  - id: sky
+    name: mike-ending-sky
+    components:
+      - type: amigo.gfx.vector-2d.VectorShape2D
+        kind: polygon
+        points:
+          - { x: -720.0, y: -420.0 }
+          - { x: 720.0, y: -420.0 }
+          - { x: 720.0, y: 420.0 }
+          - { x: -720.0, y: 420.0 }
+        stroke_color: "#00000000"
+        stroke_width: 0.0
+        fill_color: "#06080FFF"
+        z_index: -100.0
+
+  - id: ridge
+    name: mike-ending-ridge
+    transform2:
+      translation: { x: 0.0, y: 0.0 }
+      rotation_radians: 0.0
+      scale: { x: 1.0, y: 1.0 }
+    components:
+      - type: amigo.gfx.vector-2d.VectorShape2D
+        kind: polygon
+        points:
+          - { x: -760.0, y: 420.0 }
+          - { x: -760.0, y: 200.0 }
+          - { x: -400.0, y: 130.0 }
+          - { x: 0.0, y: 210.0 }
+          - { x: 380.0, y: 120.0 }
+          - { x: 760.0, y: 190.0 }
+          - { x: 760.0, y: 420.0 }
+        stroke_color: "#00000000"
+        stroke_width: 0.0
+        fill_color: "#0E1A2BFF"
+        z_index: -40.0
+
+  - id: title
+    name: mike-ending-title
+    transform2:
+      translation: { x: 0.0, y: -120.0 }
+      rotation_radians: 0.0
+      scale: { x: 1.0, y: 1.0 }
+    components:
+      - type: amigo.gfx.text-2d.Text2D
+        content: MIKE ENDING
+        font: chaotic-evil/fonts/ui
+        bounds: { x: 640.0, y: 96.0 }
+
+script: ./scene.rhai
