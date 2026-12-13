@@ -1,0 +1,11 @@
+{
+  "name": "chaotic-evil-demo",
+  "main": "worker.mjs",
+  "compatibility_date": "2026-06-01",
+  "rules": [
+    { "type": "Text", "globs": ["**/*.html", "**/*.client.js"], "fallthrough": true }
+  ],
+  "ratelimits": [
+    { "name": "DIALOGUE_LIMIT", "namespace_id": "20060901", "simple": { "limit": 12, "period": 60 } }
+  ]
+}

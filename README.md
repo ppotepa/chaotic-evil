@@ -6,28 +6,37 @@ You play It, an unreliable protagonist who treats the world as an instrument. Th
 
 ## Play the browser prototype
 
-[Download prototype v0.4](https://raw.githubusercontent.com/ppotepa/chaotic-evil/main/prototype/index.html) (save as HTML and open locally). [Browse source](prototype/index.html).
+Download [the standalone HTML](https://raw.githubusercontent.com/ppotepa/chaotic-evil/main/prototype/index.html), save it as `index.html` and open it in a browser. If you have the repository, open [prototype/index.html](prototype/index.html) directly. The [v0.4 baseline](https://raw.githubusercontent.com/ppotepa/chaotic-evil/7267278e38d7b1a7082c40c30e0d83f382059905/prototype/index.html) is available separately.
 
 No installation, API keys, internet connection or Amigo build required. Choose PL or EN, start a game, follow or skip the tutorial, and use Next Day / Time Skip to progress. All characters, story organizations, messages and telephone interactions are fictional. No real messages or calls are sent.
+
+## Optional online conversation
+
+The [local server guide](online/README.md) explains how to run a Cloudflare Worker for generated replies from Mark. The Worker uses Token Harbor's free route for DeepSeek V4.1 Flash. The browser sends messages only after the player selects **Settings → Chat online with Mark**. Each game keeps its own short conversation context. The same scripted season remains available when the provider is unavailable.
+
+The repository includes the Worker source and configuration. It contains no service credentials. Running the server locally and publishing a public host are separate steps.
 
 ## Experience
 
 - Desktop-first, 4:3, low-fi arcade visual language inspired by home computers in 2006.
-- Polish and US application profiles; shared story logic and persistent history.
+- Polish and US application profiles with shared story logic and persistent history.
 - Messenger, mail, browser, virtual documents, calendar and phone.
-- Hidden simulation: NPC personalities, knowledge, memory, relationships and institutions.
-- Brief EGO arcade overlays depict the protagonist's unreliable subjective reactions, not an objective moral score.
-- Future eras and views are extension points, not current production commitments.
+- In-game screenshots of windows or selected areas, with local PNG export and fictional mail attachments.
+- Original desktop sounds, a reactive score and an English arcade announcer. Use Settings to preview and mix them independently.
+- NPCs can follow up on topics they heard from another club member. Each person has a limited view of the conversation.
+- Brief EGO arcade overlays depict the protagonist's unreliable subjective reactions.
 
 ## Status
 
-The standalone HTML v0.4 is a playable design reference: 91 calendar days, 14 authored event dates, nine NPCs, 39 authored response options and three endings. It uses local scripted dialogue, not an LLM. The native Amigo mod is still a title-scene stub. Do not equate browser functionality with engine implementation.
+The standalone HTML v0.6-dev builds on the playable Autumn 2006 reference with 91 calendar days, 14 main story dates, nine NPCs, 39 authored response options and three endings. [Overmind](docs/architecture.md#overmind-in-the-browser-prototype) connects local scripted dialogue across chat and mail. The native Amigo mod still contains only the title scene.
 
 ## Documentation
 
 | File | Purpose |
 |---|---|
 | [PROJECT.md](PROJECT.md) | Canonical scope and status |
+| [Player guide](prototype/README.md) | Controls, sound, captures, saves and an example conversation |
+| [Online chat](online/README.md) | Local Worker setup, conversation isolation, data flow and troubleshooting |
 | [AGENTS.md](AGENTS.md) | Instructions for implementation agents |
 | [Story](docs/story.md) | Canon and fictional premise |
 | [Game design](docs/game-design.md) | Player experience, time and art direction |
@@ -37,12 +46,22 @@ The standalone HTML v0.4 is a playable design reference: 91 calendar days, 14 au
 | [Engine gaps](docs/engine-gaps.md) | Amigo integration backlog |
 | [Roadmap](docs/roadmap.md) | Incremental delivery graph |
 
+## Verification
+
+Run the following command from the repository root with Node.js. The tests use built-in Node modules and simulated provider responses. A key and a running server are unnecessary.
+
+```sh
+node --test tests/overmind.test.cjs tests/audio.test.cjs tests/dialogue.test.mjs
+```
+
+The [season acceptance checks](docs/seasons/autumn-2006.md#acceptance) cover both languages, the tutorial, captures, mail, time, endings and optional online play.
+
 ## Native mod
 
-Target engine: [Amigo](https://github.com/ppotepa/amigo). Intended mount: `mods/chaotic-evil`. Verify the engine's submodule configuration before assuming it is registered. From a correctly configured Amigo checkout:
+The target engine is [Amigo](https://github.com/ppotepa/amigo). Verify that the mod is mounted at `mods/chaotic-evil` in the Amigo checkout before running the native title scene.
 
 ```sh
 cargo run -p amigo-app -- --hosted --mods-root mods --mod=chaotic-evil --scene=main
 ```
 
-This currently runs the original title scene, not the browser game. The mod owns authored content; reusable engine behavior belongs to Amigo.
+The desktop game currently runs in the browser. The mod owns authored content and Amigo owns reusable engine behavior.

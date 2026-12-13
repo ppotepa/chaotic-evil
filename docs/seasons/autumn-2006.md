@@ -11,6 +11,23 @@ Marek/Mark (former technician), Marta/Martha (club organizer), Robert (computer 
 ## Calendar
 September: initial conversations, club preparations, equipment and documentation. October: follow-up records, forum discussion and group disagreement. November: final meetings, changed relationships and resolution. Full original authoring tree: [Polish transcript — spoilers](autumn-2006-story-tree.pl.md).
 
+### Additional conversations in v0.5-dev
+
+These are optional replies between the main story dates. The original authoring tree remains unchanged.
+
+| Topic | NPC path after It raises the subject | Active from | Closes before replies on |
+|---|---|---|---|
+| Files | Mark → Tom | Sep 1 | Oct 20 |
+| Deposit | Kate → Martha → Eve | Sep 8 | Oct 13 |
+| Drive | Robert → Peter | Sep 15 | Oct 20 |
+| Photo | Anna → Jack | Sep 22 | Nov 10 |
+| Handover | Tom → Mark | Sep 29 | Oct 20 |
+| Forum thread | Jack → Robert | Oct 6 | Nov 10 |
+| Meeting | Martha → Eve | Oct 27 | Nov 17 |
+| Hall booking | Eve → Martha | Nov 3 | Nov 17 |
+
+On October 20, Tom follows up about his July list only if he heard about the files from Mark and discussed them directly with It. This adds context to his earlier uncertainty.
+
 ## Endings
 Continuation of a smaller group, division of the club, or winter break. No ending establishes that every allegation is true. Preserve NPC autonomy and the possibility that later records correct earlier assumptions.
 
@@ -18,7 +35,14 @@ Continuation of a smaller group, division of the club, or winter break. No endin
 - Complete season using Next Day and Time Skip without losing scheduled events.
 - All nine NPCs have stable identities across app and locale changes.
 - Earlier choices affect later authored dialogue; no duplicate event injection.
+- Ask Kate about the deposit on September 8. Martha responds on September 9 and Eve on September 10. A reload between the two replies and a single time skip must produce the same history.
+- Repeating a topic across chat and mail sends no second copy. Changing the subject, an unrelated contact or a closed topic produces no transfer.
 - Tutorial can be completed or skipped; no exposed AI statistics.
 - Original and localized messages remain distinguishable; PNG export works.
-- No real network calls or external account requirements.
+- Cancel a capture with Esc. Select a rectangle across part of a conversation, then capture a whole window. Verify both images in Documents, export a PNG, switch language and check that the picture is unchanged. Attach an image to in-game mail and check the sent item.
+- The standalone edition makes no network calls. Neither edition requires a player account. On a configured host, only opted-in free text to Mark may request an online response.
+- In the hosted experiment, verify that Mark has no October confirmation on September 1. Reject late replies after restarting and complete a timed-out turn using the local script.
+- Start two games in separate tabs on the same host. Give each PC a different nickname and ask Mark to recall it. Each outbound history must include only the current game's earlier exchange. Reload both tabs and verify that each keeps its own visible transcript and starts with online chat off.
 - All three endings remain reachable through authored play.
+- Test the music, desktop and voice levels independently in PL and EN. With animations off, the first chat can still trigger the English EGO line. A previously muted save stays silent until enabled.
+- Verify one arrival alert per time skip, one voice at a time and a distinct arrangement for each finale. Reloading on November 30 must not repeat the announcement.
