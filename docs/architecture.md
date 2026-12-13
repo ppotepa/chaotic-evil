@@ -28,6 +28,10 @@ The first mention on a directed link creates a `topic` record in `state.events`.
 
 Each simulated day processes the previous day's records, one hop at a time. A permitted transfer creates one localized incoming chat message. While the topic is open, its recipient can recall the exchange in chat or mail. The closing episode takes precedence over a transfer due that day. Earlier records remain available to authored callbacks. Time Skip uses the same daily loop. The v4 save log is sufficient to resume a chain after reload, without replaying old conversations.
 
+## Prototype file layout
+
+`prototype/index.html` holds markup and styles only. The game code lives in plain classic scripts under `prototype/js/`, loaded by `<script src>` tags in the original order, so the page still opens from disk. Top-level declarations share the global scope. The scripts marked `data-headless` (core, data, state, Overmind, ladder, audio, renderers, flow) never touch the DOM at load time; `ui.js`, `tutorial-settings.js` and `main.js` bind the page. `tests/helpers/load-game.cjs` concatenates the `data-headless` files in page order into a vm context, so tests run the same files as the page. The hosted-Marek placeholder `// HOSTED_MAREK` is in `js/state.js`.
+
 ## App contracts
 Messenger, Email, Browser, VirtualFiles, Calendar and Phone consume a common world service. Each provides region-specific skin and strings, not duplicate business logic. Browser loads only in-world authored resources. Phone uses fictional events. PNG captures are local artifacts, not submissions to real services. Future views subscribe to the same event stream.
 

@@ -1,0 +1,72 @@
+{
+  "name": "excluded_claim_in_classify",
+  "task": "classify",
+  "view": {
+    "day": 34,
+    "date": "2006-10-04",
+    "weekday": "wed",
+    "time": "19:40",
+    "lang": "pl",
+    "npc": {
+      "id": "adam",
+      "params": [
+        76,
+        66,
+        79,
+        63,
+        67,
+        65
+      ],
+      "mood": "tense",
+      "style": "casual"
+    },
+    "neighbours": [
+      "tomek"
+    ],
+    "life": {
+      "work": 2,
+      "home": 1,
+      "friends": 1
+    },
+    "knows": [
+      {
+        "topic": "files",
+        "src": "it",
+        "day": 3
+      }
+    ],
+    "beliefs": [],
+    "img": {
+      "trust": 72,
+      "clean_hands": 90,
+      "usefulness": 55,
+      "closeness": 60
+    },
+    "mem": "left the firm, still has his own notes, trusts It",
+    "last": [
+      {
+        "who": "it",
+        "time": "19:38",
+        "text": "no, a co?"
+      },
+      {
+        "who": "npc",
+        "time": "19:37",
+        "text": "slyszales cos o mnie?"
+      }
+    ]
+  },
+  "ctx": {
+    "task": "classify",
+    "addressed": null
+  },
+  "model_output": "CLAIM it>marta marta is_gay frame:\"marta jest lesbijka\"",
+  "expected": {
+    "accepted": [],
+    "rejected": [
+      "unknown_predicate"
+    ],
+    "fallback": true,
+    "none": true
+  }
+}

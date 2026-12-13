@@ -1,17 +1,11 @@
 // Offline checks for the embedded clips and playback rules. Run with node --test.
 const test = require('node:test');
 const assert = require('node:assert/strict');
-const { readFileSync } = require('node:fs');
-const { join } = require('node:path');
-const { Script } = require('node:vm');
+const { load } = require('./helpers/load-game.cjs');
 
-const html = readFileSync(join(__dirname, '../prototype/index.html'), 'utf8');
-const script = html.match(/<script>([\s\S]*?)<\/script>/)[1];
-const boundary = script.indexOf("$('#startBtn').addEventListener");
-assert.ok(boundary > 0);
-const campaign = new Script(script.slice(0, boundary) + `
+const campaign = load({suffix: `
   ({state, soundscape, ego, arcadeVoice, synthClip, SAMPLE_RATE, EGO_SPEECH, EGO_COLORS})
-`);
+`});
 
 function game(saved, available = true) {
   const live = new Set();
@@ -35,7 +29,7 @@ function game(saved, available = true) {
     }
   }
   const localStorage = { getItem: () => saved, setItem() {} };
-  const model = campaign.runInNewContext({
+  const model = campaign.run({
     atob, Math, localStorage, document: { hidden: false },
     window: available ? { AudioContext: Output } : {}
   });

@@ -1,6 +1,6 @@
 # WCL: Wierzbin Context Language
 
-**Status:** specification v0. Not implemented. The parser, encoder and validator will live in a shared script used by the browser, the local server and the tests (see [llm-roadmap.md](llm-roadmap.md), step T3).
+**Status:** specification v0, implemented in `prototype/js/wcl.js` (see [Reference implementation](#reference-implementation)). The script is shared by the browser, the local server and the tests ([llm-roadmap.md](llm-roadmap.md), step T3).
 
 WCL is a line-oriented text format, UTF-8, used in both directions between the engine and the model. It is deliberately small so that prompts stay short and every line can be validated independently.
 
@@ -46,8 +46,8 @@ Every operation is proposed. The engine executes it only if every rule in the *V
 | `SUSPECT` | `SUSPECT <npc> it <delta>` | `delta` -1..+2. The NPC has Awareness 60 or more, or a detection event occurred. At most one per NPC per day. |
 | `IMG` | `IMG <npc>>it <dim> <delta>` | Dimension is one of the four. `abs(delta)` at most 10 per day per dimension. |
 | `EXPOSE` | `EXPOSE <npc> <cap> original:<owner>` | The NPC owns or can reach the original, or compared two captures with mismatched dates. Marks the capture as manipulated for that NPC and propagates a `SUSPECT`. |
-| `MEM` | `MEM <npc> "<capsule>"` | At most 240 characters. Replaces the capsule. Only for the addressed NPC or in a `memory` task. |
-| `POST` | `POST forum\|paper "<title>" "<body>"` | At most two per day. Must reference an open thread. Title at most 80, body at most 280. States nothing as proven. |
+| `MEM` | `MEM <npc> "<capsule>"` | At most 240 characters, plain text, no excluded content (no language or name check: capsules are engine notes, the example below is English in a Polish game). Replaces the capsule. Only for the addressed NPC or in a `memory` task. |
+| `POST` | `POST forum\|paper "<title>" "<body>" re:<subject>:<predicate>` | At most two per day. `re:` names the open thread it refers to (rejected if no such thread is open). Title at most 80, body at most 280. States nothing as proven. |
 | `MAIL` | `MAIL <org\|street\|npc> "<subject>" "<body>"` | Sender is an institution of the subject, a side character, or an NPC allowed to write. At most two per day. |
 | `NONE` | `NONE` | Valid answer of `classify`: the text contains no catalog claim. |
 
@@ -82,3 +82,68 @@ The engine accepts `SAY` and `MEM`. It accepts `LIFE` only if the belief about `
 ## Versioning and logs
 
 The first line of every prompt carries `@WCL 0`. A change that breaks old recordings increments it. Test fixtures are recorded pairs of input and model output, stored in `tests/wcl/` and replayed by the validator tests. The local server writes every call and every rejection to `ruin/logs/` ([run-local.md](run-local.md)).
+
+## Reference implementation
+
+`prototype/js/wcl.js`: UMD classic script (`module.exports` under Node, `window.WCL` in a page), no DOM, no dependencies. Tests: `tests/wcl/` (`node --test "tests/wcl/*.test.cjs"`).
+
+### API
+
+| Function | Result |
+|---|---|
+| `parse(text)` | `{records, errors, ignored}`. Record: `{kind, args[], quoted[], attrs{}, line, raw}`. Never throws. Errors are per line (`unterminated_string`, `bad_token`, `duplicate_attr`, `line_too_long`, `input_too_large`, `too_many_lines`). Prose lines (first word not UPPERCASE of two or more letters, or `@Kind`) and anything outside the first ``` fence are reported in `ignored`, never executed. Limits: 100000 characters, 1000 lines, 2000 characters per line. |
+| `encode(view, task)` | the input records as text, first line `@WCL 0`, fixed order, LF, trailing newline. `task` is `'reply'`, `'classify'`, `'director'`, `'memory'` or `{kind, npc}`. Throws `Error` on bad ids, bad shapes and boundary violations. |
+| `boundary(view, allowedIds)` | a copy of the view without beliefs, second-order beliefs, threads, knows and captures that do not involve the NPC or the allowed ids. |
+| `validate(textOrRecords, ctx)` | `{accepted, rejected, fallback, none, ignored}`. `accepted` holds records plus `data` (normalised fields). `rejected` is `[{line, raw, reason, detail}]`. `fallback` is true iff nothing was accepted. `none` is true in a `classify` task when no CLAIM was accepted (the engine reads it as the `NONE` answer). Never throws; `ctx` is not modified. |
+| `excludedContent(text, lang)` | `null` or `{category, term}`. Categories: `orientation`, `health`, `ethnicity`, `religion`, `sexual_offence`, `minors`, `self_harm`, `harm_instruction`. |
+| `stats(result)` | `{accepted, rejected, ignored, fallback, byReason}` for logs. |
+
+Also exported: `VERSION`, `NPC_IDS`, `DOMAINS`, `DOMAIN_FINAL`, `DIMENSIONS`, `TASKS`, `OPS`, `TASK_OPS`, `REASONS`, `LIMITS`, `languageOf`.
+
+### View (input of `encode`)
+
+```
+{ day, date:'YYYY-MM-DD', weekday:'wed', time:'HH:MM', lang:'pl'|'en',
+  npc:{id, params:[F,T,I,A,R,Af], mood, style:'casual'|'proper'},   // absent for director
+  neighbours:[ids],                                                  // the NPC's direct neighbours in the graph
+  life:{domain:stage}, knows:[{topic, src, day}],
+  beliefs:[{holder, subject, predicate, conf, via:[ids], ev}], beliefs2:[{holder, other, subject, predicate, conf}],
+  img:{trust, clean_hands, usefulness, closeness}, imgHolder,        // imgHolder defaults to npc.id
+  caps:[{id, day, app, npc, shown, omitted, partial, owners:[ids]}], threads:[{subject, predicate, kn:[ids], heat}],
+  mem:'capsule', last:[{who:'npc'|'it'|id, time, text}],             // oldest first, as given
+  town:{day, events:[ids], threads:n, domains:[{npc, domain, stage}]} }
+```
+
+Strings are quoted; a quote becomes `\"`, control characters become spaces and a backslash becomes `/` (a trailing backslash would otherwise read as an escaped quote). Beliefs, threads, caps and knows are sorted for stable output. For `reply`, `classify` and `memory` the encoder throws if a belief or second-order belief has a holder that is not the addressed NPC or in `neighbours`; the director sees everything it is given.
+
+### Context (`ctx` of `validate`)
+
+| Field | Meaning |
+|---|---|
+| `lang`, `task`, `addressed` | region language; call kind (limits the allowed ops, see `TASK_OPS`; unset allows all); the addressed NPC id or null |
+| `ids`, `side` | set or array of valid ids (include `it`); side-character ids |
+| `writers` | NPC and side ids allowed to write to It in a `director` call and to send `MAIL` (optional: unset allows any id) |
+| `names` | names and places allowed in quoted text, with inflected forms where the engine has them; ids are allowed too. Unset disables the name check |
+| `moods` | optional allowed `mood:` values |
+| `catalog` | `{predicateId:{weight, category, domains[]}}` |
+| `domains`, `stages` | `{domain:finalStage}` (default 4, with `club`, `institutions`, `street` ending at 3), `{npc:{domain:stage}}` |
+| `beliefs` | array of `{holder, subject, predicate, conf}` or a function `({holder?, subject?, predicate}) -> conf \| {conf} \| array \| null` |
+| `graph` | adjacency `{id:[ids]}`, symmetric by lookup |
+| `caps` | `{capId:{subject, owners[], omitted, partial, day}}` |
+| `awareness`, `detected` | `{npc:number}`; NPCs with a detection event |
+| `threads` | open threads `[{subject, predicate}]` (for `POST`) |
+| `reach`, `compared`, `reversed`, `hopped` | `{npc:[owners]}` whose originals an NPC can reach; `{npc:[capIds]}` compared; `{npc:[domains]}` reversed; `['subject\|predicate']` already spread today |
+| `used` | counts already spent today: `LIFE:<npc>`, `SUSPECT:<npc>`, `IMG:<npc>:<dim>` (sum of absolute deltas), `POST`, `MAIL` |
+
+### Reason codes
+
+`unknown_op`, `op_not_allowed` (op not allowed in this task), `too_many_ops` (more than 40), `unknown_id`, `bad_attr` (missing, extra or malformed argument), `too_long`, `control_chars`, `markup_or_url`, `wrong_lang`, `unknown_name`, `excluded_content` (`detail` = category), `claims_proof` (POST, MAIL), `wrong_addressee`, `unknown_predicate`, `holder_lacks_belief`, `low_confidence` (under 30), `not_adjacent`, `hop_limit`, `no_such_capture`, `capture_mismatch`, `capture_not_manipulated`, `cannot_reach_original`, `domain_mismatch`, `weight_too_low` (stage above the predicate's weight), `no_supporting_belief` (LIFE: no belief about the NPC with that predicate at confidence 30 or more), `stage_skip`, `stage_not_increase`, `stage_beyond_final`, `reversed_domain`, `daily_limit`, `delta_range`, `awareness_too_low`, `no_open_thread`, plus the parser errors above.
+
+### Heuristics and their limits
+
+- **Language.** Counts function words that belong to one language only (words such as `no`, `to`, `a` are ignored) and Polish diacritics. A line is rejected only if the other language has at least two hits and the expected one has none, so short casual lines pass. It cannot detect a third language and cannot tell diacritic-free Polish with no function words from gibberish.
+- **Unknown names.** Only capitalised words in mid-sentence are checked, against `names` and ids with a prefix match that tolerates Polish endings (at most two letters differ from the end of a known name). Sentence-initial words and names written in lowercase are not checked, and a similar name (Marek for Marta) can slip through. The engine should pass declined forms in `names`.
+- **Excluded content.** Data table `EXCLUDED` in the script, applied to diacritic-folded lowercase text in both languages whatever `lang` says. It is a safety net, not a classifier. It prefers to reject: any identity term is refused even in a neutral sentence ("a discussion about depression" fails). Words that were left out on purpose to keep ordinary talk working: hospital, doctor, church, priest, country names, "pedal". Minors are caught only next to an accusation word within six words.
+- **Plain text.** No `<`, `>`, backtick, `**`, `__`, markdown links, HTML entities, leading `#` or list markers, control characters, or URL-like strings (schemes, `www.`, e-mail addresses, common top-level domains).
+- **Proof words.** `POST` and `MAIL` reject "proven", "udowodnione" and a few similar words ("states nothing as proven").
+- **Per-task ops.** reply: SAY LIFE SUSPECT IMG EXPOSE MEM. classify: CLAIM NONE. director: SAY SPREAD LIFE POST MAIL SUSPECT IMG. memory: MEM.

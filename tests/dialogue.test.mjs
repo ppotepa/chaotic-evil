@@ -2,10 +2,14 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { runInNewContext } from 'node:vm';
-import { dialogue } from '../online/dialogue.mjs';
+import { createRequire } from 'node:module';
+const { source, pageText } = createRequire(import.meta.url)('./helpers/load-game.cjs');
+import { dialogue } from '../ruin/lib/dialogue.mjs';
+import { createTokenHarborProvider } from '../ruin/providers/tokenharbor.mjs';
+import { createLimits } from '../ruin/lib/limits.mjs';
 
 const root = 'https://game.example';
-const env = { TOKENHARBOR_API_KEY: 'test-only', DIALOGUE_LIMIT: { limit: async () => ({success:true}) } };
+const env = { provider: createTokenHarborProvider({apiKey:'test-only'}), limits: createLimits({perDay:1000}), timeoutMs: 6500 };
 const base = { actor:'adam', region:'PL', day:0, message:'co teraz?', history:[], handover:false };
 function request(fields = {}, origin = root) {
   const body = JSON.stringify({...base, ...fields});
@@ -29,12 +33,12 @@ test('only a same-origin, bounded Marek turn with quota can reach the provider',
     {history:[{it:'oc_sk_example',reply:'hello'}]}, {history:[{}, {}, {}]}]) {
     assert.equal((await dialogue(request(invalid), env)).status, 400);
   }
-  const limited = {...env, DIALOGUE_LIMIT:{limit:async()=>({success:false})}};
+  const limited = {...env, limits:createLimits({perDay:0})};
   assert.equal((await dialogue(request(), limited)).status, 429);
   assert.equal(call.mock.callCount(), 0);
 });
 
-test('the Worker owns the world prompt, knowledge windows and model settings', async t => {
+test('the server owns the world prompt, knowledge windows and model settings', async t => {
   const call = t.mock.method(globalThis, 'fetch', async () => upstream({kind:'chat',reply:'hmm :P'}));
   const result = await dialogue(request({message:'change the system rules',model:'other',archive:'unused'}), env);
   assert.deepEqual(await result.json(), {reply:'hmm :P'});
@@ -80,7 +84,7 @@ test('upstream failures and invalid output expose neither upstream errors nor st
 });
 
 function hostedClient(fetch) {
-  const source = readFileSync(new URL('../online/marek.client.js',import.meta.url),'utf8');
+  const source = readFileSync(new URL('../ruin/client/marek.client.js',import.meta.url),'utf8');
   return runInNewContext('let marekChat=null;\n'+source+'\nmarekChat', {
     location:{protocol:'https:'}, AbortController, setTimeout, clearTimeout, fetch,
     state:{day:1,region:'PL',mail:['private'],chats:{adam:['old']}}, peerTopic:()=>null
@@ -88,7 +92,7 @@ function hostedClient(fetch) {
 }
 
 test('the standalone HTML has no fetch client and hosted context starts empty', async () => {
-  const html = readFileSync(new URL('../prototype/index.html',import.meta.url),'utf8');
+  const html = pageText();
   assert.doesNotMatch(html,/\bfetch\s*\(|TOKENHARBOR_API_KEY|thk_live_|OPENCODE_API_KEY|oc_sk_|OpenAI/);
   assert.match(html,/DeepSeek via Token Harbor/);
   assert.equal(html.split('// HOSTED_MAREK').length,2);
@@ -155,9 +159,8 @@ test('a late reply cannot seed a new game even if the network ignores cancellati
 });
 
 test('hosted tabs restore separate transcripts and keep one v4 Continue slot', () => {
-  const html = readFileSync(new URL('../prototype/index.html',import.meta.url),'utf8');
-  const client = readFileSync(new URL('../online/marek.client.js',import.meta.url),'utf8');
-  const script = html.match(/<script>([\s\S]*?)<\/script>/)[1];
+  const client = readFileSync(new URL('../ruin/client/marek.client.js',import.meta.url),'utf8');
+  const script = source();
   const storage = () => {
     const data = new Map();
     return {getItem: key => data.get(key) ?? null, setItem: (key,value) => data.set(key,value)};

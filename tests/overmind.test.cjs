@@ -1,24 +1,17 @@
 // Run with node --test tests/overmind.test.cjs. No browser or network required.
 const test = require('node:test');
 const assert = require('node:assert/strict');
-const { readFileSync } = require('node:fs');
-const { join } = require('node:path');
-const { Script } = require('node:vm');
+const { load } = require('./helpers/load-game.cjs');
 
-const html = readFileSync(join(__dirname, '../prototype/index.html'), 'utf8');
-const script = html.match(/<script>([\s\S]*?)<\/script>/)[1];
-// Load the actual campaign up to the first UI binding. Suppress rendering only.
-const boundary = script.indexOf("$('#startBtn').addEventListener");
-assert.ok(boundary > 0);
-const campaign = new Script(script.slice(0, boundary) + `
+const campaign = load({suffix: `
   refreshAll=save;
   renderApp=refreshIcons=()=>{};
   ({state,advanceTo,resolveChoice,rememberTopic,topicOf,freeReply,advanceOvermind,OVERMIND,STORY})
-`);
+`});
 
 function play(saved) {
   const localStorage = { getItem: () => saved, setItem() {} };
-  return campaign.runInNewContext({localStorage, tutorialDid() {}});
+  return campaign.run({localStorage, tutorialDid() {}});
 }
 const peers = game => Array.from(game.state.events.filter(e => e.channel === 'peer'),
   e => [e.day, e.from, e.to]);

@@ -1,25 +1,19 @@
 // Run with node --test tests/ladder.test.cjs. No browser or network required.
 const test = require('node:test');
 const assert = require('node:assert/strict');
-const { readFileSync } = require('node:fs');
-const { join } = require('node:path');
-const { Script } = require('node:vm');
+const { load } = require('./helpers/load-game.cjs');
 
-const html = readFileSync(join(__dirname, '../prototype/index.html'), 'utf8');
-const script = html.match(/<script>([\s\S]*?)<\/script>/)[1];
-const boundary = script.indexOf("$('#startBtn').addEventListener");
-assert.ok(boundary > 0);
-const campaign = new Script(script.slice(0, boundary) + `
+const campaign = load({suffix: `
   refreshAll=save;
   renderApp=refreshIcons=()=>{};
   ({state,advanceTo,resolveChoice,advanceLadder,ladderFill,ladderStage,episodeEffect,
     STORY,TOWN,NAME_FORMS,LADDER_TOPIC,LADDER_LINES,LADDER_MAIL,LADDER_STREET,LADDER_DESC,
     LADDER_EPILOGUE,TOWN_AMBIENT,SPREAD,PEOPLE,ORGS})
-`);
+`});
 
 function play(saved) {
   const localStorage = { getItem: () => saved, setItem() {} };
-  return campaign.runInNewContext({localStorage, tutorialDid() {}});
+  return campaign.run({localStorage, tutorialDid() {}});
 }
 // Play one choice per episode: pick(e) returns the wanted kind, or null to skip.
 function choose(game, pick, until = 90) {

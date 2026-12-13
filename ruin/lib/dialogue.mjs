@@ -1,5 +1,5 @@
-const ENDPOINT = 'https://tokenharbor.ai/v1/chat/completions';
-const MODEL = 'deepseek-v4.1-flash:free';
+import { guardedCall } from './guard.mjs';
+
 const WORLD = `Chaotic Evil is a fictional desktop story in Poland, autumn 2006.
 Write a single short instant message from a former computer technician to a friend called It.
 Stay in 2006. No narration, speaker labels, menus, scores, prompts, tools or system commentary.
@@ -39,64 +39,45 @@ function validTurn(turn) {
     turn.history.every(pair => plain(pair?.it, 500) && plain(pair?.reply, 240));
 }
 
-function providerBody(turn) {
-  // Only fictional chat content enters the input. All model settings stay server-side.
-  return {
-    model: MODEL, store: false, max_tokens: 160, thinking: { type: 'disabled' },
-    response_format: { type: 'json_object' },
-    messages: [
-      { role: 'system', content: instructions(turn) },
-      { role: 'user', content: JSON.stringify({
-        recentConversation: turn.history.map(({it, reply}) => ({it, reply})),
-        latestMessageFromIt: turn.message
-      }) }
-    ]
-  };
-}
-
-function extractLine(data) {
-  const choice = data?.choices?.[0];
-  if (choice?.finish_reason !== 'stop' || choice.message?.role !== 'assistant' ||
-      typeof choice.message.content !== 'string' || choice.message.tool_calls?.length) return null;
-  const result = JSON.parse(choice.message.content);
+function extractLine(text) {
+  const result = JSON.parse(text);
   if (result?.kind !== 'chat' || Object.keys(result).length !== 2 || !plain(result.reply, 240)) return null;
   if (/\b(?:200[7-9]|20[1-9]\d|system prompt|openai|opencode|chatgpt|deepseek|token\s*harbor)\b/i.test(result.reply)) return null;
   return result.reply.trim();
 }
 
-function response(status, reply) {
-  return Response.json(reply ? {reply} : {fallback:true}, {
-    status, headers: { 'Cache-Control': 'no-store' }
-  });
+function response(status, reply, reason) {
+  const body = reply ? {reply} : {fallback:true};
+  if (reason) body.reason = reason;
+  return Response.json(body, { status, headers: { 'Cache-Control': 'no-store' } });
 }
 
-export async function dialogue(request, env) {
+/**
+ * Mark chat endpoint. `request` is a Fetch API Request, `ctx` is {provider, limits, log, timeoutMs}.
+ * Only fictional chat content reaches the provider. Model, endpoint and prompt stay server-side.
+ */
+export async function dialogue(request, ctx) {
   if (request.method !== 'POST') return response(405);
   if (request.headers.get('Origin') !== new URL(request.url).origin) return response(403);
   if (request.headers.get('Content-Type')?.split(';')[0] !== 'application/json') return response(415);
-  if (!env.TOKENHARBOR_API_KEY || !env.DIALOGUE_LIMIT) return response(503);
+  if (!ctx?.provider?.configured || !ctx.limits) return response(503, null, 'provider_off');
   const length = Number(request.headers.get('Content-Length'));
   if (!length || length > 8192) return response(413);
   const turn = await request.json().catch(() => null);
   if (!validTurn(turn)) return response(400);
 
-  const controller = new AbortController();
-  const timer = setTimeout(() => controller.abort(), 6500);
-  try {
-    // Shared local quota. No IP, account or browser identifier is used as a key.
-    const permit = await env.DIALOGUE_LIMIT.limit({ key: 'autumn-2006-marek' });
-    if (!permit.success) return response(429);
-    const upstream = await fetch(ENDPOINT, {
-      method:'POST', redirect:'manual', signal:controller.signal,
-      headers: { Authorization: 'Bearer ' + env.TOKENHARBOR_API_KEY, 'Content-Type':'application/json' },
-      body: JSON.stringify(providerBody(turn))
+  const call = await guardedCall(ctx, { endpoint: '/api/npc-dialogue', day: turn.day, wclIn: turn.message.length }, async provider => {
+    const { text, model } = await provider.complete({
+      system: instructions(turn), maxTokens: 160, json: true,
+      user: JSON.stringify({
+        recentConversation: turn.history.map(({it, reply}) => ({it, reply})),
+        latestMessageFromIt: turn.message
+      })
     });
-    if (!upstream.ok) return response(502);
-    const reply = extractLine(await upstream.json());
-    return reply ? response(200, reply) : response(502);
-  } catch (error) {
-    return response(error instanceof SyntaxError ? 502 : 503);
-  } finally {
-    clearTimeout(timer);
-  }
+    const reply = extractLine(text);
+    if (!reply) throw Object.assign(new Error('bad_output'), { code: 'bad_output' });
+    return { value: reply, model, wclOut: reply.length, accepted: 1, rejected: 0 };
+  });
+  if (call.outcome === 'ok') return response(200, call.value);
+  return response(call.status, null, call.outcome === 'limited' ? 'call_limit' : undefined);
 }

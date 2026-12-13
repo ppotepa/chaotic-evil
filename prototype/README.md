@@ -1,6 +1,6 @@
 # Browser prototype v0.6-dev
 
-Open [index.html](index.html) locally in a modern browser. The Autumn 2006 prototype runs from a single HTML file. Download the raw file and save it as HTML if GitHub displays source.
+Open [index.html](index.html) locally in a modern browser. The Autumn 2006 prototype is `index.html` (markup and styles) plus plain scripts in [js/](js/), loaded in order with `<script src>`, so it opens straight from disk. Keep the `js` folder next to the HTML file.
 
 - PL / EN, optional intro, six-step tutorial.
 - Desktop, messenger, email, virtual internet, files, phone, calendar.
@@ -29,7 +29,7 @@ On September 1, ask Mark about the files. Advance one day and open Tom’s conve
 
 Direct questions such as “What is your name?” and “Jak masz na imię?” work offline for all nine contacts. Only an authored choice, including a matching typed reply, commits a story decision. The [optional server edition](../online/README.md) can generate free-text replies from Mark after opt-in. The standalone download needs no configuration.
 
-Run `node --test tests/overmind.test.cjs tests/audio.test.cjs tests/dialogue.test.mjs tests/ladder.test.cjs` from the repository root for offline model, audio signal and playback checks. See the [season acceptance criteria](../docs/seasons/autumn-2006.md#acceptance) for browser checks.
+Run `npm test` (which is `node --test "tests/**/*.test.{cjs,mjs}"`) from the repository root for offline model, audio signal and playback checks. See the [season acceptance criteria](../docs/seasons/autumn-2006.md#acceptance) for browser checks.
 
 ## Compatibility
 
