@@ -495,3 +495,24 @@ The owner's decision: Artur **always** talks nonsense about his own experience t
     - from day 4, if the player was careless, versions meet and "Artur zmyśla" travels;
     - a careful player keeps one version per circle, or lets followers carry it.
 11. **Limits:** boasts are about work, money, skills, contacts, places and adventures; never health, identity, crimes or sexual matters.
+
+## 17. A newcomer's first week: research (2026-12-13)
+
+Behind [game-model.md](game-model.md) 14a. Items marked *(inference)* are design judgment, not sourced.
+
+| Topic | Takeaway | Source |
+|---|---|---|
+| 1:1 chat turns | *Emily is Away* uses short exchanges and preset replies; input locks after sending, and typing dots read as "wait". | [New Statesman](https://www.newstatesman.com/culture/2015/11/emotional-value-emily-away-nostalgic-instant-messaging-game-year-s-best), [Brown CHI'23](https://blog.cs.brown.edu/2023/07/11/what-are-you-typing-enhancing-digital-communication-through-rich-typing-indicators/) |
+| Memory of neglect | Retrieval by recency, importance and relevance (*Generative Agents*); store "invitation unanswered" as a structured fact, not something the model must infer. Let its weight rise with age until it is resolved. | [Park et al. 2023](https://arxiv.org/pdf/2304.03442), [MEMOIR](https://arxiv.org/pdf/2611.07631) |
+| Escalation feedback | Too much juice hides the link between action and result; tie each stamp to a readable state change, one per turn; big flashes only for milestones *(inference)*. | [Juice study](https://arxiv.org/pdf/2011.09201), [Wayline](https://www.wayline.io/blog/juice-overload-sensory-feedback-hurts-gameplay) |
+| Guided steps | "Show me" and "let me try"; walkthroughs in the real UI, one step at a time; passive tutorials get skipped, so end with a hand-off. | [Appcues](https://www.appcues.com/blog/create-education-app-walkthroughs), [NN/g](https://www.nngroup.com/articles/onboarding-tutorials/) |
+| Evidence | *Her Story*: clips without context make the player work; our captures should carry who, when, where and why automatically. *Obra Dinn*: evidence becomes understood once linked. | [Her Story](https://en.wikipedia.org/wiki/Her_Story_(video_game)), [Emily Short](https://emshort.blog/2019/06/06/return-of-the-obra-dinn-lucas-pope/) |
+
+Code audit findings (2026-12-13):
+- `sendChat` has no guard against a second message;
+- the tutorial's step 2 does not highlight "Wyślij", and EGO ignores the tutorial;
+- no escalation exists beyond a flat "NOTED!";
+- nothing remembers unanswered lines, and `@LAST` keeps only two lines;
+- `registerCapture` stores no minute and no why, and `@CAP` is dropped first;
+- a hint hidden at 12 s counts as shown for the day, and the next hint waits 20 game minutes;
+- detection of sources already exists in `/api/health` (`choices`), but there is no first-run screen and no player name.

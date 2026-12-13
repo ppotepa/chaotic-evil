@@ -33,7 +33,7 @@ test('a v4 save loads into v5 with a default world and an image seeded from the 
   const keep = J(st); delete keep.world; keep.version = 4;
   assert.deepEqual(keep, raw);
   // the capture already in My Documents is registered with its provenance
-  assert.deepEqual(J(st.world.caps.a1), { id: 'a1', day: 20, app: 'desktop', npc: 'adam', shown: 1, omitted: 2, partial: 1, owners: ['adam', 'it'] });
+  assert.deepEqual(J(st.world.caps.a1), { id: 'a1', day: 20, app: 'desktop', npc: 'adam', shown: 1, omitted: 2, partial: 1, owners: ['adam', 'it'], minute: 1095, lines: [0], why: 'player', means: 'handover' });
 });
 
 test('a migrated save past the week reaches the finale on its first minute, and the world keeps working', () => {

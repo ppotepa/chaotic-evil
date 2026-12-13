@@ -156,7 +156,7 @@ const LLMSettings = (() => {
     // A model is required: probe the server once at load and switch on when a source answers (file:// and a server without a source stay quiet).
     let source = null;
     try { source = localStorage.getItem(SOURCE_KEY); } catch {}
-    if (typeof LLM !== 'undefined' && /^https?:$/.test(location.protocol)) LLM.enable(true).then(st => {
+    if (typeof LLM !== 'undefined' && source !== 'off' && /^https?:$/.test(location.protocol)) LLM.enable(true).then(st => {
       // The source picked last time wins over the server's default, when the server still offers it.
       const want = (st.choices || []).find(c => c.name === source && c.configured === 'yes');
       return want && st.active !== want.name ? LLM.choose(want.name) : st;
@@ -164,4 +164,112 @@ const LLMSettings = (() => {
   }
   if (typeof LLM !== 'undefined' && LLM.onChange) LLM.onChange(paint);
   return { rows, paint, tray, bootText, text };
+})();
+
+/* First-run setup of a new game (game-model 14a): "Model" (what answers for the people), then "Name".
+ * SetupScreen.run(done) shows the steps in #overlay and calls done() when the player has continued. Skipped under window.QUICK_BOOT / SKIP_SETUP. */
+const SetupScreen = (() => {
+  const t = (pl, en) => (typeof L === 'function' ? L(pl, en) : en);
+  const SOURCE_KEY = 'ce.llm.source';
+  const OFF = 'off';
+  const web = () => typeof location !== 'undefined' && /^https?:$/.test(location.protocol);
+  const get = () => { try { return localStorage.getItem(SOURCE_KEY); } catch { return null; } };
+  const put = v => { try { localStorage.setItem(SOURCE_KEY, v); } catch {} };
+  const clean = s => String(s || '').replace(/[\u0000-\u001f\u007f<>]/g, ' ').replace(/\s+/g, ' ').trim().slice(0, 24);
+  const WHY = {
+    ready: () => t('Gotowy', 'Ready'), no_key: () => t('Brak klucza', 'No key'), binary_not_found: () => t('Nie znaleziono programu', 'Program not found'),
+    no_model: () => t('Brak modelu', 'No model'), port_busy: () => t('Port zajęty', 'Port busy')
+  };
+  const whyText = w => (WHY[w] ? WHY[w]() : t('Niedostępny', 'Unavailable'));
+  async function probe() {
+    if (!web()) return null;
+    try {
+      const h = await fetch('/api/health', { signal: AbortSignal.timeout(1500), cache: 'no-store' });
+      if (!h.ok) return null;
+      const r = await fetch('/api/providers', { signal: AbortSignal.timeout(1500), cache: 'no-store' });
+      return r.ok ? await r.json() : [];
+    } catch { return null; }
+  }
+  const esc = x => String(x).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+  const box = () => { const o = document.getElementById('overlay'); o.classList.remove('hidden'); document.querySelector('.frame').inert = true; return o; };
+  const label = (list, id) => id === OFF || !list ? t('Offline (bez modelu)', 'Offline (no model)') : ((list.find(p => p.id === id) || {}).label || id);
+
+  function modelStep(list, done) {
+    const o = box();
+    let pick = list && list.some(p => p.id === get() && p.ready) ? get() : get() === OFF || !list ? OFF : (list.find(p => p.ready) || {}).id || OFF;
+    const notes = {};
+    const draw = () => {
+      const rows = (list || []).map(p => `<div class="set-sec" data-src="${p.id}"><div class="set-grid">
+        <label class="set-l"><input type="radio" name="srcPick" value="${p.id}"${pick === p.id ? ' checked' : ''}${p.ready ? '' : ' disabled'}> ${esc(p.label)}</label>
+        <div class="set-c"><span class="set-out" data-why="${p.why}">${whyText(p.why)}</span>
+          ${p.ready ? `<button type="button" data-setup="test" data-id="${p.id}">${t('Test', 'Test')}</button>` : ''}
+          ${p.needsKey && !p.ready ? `<input type="password" data-key autocomplete="off" spellcheck="false" maxlength="200" aria-label="${t('Klucz API', 'API key')}"> <button type="button" data-setup="key" data-id="${p.id}">${t('Zapisz klucz', 'Save key')}</button>` : ''}
+          <div class="set-hint">${esc(notes[p.id] || '')}</div></div></div></div>`).join('');
+      o.innerHTML = `<div class="launcher ce-settings" id="setupModel"><div class="set-form"><h2>${t('Model', 'Model')}</h2>
+        <p class="set-hint" style="display:block">${t('Co odpowiada za ludzi w grze. Offline zawsze działa: odpowiadają gotowe teksty.', 'What answers for the people in the game. Offline always works: scripted text answers.')}</p>
+        ${list ? rows : `<p class="set-out">${t('Nie widzę serwera gry. Żeby użyć modelu, uruchom go poleceniem: npm start', 'The game server is not running. To use a model, start it with: npm start')}</p>`}
+        <div class="set-sec"><div class="set-grid"><label class="set-l"><input type="radio" name="srcPick" value="${OFF}"${pick === OFF ? ' checked' : ''}> ${t('Offline (bez modelu)', 'Offline (no model)')}</label><div class="set-c"></div></div></div>
+        <div class="set-c"><button type="button" class="classic" data-setup="next">${t('Dalej', 'Continue')}</button></div></div></div>`;
+    };
+    draw();
+    o.onclick = async e => {
+      const b = e.target.closest && e.target.closest('[data-setup]');
+      if (!b) return;
+      const id = b.dataset.id, kind = b.dataset.setup;
+      if (kind === 'next') {
+        o.onclick = null;
+        if (pick === OFF) { put(OFF); if (typeof LLM !== 'undefined') LLM.enable(false); }
+        else { put(pick); if (typeof LLM !== 'undefined') await LLM.choose(pick); }
+        return done(pick);
+      }
+      const row = b.closest('[data-src]'), hint = row.querySelector('.set-hint');
+      if (kind === 'test') {
+        hint.textContent = t('Sprawdzanie…', 'Testing…');
+        let r;
+        try { await LLM.choose(id); r = await LLM.testEngine(); } catch { r = { ok: false }; }
+        notes[id] = r && r.ok ? `${r.ms} ms · ` + (r.valid ? t('poprawna odpowiedź', 'valid reply') : t('odpowiedź odrzucona przez grę', 'reply rejected by the game')) : t('Nie odpowiada. Sprawdź, czy jesteś zalogowany.', 'No answer. Check that you are logged in.');
+        hint.textContent = notes[id];
+      } else if (kind === 'key') {
+        const input = row.querySelector('[data-key]'), key = input ? input.value.trim() : '';
+        if (input) input.value = '';
+        if (!/^[A-Za-z0-9_\-.]{16,200}$/.test(key)) { notes[id] = t('To nie wygląda na cały klucz.', 'That does not look like a whole key.'); hint.textContent = notes[id]; return; }
+        const ok = typeof LLM !== 'undefined' && await LLM.saveKey(key);
+        notes[id] = ok ? '' : t('Nie udało się zapisać klucza.', 'The key could not be saved.');
+        if (ok) { list = (await probe()) || list; pick = id; }
+        draw();
+      }
+    };
+    o.onchange = e => { if (e.target && e.target.name === 'srcPick') pick = e.target.value; };
+  }
+
+  function nameStep(list, back, done) {
+    const o = box();
+    const lang = () => (state.region === 'PL' ? 'pl' : 'en');
+    const src = get(), current = src && src !== OFF ? label(list, src) : t('Offline (bez modelu)', 'Offline (no model)');
+    o.innerHTML = `<div class="launcher ce-settings" id="setupName"><div class="set-form"><h2>${t('Jak się nazywasz?', 'What is your name?')}</h2>
+      <p class="set-hint" style="display:block">${t('Tak będą nazywać cię ludzie w mieście.', 'This is what people in town will call you.')}</p>
+      <div class="set-c"><input id="setupNameInput" type="text" maxlength="24" autocomplete="off" spellcheck="false" aria-label="${t('Imię', 'Name')}" value="${esc(state.playerName || 'Artur')}">
+        <button type="button" data-setup="roll">${t('Losuj', 'Roll')}</button></div>
+      <p class="set-out" id="setupModelNote">${t('Model', 'Model')}: ${esc(current)} · <button type="button" class="classic" data-setup="change">${t('Zmień', 'Change')}</button></p>
+      <div class="set-c"><button type="button" class="classic" data-setup="next">${t('Dalej', 'Continue')}</button></div></div></div>`;
+    const input = o.querySelector('#setupNameInput');
+    o.onclick = e => {
+      const b = e.target.closest && e.target.closest('[data-setup]');
+      if (!b) return;
+      if (b.dataset.setup === 'roll') { input.value = pickName(lang()); }
+      else if (b.dataset.setup === 'change') { o.onclick = null; back(); }
+      else if (b.dataset.setup === 'next') { o.onclick = null; state.playerName = clean(input.value) || 'Artur'; save(); done(); }
+    };
+    input.onkeydown = e => { if (e.key === 'Enter') o.querySelector('[data-setup="next"]').click(); };
+  }
+
+  async function run(done) {
+    const skip = typeof window !== 'undefined' && (window.QUICK_BOOT || window.SKIP_SETUP);
+    if (skip || typeof document === 'undefined') return done();
+    const list = await probe();
+    const saved = get(), skipModel = saved === OFF || (list && saved && list.some(p => p.id === saved && p.ready));
+    const model = () => modelStep(list, () => nameStep(list, model, done));
+    if (skipModel) nameStep(list, model, done); else model();
+  }
+  return { run, probe };
 })();

@@ -705,6 +705,52 @@ The 14 authored club episodes of the 91-day season are no longer the calendar. T
 8. The calendar of the first season.
 9. Offline line banks for the fallback, per reaction and outcome.
 
+## 14a. The first week for a newcomer (owner playtest, 2026-12-13) [demo]
+
+The owner played the demo as a newcomer and listed what breaks the flow. The decisions below follow that playtest, a code audit and short research ([research.md](research.md) 17).
+
+1. **First screens.** New game: **model setup** first, then the **name**, then the goal card, then the tutorial.
+   - The model screen detects what is available:
+     - is the local server running (`/api/health` within about 1.5 s);
+     - which sources are ready (an API key; the `claude` or `codex` program found; a local model);
+     - offline always works.
+   - It offers "Test" for the chosen source (a program that is found may still need a login).
+   - Ready and already chosen: the screen is skipped, with "Zmień" in the settings.
+   - On a page without the server, only offline or an API key are offered.
+   - **Name:** "Artur" by default; "Losuj" draws from about 200 names per language. The name is what people call It (profile, chats, prompts, the reckoning); grammar in prompts uses the name as given.
+2. **One move each (the 1:1 rule).**
+   - Every line is one move of one person. It sends one message to a person, then waits: the input and "Wyślij" lock with "Czekam na odpowiedź Marka…" until the reply comes, the person ends the talk, or the turn ends.
+   - A person may write first and may follow up once if It does not answer.
+   - This keeps the model narrow: one line in, one line out.
+3. **Tutorial and EGO are one guide.** While the tutorial runs, EGO is silent; the tutorial uses EGO's line in its "write" step and lights up "Wyślij". Skipping the tutorial hands over to EGO at once. The week can be finished without the tutorial (the QA tour checks it).
+4. **"Zrób to" plays out in front of the player.** Every step is visible in order:
+   - the window opens;
+   - the line types out;
+   - it is sent;
+   - the capture frame flashes;
+   - the result window opens (the capture opens in Moje dokumenty, the sent mail shows in Wysłane).
+   One step at a time, with the step highlighted; a lasting notice says what was done. After a step, the next hint for the same person comes at once.
+5. **The life of a hint.**
+   - One hint at a time.
+   - A hint stays until it is used, replaced or out of date.
+   - A hint hidden without use comes back from the EGO tray.
+   - After every step there is always a next step (or a clock hint).
+6. **Arcade escalation.** What It holds on one person, without losing standing, rises as stamps, one per turn, each tied to a readable change:
+   - 1: NOTED!
+   - 2: x2
+   - 3: x3 COMBO
+   - Marek's fall: WRECKED
+   - leaving town: RUINED!!
+   Big stamps only for rare moments.
+7. **People remember being ignored.**
+   - A line a person started that It never answered becomes a fact: `{npc, day, what}` (e.g. Robert's Heroes evening).
+   - Its weight grows with age until It answers.
+   - Irritation rises each day; the person may follow up ("halo?") and later answers colder or differently.
+   - The model sees it as `@IGNORED` (what, how long ago).
+   - Answering late settles it, with a dry remark.
+8. **A capture is evidence with context.** Each capture keeps when (day and minute), where (app), who, the lines, **why** (the hint or talk that led to it) and **what it may mean** (the claim or topic it proves). The archive card shows: Kiedy · Gdzie · Kto · Dlaczego · Co znaczy. The model's `@CAP` carries the why and the meaning and is not the first record dropped.
+9. **The briefcase shows change.** When a status, a belief or a domain moves, the briefcase marks it as new, for illustration; it stays simple.
+
 ## 15. Limits
 
 **Content (unchanged):**

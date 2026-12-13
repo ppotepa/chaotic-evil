@@ -91,7 +91,7 @@ test('@GAP only when given; @LAST lines carry day marks (default: the view day)'
 });
 
 test('budget: whole lines are dropped in DROP_ORDER, @LAST keeps the newest lines, the core is never dropped', () => {
-  assert.deepEqual(WCL.DROP_ORDER, ['@NEWS', '@LEGEND', '@CAP', '@THREAD', '@BEL2', '@KNOWS', '@BEL', '@LAST', '@CHAN', '@NOW', '@WHO']);
+  assert.deepEqual(WCL.DROP_ORDER, ['@NEWS', '@LEGEND', '@THREAD', '@BEL2', '@KNOWS', '@CAP', '@BEL', '@IGNORED', '@LAST', '@CHAN', '@NOW', '@WHO']);
   const ids = ['adam', 'tomek', 'piotr'];
   const big = view('en', {
     npc: { id: 'adam', params: [76, 66, 79, 63, 67, 65], mood: 'tense', style: 'casual' }, neighbours: ['tomek', 'piotr'],
@@ -107,11 +107,11 @@ test('budget: whole lines are dropped in DROP_ORDER, @LAST keeps the newest line
   const full = WCL.encode(big, 'reply');
   const kindsOf = (t) => lines(t).map((l) => l.split(' ', 1)[0]);
   assert.equal(WCL.encode(big, 'reply', { budget: full.length }), full, 'fits: nothing dropped');
-  // just over: only the @CAP line goes
-  const capLen = line(full, '@CAP').length + 1;
+  // just over: only the @THREAD line goes (@CAP is kept longer than @THREAD, @NEWS and @LEGEND)
+  const thLen = line(full, '@THREAD').length + 1;
   const t1 = WCL.encode(big, 'reply', { budget: full.length - 1 });
-  assert.equal(t1.length, full.length - capLen);
-  assert.ok(!kindsOf(t1).includes('@CAP') && kindsOf(t1).includes('@THREAD'));
+  assert.equal(t1.length, full.length - thLen);
+  assert.ok(!kindsOf(t1).includes('@THREAD') && kindsOf(t1).includes('@CAP'));
   // tighter: CAP, THREAD, BEL2, KNOWS, then BEL lines one by one, before any @LAST
   const noCtx = full.length - ['@CAP', '@THREAD', '@BEL2', '@KNOWS', '@BEL'].reduce((n, k) => n + lines(full).filter((l) => l.startsWith(k + ' ')).reduce((m, l) => m + l.length + 1, 0), 0);
   const t2 = WCL.encode(big, 'reply', { budget: noCtx });

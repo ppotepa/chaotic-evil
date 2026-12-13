@@ -432,6 +432,7 @@ const HINTS=(typeof globalThis!=="undefined"&&globalThis.HINTS)||(()=>{   // a h
   }
 
   /* ---------------------------------------------------------------- selection */
+  const tutorialOn=s=>s.tutorial>0&&s.tutorial<6;
   const store=s=>(s.hints&&typeof s.hints==='object'?s.hints:null);
   function mode(s){const h=s&&store(s);return h&&MODES.includes(h.mode)?h.mode:'on'}
   function setMode(s,m){if(!s||!MODES.includes(m))return mode(s);(s.hints=store(s)||{}).mode=m;return m}
@@ -465,14 +466,25 @@ const HINTS=(typeof globalThis!=="undefined"&&globalThis.HINTS)||(()=>{   // a h
     if(h.kind==='zegar'&&/^zegar:(week|eve)/.test(h.id)&&marek(s).fell)return 'angel';
     return 'devil';
   }
+  // 1:1 lock (render-chat.js chatLocked): It's last line to the person is unanswered today, so no 'say' is offered to them.
+  function lockedTo(s,id){
+    const last=id&&s.chats&&s.chats[id]&&s.chats[id].at(-1);
+    if(!last||last.who!=='it'||!last.awaitingReply||last.day!==s.day)return false;
+    return !(typeof WORLD!=='undefined'&&WORLD.endedToday&&WORLD.endedToday(s,id));
+  }
   function next(s,ctx={}){
     if(!s||!s.started||s.over||mode(s)==='off')return null;
+    if(!ctx.force&&tutorialOn(s))return null;   // one guide: EGO is silent while the tutorial runs (game-model 14a item 3)
     const h=store(s),cd=COOLDOWN*(mode(s)==='rare'?3:1);
-    if(h&&Number.isFinite(h.last)&&nowOf(s)-h.last<cd&&nowOf(s)>=h.last)return null;
-    for(const c of candidates(s,ctx)){
+    if(!ctx.force&&h&&Number.isFinite(h.last)&&nowOf(s)-h.last<cd&&nowOf(s)>=h.last)return null;
+    const foc=h&&h.focus&&h.focus.day===s.day?h.focus.npc:null;   // after a done act the same person comes first (within a rank)
+    const rk=k=>k==='ostrzezenie'?0:k==='wyjscie'||k==='czytanie'?1:k==='okazja'?2:3;
+    const cs=foc?candidates(s,ctx).map((c,n)=>({c,n})).sort((a,b)=>rk(a.c.kind)-rk(b.c.kind)||((a.c.who!==foc)-(b.c.who!==foc))||a.n-b.n).map(x=>x.c):candidates(s,ctx);
+    for(const c of cs){
       if(shownToday(s,c.id)||spentNow(s,c)||c.pl===lastText(s))continue;
       const out={id:c.id,kind:c.kind,side:sideOf(c,s),tone:formOf(s).tone,pl:c.pl,en:c.en};
       const act=defaultAct(c,s);
+      if(act&&(act.type==='say'||act.type==='send_capture')&&lockedTo(s,act.npc||act.to))continue;
       if(act){out.act=act;if(act.pl)out.act.line=explicit(s)}
       if(c.who)out.who=c.who;
       if(c.warn)out.warn=c.warn;
@@ -485,6 +497,13 @@ const HINTS=(typeof globalThis!=="undefined"&&globalThis.HINTS)||(()=>{   // a h
     const c=night?H(id,'zegar','Późno. Idź spać.','It is late. Go to sleep.'):H(id,'zegar','Nic tu po mnie. Poczekaj, niech się coś zadzieje.','Nothing for me here. Wait, let something happen.');
     const lt=lastText(s);if(lt===c.pl)return null;
     return {id,kind:'zegar',side:'devil',tone:formOf(s).tone,pl:c.pl,en:c.en,act:night?{type:'sleep'}:{type:'wait'}};
+  }
+  // EGO's current line for one person (the tutorial's "write" step types it): the hint's own line when it is for them, else a plain question.
+  function line(s,id){
+    if(!s||!id)return null;
+    let h=null;try{h=next(s,{chatId:id,force:true})}catch(e){}
+    if(h&&h.act&&h.act.pl&&(h.act.to||h.act.npc)===id)return lang(s)==='pl'?h.act.pl:h.act.en;
+    return ASK[id]?ASK[id][lang(s)==='pl'?0:1]:null;
   }
   function entryOf(s,hint){
     const e={day:s.day,minute:s.minute||0,kind:hint.kind||'',side:hint.side||'devil',tone:hint.tone||'even',pl:hint.pl||'',en:hint.en||''};
@@ -536,7 +555,14 @@ const HINTS=(typeof globalThis!=="undefined"&&globalThis.HINTS)||(()=>{   // a h
   }
 
   /* ---------------------------------------------------------------- the EGO strip (DOM only) */
-  let timer=0,hideAt=0,lastShown=null;
+  let timer=0,hideAt=0,lastShown=null,shownHint=null;
+  // A hint that faded away unused is not spent: forget that it was shown (and its history line) so it comes back after the cooldown.
+  function unmark(s,hint){
+    const h=store(s);if(!h||!hint||!h.shown||h.shown[hint.id]!==s.day||(h.spent&&h.spent[hint.id]&&h.spent[hint.id].day===s.day))return;
+    delete h.shown[hint.id];
+    const log=h.log||[],e=log[log.length-1];
+    if(e&&!e.done_for_you&&e.pl===hint.pl&&e.en===hint.en&&e.day===s.day){log.pop();h.n=Math.max(0,(h.n||1)-1)}
+  }
   const doc=()=>typeof document!=='undefined'&&document&&typeof document.querySelector==='function';
   const lang=s=>s&&s.region==='PL'?'pl':'en';
   const esc=t=>String(t).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'})[c]);
@@ -559,15 +585,38 @@ const HINTS=(typeof globalThis!=="undefined"&&globalThis.HINTS)||(()=>{   // a h
     try{
       openChatFor(s,act.to);
       const text=lang(s)==='pl'?act.pl:act.en;
-      if(hint)spend(s,hint);
+      if(hint){spend(s,hint);setLast(s,hint,act,text)}
       if(typeof virtualType==='function')virtualType(text);
       else{const box=document.querySelector('#chatInput');if(box){box.value=text;box.focus()}}
     }catch(e){/* a hint never breaks the game */}
   }
+  // The act that started last: capture.js reads it as the capture's "why".
+  function setLast(s,hint,a,text){(s.hints=store(s)||{}).lastAct={id:hint.id||'',text:text||'',type:a.type||'say',npc:a.npc||a.to||null,day:s.day,minute:s.minute||0}}
+  // A short highlight ring on the element in use, and a white flash on a window (css/hints.css).
+  async function ring(sel,ms=700){
+    if(quick())return;
+    const e=typeof sel==='string'?document.querySelector(sel):sel;if(!e)return;
+    e.classList.add('ego-ring');await pause(ms);e.classList.remove('ego-ring');
+  }
+  async function flash(sel){
+    if(quick())return;
+    const e=document.querySelector(sel);if(!e)return;
+    e.classList.add('ego-flash');await pause(350);e.classList.remove('ego-flash');
+  }
+  // A lasting notice (8 s): presenceToast makes the toast, then its 4.5 s removal is swapped for a longer one.
+  function notice(s,text){
+    try{
+      if(typeof presenceToast!=='function')return;
+      presenceToast(text,'info');
+      const box=document.querySelector('#presenceToasts'),t=box&&box.lastElementChild;if(!t)return;
+      const c=t.cloneNode(true);t.replaceWith(c);setTimeout(()=>c.remove(),8000);
+    }catch(e){}
+  }
+  const who2=(s,id,c)=>lang(s)==='pl'?form(id,c):pname(id,true);
   const isLine=a=>!!(a&&a.pl&&(!a.type||a.type==='say'||a.type==='send_capture'));
   const autopilot=s=>!!(s&&s.settings&&s.settings.autopilot);
   const autoMs=()=>typeof window!=='undefined'&&window.AUTOPILOT_MS>0?window.AUTOPILOT_MS:2000;   // the autopilot's pause; tests may shorten it
-  let userAt=0,queued=false,busy=false;
+  let userAt=0,queued=false,busy=false,lastWaiting=false;
   const quick=()=>!doc()||(typeof window!=='undefined'&&!!window.QUICK_BOOT);
   const pause=ms=>new Promise(r=>setTimeout(r,ms));
   // Types `text` into a field with visible virtual typing (about 25 ms a character; at once when headless or quick). A real keystroke in between stops it.
@@ -597,34 +646,51 @@ const HINTS=(typeof globalThis!=="undefined"&&globalThis.HINTS)||(()=>{   // a h
   async function perform(s,hint,o={}){
     const a=hint&&(hint.act||(hint.type?hint:null));
     if(!s||!a||!a.type||busy)return false;
-    busy=true;
+    busy=true;lastWaiting=false;
     try{
       const text=lang(s)==='pl'?a.pl:a.en,npc=a.npc||a.to,D=doc(),ok=!!(npc&&s.contacts&&s.contacts[npc]);
-      let did=false;
+      let did=false,waiting=false;
+      if(ok&&text&&(a.type==='say'||a.type==='send_capture'))setLast(s,hint,a,text);
+      else if(ok&&a.type==='capture')setLast(s,hint,a,'');
+      const says=async()=>{   // open the window, type in front of the player, send; 'waiting' = the person has not answered yet
+        openChatFor(s,npc);
+        if(D){await ring('#win-chat');await ring('#chatInput',350)}
+        if(!await typeInto('#chatInput',text))return false;
+        if(D){await ring('[data-act=send]',450)}
+        const r=await sendChat();
+        if(r==='waiting'){notice(s,L2(s,form(npc,'nom')+' jeszcze nie odpisał'+(/a$/.test(pname(npc,false))?'a':'')+'. Poczekaj.',pname(npc,true)+' has not answered yet. Wait.'));return null}
+        return true;
+      };
       if(a.type==='say'&&ok&&text){
-        if(D&&typeof sendChat==='function'){openChatFor(s,npc);if(await typeInto('#chatInput',text)){await sendChat();did=true}}
+        if(D&&typeof sendChat==='function'){const r=await says();if(r===null){waiting=true}else did=r}
         else did=await sendHeadless(s,npc,text);
       }else if(a.type==='capture'&&ok){
         if(D&&typeof captureWindow==='function'){
           openChatFor(s,npc);
           const e=document.querySelector('#egoHint');if(e)e.classList.add('hidden');
-          await pause(quick()?0:350);
+          await ring('#win-chat',500);await flash('#win-chat');
+          const n0=(s.archives||[]).length;
           did=captureWindow(document.querySelector('#win-chat'))!==false;
+          if(did&&typeof openApp==='function'){await pause(quick()?0:400);if(typeof newestCapture==='function'){const c=(s.archives||[])[0]||newestCapture(s);if(c&&typeof selectedArchive!=='undefined')selectedArchive=c.id}openApp('archive');if(typeof renderApp==='function')renderApp('archive');await ring('#win-archive',900)}
         }else if(typeof snipChatFrame==='function'){const n=(s.chats[npc]||[]).length;did=!!snipChatFrame(npc,Array.from({length:Math.min(8,n)},(_,i)=>n-Math.min(8,n)+i))||true}
       }else if(a.type==='send_capture'&&ok){
         const cap=newestCapture(s);
         if(cap&&D&&typeof composeMail==='function'){
-          openApp('mail');composeMail();
+          openApp('mail');composeMail();await ring('#win-mail');
           const f=document.querySelector('#mailCompose');
           if(f){
             f.elements.to.value=npc;f.elements.subject.value=L2(s,'Rozmowa','Chat');
             f.elements.attachment.value=cap.id;
             await typeInto('#mailCompose [name=body]',text||'');
+            await ring('#mailCompose [type=submit]',450);
             f.requestSubmit();did=true;
+            await pause(quick()?0:300);
+            if(typeof mailFolder!=='undefined'){mailFolder='sent';selectedMail=((s.mail||[]).find(m=>m.folder==='sent')||{}).id||selectedMail}   // the sent mail shows in Wysłane
+            if(typeof renderApp==='function')renderApp('mail');await ring('#win-mail',900);
           }
         }else if(cap&&!D&&typeof PIPE.sendMail==='function'){await PIPE.sendMail(s,{toId:npc,subject:L2(s,'Rozmowa','Chat'),body:text||'',attachmentId:cap.id});did=true}
         else if(text){   // no capture yet (or no mail window): fall back to saying the line in the chat
-          if(D&&typeof sendChat==='function'){openChatFor(s,npc);if(await typeInto('#chatInput',text)){await sendChat();did=true}}
+          if(D&&typeof sendChat==='function'){const r=await says();if(r===null){waiting=true}else did=r}
           else did=await sendHeadless(s,npc,text);
         }
       }else if(a.type==='wait'){
@@ -637,7 +703,19 @@ const HINTS=(typeof globalThis!=="undefined"&&globalThis.HINTS)||(()=>{   // a h
         if(D&&typeof openApp==='function')openApp(a.app||'chat');
         did=true;
       }
-      if(did){flagDone(s,hint,o.auto);spend(s,hint)}
+      if(waiting){   // the person has not answered: the act is not spent; the autopilot lets time pass instead
+        lastWaiting=true;
+        if(o.auto){if(D&&typeof playWait==='function')playWait();else if(typeof CLOCK!=='undefined')CLOCK.wait(s,60)}
+      }
+      if(did){
+        flagDone(s,hint,o.auto);spend(s,hint);
+        const h=s.hints=store(s)||{};delete h.last;   // the next hint comes at once, preferably for the same person
+        if(ok&&a.type==='say')h.focus={npc,day:s.day};
+        if(D&&ok){const n=who2(s,npc,'gen');
+          notice(s,a.type==='capture'?L2(s,'Zrobione: zrzut rozmowy z '+form(npc,'ins'),'Done: I captured the chat with '+pname(npc,true)):
+            a.type==='send_capture'?L2(s,'Zrobione: wysłałem zrzut do '+n,'Done: I sent the capture to '+pname(npc,true)):
+            L2(s,'Zrobione: napisałem do '+n,'Done: I wrote to '+pname(npc,true)))}
+      }
       return did;
     }catch(e){return false}
     finally{busy=false}
@@ -656,7 +734,9 @@ const HINTS=(typeof globalThis!=="undefined"&&globalThis.HINTS)||(()=>{   // a h
     if(b)b.disabled=true;
     el&&el.classList.add('working');
     const did=await perform(s,hint,{auto});
-    if(el){el.classList.remove('working');if(did)el.classList.add('hidden');else if(b)b.disabled=false}
+    if(el){el.classList.remove('working');
+      if(did||lastWaiting){el.classList.add('hidden');if(!did&&!auto&&shownHint&&shownHint.id===hint.id)unmark(s,shownHint)}   // waiting: the hint is offered again later
+      else if(b)b.disabled=false}
     return did;
   }
   function render(s,hint){
@@ -684,7 +764,7 @@ const HINTS=(typeof globalThis!=="undefined"&&globalThis.HINTS)||(()=>{   // a h
   // show(state): pick the next hint for the open chat, record it, draw it. Returns the hint (or null). Headless: no drawing.
   function show(s,ctx){
     if(!s)return null;
-    if(s.ui&&s.ui.booting){   // silence while the machine boots; the newest hint is picked when the boot ends (flush)
+    if((s.ui&&s.ui.booting)||tutorialOn(s)){   // silence while the machine boots or the tutorial runs; the newest hint is picked when it ends (flush)
       queued=true;
       if(doc()){const e=document.querySelector('#egoHint');if(e)e.classList.add('hidden')}
       return null;
@@ -692,14 +772,14 @@ const HINTS=(typeof globalThis!=="undefined"&&globalThis.HINTS)||(()=>{   // a h
     queued=false;
     const hint=next(s,ctx||{chatId:openChatId(s)});
     if(!hint)return null;
-    mark(s,hint);
+    mark(s,hint);shownHint=hint;
     if(doc())try{render(s,hint);refreshTray(s)}catch(e){/* cosmetic */}
     return hint;
   }
   // Called where booting clears (tutorial-settings.js endBooting): shows the hint held back during the boot.
   function flush(s){
     s=s||(typeof state!=='undefined'?state:null);
-    if(!queued||!s||(s.ui&&s.ui.booting))return null;
+    if(!s||(s.ui&&s.ui.booting)||tutorialOn(s))return null;
     return show(s);
   }
   // Autopilot with no fresh act: press Czekaj once per 2 s; after 01:00 sleep. So an autopilot week always reaches the reckoning.
@@ -717,7 +797,7 @@ const HINTS=(typeof globalThis!=="undefined"&&globalThis.HINTS)||(()=>{   // a h
       if(s)refreshTray(s);
       if(el&&!el.classList.contains('hidden')){
         if(Date.now()>=hideAt-1200)el.classList.add('fade');
-        if(Date.now()>=hideAt)el.classList.add('hidden');
+        if(Date.now()>=hideAt){el.classList.add('hidden');if(s&&shownHint&&shownHint.id===lastShown)unmark(s,shownHint)}
       }
       if(!s||!s.started||s.over||mode(s)==='off'){if(el)el.classList.add('hidden');return}
       const ov=document.querySelector('#overlay');
@@ -781,6 +861,6 @@ const HINTS=(typeof globalThis!=="undefined"&&globalThis.HINTS)||(()=>{   // a h
     document.addEventListener('keydown',e=>{if(e.key==='Escape')closeLog()});
   }
   if(doc()&&typeof setInterval==='function'&&typeof window!=='undefined')timer=setInterval(loop,1000);
-  return {KINDS,MODES,COOLDOWN,LOG_CAP,next,mark,show,flush,perform,tomorrow,mode,setMode,stuck,acted,formOf,history,unseen,markSeen,toggleLog,closeLog};
+  return {KINDS,MODES,COOLDOWN,LOG_CAP,next,line,mark,show,flush,perform,tomorrow,mode,setMode,stuck,acted,formOf,history,unseen,markSeen,toggleLog,closeLog};
 })();
 if(typeof module!=='undefined'&&module.exports)module.exports={HINTS};

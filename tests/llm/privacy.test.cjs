@@ -38,7 +38,10 @@ test('request bodies over a simulated season carry only WCL, day and task, and n
     for (const c of apiCalls()) {
       assert.deepEqual(Object.keys(c.body).sort(), ['day', 'task', 'wcl']);
       assert.equal(typeof c.body.day, 'number');
-      for (const sentinel of SENTINELS) assert.ok(!c.rawBody.includes(sentinel), 'leaked ' + sentinel);
+      // 14a: the player's chosen name is sent on purpose, only as @WHO it:"…"; everywhere else it must not appear.
+      // (the name appears once per @WHO line that carries it)
+      assert.equal(c.rawBody.split(SENTINELS[5]).length - 1, (c.body.wcl.split('\n').filter(l => /^@WHO /.test(l) && / it:"SENTINEL_NAME_Zofia"/.test(l)).length), 'name outside @WHO it:');
+      for (const sentinel of SENTINELS.slice(0, 5)) assert.ok(!c.rawBody.includes(sentinel), 'leaked ' + sentinel);
       assert.ok(!/localhost|userAgent|navigator/i.test(c.rawBody));
       assert.match(c.body.wcl, /^@WCL 0\n/);
       assert.ok(!/^[a-z]+:\/\//m.test(c.body.wcl));

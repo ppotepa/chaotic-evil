@@ -11,10 +11,11 @@ function tutorialStopTimer(){clearTimeout(tutorialTyping.timer);tutorialTyping.t
 function tutorialResetTyping(){tutorialStopTimer();Object.assign(tutorialTyping,{step:-1,i:0,text:'',stopped:false,done:false})}
 function hideTutorial(){$('#tutorialLayer').classList.add('hidden');tutorialStopTimer()}
 function queueTutorial(){if(tutorialRAF)return;tutorialRAF=requestAnimationFrame(()=>{tutorialRAF=0;renderTutorial()})}
-function finishTutorial(){state.tutorial=6;tutorialResetTyping();save();hideTutorial()}
+function handOver(){if(state.tutorial>=6&&typeof HINTS!=='undefined'&&HINTS.flush)HINTS.flush(state)}   // the tutorial is over or skipped: EGO takes over at once
+function finishTutorial(){state.tutorial=6;tutorialResetTyping();save();hideTutorial();handOver()}
 function tutorialEvent(ev){if(!state.started||TUT_EVENTS[state.tutorial]!==ev||!$('#overlay').classList.contains('hidden'))return;tutorialAdvance()}
 function tutorialDid(i){const ev=typeof i==='string'?i:TUT_LEGACY[i];if(ev)tutorialEvent(ev)}
-function tutorialAdvance(){const t=tutorialTyping;if(state.tutorial===2&&!t.done&&!t.stopped){const box=$('#chatInput');if(box&&t.i&&box.value===t.text.slice(0,t.i))box.value=''}tutorialResetTyping();state.tutorial++;save();queueTutorial()}
+function tutorialAdvance(){const t=tutorialTyping;if(state.tutorial===2&&!t.done&&!t.stopped){const box=$('#chatInput');if(box&&t.i&&box.value===t.text.slice(0,t.i))box.value=''}tutorialResetTyping();state.tutorial++;save();queueTutorial();handOver()}
 function restartTutorial(){if(!state.started)return;$('.frame').inert=false;soundscape.enter('desktop');$('#startMenu').classList.add('hidden');$('#overlay').classList.add('hidden');tutorialResetTyping();state.tutorial=0;save();queueTutorial()}
 function visibleChatForTutorial(){const c=$('#win-chat');return !!c&&!c.classList.contains('minimized')&&activeWin==='chat'}
 function tutorialTarget(){
@@ -52,7 +53,7 @@ function virtualType(text){
 function tutorialMaybeType(){
   const t=tutorialTyping;
   if(state.tutorial!==2){if(t.step!==-1)tutorialResetTyping();return}
-  if(t.step!==2){tutorialResetTyping();t.step=2;t.text=L('hej, co tam u ciebie?','hey, how are you doing?')}
+  if(t.step!==2){tutorialResetTyping();t.step=2;t.text=(typeof HINTS!=='undefined'&&HINTS.line&&HINTS.line(state,state.activeNpc))||L('hej, co tam u ciebie?','hey, how are you doing?')}
   const box=$('#chatInput');
   if(t.stopped||t.done||t.timer||!box||!visibleChatForTutorial())return;
   if(!t.i&&box.value.trim()){t.stopped=true;return}
@@ -81,6 +82,7 @@ function renderTutorial(){
   const rel=r=>({l:(r.left-frame.left)/s,t:(r.top-frame.top)/s,r:(r.right-frame.left)/s,b:(r.bottom-frame.top)/s});
   const T=rel(el.getBoundingClientRect()),win=el.closest('.win'),R=win?rel(win.getBoundingClientRect()):T;
   const FW=frame.width/s,deskB=rel($('.taskbar').getBoundingClientRect()).t;
+  if(state.tutorial===2){const sb=$('#win-chat [data-act=send]');if(sb&&sb.getClientRects().length){const S=rel(sb.getBoundingClientRect());T.l=Math.min(T.l,S.l);T.t=Math.min(T.t,S.t);T.r=Math.max(T.r,S.r);T.b=Math.max(T.b,S.b)}}   // the input and "Wyślij" are lit together
   const card=$('#tutorialCard'),focus=$('#tutorialFocus');
   layer.classList.remove('hidden');
   Object.assign(focus.style,{left:`${Math.max(1,T.l-4)}px`,top:`${Math.max(1,T.t-4)}px`,width:`${T.r-T.l+8}px`,height:`${T.b-T.t+8}px`});

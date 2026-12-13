@@ -18,7 +18,7 @@ function clockNews(delivered,quiet){
 // Shutdown, boot and the diary (state.ui.booting) or a card: Czekaj and Idź spać do nothing. The hint hold after the goal card is no lock.
 function timeLocked(){return clockHeld()||!!(state.ui&&state.ui.booting&&!state.ui.hold)}
 // After the goal card the tutorial card comes first; EGO stays silent (booting) until its first step or 2 game minutes.
-function releaseHold(){const u=state.ui;if(!u||!u.hold)return;if(state.tutorial>=1||state.minute>=u.hold){u.hold=0;endBooting()}}
+function releaseHold(){const u=state.ui;if(!u||!u.hold)return;if(state.minute>=u.hold){u.hold=0;endBooting()}}
 function clockHeld(){return typeof document!=='undefined'&&!!(document.querySelector('#goalCard')||document.querySelector('#daySummary'))}
 // The live minute (main.js, every CLOCK.MIN_MS while no overlay is open). At 01:00 the window end puts It to sleep.
 function clockMinute(){
@@ -128,7 +128,7 @@ function goalCard(){if(state.goalShown||state.over||typeof document==='undefined
 function resetRuntime(){if(typeof PRESENCE!=='undefined')PRESENCE.reset();if(typeof LLM!=='undefined')LLM.reset()}
 // A fresh timeline per game (F12): world.seed is random base36; a fixed value can be passed (tests, headless runs).
 function newSeed(seed){const w=WORLD.ensure(state);w.seed=seed||(()=>{try{const a=new Uint32Array(2);crypto.getRandomValues(a);return a[0].toString(36)+a[1].toString(36)}catch{return Math.random().toString(36).slice(2,12)}})();return w.seed}
-function newGame(seed){if(state.started&&!confirm(L('Rozpocząć nową grę? Bieżący zapis zostanie zastąpiony.','Start a new game? The current save will be replaced.')))return;let prefs={region:state.region,fx:state.fx,...soundPrefs(),intro:state.intro,replySpeed:state.replySpeed,textSize:state.textSize,egoFx:state.egoFx};sessionToken++;resetRuntime();state={...initial(),...prefs,started:true};newSeed(typeof seed==='string'?seed:undefined);pending.clear();mailPending=0;document.querySelectorAll('.win').forEach(w=>w.remove());activeWin=null;selectedArchive=null;selectedMail=null;mailFolder='inbox';phoneNumber='';phoneText='';webPage='home';CLOCK.start(state);save();refreshAll();if(state.intro)boot();else enterDesktop()}
+function newGame(seed){if(state.started&&!confirm(L('Rozpocząć nową grę? Bieżący zapis zostanie zastąpiony.','Start a new game? The current save will be replaced.')))return;let prefs={region:state.region,fx:state.fx,...soundPrefs(),intro:state.intro,replySpeed:state.replySpeed,textSize:state.textSize,egoFx:state.egoFx,playerName:state.playerName};sessionToken++;resetRuntime();state={...initial(),...prefs,started:true};newSeed(typeof seed==='string'?seed:undefined);pending.clear();mailPending=0;document.querySelectorAll('.win').forEach(w=>w.remove());activeWin=null;selectedArchive=null;selectedMail=null;mailFolder='inbox';phoneNumber='';phoneText='';webPage='home';CLOCK.start(state);save();refreshAll();const next=()=>{if(state.intro)boot();else enterDesktop()};if(typeof SetupScreen!=='undefined')SetupScreen.run(next);else next()}
 function updateSpeaker(){
   const button=$('#traySound');
   button.setAttribute('aria-pressed',String(state.sound));

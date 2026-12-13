@@ -43,3 +43,9 @@
 .taskbtn.flash{animation:taskflash 1s steps(1) infinite}
 @keyframes taskflash{0%{background:#f4ae22;color:#000;border-color:#b87a00}50%{background:linear-gradient(#4e8bea,#2b68d3);color:#fff}100%{background:#f4ae22;color:#000}}
 .messages .msg .offl{margin-left:6px;padding:0 4px;font-size:10px;font-style:normal;color:#7a6a3a;background:#f4ecc8;border:1px solid #d8c98a}
+
+/* One move each: the compose box while It waits for the answer; "Wyślij" lit up when there is text to send. */
+.compose textarea.locked{background:#e4e4de;color:#8a8f8c;cursor:not-allowed}
+.waitline{min-height:14px;margin-top:3px;font-size:10px;font-style:italic;color:#6b7482}
+.compose-actions .classic.primary.ready{background:linear-gradient(#ffe9a0,#f3b53c);border:2px solid #b3740f;color:#3b2500;font-weight:bold;box-shadow:inset 1px 1px #fff8d8,0 0 0 1px #fff,0 0 5px #f0b23f}
+.compose-actions .classic.primary:disabled{opacity:.5;cursor:not-allowed;box-shadow:none}

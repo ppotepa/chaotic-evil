@@ -55,7 +55,7 @@ function ensure(state){
 function migrate(state){
   if(!state||typeof state!=='object')return state;
   const w=ensure(state);
-  for(const a of state.archives||[])if(a&&a.kind==='snip'&&a.id&&!w.caps[a.id])registerCapture(state,a);
+  for(const a of state.archives||[])if(a&&a.kind==='snip'&&a.id&&!w.caps[a.id])registerCapture(state,{...a});
   if(state.version===4||state.version==null)state.version=5;
   return state;
 }
@@ -70,13 +70,33 @@ const maxStage=(state,npc)=>Math.max(0,...DOMAIN_LIST.map(d=>stageOf(state,npc,d
 
 /* ---------------------------------------------------------------- captures */
 const slug=s=>String(s||'desktop').toLowerCase().replace(/[^a-z0-9_]+/g,'_').replace(/^_+|_+$/g,'')||'desktop';
+// Why a capture was taken: the act the EGO hint started (state.hints.lastAct, set by hints.js), else the player's own move.
+function whyOf(state,a){
+  if(typeof a.why==='string'&&a.why)return a.why.slice(0,40);
+  const x=state.hints?.lastAct;
+  const t=typeof x==='string'?x:x&&typeof x==='object'?(x.id||x.act||x.kind||''):'';
+  return String(t||'player').slice(0,40);
+}
+// What a capture may mean: the topic its lines touch (overmind.js topicOf), else the last topic the person was told, else null.
+function meansOf(state,a){
+  if(typeof a.means==='string'&&a.means)return a.means.slice(0,60);
+  const npc=a.npc;if(!npc)return null;
+  const text=(a.messages||[]).map(m=>m.text||'').join(' ');
+  const t=typeof topicOf==='function'&&text?topicOf(npc,text):null;
+  if(t)return String(t).slice(0,60);
+  const ev=[...(state.events||[])].reverse().find(e=>e.type==='topic'&&(e.to===npc||e.from===npc));
+  return ev&&ev.key?String(ev.key).slice(0,60):null;
+}
 // A snip archive (capture.js) becomes state.world.caps[id]: what was shown, what was left out, who owns the original.
 function registerCapture(state,a){
   const w=ensure(state);
   if(!a||!a.id)return null;
   const owners=uniq((a.owners&&a.owners.length?a.owners:a.npc?[a.npc,'it']:['it']).filter(o=>o==='it'||known(o)));
-  const cap={id:a.id,day:a.day??state.day,app:slug(a.appKey),npc:a.npc||null,shown:a.shown??(a.messages||[]).length,omitted:a.omitted||0,partial:a.partial||0,owners};
+  const day=a.day??state.day,lines=(a.messages||[]).map(m=>m.i).filter(Number.isFinite);
+  const cap={id:a.id,day,minute:Number.isFinite(a.minute)?a.minute:(state.minute||0),app:slug(a.appKey),npc:a.npc||null,shown:a.shown??(a.messages||[]).length,omitted:a.omitted||0,partial:a.partial||0,owners,
+    lines,why:whyOf(state,a),means:meansOf(state,a)};
   w.caps[a.id]=cap;
+  a.minute=cap.minute;a.why=cap.why;a.means=cap.means;   // the archive card (Moje dokumenty) shows them
   return cap;
 }
 const manipulated=cap=>!!cap&&((cap.omitted||0)>0||(cap.partial||0)>0);
@@ -94,6 +114,22 @@ function imgDelta(state,npc,dim,delta,day){
   const done=w.img[npc][dim]-before;bump(w,day,key,Math.abs(sized));return done;
 }
 function bumpSuspect(w,npc,delta){if(!isNpc(npc))return 0;w.suspect[npc]=clamp((w.suspect[npc]||0)+delta,0,TH.suspectMax);return w.suspect[npc]}
+// Live holds on one person: captures of their words It keeps (not exposed) and beliefs about them planted through It (not exposed, still believed).
+function holdsOn(state,npc){
+  const w=ensure(state);
+  if(!isNpc(npc)||w.departed[npc])return 0;
+  const caps=Object.values(w.caps).filter(c=>c.npc===npc&&c.owners.includes('it')&&!(w.exposed[c.id]||[]).length);
+  const beliefs=w.beliefs.filter(b=>b.subject===npc&&b.holder!==npc&&b.via.includes('it')&&b.c>=TH.minHopConf&&!(b.ev&&(w.exposed[b.ev]||[]).length));
+  return caps.length+beliefs.length;
+}
+// The arcade stamp of a new hold: 1 NOTED!, 2 x2, 3+ x3 COMBO; one stamp per game minute (a burst), null when already stamped.
+function holdStamp(state,npc){
+  const w=ensure(state),at=state.day*1440+(state.minute||0);
+  if(w.stampAt===at)return null;
+  w.stampAt=at;
+  const n=holdsOn(state,npc);
+  return n>=3?'x3 COMBO':n===2?'x2':'NOTED!';
+}
 // What an exposure does: the holder suspects It, the holder's trust and clean_hands fall, the person framed feels it.
 function exposeEffects(state,w,npc,capId,how,day){
   const cap=w.caps[capId];
@@ -444,6 +480,52 @@ function gossipToSide(state,w,day){
     note(w,'spread',{day,subject:h.subject,pred:h.pred,from:h.holder,to,into:h.pred,gossip:true});
   }
 }
+/* People remember being ignored (docs/game-model.md 14a.7). A talk a person opened that It never answered is a fact in w.unanswered[npc]
+   {n, since:{day,minute,i}, what, snub, followed}. Each full day it lowers closeness and trust a little (capped by SNUB_MAX days),
+   and the person follows up once. Answering clears it; the reply frame then carries one dry remark (settled). */
+const SNUB_MAX=3;
+function trailingRun(state,msgs){
+  let s=msgs.length;while(s>0&&msgs[s-1].who!=='it')s--;
+  if(s>=msgs.length)return null;
+  const a=msgs[s-1],b=msgs[s];
+  const brk=s===0||(a.day??state.day)!==(b.day??state.day)||(()=>{const ta=msgAbs(state,a),tb=msgAbs(state,b);return ta!=null&&tb!=null&&tb-ta>GAP_MIN})();
+  return brk?{s,n:msgs.length-s}:null;
+}
+function ignoredStep(state,w,day){
+  const un=(w.unanswered??={});
+  for(const npc of NPCS){
+    const msgs=state.chats?.[npc]||[],run=w.departed[npc]?null:trailingRun(state,msgs);
+    const cur=un[npc];
+    if(!run){if(cur&&!cur.settled)delete un[npc];continue}
+    const first=msgs[run.s],fday=first.day??day,fmin=msgMinute(first)??0;
+    const text=textOf(state,first)||'';
+    const e=cur&&!cur.settled?cur:(un[npc]={n:0,since:{day:fday,minute:fmin,i:run.s},what:text.replace(/\s+/g,' ').trim().slice(0,60),snub:0,followed:false});
+    e.n=run.n;e.since={day:fday,minute:fmin,i:run.s};
+    const days=day-fday;
+    if(days<1)continue;
+    if(e.snub<SNUB_MAX&&/\?/.test(text)){e.snub++;imgDelta(state,npc,'closeness',-2,day);imgDelta(state,npc,'trust',-1,day);note(w,'snub',{day,npc,days})}
+    if(!e.followed){
+      e.followed=true;
+      if(typeof CLOCK!=='undefined'&&CLOCK.schedule){
+        const casual=D.CASUAL.includes(npc),at=16*60+Math.floor(roll(state,day,npc,'follow')*60);
+        CLOCK.schedule(state,{id:'ig'+day+'_'+npc,day,minute:at,kind:'chat',from:npc,to:'it',
+          pl:casual?'halo? zyjesz?':'Halo? Odezwij się, gdy znajdziesz chwilę.',en:casual?'hey, still there?':'Hello? Get back to me when you have a moment.',
+          motive:npc+' wrote and It did not answer'});
+      }
+    }
+  }
+}
+// What frameOf shows: the open fact (days, what), or the settled flag once It answered (read once, until the person speaks again).
+function ignoredView(state,id,msgs){
+  const w=ensure(state),e=w.unanswered?.[id];if(!e)return null;
+  if(e.settled){
+    if(msgs.slice(e.settledN).some(m=>m.who!=='it')){delete w.unanswered[id];return null}
+    return {what:e.what,days:e.days||0,settled:true};
+  }
+  const later=msgs.slice(e.since.i+1).some(m=>m.who==='it');
+  if(later){e.settled=true;e.settledN=msgs.length;e.days=Math.max(0,state.day-e.since.day);return {what:e.what,days:e.days,settled:true}}
+  return {what:e.what,days:Math.max(0,state.day-e.since.day)};
+}
 function dayTick(state,day){
   const w=ensure(state);day??=state.day;
   counts(w,day);hopsOf(w,day);
@@ -475,6 +557,7 @@ function dayTick(state,day){
     autoReversal(state,w,npc,day);
     if(ruined(state,npc))depart(state,npc,day);
   }
+  ignoredStep(state,w,day);
   w.tick=day;
   return w;
 }
@@ -534,6 +617,8 @@ function egoStyles(state){
 // Labels that became true since the last call; they are queued once in state.world.ego (the UI pops them).
 function earnEgo(state){
   const w=ensure(state),fresh=egoStyles(state).filter(l=>!w.egoDone.includes(l));
+  // WRECKED: Marek's domains collapse (two at stage 2 or more) while he is still in town; leaving is RUINED!!.
+  if(!w.departed.adam&&!w.egoDone.includes('WRECKED')&&DOMAIN_LIST.filter(d=>w.domains.adam[d]>=2).length>=2)fresh.push('WRECKED');
   for(const l of fresh){w.egoDone.push(l);w.ego.push(l)}
   return fresh;
 }
@@ -591,7 +676,7 @@ function agendaMotive(state,id){
 function whoOf(state,id){
   const p=(typeof PEOPLE!=='undefined'&&PEOPLE[id])||state.contacts?.[id];if(!p)return null;
   const li=state.region==='PL'?0:1,pick=x=>Array.isArray(x)?x[li]:x;
-  return {name:li?p.en:p.name,age:Number.isFinite(p.age)?p.age:null,home:pick(p.home)||null,work:pick(p.work)||null,knowsIt:pick(p.knowsIt)||null};
+  return {name:li?p.en:p.name,age:Number.isFinite(p.age)?p.age:null,home:pick(p.home)||null,work:pick(p.work)||null,knowsIt:pick(p.knowsIt)||null,itName:(typeof state!=='undefined'&&state&&state.playerName)||null};
 }
 // Where the person is now, from the presence routine: a held or recently active status wins over the routine.
 // Places: home.pc (online), home.away (away), bed (offline from 23:00), work or out (offline, back online later today on a weekday
@@ -643,6 +728,7 @@ function frameOf(state,id,mood){
     f.open={by:id,why:op.why||null,day:state.day,time:clockOf(state)};
     if(lastAbs!=null)f.gap=Math.max(1,Math.round((nowAbs-lastAbs)/60));else delete f.gap;
   }
+  const ig=ignoredView(state,id,msgs);if(ig&&(ig.days>0||ig.settled))f.ignored=ig;
   if(!f.who)delete f.who;
   return f;
 }
@@ -1221,7 +1307,7 @@ function applyOps(state,accepted,opts={}){
 
 const api={TH,CATALOG,GRAPH,NPCS,SIDE_IDS,DOMAIN_LIST,DOMAIN_FINAL,DEFENCES,
   rng,roll,ensure,migrate,emptyWorld,paramsOf,neighbours,adjacent,stageOf,maxStage,
-  registerCapture,detect,compare,showCapture,expose,canDetect,imgDelta,
+  registerCapture,frameOf,egoStyles,holdsOn,holdStamp,detect,compare,showCapture,expose,canDetect,imgDelta,
   createBelief,addBelief,holds,claimConf,hopConf,claim,spread,trace,threads,mutationChance,
   lifeCheck,advanceDomain,reverse,defend,pressure,ruined,depart,dayTick,catchUp,autoSpread,hopCheck,CONSOLE_RE,
   egoStyles,earnEgo,portrait,buildView,buildCtx,applyOps,deriveMood,planOf,lineFeatures,cleanMem,endedToday,NEEDS,PLAN,STANDING,circleMates,warnOne,agendaMotive,

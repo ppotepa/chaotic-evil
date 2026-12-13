@@ -45,9 +45,9 @@ test('CLEAN HANDS! fires only when no belief that carries the outcome ends at It
   const why = clean.s.world.log.filter(e => e.type === 'life' && e.npc === 'adam' && e.stage >= 2).map(e => e.why);
   assert.ok(why.length && why.every(w => w === 'con_artist'), why.join());
   assert.ok(clean.W.egoStyles(clean.s).includes('CLEAN HANDS!'));
-  assert.deepEqual(J(clean.W.earnEgo(clean.s)), ['CLEAN HANDS!'], 'nobody holds a belief about a belief-holder, so no conflict that It fed on both sides');
+  assert.deepEqual(J(clean.W.earnEgo(clean.s)), ['CLEAN HANDS!', 'WRECKED'], 'Marek is heavy, so WRECKED too; nobody holds a belief about a belief-holder, so no conflict that It fed on both sides');
   assert.deepEqual(J(clean.W.earnEgo(clean.s)), [], 'earned once');
-  assert.deepEqual(J(clean.s.world.ego), ['CLEAN HANDS!']);
+  assert.deepEqual(J(clean.s.world.ego), ['CLEAN HANDS!', 'WRECKED']);
 
   // The direct way: the same weight, told straight, evidence and all. The chain ends at It.
   const dirty = fresh(10);

@@ -460,3 +460,33 @@ for (const [seed, region] of [['seed-1', 'PL'], ['wierzbin', 'US']]) {
     console.log('# week', region, 'ending', r.s.ending && r.s.ending.id, 'max', r.max);
   });
 }
+
+// ---- game-model 14a items 3-5: one guide, the life of a hint
+test('tutorial: EGO is silent while it runs, speaks the moment it ends', () => {
+  const { g, s } = game();
+  s.tutorial = 2;
+  assert.equal(g.HINTS.next(s, {}), null);
+  assert.equal(g.HINTS.show(s), null);
+  assert.ok(g.HINTS.line(s, 'adam'), 'the tutorial can still ask for a line');
+  s.tutorial = 6;
+  assert.ok(g.HINTS.next(s, {}), 'speaks once the tutorial is over or skipped');
+});
+
+test('life: a hint that faded unused is offered again; an act resets the cooldown and sets lastAct', async () => {
+  const { g, s } = game({ day: 1, minute: 20 * 60 });
+  const h = g.HINTS.show(s);
+  assert.ok(h);
+  assert.equal(g.HINTS.next(s, {}), null, 'cooldown after a shown hint');
+  s.minute += 25;
+  const h2 = g.HINTS.next(s, {});
+  assert.ok(h2 && h2.id !== h.id, 'a shown hint is not repeated while it counts as shown');
+  // the act: headless say (a person from the club) sets lastAct, clears the cooldown, puts the same person first
+  const act = { type: 'say', npc: 'marta', to: 'marta', pl: 'cześć Marta', en: 'hi Martha' };
+  const did = await g.HINTS.perform(s, { id: 'test:act', kind: 'okazja', pl: 'x', en: 'x', act });
+  assert.equal(did, true);
+  assert.equal(s.hints.lastAct.npc, 'marta');
+  assert.equal(s.hints.lastAct.text, 'cześć Marta');
+  assert.equal(s.hints.lastAct.type, 'say');
+  assert.equal(s.hints.last, undefined, 'the cooldown is reset');
+  assert.ok(g.HINTS.next(s, {}), 'the next hint is immediate');
+});

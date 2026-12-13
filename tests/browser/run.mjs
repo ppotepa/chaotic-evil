@@ -2,6 +2,7 @@
 // Usage: npm run test:browser [-- --keep] ; env CHROME_PATH overrides the browser.
 // Prints one line per scenario; screenshots go to tests/browser/out/ (git-ignored).
 import { spawn } from 'node:child_process';
+import assert from 'node:assert/strict';
 import { existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { dirname, join, resolve } from 'node:path';
@@ -54,7 +55,7 @@ async function session(fn, url = page) {
     await send('Page.navigate', { url }); await sleep(1200);
     await js('localStorage.clear()'); await send('Page.reload'); await sleep(1200);
     const start = async lang => {
-      await js(`state.intro=false;document.querySelector('[data-act="language"][data-lang="${lang}"]')?.click()`); await sleep(150);
+      await js(`window.SKIP_SETUP=true;state.intro=false;document.querySelector('[data-act="language"][data-lang="${lang}"]')?.click()`); await sleep(150);
       await js(`document.querySelector('[data-act="new-game"]').click()`); await sleep(700);
       await js(`document.querySelector('[data-act="skipboot"]')?.click();document.querySelector('#goalCard')?.remove();state.tutorial=6;hideTutorial()`); await sleep(300);
       await js('PRESENCE.speed=20');   // replies in tests come 20x faster than in play
@@ -83,6 +84,49 @@ const LIVE = process.env.RUIN_BROWSER_LLM || '';
 const MODEL_LINE = 'no czesc, wlasnie wrocilem z miasta';
 
 const scenarios = {
+  // First run (game-model 14a): Model step (no server: offline only), Name step, Losuj changes the name, then the goal card.
+  async onboarding({ js, shot, errors }) {
+    await js(`state.intro=false;document.querySelector('[data-act="language"][data-lang="PL"]')?.click()`); await sleep(150);
+    await js(`document.querySelector('[data-act="new-game"]').click()`);
+    for (let i = 0; i < 30 && !(await js(`!!document.querySelector('#setupModel')`)); i++) await sleep(150);
+    const model = await js(`document.querySelector('#setupModel')?.innerText||''`);
+    assert(/Model/.test(model) && /npm start/.test(model) && /Offline/.test(model), 'model step: ' + model.slice(0, 120));
+    await shot('onboarding-model-PL');
+    await js(`document.querySelector('#setupModel [data-setup="next"]').click()`);
+    for (let i = 0; i < 30 && !(await js(`!!document.querySelector('#setupName')`)); i++) await sleep(150);
+    const before = await js(`document.querySelector('#setupNameInput').value`);
+    assert(before === 'Artur', 'default name: ' + before);
+    await js(`window.__r=0;Math.random=()=>{window.__r+=0.37;return window.__r%1}`);
+    await js(`document.querySelector('#setupName [data-setup="roll"]').click()`);
+    const rolled = await js(`document.querySelector('#setupNameInput').value`);
+    assert(rolled && rolled !== 'Artur', 'Losuj changed the name: ' + rolled);
+    await shot('onboarding-name-PL');
+    await js(`document.querySelector('#setupName [data-setup="next"]').click()`);
+    let goal = false;
+    for (let i = 0; i < 40 && !goal; i++) { goal = await js(`!!document.querySelector('#goalCard')`); if (!goal) { await js(`document.querySelector('[data-act="skipboot"]')?.click()`); await sleep(150); } }
+    assert(goal, 'goal card shows');
+    assert(await js(`state.playerName`) === rolled && await js(`IT_PROFILE.nick`) === rolled, 'the name is stored');
+    return 'model -> name (' + rolled + ') -> goal card';
+  },
+  // One move each: after sending, the box is read-only with "Czekam na odpowiedź…" until the answer arrives; clicking the active contact keeps the draft.
+  async chatTurn({ js, shot, start }) {
+    await start('PL');
+    await js(`PRESENCE.speed=4;openApp('chat');state.activeNpc='adam';renderApp('chat')`); await sleep(400);
+    await js(`$('#chatInput').value='hej, co slychac?';$('#chatInput').dispatchEvent(new Event('input',{bubbles:true}))`);
+    if (!await js(`$('#win-chat [data-act="send"]').classList.contains('ready')`)) throw new Error('Send is not highlighted with text');
+    await js(`document.querySelector('[data-contact="adam"]').click()`);
+    if (await js(`$('#chatInput').value`) !== 'hej, co slychac?') throw new Error('clicking the active contact wiped the draft');
+    await js(`$('#win-chat [data-act="send"]').click()`); await sleep(300);
+    const r = await js(`({ro:$('#chatInput').readOnly,dis:$('#win-chat [data-act="send"]').disabled,line:$('#chatWait').textContent,second:sendChat?null:0})`);
+    if (!r.ro || !r.dis || !/Czekam na odpowied/.test(r.line)) throw new Error('not locked after send: ' + JSON.stringify(r));
+    await js(`$('#chatInput').value='drugi';`);
+    if (await js(`sendChat()`) !== 'waiting') throw new Error('second send was not refused');
+    await shot('chat-turn-PL');
+    await js(`PRESENCE.speed=50`);
+    for (let i = 0; i < 120 && await js(`chatLocked('adam')`); i++) await sleep(500);
+    if (await js(`chatLocked('adam')`)) throw new Error('the reply did not release the lock');
+    if (await js(`$('#chatInput').readOnly||$('#chatWait').textContent!==''`)) throw new Error('the box stayed locked after the reply');
+  },
   // The real night: "Idź spać" without QUICK_BOOT, a frame every ~120 ms through the shutdown, the CRT and the boot.
   async crtLive({ js, start, shot }) {
     await start('PL');
@@ -117,9 +161,10 @@ const scenarios = {
     if (await js('state.tutorial') !== 1) throw new Error('declined confirm still ended the tutorial');
     await js(`document.querySelector('[data-tut="skip"]').click()`); await sleep(150);
     if (await js('state.tutorial') !== 2) throw new Error('skip did not advance exactly one step, now ' + await js('state.tutorial'));
-    await sleep(1400);
+    await sleep(3600);
     const v = await js(`$('#chatInput').value`);
-    if (v !== 'hej, co tam u ciebie?') throw new Error('virtual typing left: ' + JSON.stringify(v));
+    const want = await js(`HINTS.line(state,state.activeNpc)||'hej, co tam u ciebie?'`);   // EGO's line for the person (14a item 3)
+    if (v !== want) throw new Error('virtual typing left: ' + JSON.stringify(v));
     if (await overlap()) throw new Error('card overlaps the chat window at step 3');
     await js(`$('#chatInput').closest('.win').querySelector('[data-act="send"]')?.click()||sendChat()`); await sleep(300);
     if (await js('state.tutorial') !== 3) throw new Error('sending did not complete the typing step');

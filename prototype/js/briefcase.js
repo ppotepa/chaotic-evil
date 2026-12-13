@@ -182,10 +182,26 @@ function mapSvg(m){
     const p=pos[n.id],r=R(n);
     s+=`<g class="bc-node${ui.sel===n.id?' sel':''}${n.departed?' gone':''}" data-bc="node" data-id="${n.id}" tabindex="0"><circle cx="${p[0]}" cy="${p[1]}" r="${r}" fill="${CIRCLE_FILL[n.circle]}"/>${n.departed?`<path d="M${p[0]-6} ${p[1]-6}l12 12m0-12l-12 12"/>`:`<text class="ini" x="${p[0]}" y="${p[1]+4}">${esc2(n.id==='it'?'It':nm(n.id)[0])}</text>`}<text class="nm" x="${p[0]}" y="${p[1]+r+11}">${esc2(nm(n.id))}</text></g>`;
   }
+  const nuP=new Set(m.items.filter(i=>(ui.nu||new Set()).has(i.id)).map(i=>i.person));
+  for(const n of m.nodes)if(nuP.has(n.id)&&pos[n.id])s+=`<text class="bc-newmark" x="${pos[n.id][0]+(n.id==='it'?22:16)}" y="${pos[n.id][1]-10}" font-size="9" fill="#b04a00" font-weight="bold">${esc2(T('nowe','new'))}</text>`;
   return s+'</svg>';
 }
+/* "nowe": what changed since the briefcase was last open (illustration only). A signature per item (id, day, state, confidence word);
+   the baseline is the saved set of the previous visit, refreshed when the window was not rendered for a few seconds. */
+const sigOf=it=>it.id+'@'+it.day+'/'+it.state+'/'+(it.word||'');
+function fresh(m){
+  const now=typeof Date!=='undefined'?Date.now():0;
+  state.briefcase=state.briefcase||{known:[]};
+  if(!ui.baseline||now-(ui.last||0)>3000){ui.baseline=state.briefcase.seen?new Set(state.briefcase.seen):null;state.briefcase.seen=m.items.map(sigOf)}
+  ui.last=now;
+  const out=new Set();
+  if(ui.baseline)for(const it of m.items)if(!ui.baseline.has(sigOf(it)))out.add(it.id);
+  return out;
+}
+const NEW_TAG=()=>`<small class="bc-new" style="color:#b04a00;font-weight:bold"> ${esc2(T('nowe','new'))}</small>`;
 function listHtml(m){
-  const rows=m.items.map(it=>`<tr class="${it.state}"><td>${esc2(itemName(it))}</td><td>${esc2(nm(it.person))}</td><td>${esc2(srcw(it.src))}${it.kind==='fact'?' ('+esc2(cw(it.word))+')':''}</td><td>${esc2(sw(it.state))}</td><td>${esc2(dateText(it.day))}</td></tr>`).join('');
+  const nu=ui.nu||new Set();
+  const rows=m.items.map(it=>`<tr class="${it.state}"><td>${esc2(itemName(it))}${nu.has(it.id)?NEW_TAG():''}</td><td>${esc2(nm(it.person))}</td><td>${esc2(srcw(it.src))}${it.kind==='fact'?' ('+esc2(cw(it.word))+')':''}</td><td>${esc2(sw(it.state))}</td><td>${esc2(dateText(it.day))}</td></tr>`).join('');
   return `<div class="bc-list"><table><thead><tr><th>${T('Nazwa','Name')}</th><th>${T('Osoba','Person')}</th><th>${T('Źródło','Source')}</th><th>${T('Stan','State')}</th><th>${T('Data','Date')}</th></tr></thead><tbody>${rows}</tbody></table></div>`;
 }
 const dateText=d=>typeof dateAt==='function'?dateAt(d):T('dzień ','day ')+d;
@@ -196,12 +212,13 @@ function sideHtml(m){
   s+=`<h4>${sel?esc2(nm(sel.id)):T('Wybierz osobę','Pick a person')}</h4>`;
   if(sel){
     const its=m.items.filter(i=>i.person===sel.id||i.about===sel.id);
-    s+=its.length?`<ul class="bc-items">${its.map(i=>`<li class="${i.state}"><b>${esc2(itemName(i))}</b><br><small>${esc2(srcw(i.src))} · ${esc2(sw(i.state))} · ${esc2(dateText(i.day))}</small></li>`).join('')}</ul>`:`<p class="bc-dim">${T('Nic o tej osobie.','Nothing on this person.')}</p>`;
+    s+=its.length?`<ul class="bc-items">${its.map(i=>`<li class="${i.state}"><b>${esc2(itemName(i))}</b>${(ui.nu||new Set()).has(i.id)?NEW_TAG():''}<br><small>${esc2(srcw(i.src))} · ${esc2(sw(i.state))} · ${esc2(dateText(i.day))}</small></li>`).join('')}</ul>`:`<p class="bc-dim">${T('Nic o tej osobie.','Nothing on this person.')}</p>`;
   }
   return s;
 }
 function html(){
   const m=model(state,isDev()&&ui.truth?{truth:true}:{}),dev=isDev();
+  ui.nu=fresh(m);
   const legend=['club','work','family','town'].map(c=>`<i style="background:${CIRCLE_FILL[c]}"></i>${CIRCLE_WORD[c][lang()]}`).join(' ');
   const keys=`<span class="bc-key"><b class="k-sure"></b>${cw('sure')} <b class="k-likely"></b>${cw('likely')} <b class="k-rumour"></b>${cw('rumour')}</span>`;
   return `<div class="bc"><div class="bc-bar"><button data-bc="view" data-v="map" class="${ui.view==='map'?'on':''}">${T('Mapa','Map')}</button><button data-bc="view" data-v="list" class="${ui.view==='list'?'on':''}">${T('Lista','List')}</button><span class="bc-gap"></span>${dev?`<label class="bc-dev"><input type="checkbox" data-bc="truth" ${ui.truth?'checked':''}> ${T('Pokaż prawdę (debug)','Show truth (debug)')}</label>`:''}<button data-bc="update">${T('Aktualizuj wszystko','Update all')}</button></div>${ui.note?`<div class="bc-note">${T('It musiałby to sprawdzić: stalking zabiera czas.','It would have to check: stalking takes time.')}</div>`:''}<div class="bc-main"><div class="bc-view">${ui.view==='map'?mapSvg(m):listHtml(m)}</div><aside class="bc-side">${sideHtml(m)}</aside></div><div class="bc-foot"><span id="bcTip" class="bc-tip">${T('Najedź na linię, aby zobaczyć, co It o niej sądzi.','Hover a line to see what It thinks about it.')}</span><span class="bc-legend">${legend} ${keys}</span></div></div>`;

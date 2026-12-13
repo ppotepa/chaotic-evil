@@ -2,8 +2,25 @@
 const CHAT_MAX=1000;
 // Remaining characters, shown only when fewer than 40 are left.
 function chatCounter(){const box=document.querySelector('#chatInput'),c=document.querySelector('#charLeft');if(!box||!c)return;const left=CHAT_MAX-box.value.length;c.textContent=left<40?left+' '+L('znaków','left'):'';c.classList.toggle('low',left<15)}
-if(typeof document!=='undefined'&&document.addEventListener)document.addEventListener('input',e=>{if(e.target.id==='chatInput')chatCounter()});
-function chatHtml(){let id=state.activeNpc,n=state.contacts[id],msgs=state.chats[id];return `<div class="chat-layout"><aside class="contacts"><div class="chat-head">${icon('chat')}<div><strong>${esc(profile('chat'))}</strong><span class="muted">It · ${L('dostępny','online')}</span></div></div><div class="contact-group">${L('KONTAKTY','BUDDIES')} (${Object.keys(state.contacts).length})</div>${contactOrder().map(k=>`<button data-contact="${k}" class="contact ${k===id?'selected':''}"><i class="dot ${state.contacts[k].status}"></i><span class="ct"><span>${esc(name(k))}${(state.watch||[]).includes(k)?' ★':''}</span><small>${esc(contactStatus(k))}</small>${state.contacts[k].desc?`<small>${esc(tr(state.contacts[k].desc))}</small>`:''}</span>${state.unread[k]?`<b class="unread">${state.unread[k]}</b>`:''}</button>`).join('')}<div class="contact-footer">${L('Moje kontakty','My buddies')}</div></aside><div class="conversation"><div class="convhead" data-profile="${id}" title="${L('Pokaż profil','Show profile')}"><div class="avatar">${n.initial}</div><div class="convmeta"><b>${esc(name(id))}</b><span class="muted">${esc(pl()?n.nick:n.usNick)} · ${esc(contactStatus(id))}</span></div></div><div class="messages">${msgs.length?msgs.map((m,i)=>`${i===0||msgs[i-1].day!==m.day?`<div class="dayline">${dateAt(m.day??0)}</div>`:''}<div class="msg ${m.who==='it'?'mine':''}" data-msg="${i}"><strong>${esc(m.who==='it'?'It':name(id))}</strong><time>${esc(m.at)}</time>${m.offline?`<em class="offl">${L('offline','offline')}</em>`:''}<p>${esc(msgtext(m))}</p></div>`).join(''):`<div class="empty">${L('Brak wiadomości.','No messages yet.')}</div>`}</div><div class="typing${pending.has(id)?' on':''}">${typingHtml(id)}</div><div class="compose"><textarea id="chatInput" aria-label="${L('Wiadomość','Message')}" placeholder="${L('Napisz wiadomość...','Type a message...')}" maxlength="${CHAT_MAX}"></textarea><div class="compose-actions"><span class="muted">Enter · ${L('wyślij','send')}</span><span class="charleft" id="charLeft"></span><button class="classic primary" data-act="send">${L('Wyślij','Send')} »</button></div></div></div></div>`}
+// One move each: after It writes, the person answers before It may write again. The answer, END or the next day releases it.
+const chatDrafts={};
+function chatLocked(id){
+  const last=state.chats[id]&&state.chats[id].at(-1);
+  if(!last||last.who!=='it'||!last.awaitingReply||last.day!==state.day)return false;
+  return !(typeof WORLD!=='undefined'&&WORLD.endedToday&&WORLD.endedToday(state,id));
+}
+const nameGen=id=>(typeof NAME_FORMS!=='undefined'&&NAME_FORMS[id]&&NAME_FORMS[id].gen)||name(id);
+const waitLine=id=>chatLocked(id)?(pl()?'Czekam na odpowiedź '+nameGen(id)+'…':'Waiting for '+name(id)+"'s answer…"):'';
+// Light update of the compose box: read-only while waiting, "Wyślij" primary only when there is text to send.
+function composePaint(){
+  const box=document.querySelector('#chatInput');if(!box)return;
+  const id=state.activeNpc,lock=chatLocked(id),btn=document.querySelector('#win-chat [data-act="send"]'),line=document.querySelector('#chatWait');
+  box.readOnly=lock;box.classList.toggle('locked',lock);
+  if(btn){btn.disabled=lock;btn.classList.toggle('ready',!lock&&box.value.trim().length>0)}
+  if(line){const t=waitLine(id);if(line.textContent!==t)line.textContent=t}
+}
+if(typeof document!=='undefined'&&document.addEventListener)document.addEventListener('input',e=>{if(e.target.id==='chatInput'){chatCounter();chatDrafts[e.target.dataset.id||state.activeNpc]=e.target.value;composePaint()}});
+function chatHtml(){let id=state.activeNpc;if(typeof document!=='undefined'){const live=document.querySelector('#chatInput');if(live&&live.dataset.id)chatDrafts[live.dataset.id]=live.value}let lock=chatLocked(id),draft=chatDrafts[id]||'',n=state.contacts[id],msgs=state.chats[id];return `<div class="chat-layout"><aside class="contacts"><div class="chat-head">${icon('chat')}<div><strong>${esc(profile('chat'))}</strong><span class="muted">${esc(itName())} · ${L('dostępny','online')}</span></div></div><div class="contact-group">${L('KONTAKTY','BUDDIES')} (${Object.keys(state.contacts).length})</div>${contactOrder().map(k=>`<button data-contact="${k}" class="contact ${k===id?'selected':''}"><i class="dot ${state.contacts[k].status}"></i><span class="ct"><span>${esc(name(k))}${(state.watch||[]).includes(k)?' ★':''}</span><small>${esc(contactStatus(k))}</small>${state.contacts[k].desc?`<small>${esc(tr(state.contacts[k].desc))}</small>`:''}</span>${state.unread[k]?`<b class="unread">${state.unread[k]}</b>`:''}</button>`).join('')}<div class="contact-footer">${L('Moje kontakty','My buddies')}</div></aside><div class="conversation"><div class="convhead" data-profile="${id}" title="${L('Pokaż profil','Show profile')}"><div class="avatar">${n.initial}</div><div class="convmeta"><b>${esc(name(id))}</b><span class="muted">${esc(pl()?n.nick:n.usNick)} · ${esc(contactStatus(id))}</span></div></div><div class="messages">${msgs.length?msgs.map((m,i)=>`${i===0||msgs[i-1].day!==m.day?`<div class="dayline">${dateAt(m.day??0)}</div>`:''}<div class="msg ${m.who==='it'?'mine':''}" data-msg="${i}"><strong>${esc(m.who==='it'?'It':name(id))}</strong><time>${esc(m.at)}</time>${m.offline?`<em class="offl">${L('offline','offline')}</em>`:''}<p>${esc(msgtext(m))}</p></div>`).join(''):`<div class="empty">${L('Brak wiadomości.','No messages yet.')}</div>`}</div><div class="typing${pending.has(id)?' on':''}">${typingHtml(id)}</div><div class="compose"><textarea id="chatInput" data-id="${id}"${lock?' readonly':''} class="${lock?'locked':''}" aria-label="${L('Wiadomość','Message')}" placeholder="${L('Napisz wiadomość...','Type a message...')}" maxlength="${CHAT_MAX}">${esc(draft)}</textarea><div class="waitline" id="chatWait">${esc(waitLine(id))}</div><div class="compose-actions"><span class="muted">Enter · ${L('wyślij','send')}</span><span class="charleft" id="charLeft"></span><button class="classic primary${!lock&&draft.trim()?' ready':''}" data-act="send"${lock?' disabled':''}>${L('Wyślij','Send')} »</button></div></div></div></div>`}
 // A message still waiting for an answer after a reload goes back to the presence queue (saves from before presence.js had none).
 for(const [id,messages] of Object.entries(state.chats)){
   const last=messages.at(-1);
@@ -12,10 +29,11 @@ for(const [id,messages] of Object.entries(state.chats)){
 }
 async function sendChat(){
   const box=$('#chatInput');
-  if(!box)return;
+  if(!box)return 'nobox';
   const t=box.value.trim(),id=state.activeNpc;
-  if(!t)return;
-  box.value='';
+  if(!t)return 'empty';
+  if(chatLocked(id)){composePaint();return 'waiting'}
+  box.value='';chatDrafts[id]='';
   const topic=topicOf(id,t);
   const source='chat:'+id+':'+state.chats[id].length;
   const outgoing={who:'it',at:clock(),day:state.day,text:t,id:source,awaitingReply:true};
@@ -31,6 +49,7 @@ async function sendChat(){
   if(token!==sessionToken)return;
   PRESENCE.enqueue(state,id,{text:t,topic,source,claims:cls.applied.filter(a=>a.op==='CLAIM')});
   if(outgoing.awaitingReply)save();
+  return 'sent';
 }
 // The answer of a queued message, once the person has typed it (PRESENCE.pump -> hooks.reply).
 async function presenceReply(id,e,result,opts){
@@ -104,6 +123,7 @@ function presencePaint(){
   if(foot&&list.map(b=>b.dataset.contact).join()!==order.join())for(const k of order){const b=list.find(x=>x.dataset.contact===k);if(b)foot.parentNode.insertBefore(b,foot)}
   const id=state.activeNpc,n=state.contacts[id],meta=w.querySelector('.convmeta .muted'),typing=w.querySelector('.typing');
   if(meta)meta.textContent=(pl()?n.nick:n.usNick)+' · '+contactStatus(id);
+  composePaint();
   if(typing){const on=pending.has(id);typing.classList.toggle('on',on);if(typing.dataset.on!==String(on)+id){typing.dataset.on=String(on)+id;typing.innerHTML=typingHtml(id)}}
 }
 // Typing in the contact list and the window titles, flashing taskbar buttons: light class/text updates, no re-render.

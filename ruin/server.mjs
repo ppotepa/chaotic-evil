@@ -73,6 +73,22 @@ export function createApp(config = loadConfig()) {
     const p = providers[n];
     return { name: n, tier: tierOf(n), model: p.model || null, configured: p.configured ? 'yes' : 'no', state: p.status ? p.status().state : (p.configured ? 'ready' : 'off') };
   });
+  /** A thin, secret-free view for the first-run screen: every source the player could use, with a plain reason. */
+  const LABELS = { tokenharbor: 'API (klucz)', claude: 'Claude (program claude)', codex: 'Codex (program codex)', opencode: 'OpenCode', local: 'Model lokalny' };
+  const whyOf = (n, p) => {
+    if (p.configured) return p.status && p.status().state === 'error' ? ((p.status().error || p.status().reason) === 'port_busy' ? 'port_busy' : 'error') : 'ready';
+    const r = String(p.reason || '');
+    if (n === 'tokenharbor') return 'no_key';
+    if (r.startsWith('binary_not_found')) return 'binary_not_found';
+    if (r.startsWith('model_')) return 'no_model';
+    return r || 'not_configured';
+  };
+  const providersView = () => ['tokenharbor', 'claude', 'codex', 'opencode', 'local'].map(n => {
+    let p = providers[n];
+    try { p = p || createProvider(configFor(n)); } catch { p = { configured: false, reason: 'error' }; }
+    const why = whyOf(n, p);
+    return { id: n, label: LABELS[n], ready: why === 'ready', why, needsKey: n === 'tokenharbor', active: providers[n] === provider };
+  });
   /** The player typed an API key: it is saved to .env and the API source appears (never echoed back). */
   function setKey(key) {
     if (!writeEnvKey(config.root, key)) return false;
@@ -113,6 +129,10 @@ export function createApp(config = loadConfig()) {
           ...(provider.status ? { loading: provider.status() } : {}),
           reachable: 'not_probed', calls: limits.snapshot(), choices: choices()
         }, head);
+      }
+      if (pathname === '/api/providers') {
+        if (req.method !== 'GET' && !head) return json(res, 405, { error: 'method_not_allowed' });
+        return json(res, 200, providersView(), head);
       }
       // Settings: the player picks the source of character replies (API or local model). Loopback and same origin only.
       if (pathname === '/api/provider') {

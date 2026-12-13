@@ -39,8 +39,8 @@
   const GIVE_KINDS = ['fact', 'file'];
   // Over budget, encode drops whole lines, least important first: kinds in this order; within a kind the last line
   // first, except @LAST, which loses its oldest lines and keeps the newest LIM.keepLast. Never dropped:
-  // @WCL @D @TASK @NPC @LIFE @IMG @MEM @OPEN @GAP @PLAN @TOWN.
-  const DROP_ORDER = ['@NEWS', '@LEGEND', '@CAP', '@THREAD', '@BEL2', '@KNOWS', '@BEL', '@LAST', '@CHAN', '@NOW', '@WHO'];
+  // @WCL @D @TASK @NPC @LIFE @IMG @MEM @OPEN @GAP @PLAN @TOWN. @IGNORED goes after @BEL and @CAP and before @LAST; @CAP before @NEWS and @LEGEND.
+  const DROP_ORDER = ['@NEWS', '@LEGEND', '@THREAD', '@BEL2', '@KNOWS', '@CAP', '@BEL', '@IGNORED', '@LAST', '@CHAN', '@NOW', '@WHO'];
   // The legend (docs/game-model.md 8.3a): the slots of It's past a BOAST fills, its sizes, and a listener's take in @LEGEND.
   const BOAST_SLOTS = ['employer', 'city', 'role', 'money', 'famous_contact', 'project', 'adventure'];
   const BOAST_SIZES = ['small', 'big', 'absurd', 'humble'];
@@ -206,6 +206,7 @@
     }
     const build = () => `@WHO ${id}` + (txt.name ? ` name:${encStr(txt.name, 40)}` : '') +
       (who.age != null ? ` age:${encInt(who.age, 'age')}` : '') +
+      (who.itName ? ` it:${encStr(who.itName, 24)}` : '') +
       ['home', 'work', 'knows_it'].map((k) => (txt[k] ? ` ${k}:${encStr(txt[k])}` : '')).join('');
     let line = build();
     for (let n = 0; n < 6 && line.length > LIM.who; n++) {
@@ -238,7 +239,7 @@
   }
 
   /* encode(view, task, {budget}) -> string. See docs/wcl.md "Reference implementation" for the view shape.
-   * Order: @WCL @D @TASK @NPC @LIFE @KNOWS @WHO @NOW @BEL @BEL2 @IMG @CAP @THREAD @MEM @CHAN @NEWS @LEGEND @OPEN @GAP @PLAN @LAST @TOWN.
+   * Order: @WCL @D @TASK @NPC @LIFE @KNOWS @WHO @NOW @BEL @BEL2 @IMG @CAP @THREAD @MEM @CHAN @NEWS @LEGEND @IGNORED @OPEN @GAP @PLAN @LAST @TOWN.
    * The frame records (@WHO @NOW @CHAN @OPEN @GAP) appear when the view carries them (buildView: reply only). */
   function encode(view, task, opts) {
     need(view && typeof view === 'object', 'view must be an object');
@@ -294,7 +295,9 @@
     }
     L.push(...byLine((v.caps || []).map((c) =>
       `@CAP ${encId(c.id, 'cap')} day:${encInt(c.day, 'day')} app:${encId(c.app, 'app')} npc:${encId(c.npc, 'npc')} ` +
-      `shown:${encInt(c.shown, 'shown')} omitted:${encInt(c.omitted, 'omitted')} partial:${c.partial ? 1 : 0} owners:${list(c.owners, 'owner')}`)));
+      `shown:${encInt(c.shown, 'shown')} omitted:${encInt(c.omitted, 'omitted')} partial:${c.partial ? 1 : 0} owners:${list(c.owners, 'owner')}` +
+      (Number.isFinite(c.minute) ? ` at:${String(Math.floor(c.minute / 60) % 24).padStart(2, '0')}:${String(c.minute % 60).padStart(2, '0')}` : '') +
+      (c.why ? ` why:${encStr(c.why, 40)}` : '') + (c.means ? ` means:${encStr(c.means, 60)}` : ''))));
     L.push(...byLine((v.threads || []).map((th) =>
       `@THREAD ${encId(th.subject, 'subject')} ${encId(th.predicate, 'predicate')} kn:${list(th.kn, 'kn')} heat:${encInt(th.heat, 'heat')}`)));
     if (v.mem != null && npc) L.push(`@MEM ${npc.id} ${encStr(v.mem, LIM.mem)}`);
@@ -308,6 +311,10 @@
     if (v.legend && npc) {
       need(LEGEND_TAKES.includes(v.legend.take), 'legend.take must be impressed, doubtful or laughs');
       L.push(`@LEGEND ${npc.id} take:${v.legend.take}` + (v.legend.claims || []).slice(0, 2).map((c) => ' ' + encStr(c, 60)).join(''));
+    }
+    if (v.ignored && npc) {
+      const g = v.ignored;
+      L.push(`@IGNORED ${npc.id} what:${encStr(g.what || 'nothing', 60)} days:${encInt(Math.max(0, g.days || 0), 'ignored.days')}` + (g.settled ? ' settled:1' : ''));
     }
     if (v.open) {
       const o = v.open;

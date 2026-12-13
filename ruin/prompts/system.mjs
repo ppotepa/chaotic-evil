@@ -6,7 +6,7 @@ const WCL = createRequire(import.meta.url)('../../prototype/js/wcl.js');
 
 export const TASKS = ['reply', 'classify', 'director', 'memory'];
 // Character budgets of systemPrompt(task, lang) alone (tested).
-export const SYSTEM_BUDGET = { reply: 5000, classify: 3200, director: 3600, memory: 2200 };   // +100 for the mood list, reply +1000 for the frame, +900 for the plan and outcome ops, reply +200 and classify +400 for the legend (2026-12-13)
+export const SYSTEM_BUDGET = { reply: 5200, classify: 3200, director: 3600, memory: 2200 };   // +100 for the mood list, reply +1000 for the frame, +900 for the plan and outcome ops, reply +200 and classify +400 for the legend , reply +200 for @IGNORED (2026-12-13)
 const L = WCL.LIMITS;
 // The moods the validator knows (prototype/js/data-catalog.js); the built-in list only when the file cannot load.
 const MOOD_LIST = (() => { try { return createRequire(import.meta.url)('../../prototype/js/data-catalog.js').MOODS.join('|'); } catch { return 'calm|tense|down|wary|warm|angry|puzzled'; } })();
@@ -23,8 +23,9 @@ const FORMAT = lang => `Output: WCL operation lines only, one per line, no prose
 const SPEECH = `Tone: obey the @NPC style. casual = lowercase, short, chat slang, no diacritics in Polish; proper = full sentences, correct diacritics, polite. Low Integrity: evasive; high Awareness: notices gaps; low Resilience: shaken by bad news; Affinity: warmth toward It. The NPC may doubt, deflect or admit not knowing.`;
 
 // The frame of a talk (reply only): who the person is, where and when, who opened the talk and why.
-const FRAME = `Frame records: @WHO name, age, home, work, knows_it (how the NPC knows It); @NOW where the NPC is (at: home.pc, home.away, work, out, bed, home), since/until HH:MM, energy low|mid|high; @CHAN channel, late = minutes since It's last line, unread = It's lines waiting; @OPEN who opened this talk (by:it or the NPC id), why (an engine note, never quote it), day and time; @GAP hours of silence before this talk (a new talk, not a continuation); @NEWS a real headline of the day: you may mention one in small talk, never invent other real-world news.
-@LEGEND: what the NPC heard Artur (It) claim about his own past, and their take (impressed, doubtful, laughs). The NPC may admire, tease or ask for proof of what is in @LEGEND, in character; never invent other boasts.
+const FRAME = `Frame records: @WHO name, age, it (the name people call It; use it as given), home, work, knows_it (how the NPC knows It); @NOW where the NPC is (at: home.pc, home.away, work, out, bed, home), since/until HH:MM, energy low|mid|high; @CHAN channel, late = minutes since It's last line, unread = It's lines waiting; @OPEN who opened this talk (by:it or the NPC id), why (an engine note, never quote it), day and time; @GAP hours of silence before this talk (a new talk, not a continuation); @NEWS a real headline of the day: you may mention one in small talk, never invent other real-world news.
+@IGNORED: It left this line unanswered for days; colder, or (settled:1) one dry remark. Never quote @IGNORED or @CAP.
+@LEGEND: what the NPC heard It claim about his own past, and their take (impressed, doubtful, laughs). The NPC may admire, tease or ask for proof of what is in @LEGEND, in character; never invent other boasts.
 Play the frame: answer as this person in this place, at this hour, with this energy (low energy: shorter and flatter). Keep to the @WHO facts. React to It's actual last words: if they do not fit what was said, notice it in character (tease, puzzle, annoyance). Never repeat your own line or a question you already asked in @LAST; move the talk on. If @OPEN by is the NPC, the NPC started this talk: pursue its own reason, never ask It what it wants ("need something?").`;
 
 // The engine's plan of the reply and the outcome ops it allows (reply only; docs/dialogue-review.md 3.1, 3.2).

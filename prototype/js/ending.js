@@ -179,7 +179,7 @@ const ENDING=(()=>{
       `<p><b>${esc(L('Przeciwko Tobie: ','Against you: '))}</b>${esc(names(pe.groups.against))}</p>`;
     const el=document.createElement('section');
     el.className='end-win';el.id='ending';el.setAttribute('role','dialog');el.setAttribute('aria-label',L('Rozrachunek','Reckoning'));
-    el.innerHTML=`<div class="end-title">${esc(L('Rozrachunek','Reckoning'))}</div><div class="end-body">`+
+    el.innerHTML=`<div class="end-title">${esc(L('Rozrachunek','Reckoning'))} · ${esc(itName())}</div><div class="end-body">`+
       `<h2>${esc(L(tx.t[0],tx.t[1]))}</h2><p class="end-text">${esc(L(tx.p[0],tx.p[1]))}</p>`+
       `<ul class="end-why">${o.why.map(x=>`<li>${esc(lp(x))}</li>`).join('')}</ul>`+
       (o.legend?`<div class="end-legend"><b>${esc(L('Legenda','The legend'))}</b><ul>${o.legend.lines.map(x=>`<li>${esc(lp(x))}</li>`).join('')}</ul></div>`:'')+
