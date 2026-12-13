@@ -155,14 +155,18 @@ function applyDay(st=state){
 // The same day, but LLMHOOK.director gets the call first (null, a throw or a malformed answer fall back to the offline driver).
 async function dayAsync(st=state){
   const n0=tickDay(st);
-  let ops=null;
-  if(LLMHOOK.director){try{const r=await LLMHOOK.director(st,st.day,{since:n0});if(r&&Array.isArray(r.ops))ops=r.ops}catch{}}
+  let ops=null,callId=null;
+  if(LLMHOOK.director){try{const r=await LLMHOOK.director(st,st.day,{since:n0});if(r&&Array.isArray(r.ops)){ops=r.ops;callId=r.callId}}catch{}}
   const r=apply(st,ops||OFFLINE.director(st,st.day,{since:n0}),{task:'director',since:n0});
+  if(ops)report(callId,{...r,via:'model'});
   finishDay(st);
   return r;
 }
 // Dresses what the engine just did outside a day (a defence from a choice): the offline traces of log entries from index `since`.
 function dress(st,since){return apply(st,OFFLINE.traceOps(st,since),{task:'director',since})}
+
+// Tells the model client what the engine did with a model answer (the dataset label). Optional hook; never throws.
+function report(callId,res){if(callId&&typeof LLMHOOK.done==='function'){try{LLMHOOK.done(callId,res)}catch{}}}
 
 /* ------------------------------------------------------------------ player input */
 // turn(state, 'classify'|'reply', npcId, text, opts) -> {ops, applied, dropped, via} or a Promise of it when a hook is set for the task.
@@ -179,7 +183,12 @@ function turn(st,task,npcId,text,opts={}){
   if(typeof hook==='function'){
     let p;
     try{p=Promise.resolve(hook(st,npcId,text,opts))}catch{p=Promise.resolve(null)}
-    return p.catch(()=>null).then(r=>r&&Array.isArray(r.ops)?done(r.ops.filter(o=>o&&typeof o.kind==='string'),'model'):done(offline(),'offline'));
+    return p.catch(()=>null).then(r=>{
+      if(!(r&&Array.isArray(r.ops)))return done(offline(),'offline');
+      const out=done(r.ops.filter(o=>o&&typeof o.kind==='string'),'model');
+      report(r.callId,out);
+      return out;
+    });
   }
   return done(offline(),'offline');
 }

@@ -1,5 +1,6 @@
 /* Settings row for the opt-in model-written replies (browser only; tutorial-settings.js calls LLMSettings.row() when present). Neutral status line, no HUD, no toasts.
- * Off on every page load, never persisted. Needs llm-client.js (LLM) and the globals L() from ui.js. */
+ * On by default whenever the local server has a model (the calls are recorded as training data for the future offline model,
+ * docs/run-local.md "Dataset"); turning it off is remembered in localStorage ('ce.llm' = 'off'). Needs llm-client.js (LLM) and L() from ui.js. */
 const LLMSettings = (() => {
   const lang = () => (typeof L === 'function' ? L : (pl, en) => en);
   const text = st => {
@@ -32,8 +33,13 @@ const LLMSettings = (() => {
   if (typeof document !== 'undefined') {
     document.addEventListener('change', e => {
       if (!e.target || e.target.id !== 'llmSetting' || typeof LLM === 'undefined') return;
+      try { e.target.checked ? localStorage.removeItem('ce.llm') : localStorage.setItem('ce.llm', 'off'); } catch {}
       LLM.enable(e.target.checked).then(paint, paint);
     });
+    // Default on: probe the server once at load and enable when a model answers (file:// and a server without a model stay off quietly).
+    let off = false;
+    try { off = localStorage.getItem('ce.llm') === 'off'; } catch {}
+    if (typeof LLM !== 'undefined' && !off && /^https?:$/.test(location.protocol)) LLM.enable(true).then(paint, paint);
   }
   return { row, paint };
 })();

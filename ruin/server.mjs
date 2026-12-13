@@ -8,6 +8,7 @@ import { loadConfig, summarize } from './lib/config.mjs';
 import { createLimits } from './lib/limits.mjs';
 import { createLogger } from './lib/log.mjs';
 import { createTrace } from './lib/dev-trace.mjs';
+import { createDataset } from './lib/dataset.mjs';
 import { dialogue } from './lib/dialogue.mjs';
 import { ENDPOINTS, wclEndpoint } from './lib/wcl-endpoints.mjs';
 import { serveStatic } from './lib/static.mjs';
@@ -47,7 +48,8 @@ export function createApp(config = loadConfig()) {
   const limits = createLimits({ perDay: config.callLimitDay, total: config.callLimitTotal });
   const log = createLogger({ dir: config.logDir, logWcl: config.logWcl });
   const trace = config.dev ? createTrace() : null;
-  const ctx = { provider, limits, log, timeoutMs: config.timeoutMs, trace };
+  const dataset = config.dataset ? createDataset({ dir: config.datasetDir }) : null;
+  const ctx = { provider, limits, log, timeoutMs: config.timeoutMs, trace, dataset };
   let client = '';
   try { client = readFileSync(config.clientFile, 'utf8'); } catch { /* no client: injection stays off */ }
   const allowedHosts = new Set();
@@ -72,6 +74,17 @@ export function createApp(config = loadConfig()) {
       if (pathname === '/api/dev/trace') {
         if (!trace) return json(res, 404, { error: 'not_found' }, head);
         return json(res, 200, { ok: true, provider: provider.name, model: provider.model || null, calls: limits.snapshot(), ...trace.since(Number(url.searchParams.get('since')) || 0) }, head);
+      }
+      // The browser's verdict on a model call (what WCL.validate accepted, what the engine applied): the label of the dataset line.
+      if (pathname === '/api/dataset/verdict') {
+        if (req.method !== 'POST') return json(res, 405, { error: 'method_not_allowed' });
+        if (!dataset) return json(res, 404, { error: 'not_found' });
+        const origin = req.headers.origin;
+        if (origin && origin !== 'http://' + req.headers.host) return json(res, 403, { error: 'forbidden_origin' });
+        let v;
+        try { v = JSON.parse(String(await readBody(req, 16384))); } catch { return json(res, 400, { error: 'bad_request' }); }
+        if (!v || typeof v.id !== 'string') return json(res, 400, { error: 'bad_request' });
+        return json(res, dataset.verdict(v.id, v) ? 200 : 404, { ok: true });
       }
       const isDialogue = pathname === '/api/npc-dialogue';
       if (isDialogue || pathname in ENDPOINTS) {

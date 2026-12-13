@@ -139,6 +139,24 @@
     function skip(code) { if (code) lastError = code; fallbacks++; return null; }
 
     /** Shared pipeline for the three tasks. `view`/`ctx` are built from the live state. */
+    // Dataset labels (ruin/lib/dataset.mjs): for every recorded call the browser reports what WCL.validate accepted and rejected and,
+    // through LLMHOOK.done (called by PIPE after applying), what the engine applied. Fire-and-forget; never blocks or breaks the game.
+    const pendingVerdicts = new Map();
+    function verdict(t, res) {
+      if (!t || !t.callId) return;
+      pendingVerdicts.delete(t.callId);
+      const f = getFetch();
+      if (!f) return;
+      const body = { id: t.callId, accepted: t.accepted, rejected: t.rejected,
+        applied: res ? (res.applied || []).map(a => a.op) : [], dropped: res ? (res.dropped || []).map(d => ({ op: d.op || d.kind, reason: d.reason })) : [],
+        via: res ? (res.via || 'model') : 'rejected' };
+      try { Promise.resolve(f('/api/dataset/verdict', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) })).catch(() => {}); } catch {}
+    }
+    function done(callId, res) {
+      const t = pendingVerdicts.get(callId);
+      if (t) verdict(t, res);
+      if (pendingVerdicts.size > 50) pendingVerdicts.delete(pendingVerdicts.keys().next().value);
+    }
     const trace = [];   // last model calls, for the dev panel (devpanel.js); nothing here reaches the player
     async function run(task, state, npc) {
       if (!enabled || !available) return null;
@@ -164,15 +182,17 @@
         const raw = r.body && r.body.ok === true && typeof r.body.raw === 'string' ? r.body.raw : null;
         if (!raw) { t.error = 'bad_response'; return fail('bad_response'); }
         t.raw = raw;
+        t.callId = typeof r.body.callId === 'string' ? r.body.callId : null;
         if (token !== session) return null;
         let result;
         try { result = C.validate(raw, W.buildCtx(state, task, task === 'director' ? null : npc)); }
         catch { t.error = 'validate_threw'; return fail('bad_response'); }
         if (result) { t.accepted = (result.accepted || []).map(o => o.kind); t.rejected = (result.rejected || []).map(x => ({ raw: x.raw, reason: x.reason })); }
         if (token !== session) { t.error = 'stale'; return null; }
-        if (!result || !result.accepted || !result.accepted.length) { t.error = 'no_valid_ops'; return fail('no_valid_ops'); }
+        if (!result || !result.accepted || !result.accepted.length) { t.error = 'no_valid_ops'; verdict(t, null); return fail('no_valid_ops'); }
         failures = 0; lastError = null;
-        return { ops: result.accepted };
+        if (t.callId) pendingVerdicts.set(t.callId, t);
+        return { ops: result.accepted, callId: t.callId };
       } finally {
         busy = Math.max(0, busy - 1);
         t.ms = now() - t.started;
@@ -241,12 +261,12 @@
     /** Sets LLMHOOK.reply / classify / director (creating LLMHOOK when the engine has not). Idempotent. */
     function install() {
       const hook = deps.hook || (typeof LLMHOOK !== 'undefined' ? LLMHOOK : (root.LLMHOOK = { reply: null, classify: null, director: null }));
-      hook.reply = reply; hook.classify = classify; hook.director = director;
+      hook.reply = reply; hook.classify = classify; hook.director = director; hook.done = done;
       return hook;
     }
 
     return {
-      enable, status, install, reset, probe, traces: () => trace.slice(), devTrace,
+      enable, status, install, reset, probe, traces: () => trace.slice(), devTrace, done,
       reply, classify, director, mayClaim,
       get busy() { return busy > 0; },
       get enabled() { return enabled; }

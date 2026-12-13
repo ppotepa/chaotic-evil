@@ -2,7 +2,7 @@
 // Usage: npm run test:browser [-- --keep] ; env CHROME_PATH overrides the browser.
 // Prints one line per scenario; screenshots go to tests/browser/out/ (git-ignored).
 import { spawn } from 'node:child_process';
-import { existsSync, mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
@@ -70,11 +70,11 @@ async function startServer(stubText) {
   const logDir = mkdtempSync(join(tmpdir(), 'ce-logs-'));
   const child = spawn(process.execPath, [join(root, 'ruin/server.mjs')], {
     cwd: root, stdio: 'ignore',
-    env: { ...process.env, RUIN_LLM: LIVE || 'stub', RUIN_STUB_TEXT: stubText, RUIN_PORT: String(port), RUIN_NO_OPEN: '1', RUIN_DEV: '1', RUIN_LOG: logDir, TOKENHARBOR_API_KEY: '' }
+    env: { ...process.env, RUIN_LLM: LIVE || 'stub', RUIN_STUB_TEXT: stubText, RUIN_PORT: String(port), RUIN_NO_OPEN: '1', RUIN_DEV: '1', RUIN_DATASET_DIR: join(logDir, 'dataset'), RUIN_LOG: logDir, TOKENHARBOR_API_KEY: '' }
   });
   const url = `http://127.0.0.1:${port}/`;
   for (let i = 0; i < 50; i++) { try { if ((await fetch(url + 'api/health')).ok) break; } catch {} await sleep(150); }
-  return { url, stop: () => { child.kill(); try { rmSync(logDir, { recursive: true, force: true }); } catch {} } };
+  return { url, dataset: join(logDir, 'dataset'), stop: () => { child.kill(); try { rmSync(logDir, { recursive: true, force: true }); } catch {} } };
 }
 // RUIN_BROWSER_LLM=opencode|tokenharbor|claude|codex runs chatModel against a real provider (one or two real calls).
 const LIVE = process.env.RUIN_BROWSER_LLM || '';
@@ -101,20 +101,26 @@ const scenarios = {
     return `crop kept 1, omitted ${a.omitted}`;
   },
   // Through the local server with a stub model: opt in under Settings, type to Mark, the reply is the model's line.
-  async chatModel({ js, shot, start, type, press }) {
+  // The model is on by default (no Settings click); the call and its verdict land in the dataset.
+  async chatModel({ js, shot, start, type, press, server }) {
     await start('PL');
-    const st = await js(`LLM.enable(true).then(s=>({available:s.available,enabled:s.enabled}))`);
-    if (!st.available || !st.enabled) throw new Error('model not available: ' + JSON.stringify(st));
+    let st = {};
+    for (let i = 0; i < 30 && !st.enabled; i++) { st = await js('LLM.status()'); if (!st.enabled) await sleep(100); }
+    if (!st.available || !st.enabled) throw new Error('model not on by default: ' + JSON.stringify(st));
     await js(`state.activeNpc='adam';openApp('chat');renderApp('chat')`); await sleep(5200);
     await js(`document.querySelector('#chatInput').focus()`);
     await type('hej, co tam u ciebie?'); await press('Enter', 'Enter', 13);
-    for (let i = 0; i < 40 && await js(`pending.has('adam')`); i++) await sleep(150);
+    for (let i = 0; i < 170 && await js(`pending.has('adam')`); i++) await sleep(150);
     const last = await js(`(()=>{const m=state.chats.adam.at(-1);return {who:m.who,text:msgtext(m)}})()`);
     await shot('chat-model');
     const llm = await js('LLM.status()');
-    if (LIVE) { if (last.who !== 'npc' || llm.calls < 1 || llm.lastError) throw new Error('live reply failed: ' + JSON.stringify({ last, llm })); return `live ${LIVE}: "${last.text}" (calls ${llm.calls}, fallbacks ${llm.fallbacks})`; }
+    await sleep(400);
+    const rows = readdirSync(server.dataset).filter(f => f.endsWith('.jsonl')).flatMap(f => readFileSync(join(server.dataset, f), 'utf8').trim().split('\n')).map(l => JSON.parse(l));
+    const call = rows.find(r => r.type === 'call' && r.task === 'reply'), verdict = call && rows.find(r => r.type === 'verdict' && r.id === call.id);
+    if (!call || !verdict || !verdict.applied.includes('SAY')) throw new Error('dataset: ' + JSON.stringify(rows).slice(0, 300));
+    if (LIVE) { if (last.who !== 'npc' || llm.calls < 1 || llm.lastError) throw new Error('live reply failed: ' + JSON.stringify({ last, llm })); return `live ${LIVE}: "${last.text}" (calls ${llm.calls}, fallbacks ${llm.fallbacks}, dataset ${rows.length} lines)`; }
     if (last.who !== 'npc' || last.text !== MODEL_LINE) throw new Error('reply not from the model: ' + JSON.stringify(last) + ' ' + JSON.stringify(await js('LLM.status()')));
-    return 'reply: ' + last.text;
+    return `reply: ${last.text} · dataset ${rows.length} lines`;
   },
   // Dev panel (?dev): frame on the left, the Model tab shows the call with its prompt, Engine and World tabs render; capture still works.
   async devPanel({ js, shot, start, type, press, mouse }) {
@@ -124,7 +130,7 @@ const scenarios = {
     if (geo.fl > 20 || geo.fr > geo.pl || geo.pw < 400) throw new Error('layout: ' + JSON.stringify(geo));
     await js(`LLM.enable(true)`); await js(`state.activeNpc='adam';openApp('chat');renderApp('chat')`); await sleep(5200);
     await js(`document.querySelector('#chatInput').focus()`); await type('hej marek'); await press('Enter', 'Enter', 13);
-    for (let i = 0; i < 40 && await js(`pending.has('adam')`); i++) await sleep(150);
+    for (let i = 0; i < 170 && await js(`pending.has('adam')`); i++) await sleep(150);
     await sleep(1800);
     await js(`document.querySelector('#dvBody details')?.setAttribute('open','')`); await sleep(100);
     const body = await js(`document.querySelector('#dvBody').innerText`);
@@ -173,7 +179,7 @@ for (const [name, fn] of Object.entries(scenarios)) {
   try {
     const server = ['chatModel', 'devPanel'].includes(name) ? await startServer(`SAY adam "${MODEL_LINE}"`) : null;
     let note;
-    try { note = await session(async ctx => { const r = await fn(ctx); if (ctx.errors.length) throw new Error('console: ' + ctx.errors.join(' | ')); return r; }, server ? server.url + (name === 'devPanel' ? '?dev' : '') : page); }
+    try { note = await session(async ctx => { const r = await fn({ ...ctx, server }); if (ctx.errors.length) throw new Error('console: ' + ctx.errors.join(' | ')); return r; }, server ? server.url + (name === 'devPanel' ? '?dev' : '') : page); }
     finally { server?.stop(); }
     console.log(`✔ ${name} (${Date.now() - t} ms) ${note ?? ''}`);
   } catch (e) { failed++; console.log(`✖ ${name} (${Date.now() - t} ms) ${e.message}`); }

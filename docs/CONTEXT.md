@@ -21,6 +21,7 @@ One page for agents and contributors. Read this, then only the roadmap node and 
 | Engine | `wcl.js` (UMD `WCL`), `world.js` (`WORLD`), `offline.js` (`OFFLINE`, `LLMHOOK`), `pipeline.js` (`PIPE`), `ladder.js` (legacy ladder, old saves only) | headless, deterministic |
 | UI | `windows.js`, `render-chat.js` (`chatHtml`, `sendChat`), `render-mail.js`, `render-apps.js` (web, phone, calendar), `capture.js` (PrtSc snip), `audio.js` (`soundscape`), `boot.js`, `launcher.js`, `ui.js` (listeners), `tutorial-settings.js`, `main.js` | |
 | Model client | `llm-client.js` (`LLM`, `createLlmClient`, `LLM.traces()`), `llm-settings.js` (`LLMSettings`) | opt-in per tab, never on `file://` |
+| Dataset | `ruin/lib/dataset.mjs`, `POST /api/dataset/verdict`, `LLMHOOK.done`, `npm run dataset:export` | on by default; `ruin/data/` git-ignored |
 | Dev panel | `devpanel.js` (`DEVPANEL`), server `ruin/lib/dev-trace.mjs`, `GET /api/dev/trace?since=N` | off by default; `?dev` in the URL, `./ruin.ps1 -Dev` (`RUIN_DEV=1`) |
 | Server | `ruin/server.mjs` (`createApp`), `ruin/lib/` (`config`, `limits`, `log`, `guard`, `static`, `dialogue`, `wcl-endpoints`), `ruin/providers/` (`tokenharbor`, `opencode`, `claude`, `codex`, `stub`, `cli`), `ruin/prompts/` (`personas`, `system`, `build`) | loopback only |
 | Launch | `ruin.ps1`, `ruin.sh`, `.env.example` | |
@@ -36,6 +37,8 @@ player action ─▶ PIPE ─▶ claims/beliefs (WORLD) ─▶ dayTick: spread, 
 ```
 
 Model and offline ops take the same path: validate, then `WORLD.applyOps`, which re-checks engine rules. Authored text is trusted for wording only.
+
+The model is on by default and every call is recorded with its verdict (`ruin/data/dataset/`): the training data for a future offline game model.
 
 ## Invariants (tests enforce them)
 - Deterministic: no `Math.random`, no `Date.now` in the engine; seeds from day and ids.

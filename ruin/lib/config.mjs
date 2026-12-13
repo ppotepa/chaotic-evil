@@ -64,6 +64,9 @@ export function loadConfig({ root, env = process.env } = {}) {
     logWcl: get('RUIN_LOG_WCL') === '1',
     noOpen: get('RUIN_NO_OPEN') === '1',
     dev: get('RUIN_DEV') === '1',
+    // Training data for the future offline model: on unless RUIN_DATASET=0 (docs/run-local.md, "Dataset").
+    dataset: get('RUIN_DATASET') !== '0',
+    datasetDir: (s => isAbsolute(s) ? s : join(root, s))(get('RUIN_DATASET_DIR') || 'ruin/data/dataset'),
     staticDir: resolve(get('RUIN_STATIC_DIR') || join(root, 'prototype')),
     clientFile: resolve(get('RUIN_CLIENT_FILE') || join(root, 'ruin', 'client', 'marek.client.js')),
     // Provider-specific knobs read by the stub provider (tests).
@@ -82,5 +85,6 @@ export function loadConfig({ root, env = process.env } = {}) {
 export function summarize(config, provider) {
   const p = provider ?? { name: config.provider, configured: false };
   return `provider=${p.name} model=${p.model || '-'} configured=${p.configured ? 'yes' : 'no'}` +
-    ` key=${config.keyPresent ? 'present' : 'absent'} day-limit=${config.callLimitDay} timeout=${config.timeoutMs}ms`;
+    ` key=${config.keyPresent ? 'present' : 'absent'} day-limit=${config.callLimitDay} timeout=${config.timeoutMs}ms` +
+    ` dataset=${config.dataset ? 'on' : 'off'}`;
 }

@@ -9,7 +9,7 @@
 // WORLD.buildCtx(state, task, addressed). null means "use the offline driver". Arguments:
 //   reply(state, npcId, playerText, opts)    classify(state, npcId, playerText, opts)    director(state, day, opts)
 // opts: {channel:'chat'|'mail', ev, to, topic, since, ...}. A hook must never throw; PIPE treats a throw or a bad return as null.
-const LLMHOOK={reply:null,classify:null,director:null};
+const LLMHOOK={reply:null,classify:null,director:null,done:null};   // done(callId, {applied, dropped, via}): what the engine did with a model answer
 
 // Ops made by the driver from authored content are trusted (see WORLD.applyOps option `trusted`): the language and unknown-name heuristics of
 // WCL.validate are skipped for them, nothing else. The mark lives in a WeakSet, so a hook cannot forge it.

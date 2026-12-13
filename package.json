@@ -5,6 +5,7 @@
     "test:verbose": "node --test \"tests/**/*.test.{cjs,mjs}\"",
     "test:browser": "node tests/browser/run.mjs",
     "check": "npm test && npm run test:browser",
-    "start": "node ruin/server.mjs"
+    "start": "node ruin/server.mjs",
+    "dataset:export": "node ruin/tools/dataset-export.mjs"
   }
 }

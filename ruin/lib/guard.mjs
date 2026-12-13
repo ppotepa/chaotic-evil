@@ -26,7 +26,11 @@ export async function guardedCall(ctx, { endpoint, day, wclIn = 0, wclText }, fn
       model: extra.model ?? ctx.provider.model, wclIn: wclText ?? null, prompt, answer, wclOut: extra.wclText ?? null,
       accepted: extra.accepted, rejected: extra.rejected
     });
-    return { outcome, status, value: extra.value };
+    const callId = outcome === 'limited' ? null : ctx.dataset?.call({
+      endpoint, task: extra.task ?? null, provider: ctx.provider.name, model: extra.model ?? ctx.provider.model, day, outcome,
+      ms: Math.round(performance.now() - started), wclIn: wclText ?? null, prompt, answer, kept: extra.wclText ?? null
+    }) ?? null;
+    return { outcome, status, value: extra.value, callId };
   };
   const permit = ctx.limits.take(day);
   if (!permit.ok) return done('limited');
@@ -35,9 +39,9 @@ export async function guardedCall(ctx, { endpoint, day, wclIn = 0, wclText }, fn
   const bound = {
     name: ctx.provider.name, model: ctx.provider.model,
     complete: async args => {
-      if (ctx.trace) prompt = { system: args.system ?? '', user: args.user ?? '', maxTokens: args.maxTokens };
+      if (ctx.trace || ctx.dataset) prompt = { system: args.system ?? '', user: args.user ?? '', maxTokens: args.maxTokens };
       const r = await ctx.provider.complete({ ...args, signal: controller.signal });
-      if (ctx.trace) answer = r?.text ?? null;
+      if (ctx.trace || ctx.dataset) answer = r?.text ?? null;
       return r;
     }
   };

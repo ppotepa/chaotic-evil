@@ -30,7 +30,7 @@ export async function start(env = {}, files) {
     env: {
       PATH: process.env.PATH, SystemRoot: process.env.SystemRoot,
       RUIN_ROOT: dir.root, RUIN_STATIC_DIR: dir.web, RUIN_LOG: dir.logs, RUIN_PORT: '0', RUIN_NO_OPEN: '1',
-      RUIN_CLIENT_FILE: join(dir.root, 'client.js'), ...env
+      RUIN_CLIENT_FILE: join(dir.root, 'client.js'), RUIN_DATASET: '0', ...env
     },
     stdio: ['ignore', 'pipe', 'pipe']
   });

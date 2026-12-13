@@ -81,7 +81,7 @@ export async function wclEndpoint(request, ctx, pathname) {
   const call = await guardedCall(ctx, { endpoint: pathname, day: dayKey(day) === 'none' ? undefined : Number(day), wclIn: body.wcl.length, wclText: body.wcl }, async provider => {
     const result = await handleWcl(body.task, body.wcl, provider);
     return {
-      value: result, model: result?.model, wclOut: result?.raw?.length ?? 0, wclText: result?.raw,
+      task: body.task, value: result, model: result?.model, wclOut: result?.raw?.length ?? 0, wclText: result?.raw,
       accepted: result?.accepted, rejected: result?.rejected
     };
   });
@@ -89,5 +89,5 @@ export async function wclEndpoint(request, ctx, pathname) {
   if (call.outcome !== 'ok') return reply(call.status, { error: call.outcome === 'unavailable' ? 'unavailable' : 'bad_provider_response', fallback: true });
   if (!call.value) return reply(501, { error: 'not_implemented' });
   const { model, accepted, rejected, ...publicResult } = call.value;
-  return reply(200, publicResult);
+  return reply(200, { ...publicResult, ...(call.callId ? { callId: call.callId } : {}) });
 }

@@ -134,3 +134,15 @@ The server already owns the key and the per-day limits, so a hosted edition is t
 
 The header turns the model on or off for the tab. Without `RUIN_DEV=1` the server answers 404 on `/api/dev/trace` and the panel shows only the browser side. The prompt and answers stay in memory (the last 60 calls) and are never written to the logs unless `RUIN_LOG_WCL=1`. The panel is a developer tool: nothing in it reaches the player or the save.
 
+## Dataset (training data for the offline model)
+
+The model is **on by default**: when the local server has a working provider, every tab enables it at load (Settings can turn it off; that choice is remembered in `localStorage` as `ce.llm = off`). Every model call is recorded so that a small offline game model can be trained on it later.
+
+- **Where:** `ruin/data/dataset/calls-YYYY-MM-DD.jsonl` (git-ignored; stays on this machine). Distinct system prompts once each in `ruin/data/dataset/system/<id>.txt`.
+- **A `call` line:** id, session, task, provider and model, game day, language, outcome, ms, the WCL the game sent, the system prompt id, the user prompt, the raw model answer, and what the server kept.
+- **A `verdict` line** (same id, sent by the browser): which ops `WCL.validate` accepted, which it rejected and why, which ops the engine applied (`PIPE` through `LLMHOOK.done`), and which it dropped. Applied answers are the positive examples; rejected ones are useful negatives.
+- **Export:** `npm run dataset:export` writes `ruin/data/train.jsonl` (applied answers only; `-- --all` keeps everything) and prints counts per task.
+- **Off:** `RUIN_DATASET=0`. Other directory: `RUIN_DATASET_DIR`.
+- **Privacy:** the lines hold the game state and the player's own messages (the `@LAST` records), never keys or headers. Do not commit or share the folder without reading it.
+- **Limits:** the per-day call limit (`RUIN_CALL_LIMIT_DAY`, default 12 calls per game day) and the total (`RUIN_CALL_LIMIT_TOTAL`, 500 per server run) still apply. For long data-gathering sessions with a free provider raise them, e.g. `$env:RUIN_CALL_LIMIT_DAY=60; $env:RUIN_CALL_LIMIT_TOTAL=5000`.
+
