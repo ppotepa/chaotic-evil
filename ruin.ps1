@@ -4,10 +4,12 @@
 .EXAMPLE
   ./ruin.ps1
   ./ruin.ps1 -Provider off -Port 9000
+  ./ruin.ps1 -Provider opencode -Dev     # Overmind dev panel beside the game
 #>
 param(
   [string]$Provider,
-  [int]$Port
+  [int]$Port,
+  [switch]$Dev
 )
 $ErrorActionPreference = 'Stop'
 Set-Location -LiteralPath $PSScriptRoot
@@ -25,6 +27,7 @@ if ($major -lt 24) {
 
 if ($Provider) { $env:RUIN_LLM = $Provider }
 if ($Port) { $env:RUIN_PORT = "$Port" }
+if ($Dev) { $env:RUIN_DEV = '1'; Write-Host 'ruin: dev panel on (Overmind view)' }
 
 if (Test-Path -LiteralPath '.env') { Write-Host 'ruin: loading .env (values are never printed)' }
 else { Write-Host 'ruin: no .env file, using the environment only' }

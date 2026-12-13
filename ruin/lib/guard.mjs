@@ -12,6 +12,7 @@ export const OUTCOME_STATUS = { ok: 200, limited: 429, unavailable: 503, error: 
  */
 export async function guardedCall(ctx, { endpoint, day, wclIn = 0, wclText }, fn) {
   const started = performance.now();
+  let prompt = null, answer = null;
   const done = (outcome, extra = {}) => {
     const status = OUTCOME_STATUS[outcome];
     ctx.log?.write({
@@ -19,6 +20,11 @@ export async function guardedCall(ctx, { endpoint, day, wclIn = 0, wclText }, fn
       ms: Math.round(performance.now() - started), wclIn, wclOut: extra.wclOut ?? 0,
       accepted: extra.accepted, rejected: extra.rejected,
       wcl: wclText === undefined ? undefined : { in: wclText, out: extra.wclText ?? '' }
+    });
+    ctx.trace?.push({
+      endpoint, outcome, status, day, ms: Math.round(performance.now() - started), provider: ctx.provider.name,
+      model: extra.model ?? ctx.provider.model, wclIn: wclText ?? null, prompt, answer, wclOut: extra.wclText ?? null,
+      accepted: extra.accepted, rejected: extra.rejected
     });
     return { outcome, status, value: extra.value };
   };
@@ -28,7 +34,12 @@ export async function guardedCall(ctx, { endpoint, day, wclIn = 0, wclText }, fn
   const timer = setTimeout(() => controller.abort(), ctx.timeoutMs);
   const bound = {
     name: ctx.provider.name, model: ctx.provider.model,
-    complete: args => ctx.provider.complete({ ...args, signal: controller.signal })
+    complete: async args => {
+      if (ctx.trace) prompt = { system: args.system ?? '', user: args.user ?? '', maxTokens: args.maxTokens };
+      const r = await ctx.provider.complete({ ...args, signal: controller.signal });
+      if (ctx.trace) answer = r?.text ?? null;
+      return r;
+    }
   };
   try {
     const result = await fn(bound);

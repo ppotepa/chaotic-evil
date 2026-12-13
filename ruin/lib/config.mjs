@@ -63,6 +63,7 @@ export function loadConfig({ root, env = process.env } = {}) {
     logDir: isAbsolute(logSetting) ? logSetting : join(root, logSetting),
     logWcl: get('RUIN_LOG_WCL') === '1',
     noOpen: get('RUIN_NO_OPEN') === '1',
+    dev: get('RUIN_DEV') === '1',
     staticDir: resolve(get('RUIN_STATIC_DIR') || join(root, 'prototype')),
     clientFile: resolve(get('RUIN_CLIENT_FILE') || join(root, 'ruin', 'client', 'marek.client.js')),
     // Provider-specific knobs read by the stub provider (tests).

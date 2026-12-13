@@ -122,3 +122,15 @@ The server already owns the key and the per-day limits, so a hosted edition is t
 | Port in use | set `RUIN_PORT` |
 | `node` not found | install Node 24, restart the shell |
 | Replies stop after some time of play | `RUIN_CALL_LIMIT_DAY` reached, advance the day |
+
+## Overmind dev panel
+
+`./ruin.ps1 -Provider opencode -Dev` (or `RUIN_LLM=opencode ./ruin.sh --dev`) sets `RUIN_DEV=1` and opens the game with `?dev`. The game frame moves to the left; the rest of the screen shows:
+
+- **model:** every call, newest first: the WCL the game sent, the system and user prompt the provider saw, the raw model answer, what the server kept, and what `WCL.validate` accepted or rejected (with the reason).
+- **engine:** every op applied through `PIPE.apply` (model or offline), with ✔ or the drop reason, and the world log.
+- **world:** the hidden state per person (It's image, suspicion, life domains, beliefs about them, last memory) and the belief list with confidence and source chain.
+- **server:** provider, model and call counters.
+
+The header turns the model on or off for the tab. Without `RUIN_DEV=1` the server answers 404 on `/api/dev/trace` and the panel shows only the browser side. The prompt and answers stay in memory (the last 60 calls) and are never written to the logs unless `RUIN_LOG_WCL=1`. The panel is a developer tool: nothing in it reaches the player or the save.
+

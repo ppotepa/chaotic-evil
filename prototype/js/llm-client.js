@@ -139,6 +139,7 @@
     function skip(code) { if (code) lastError = code; fallbacks++; return null; }
 
     /** Shared pipeline for the three tasks. `view`/`ctx` are built from the live state. */
+    const trace = [];   // last model calls, for the dev panel (devpanel.js); nothing here reaches the player
     async function run(task, state, npc) {
       if (!enabled || !available) return null;
       if (cooling()) return skip('cooldown');
@@ -151,26 +152,31 @@
       } catch { return skip('encode'); }
       const token = session;
       const day = state.day;
+      const t = { task, npc, day, wcl, raw: null, accepted: [], rejected: [], error: null, started: now() };
       calls++; busy++;
       try {
         const r = await send(ENDPOINT[task], {
           method: 'POST', headers: { 'Content-Type': 'application/json' },
           body: JSON.stringify({ task, wcl, day })
         }, token, timeoutMs);
-        if (r.stale) return null;                       // late reply of an old session: discarded silently
-        if (r.error) return fail(r.error);
+        if (r.stale) { t.error = 'stale'; return null; }  // late reply of an old session: discarded silently
+        if (r.error) { t.error = r.error; return fail(r.error); }
         const raw = r.body && r.body.ok === true && typeof r.body.raw === 'string' ? r.body.raw : null;
-        if (!raw) return fail('bad_response');
+        if (!raw) { t.error = 'bad_response'; return fail('bad_response'); }
+        t.raw = raw;
         if (token !== session) return null;
         let result;
         try { result = C.validate(raw, W.buildCtx(state, task, task === 'director' ? null : npc)); }
-        catch { return fail('bad_response'); }
-        if (token !== session) return null;
-        if (!result || !result.accepted || !result.accepted.length) return fail('no_valid_ops');
+        catch { t.error = 'validate_threw'; return fail('bad_response'); }
+        if (result) { t.accepted = (result.accepted || []).map(o => o.kind); t.rejected = (result.rejected || []).map(x => ({ raw: x.raw, reason: x.reason })); }
+        if (token !== session) { t.error = 'stale'; return null; }
+        if (!result || !result.accepted || !result.accepted.length) { t.error = 'no_valid_ops'; return fail('no_valid_ops'); }
         failures = 0; lastError = null;
         return { ops: result.accepted };
       } finally {
         busy = Math.max(0, busy - 1);
+        t.ms = now() - t.started;
+        trace.push(t); if (trace.length > 40) trace.shift();
       }
     }
 
@@ -222,6 +228,16 @@
       finally { directorFlight = false; }
     }
 
+    /** Dev panel feed (devpanel.js, RUIN_DEV=1): the server's recent model calls after `since`. {status:404} when the server has it off. */
+    async function devTrace(since) {
+      const f = getFetch();
+      if (!f || !secureContext()) return { status: 0 };
+      try {
+        const r = await f('/api/dev/trace?since=' + (Number(since) || 0), { cache: 'no-store' });
+        return r.ok ? { status: r.status, body: await r.json() } : { status: r.status };
+      } catch { return { status: 0 }; }
+    }
+
     /** Sets LLMHOOK.reply / classify / director (creating LLMHOOK when the engine has not). Idempotent. */
     function install() {
       const hook = deps.hook || (typeof LLMHOOK !== 'undefined' ? LLMHOOK : (root.LLMHOOK = { reply: null, classify: null, director: null }));
@@ -230,7 +246,7 @@
     }
 
     return {
-      enable, status, install, reset, probe,
+      enable, status, install, reset, probe, traces: () => trace.slice(), devTrace,
       reply, classify, director, mayClaim,
       get busy() { return busy > 0; },
       get enabled() { return enabled; }

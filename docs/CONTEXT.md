@@ -20,7 +20,8 @@ One page for agents and contributors. Read this, then only the roadmap node and 
 | Core | `core.js` (`$`, `B`), `state.js` (`state`, `initial`, `save`, schema v5, `STORE`), `overmind.js` (topic relays, `addMessage`, `addMail`), `episode.js` (`injectEpisode`, `finale`), `story-flow.js` (`resolveChoice`, `freeReply`, `ego`), `flow.js` (`advanceTo`, `advanceToAsync`, `nextDay`) | |
 | Engine | `wcl.js` (UMD `WCL`), `world.js` (`WORLD`), `offline.js` (`OFFLINE`, `LLMHOOK`), `pipeline.js` (`PIPE`), `ladder.js` (legacy ladder, old saves only) | headless, deterministic |
 | UI | `windows.js`, `render-chat.js` (`chatHtml`, `sendChat`), `render-mail.js`, `render-apps.js` (web, phone, calendar), `capture.js` (PrtSc snip), `audio.js` (`soundscape`), `boot.js`, `launcher.js`, `ui.js` (listeners), `tutorial-settings.js`, `main.js` | |
-| Model client | `llm-client.js` (`LLM`, `createLlmClient`), `llm-settings.js` (`LLMSettings`) | opt-in per tab, never on `file://` |
+| Model client | `llm-client.js` (`LLM`, `createLlmClient`, `LLM.traces()`), `llm-settings.js` (`LLMSettings`) | opt-in per tab, never on `file://` |
+| Dev panel | `devpanel.js` (`DEVPANEL`), server `ruin/lib/dev-trace.mjs`, `GET /api/dev/trace?since=N` | off by default; `?dev` in the URL, `./ruin.ps1 -Dev` (`RUIN_DEV=1`) |
 | Server | `ruin/server.mjs` (`createApp`), `ruin/lib/` (`config`, `limits`, `log`, `guard`, `static`, `dialogue`, `wcl-endpoints`), `ruin/providers/` (`tokenharbor`, `opencode`, `claude`, `codex`, `stub`, `cli`), `ruin/prompts/` (`personas`, `system`, `build`) | loopback only |
 | Launch | `ruin.ps1`, `ruin.sh`, `.env.example` | |
 | Tests | `tests/*.test.*` (legacy suites), `tests/world/`, `tests/wcl/`, `tests/llm/`, `tests/server/`, `tests/providers/`, `tests/prompts/`, `tests/browser/run.mjs`; loader `tests/helpers/load-game.cjs` | |

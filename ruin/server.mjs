@@ -7,6 +7,7 @@ import { pathToFileURL } from 'node:url';
 import { loadConfig, summarize } from './lib/config.mjs';
 import { createLimits } from './lib/limits.mjs';
 import { createLogger } from './lib/log.mjs';
+import { createTrace } from './lib/dev-trace.mjs';
 import { dialogue } from './lib/dialogue.mjs';
 import { ENDPOINTS, wclEndpoint } from './lib/wcl-endpoints.mjs';
 import { serveStatic } from './lib/static.mjs';
@@ -45,7 +46,8 @@ export function createApp(config = loadConfig()) {
   const provider = createProvider(config);
   const limits = createLimits({ perDay: config.callLimitDay, total: config.callLimitTotal });
   const log = createLogger({ dir: config.logDir, logWcl: config.logWcl });
-  const ctx = { provider, limits, log, timeoutMs: config.timeoutMs };
+  const trace = config.dev ? createTrace() : null;
+  const ctx = { provider, limits, log, timeoutMs: config.timeoutMs, trace };
   let client = '';
   try { client = readFileSync(config.clientFile, 'utf8'); } catch { /* no client: injection stays off */ }
   const allowedHosts = new Set();
@@ -65,6 +67,11 @@ export function createApp(config = loadConfig()) {
           configured: provider.configured ? 'yes' : 'no', reason: provider.reason ?? null,
           reachable: 'not_probed', calls: limits.snapshot()
         }, head);
+      }
+      // Dev panel feed (RUIN_DEV=1): recent model calls with prompt and raw answer. Loopback only, like everything here.
+      if (pathname === '/api/dev/trace') {
+        if (!trace) return json(res, 404, { error: 'not_found' }, head);
+        return json(res, 200, { ok: true, provider: provider.name, model: provider.model || null, calls: limits.snapshot(), ...trace.since(Number(url.searchParams.get('since')) || 0) }, head);
       }
       const isDialogue = pathname === '/api/npc-dialogue';
       if (isDialogue || pathname in ENDPOINTS) {
@@ -123,7 +130,7 @@ if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) 
     const url = `http://${HOST}:${port}/`;
     console.log('ruin: ' + summarize(config, app.provider));
     console.log('ruin: listening on ' + url + '  (Ctrl+C stops)');
-    if (!config.noOpen) openBrowser(url);
+    if (!config.noOpen) openBrowser(config.dev ? url + '?dev' : url);
   } catch (error) {
     console.error(error.code === 'EADDRINUSE'
       ? `ruin: port ${config.port} is in use. Set RUIN_PORT to another port.` : 'ruin: cannot start: ' + error.message);

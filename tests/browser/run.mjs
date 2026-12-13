@@ -70,7 +70,7 @@ async function startServer(stubText) {
   const logDir = mkdtempSync(join(tmpdir(), 'ce-logs-'));
   const child = spawn(process.execPath, [join(root, 'ruin/server.mjs')], {
     cwd: root, stdio: 'ignore',
-    env: { ...process.env, RUIN_LLM: LIVE || 'stub', RUIN_STUB_TEXT: stubText, RUIN_PORT: String(port), RUIN_NO_OPEN: '1', RUIN_LOG: logDir, TOKENHARBOR_API_KEY: '' }
+    env: { ...process.env, RUIN_LLM: LIVE || 'stub', RUIN_STUB_TEXT: stubText, RUIN_PORT: String(port), RUIN_NO_OPEN: '1', RUIN_DEV: '1', RUIN_LOG: logDir, TOKENHARBOR_API_KEY: '' }
   });
   const url = `http://127.0.0.1:${port}/`;
   for (let i = 0; i < 50; i++) { try { if ((await fetch(url + 'api/health')).ok) break; } catch {} await sleep(150); }
@@ -116,6 +116,32 @@ const scenarios = {
     if (last.who !== 'npc' || last.text !== MODEL_LINE) throw new Error('reply not from the model: ' + JSON.stringify(last) + ' ' + JSON.stringify(await js('LLM.status()')));
     return 'reply: ' + last.text;
   },
+  // Dev panel (?dev): frame on the left, the Model tab shows the call with its prompt, Engine and World tabs render; capture still works.
+  async devPanel({ js, shot, start, type, press, mouse }) {
+    await start('PL');
+    if (!await js(`document.body.classList.contains('devmode')&&!!document.querySelector('#devPanel')`)) throw new Error('panel not on');
+    const geo = await js(`(()=>{const f=document.querySelector('.frame').getBoundingClientRect(),p=document.querySelector('#devPanel').getBoundingClientRect();return {fl:f.left,fr:f.right,pl:p.left,pw:p.width}})()`);
+    if (geo.fl > 20 || geo.fr > geo.pl || geo.pw < 400) throw new Error('layout: ' + JSON.stringify(geo));
+    await js(`LLM.enable(true)`); await js(`state.activeNpc='adam';openApp('chat');renderApp('chat')`); await sleep(5200);
+    await js(`document.querySelector('#chatInput').focus()`); await type('hej marek'); await press('Enter', 'Enter', 13);
+    for (let i = 0; i < 40 && await js(`pending.has('adam')`); i++) await sleep(150);
+    await sleep(1800);
+    await js(`document.querySelector('#dvBody details')?.setAttribute('open','')`); await sleep(100);
+    const body = await js(`document.querySelector('#dvBody').innerText`);
+    if (!/reply/.test(body) || !/prompt · system/.test(body) || !/model answer/.test(body)) throw new Error('model tab: ' + body.slice(0, 300));
+    await shot('devpanel-model');
+    for (const t of ['engine', 'world', 'server']) { await js(`document.querySelector('[data-dv-tab="${t}"]').click()`); await sleep(150); }
+    await js(`document.querySelector('[data-dv-tab="engine"]').click()`); await sleep(150);
+    if (!/ops applied \((\d+)\)/.test(await js(`document.querySelector('#dvBody').innerText`))) throw new Error('engine tab empty');
+    await shot('devpanel-engine');
+    const btn = await js(`(()=>{let b=$('#traySnap').getBoundingClientRect();return [b.left+b.width/2,b.top+b.height/2]})()`);
+    await mouse('mousePressed', ...btn); await mouse('mouseReleased', ...btn); await sleep(150);
+    const m = await js(`[...document.querySelectorAll('#win-chat .msg')].map(x=>{let b=x.getBoundingClientRect();return [b.left,b.top,b.right,b.bottom]})`);
+    const l = m.at(-1); await mouse('mousePressed', l[0] - 10, l[1] - 6); await mouse('mouseMoved', l[2] + 4, l[3] + 3); await mouse('mouseReleased', l[2] + 4, l[3] + 3); await sleep(400);
+    const a = await js(`(()=>{let a=state.archives[0];return a&&{kind:a.kind,messages:a.messages.length}})()`);
+    if (!a || a.kind !== 'snip' || a.messages < 1) throw new Error('capture in dev layout: ' + JSON.stringify(a));
+    return `frame ${Math.round(geo.fr)}px, panel ${Math.round(geo.pw)}px, capture ok`;
+  },
   // Whole season through the UI path with doubt choices, in one language; checks traces render.
   async seasonPL(ctx) { return season(ctx, 'PL'); },
   async seasonEN(ctx) { return season(ctx, 'US'); }
@@ -145,9 +171,9 @@ for (const [name, fn] of Object.entries(scenarios)) {
   if (only.length && !only.includes(name)) continue;
   const t = Date.now();
   try {
-    const server = name === 'chatModel' ? await startServer(`SAY adam "${MODEL_LINE}"`) : null;
+    const server = ['chatModel', 'devPanel'].includes(name) ? await startServer(`SAY adam "${MODEL_LINE}"`) : null;
     let note;
-    try { note = await session(async ctx => { const r = await fn(ctx); if (ctx.errors.length) throw new Error('console: ' + ctx.errors.join(' | ')); return r; }, server ? server.url : page); }
+    try { note = await session(async ctx => { const r = await fn(ctx); if (ctx.errors.length) throw new Error('console: ' + ctx.errors.join(' | ')); return r; }, server ? server.url + (name === 'devPanel' ? '?dev' : '') : page); }
     finally { server?.stop(); }
     console.log(`✔ ${name} (${Date.now() - t} ms) ${note ?? ''}`);
   } catch (e) { failed++; console.log(`✖ ${name} (${Date.now() - t} ms) ${e.message}`); }
