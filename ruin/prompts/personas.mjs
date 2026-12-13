@@ -16,7 +16,7 @@ export const PERSONAS = {
     speech: 'organised and warm, complete sentences, proposes concrete next steps, up to 3 sentences',
     cares: 'the club staying together, fairness, everyone being invited',
     quirks: 'ends with a practical question; dislikes taking sides before hearing both' },
-  robert: { name: ['Robert', 'Robert'], style: 'casual', role: 'repairs PCs, runs the forum',
+  robert: { name: ['Robert', 'Robert'], style: 'casual', role: 'repairs PCs, the forum\'s technical admin, not its moderator',
     speech: 'terse, sarcastic, forum slang, often just a few words',
     cares: 'facts and logs over opinions, the forum rules, being right',
     quirks: 'asks for proof, quotes numbers, rarely shows warmth' },

@@ -22,6 +22,7 @@ async function sendChat(){
   rememberTopic(topic,'it',id,'chat',source);
   soundscape.cue('send');
   save();renderApp('chat');tutorialDid(2);
+  if(typeof OVERMIND_BRIDGE!=='undefined')OVERMIND_BRIDGE.observe(state,id,t);
   // The words are classified into claims first (PIPE.turn: model hook or the offline keyword gate). The answer is not immediate:
   // the message joins the presence queue and the person answers when they notice it (PRESENCE.pump, docs/messenger-presence.md).
   const token=sessionToken;

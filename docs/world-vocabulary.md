@@ -93,6 +93,8 @@ Default dimensions: goal / method / target / truth, then visibility only when it
 | play | `favor_debt` | hook / favor / addressee / true | a favour to be collected later |
 | play | `fake_mediation` | divide / act / group / false | posing as the peacemaker |
 | control | `isolating` | hook / state / group / false | "they don't respect you" |
+| control | `recruit` | hook / favor / addressee / true | turning someone with access into an informant |
+| control | `ask_watch` | learn / ask / third / true | asking an informant to watch someone |
 | control | `exclusion` | divide / act / addressee / true | leaving someone out |
 | control | `monopolizing` | hook / emote / addressee / true | taking up someone's time |
 | cover | `blame_shift` | cover / lie / third / false | pinning it on someone else |
@@ -153,7 +155,14 @@ A person can match more than one; the Overmind uses the parameters themselves, w
 ## Needs, goals and agenda
 - **Needs** (0..1): `money`, `recognition`, `belonging`, `calm`, `truth`.
 - **Goal kinds** (1–3 per person per turn): `find_work`, `keep_club`, `win_argument`, `move_away`, `make_up`, `find_source` (find out who spreads rumours), `protect` (someone close), `get_ahead`.
-- **Agenda acts** (what a person does on their own): `write_it`, `write_other`, `post`, `gossip`, `confront`, `ask_help`, `organise`, `withdraw`, `seek`, `leave_town`.
+- **Agenda acts** (what a person does on their own): `write_it`, `write_other`, `post`, `gossip`, `confront`, `ask_help`, `organise`, `withdraw`, `seek`, `leave_town`, `watch` (an informant watches a target, see [stalking.md](stalking.md)).
+
+## Stalking
+How It reads the reflection of the town and uses informants ([stalking.md](stalking.md)).
+- **Sources:** `profile`, `status_history`, `presence`, `forum`, `mutual`, `informant`, `place` (later).
+- **Situation field:** `tooMuch` (bool): the move uses a topic known only from stalking.
+- **Events:** `being_watched` (the target notices an informant), `informant_turned` (an informant tells the target or a group who asked).
+- **File:** `itFile[target]`, observations `{kind: fact|pattern, topic, value, source, confidence, day}`.
 
 ## Deeds, evidence and knowledge
 - **Deeds** (`method: act`): `lend`, `borrow`, `return`, `keep`, `attend`, `skip`, `organise`, `post`, `edit_post`, `delete_post`, `status_text`, `photo`, `vote`, `tip_courier`, `forward`.
@@ -199,6 +208,11 @@ What a plan can change. The engine applies them and clamps them to its rules.
 
 ## Places
 Fictional Wierzbin ([town.md](town.md)): `home` (each person's home, at the computer or not), `rynek` (the market square), `lipowa` (the street), `dom_kultury` (community hall), `net_serwis`, `elektrobud`, `piksel` (club room), `shop` (Irena's shop), `church`, `school`, `outside` (out of town). Routines name a place for each slot.
+
+**Town map** ([town-map.md](town-map.md)):
+- **Districts:** `centrum`, `osiedle`, `lipowa`, `przemyslowa`.
+- **Place kinds:** `shop`, `workshop`, `office`, `school`, `clinic`, `plant`, `bar`, `church`, `club`, `hall`, `post`, `bus_stop`, `park`, `market`, `bank`, `library`, `pharmacy`, `hairdresser`, `garage`, `bakery`, `kiosk`. Building kinds: `blok`, `kamienica`, `dom`, `lokal`, `zaklad`, `instytucja`.
+- **Fixed anchors:** `rynek`, `lipowa`, `dom_kultury`, `net_serwis`, `elektrobud`, `piksel`, `shop`, `church`, `school`, `plant`, `courier`, `police`. Other places are `pl_<n>`; buildings `b_<street>_<no>`; units `u_<building>_<staircase>_<flat>`.
 
 ## Channels
 `chat`, `mail`, `phone`, `forum`, `courier`, `status` (a status description), `meet` (face to face, on the hour tick). Later eras add fictional channels: `wall` (a social network), `group_chat`, `clips` ([overmind-expansion.md](overmind-expansion.md#11-the-world-over-decades)).

@@ -14,7 +14,9 @@
   nav button.on { color:var(--text); border-color:var(--acc); }
   .tab { display:none; padding:12px; gap:12px; } .tab.on { display:grid; }
   #t-decide { grid-template-columns:310px 1fr 1fr; }
-  #t-cast, #t-town { grid-template-columns:1fr; }
+  #t-cast, #t-town, #t-map { grid-template-columns:1fr; }
+  .plan { display:flex; height:14px; border-radius:3px; overflow:hidden; min-width:360px; }
+  .plan i { display:block; height:100%; }
   section { background:var(--panel); border:1px solid var(--line); border-radius:6px; padding:10px 12px; min-width:0; }
   h2 { font-size:12px; text-transform:uppercase; letter-spacing:.06em; color:var(--dim); margin:0 0 8px; }
   label { display:grid; grid-template-columns:100px 1fr 34px; align-items:center; gap:6px; margin:2px 0; }
@@ -48,7 +50,7 @@
 <body>
 <header>
   <h1>Overmind lab</h1>
-  <nav><button data-t="decide" class="on">Decyzja</button> <button data-t="cast">Obsada</button> <button data-t="town">Miasto</button></nav>
+  <nav><button data-t="decide" class="on">Decyzja</button> <button data-t="cast">Obsada</button> <button data-t="town">Miasto</button> <button data-t="map">Mapa</button></nav>
   <span class="muted" id="meta"></span>
 </header>
 
@@ -82,6 +84,15 @@
   </section>
 </div>
 
+<div class="tab" id="t-map">
+  <section>
+    <div class="row"><b>Mapa miasta</b> dzień <input id="map-day" type="number" value="3" min="0" max="180" style="width:60px">
+      godzina <input id="map-min" type="range" min="0" max="1439" value="1200" style="width:220px"> <span id="map-clock" class="muted"></span>
+      <span class="muted">miasto = źródło; komunikator = odbicie (status i opis z miejsca i stanu osoby)</span></div>
+    <div id="map-out" class="muted">Moduł mapy (map.js) jeszcze nie wczytany.</div>
+  </section>
+</div>
+
 <script src="vocab.js"></script>
 <script src="features.js"></script>
 <script src="rules.js"></script>
@@ -90,6 +101,8 @@
 <script src="cast.js"></script>
 <script src="golden.js"></script>
 <script src="weights.js" onerror="window.OVERMIND_WEIGHTS=null"></script>
+<script src="map.js" onerror="window.MAP=null"></script>
+<script src="profiles.js" onerror="window.PROFILES=null"></script>
 <script src="town.js" onerror="window.TOWN=null"></script>
 <script src="director.js" onerror="window.DIRECTOR=null"></script>
 <script>
@@ -252,11 +265,42 @@
   };
   if (window.TOWN) $('town-out').textContent = 'Wybierz strategię i uruchom.';
 
+
+  // ---- map tab ----
+  let mapTown = null, mapFor = null;
+  const ACT = { sleep: '#3a4150', home: '#5b7fb5', work: '#c98a4b', commute: '#777', haunt: '#6cc48a' };
+  const hhmm = (m) => String(Math.floor(m / 60)).padStart(2, '0') + ':' + String(m % 60).padStart(2, '0');
+  function drawMap() {
+    const M = window.MAP, PR = window.PROFILES; if (!M) return;
+    if (mapFor !== cast) { mapTown = M.makeTown(String(cast.seed || 'test'), cast); mapFor = cast; }
+    const t = mapTown, day = +$('map-day').value, min = +$('map-min').value;
+    $('map-clock').textContent = hhmm(min);
+    const placeName = (id) => (t.places[id] ? t.places[id].name.pl : (t.units[id] ? 'dom' : (id || 'w drodze')));
+    const kinds = {}; for (const p of Object.values(t.places)) kinds[p.kind] = (kinds[p.kind] || 0) + 1;
+    let h = `<p>${Object.keys(t.districts).length} dzielnice · ${Object.keys(t.streets).length} ulic · ${Object.keys(t.buildings).length} budynków · ${Object.keys(t.places).length} miejsc · ${Object.keys(t.residents).length} mieszkańców</p>`;
+    h += `<p class="muted">${Object.entries(kinds).map(([k, n]) => k + ' ' + n).join(' · ')}</p>`;
+    h += '<table class="rows"><tr><th>kto</th><th>adres</th><th>praca</th><th>sąsiedzi</th><th>plan dnia (0–24)</th><th>teraz</th><th>komunikator: status i opis</th></tr>';
+    const ids = Object.keys(people()).concat(['neighbour_halina', 'mother_teresa']).filter((id) => t.byPerson[id]);
+    for (const id of ids) {
+      const r = t.byPerson[id], plan = M.dayPlan(t, id, day), now = M.presenceAt(t, id, day, min);
+      const bar = plan.map((sl) => `<i title="${hhmm(sl.from)}–${hhmm(sl.to)} ${sl.activity} ${esc(placeName(sl.place))}${sl.atComputer ? ' (komputer)' : ''}" style="width:${((sl.to - sl.from) / 14.4).toFixed(2)}%;background:${ACT[sl.activity] || '#555'}${sl.atComputer ? ';box-shadow:inset 0 -3px 0 #7fb4ff' : ''}"></i>`).join('');
+      const pr = PR ? PR.profileOf(t, id, day, min) : null;
+      const job = r.job ? `${esc(placeName(r.job.place))} · ${esc(r.job.role)} (${r.job.shift})` : '<span class="muted">brak</span>';
+      const nb = M.neighbours(t, id).filter((n) => !n.startsWith('bg_')).concat(M.neighbours(t, id).filter((n) => n.startsWith('bg_')).length ? ['+' + M.neighbours(t, id).filter((n) => n.startsWith('bg_')).length] : []);
+      h += `<tr><td><b>${esc(r.name || id)}</b> <span class="muted">${id}</span></td><td>${esc(M.address(t, r.home, 'pl'))}</td><td>${job}</td><td>${esc(nb.join(', '))}</td>`
+        + `<td><div class="plan">${bar}</div></td><td>${now.status} · ${esc(now.activity)} · ${esc(placeName(now.place))}</td>`
+        + `<td>${pr ? `<b>${esc(pr.nick)}</b> ${pr.status}: „${esc(pr.statusText.pl)}” <span class="muted">zdradza: ${pr.statusText.reveals.join(', ') || '—'}</span>` : ''}</td></tr>`;
+    }
+    h += '</table><p class="muted">Kolory: sen · dom · praca · dojazd · stałe miejsca; niebieska kreska = przy komputerze.</p>';
+    $('map-out').innerHTML = h; $('map-out').classList.remove('muted');
+  }
+  $('map-day').oninput = drawMap; $('map-min').oninput = drawMap;
+  document.querySelector('nav').addEventListener('click', (e) => { if (e.target.dataset.t === 'map') drawMap(); });
   $('meta').textContent = (W ? `sieć ${W.hidden.join('×')} · seed ${W.seed} · schemat ${W.schema === P.SCHEMA ? 'zgodny' : 'NIEZGODNY (npm run overmind:train)'}` : 'sieć: brak wag') + ` · ${V.TACTICS.length} zagrywek · ${V.REACTIONS.length} reakcji`;
   buildForm(); fillTargets(); golden(); draw();
   // #cast or #town opens that tab; #town also runs the simulation
   const tab = location.hash.slice(1);
-  if (tab === 'cast' || tab === 'town') { document.querySelector(`nav button[data-t="${tab}"]`).click(); if (tab === 'town' && window.TOWN) $('town-run').click(); }
+  if (tab === 'cast' || tab === 'town' || tab === 'map') { document.querySelector(`nav button[data-t="${tab}"]`).click(); if (tab === 'town' && window.TOWN) $('town-run').click(); }
 })();
 </script>
 </body>

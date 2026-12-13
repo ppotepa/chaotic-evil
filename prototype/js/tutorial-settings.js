@@ -12,10 +12,7 @@ function refreshTimeControls(){let btn=$('#nextDayBtn'),menu=$('#timeMenuBtn');b
 function toggleTimeMenu(){let m=$('#timeMenu');let open=m.classList.toggle('hidden')===false;$('#timeMenuBtn').setAttribute('aria-expanded',String(open));if(!open)return;m.innerHTML=`<button data-act="time-wait" data-min="30">▸ ${L('30 minut','30 minutes')}</button><button data-act="time-wait" data-min="60">▸ ${L('1 godzina','1 hour')}</button><button data-act="time-skip" data-days="3">▸▸ ${L('3 dni','3 days')}</button><button data-act="time-skip" data-days="7">▸▸ ${L('7 dni','7 days')}</button><button data-act="time-skip" data-days="event">▸▸ ${L('Następne wydarzenie','Next event')}</button><small>${L('Przewijanie zatrzyma się przy następnym ważnym wydarzeniu.','Time skip stops at the next important event.')}</small>`;let f=$('.frame').getBoundingClientRect(),r=$('#timeMenuBtn').getBoundingClientRect();m.style.right=Math.max(4,(f.right-r.right)/scaleFactor)+'px'}
 function advancePlay(target){
   if(state.day>=MAX_DAY)return;
-  if(pending.size||mailPending){
-    showToast(L('Poczekaj na odpowiedź.','Wait for the reply.'));
-    return;
-  }
+  // Skips never block (messenger-presence.md): replies still queued stay in state.presence.queue and are answered when the person is reachable.
   $('#timeMenu').classList.add('hidden');
   $('#timeMenuBtn').setAttribute('aria-expanded','false');
   $('#startMenu').classList.add('hidden');
@@ -43,7 +40,11 @@ function advancePlay(target){
   queueTutorial();
 }
 function enterDesktop(){$('.frame').inert=false;soundscape.enter('desktop');$('#overlay').classList.add('hidden');$('#overlay').innerHTML='';state.started=true;refreshAll();queueTutorial()}
-function newGame(){if(state.started&&!confirm(L('Rozpocząć nową grę? Bieżący zapis zostanie zastąpiony.','Start a new game? The current save will be replaced.')))return;let prefs={region:state.region,fx:state.fx,...soundPrefs(),intro:state.intro};sessionToken++;marekChat?.setEnabled(marekChat.enabled);PRESENCE.reset();if(typeof LLM!=='undefined')LLM.reset();state={...initial(),...prefs,started:true};pending.clear();mailPending=0;document.querySelectorAll('.win').forEach(w=>w.remove());activeWin=null;selectedArchive=null;selectedMail=null;mailFolder='inbox';phoneNumber='';phoneText='';webPage='home';injectEpisode(STORY[0]);save();refreshAll();if(state.intro)boot();else enterDesktop()}
+// Drops queued presence replies and in-flight model turns of the previous game (new game and continue).
+function resetRuntime(){if(typeof PRESENCE!=='undefined')PRESENCE.reset();if(typeof LLM!=='undefined')LLM.reset()}
+// A fresh timeline per game (F12): world.seed is random base36; a fixed value can be passed (tests, headless runs).
+function newSeed(seed){const w=WORLD.ensure(state);w.seed=seed||(()=>{try{const a=new Uint32Array(2);crypto.getRandomValues(a);return a[0].toString(36)+a[1].toString(36)}catch{return Math.random().toString(36).slice(2,12)}})();return w.seed}
+function newGame(seed){if(state.started&&!confirm(L('Rozpocząć nową grę? Bieżący zapis zostanie zastąpiony.','Start a new game? The current save will be replaced.')))return;let prefs={region:state.region,fx:state.fx,...soundPrefs(),intro:state.intro};sessionToken++;resetRuntime();state={...initial(),...prefs,started:true};newSeed(typeof seed==='string'?seed:undefined);pending.clear();mailPending=0;document.querySelectorAll('.win').forEach(w=>w.remove());activeWin=null;selectedArchive=null;selectedMail=null;mailFolder='inbox';phoneNumber='';phoneText='';webPage='home';injectEpisode(STORY[0]);save();refreshAll();if(state.intro)boot();else enterDesktop()}
 function updateSpeaker(){
   const button=$('#traySound');
   button.setAttribute('aria-pressed',String(state.sound));
@@ -92,17 +93,10 @@ function settingsScreen(){
     </div>
     <label class="settings"><input id="introSetting" type="checkbox" ${state.intro?'checked':''}> ${L('Intro i logowanie przy nowej grze','Intro and login on new game')}</label>
     <label class="settings"><input id="fxSetting" type="checkbox" ${state.fx?'checked':''}> ${L('Animacje arcade','Arcade animations')}</label>
-    ${marekChat?`<div class="online-chat">
-      <label class="settings"><input id="marekSetting" type="checkbox" aria-describedby="marekNotice" ${marekChat.enabled?'checked':''}>
-        ${L('Rozmowa online z Markiem','Chat online with Mark')}</label>
-      <div id="marekNotice">${L(
-        'W tej karcie gra wysyła do DeepSeek przez Token Harbor Twoją wiadomość do Marka, do dwóch ostatnich wymian online z tej gry i kontekst fabularny. Nie wpisuj danych osobowych. Bez połączenia odpowie gra.',
-        'This tab sends your message to Mark, up to two recent online exchanges from this game and story context to DeepSeek via Token Harbor. Keep personal details out. The game replies locally if unavailable.'
-      )}</div>
-    </div>`:`<div class="online-chat" id="localChatNotice">${L(
+    <div class="online-chat" id="localChatNotice">${L(
       'Czat offline. Postacie korzystają z gotowych odpowiedzi.',
       'Offline chat. Characters use scripted replies.'
-    )}</div>`}
+    )}</div>
     ${typeof LLMSettings!=='undefined'?LLMSettings.row():''}
     <div class="mixer">
       <div class="mix-head">

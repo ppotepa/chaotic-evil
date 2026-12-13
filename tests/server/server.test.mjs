@@ -249,7 +249,7 @@ test('config: .env parsing, process env wins, legacy .dev.vars only for the Toke
   const config = loadConfig({ root, env: { RUIN_ROOT: root, RUIN_LLM: 'stub', RUIN_PORT: '9', RUIN_CALL_LIMIT_DAY: 'x' } });
   assert.equal(config.provider, 'stub');
   assert.equal(config.port, 9);
-  assert.equal(config.callLimitDay, 12);
+  assert.equal(config.callLimitDay, 60);
   assert.equal(config.timeoutMs, 20000);
   const withKey = loadConfig({ root, env: { TOKENHARBOR_API_KEY: KEY } });
   assert.equal(withKey.provider, 'tokenharbor');

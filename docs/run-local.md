@@ -144,5 +144,5 @@ The model is **on by default**: when the local server has a working provider, ev
 - **Export:** `npm run dataset:export` writes `ruin/data/train.jsonl` (applied answers only; `-- --all` keeps everything) and prints counts per task.
 - **Off:** `RUIN_DATASET=0`. Other directory: `RUIN_DATASET_DIR`.
 - **Privacy:** the lines hold the game state and the player's own messages (the `@LAST` records), never keys or headers. Do not commit or share the folder without reading it.
-- **Limits:** the per-day call limit (`RUIN_CALL_LIMIT_DAY`, default 12 calls per game day) and the total (`RUIN_CALL_LIMIT_TOTAL`, 500 per server run) still apply. For long data-gathering sessions with a free provider raise them, e.g. `$env:RUIN_CALL_LIMIT_DAY=60; $env:RUIN_CALL_LIMIT_TOTAL=5000`.
+- **Limits:** the per-day call limit (`RUIN_CALL_LIMIT_DAY`, default 60 calls per game day) and the total (`RUIN_CALL_LIMIT_TOTAL`, 5000 per server run) still apply. Lower them with those variables when the provider is paid.
 

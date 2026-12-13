@@ -133,18 +133,18 @@ Later teachers: the language model labels situations (`teach`, `LABEL`), and pla
 - **Reaction entropy:** the net must not collapse into a single reaction.
 - **The town scenarios** ([town-simulation.md](town-simulation.md)): lies are caught by comparing notes, town truth forms, tricks wear out, reputation grows with control.
 
-**Current result** (seed 1, 200,000 situations, 96 × 96, 25,195 weights, about 6 minutes):
+**Current result** (seed 1, 200,000 situations, 96 × 96, 25,291 weights, about 6 minutes):
 
 | Head | Unseen casts | The nine |
 |---|---|---|
-| reaction | 0.88 | 0.90 |
+| reaction | 0.88 | 0.89 |
 | believe | 0.97 | — |
 | act, when, reveal, verify | 0.99 | — |
 | warn | 0.97 | — |
 | close_thread | 0.96 | — |
 | suspicion, voice | 0.95 | — |
 
-- Golden scenarios: 22/22.
+- Golden scenarios: 26/26.
 - Reaction entropy: 3.2 bits.
 - The small gap between unseen casts and the nine shows that the net learned rules about kinds of people.
 

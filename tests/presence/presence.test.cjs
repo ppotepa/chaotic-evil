@@ -83,3 +83,18 @@ test('pump: an away person does not answer until back by routine', () => {
   assert.equal(P.status(s, 'kasia'), 'online');
   assert.ok(P.lateMinutes(s, s.presence.queue.kasia) >= 50);
 });
+
+test('the seed is part of the presence jitter; old saves fall back to wierzbin', () => {
+  const { s, P } = fresh(3, 19 * 60);
+  const trace = seed => Array.from({ length: 12 }, (_, d) => P.routine('ania', 3 + d * 7 % 5, 20 * 60 + 25 + d, seed)).join();
+  assert.equal(P.routine('ania', 4, 21 * 60, undefined), P.routine('ania', 4, 21 * 60, 'wierzbin'));
+  const sets = new Set(['a1', 'b2', 'c3', 'd4', 'e5', 'f6'].map(trace));
+  assert.ok(sets.size > 1, 'different seeds give different evenings');
+  s.world.seed = 'zzz'; assert.ok(['online', 'away', 'offline', 'invisible'].includes(P.status(s, 'ania')));
+});
+
+test('Tomek works shifts: offline on evening-shift weeks until late', () => {
+  const { s, P } = fresh(3, 20 * 60);   // week 0 = evening shift
+  assert.equal(P.status(s, 'tomek'), 'offline');
+  s.minute = 22 * 60 + 40; assert.equal(P.status(s, 'tomek'), 'online');
+});

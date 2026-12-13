@@ -22,7 +22,11 @@
     ['the same trick wears out', { person: 'ania', tactic: 'fake_concern', topic: 'family', image: { closeness: 75 }, resist: 1 }, { reveal: 'none' }],
     ['an apology with a grudge: forgiven', { person: 'adam', tactic: 'apology', topic: 'it', grudge: 4 }, { reaction: 'forgive' }],
     ['a big grudge and low resilience: strikes back', { person: 'piotr', tactic: 'fishing', topic: 'money', grudge: 7 }, { reaction: 'retaliate' }],
-    ['public provocation of a moderator: reported', { person: 'jacek', tactic: 'provocation', topic: 'forum', suspicion: 2 }, { reaction: 'report' }]
+    ['public provocation of a moderator: reported', { person: 'jacek', tactic: 'provocation', topic: 'forum', suspicion: 2 }, { reaction: 'report' }],
+    ['It knows too much: a perceptive person confronts', { person: 'robert', tactic: 'fake_concern', topic: 'work', tooMuch: true }, { reaction: 'confront', suspicion: '+2' }],
+    ['It knows too much: a trusting person asks for proof', { person: 'ania', tactic: 'fake_concern', topic: 'work', tooMuch: true }, { reaction: 'ask_proof', suspicion: '+1' }],
+    ['recruiting a lonely person: opens and becomes an informant', { person: 'ania', tactic: 'recruit', topic: 'person', needs: { belonging: 0.8 } }, { reaction: 'open', suspicion: '0' }],
+    ['recruiting a guarded, perceptive person who is not close: does not open', { person: 'kasia', tactic: 'recruit', topic: 'person', image: { closeness: 40 } }, { reaction: 'deflect' }]
   ];
   if (typeof module !== 'undefined') module.exports = GOLDEN;
   else root.GOLDEN = GOLDEN;

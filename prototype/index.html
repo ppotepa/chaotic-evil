@@ -45,7 +45,6 @@ html,body{background:#10141b;overflow:hidden}body{display:grid;place-items:cente
 #traySound[aria-pressed=true] .muted-mark,#traySound[aria-pressed=false] .waves{display:none}
 .online-chat{margin:14px 0 0;padding:10px 13px;border:1px solid #536872;background:#17232d}
 .online-chat .settings{margin:0;color:#eddfbf;font-weight:bold}
-#marekNotice{font-size:11px;line-height:1.45;color:#c1ced2;margin:5px 0 0 23px}
 </style>
 <style id="devpanel-css">
 body.devmode .frame{left:12px;top:12px;transform:scale(var(--scale,1));transform-origin:0 0}
@@ -103,5 +102,7 @@ body.devmode .frame{left:12px;top:12px;transform:scale(var(--scale,1));transform
 <script src="js/ui.js"></script>
 <script src="js/tutorial-settings.js"></script>
 <script src="js/main.js"></script>
+<script>/* ?dev only: the Overmind lab (observer) loads in order; plain play never fetches it */
+if(/[?&]dev\b/.test(location.search))for(const f of ['overmind-lab/vocab.js','overmind-lab/features.js','overmind-lab/rules.js','overmind-lab/net.js','overmind-lab/policy.js','overmind-lab/weights.js','js/overmind-bridge.js'])document.write('<script src="'+f+'"><\/script>');</script>
 <script src="js/devpanel.js"></script>
 </body></html>

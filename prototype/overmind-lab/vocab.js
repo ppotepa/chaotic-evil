@@ -50,6 +50,8 @@ fake_mediation play divide act group false
 isolating control hook state group false
 exclusion control divide act addressee true
 monopolizing control hook emote addressee true
+recruit control hook favor addressee true
+ask_watch control learn ask third true
 blame_shift cover cover lie third false
 alibi cover cover lie addressee false
 timing cover cover act addressee true
@@ -93,7 +95,7 @@ silence sincere none silence addressee true`;
   // ---- minds ----
   const NEEDS = ['money', 'recognition', 'belonging', 'calm', 'truth'];
   const GOALS = ['find_work', 'keep_club', 'win_argument', 'move_away', 'make_up', 'find_source', 'protect', 'get_ahead'];
-  const AGENDA = ['write_it', 'write_other', 'post', 'gossip', 'confront', 'ask_help', 'organise', 'withdraw', 'seek', 'leave_town'];
+  const AGENDA = ['write_it', 'write_other', 'post', 'gossip', 'confront', 'ask_help', 'organise', 'withdraw', 'seek', 'leave_town', 'watch'];
 
   // ---- base openness (docs/tactics.md): explicit rows for the first fifteen tactics,
   // otherwise method by type plus a goal shift. Letters: O 3, V 2, D 1, S 0; types in TYPES order.

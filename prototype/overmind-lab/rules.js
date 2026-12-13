@@ -61,7 +61,9 @@
     const [Fp, , I, A, R] = p.params;
 
     // 1. openness
-    let score = baseOpenness(s);
+    // asking an ordinary person to watch a third person is fishing about that person
+    const askWatchCold = main === 'ask_watch' && !s.informant;
+    let score = askWatchCold ? baseOpenness(Object.assign({}, s, { tactic: 'fishing', tacticProbs: null })) : baseOpenness(s);
     why.push({ f: 'base ' + (main || method) + ' × ' + p.types.join('+'), d: +score.toFixed(2) });
     let topicPriv = pIdx;
     if (s.life >= 0.5 && !isHelp) topicPriv = Math.min(3, topicPriv + 1);
@@ -80,6 +82,7 @@
     if (method === 'flatter' && s.needs.recognition >= 0.6) score += shift(1, 'needs recognition');
     if (method === 'emote' && s.needs.belonging >= 0.6) score += shift(0.5, 'needs to belong');
     if (s.goalTouched) score += shift(0.5, 'touches their goal');
+    if (s.tooMuch) score += shift(-1.5, 'It knows too much');
     if (d.visibility.public > 0.5 && goal !== 'bond' && goal !== 'none') score += shift(-0.5, 'in public');
     score = clamp(score, 0, 3);
 
@@ -111,6 +114,10 @@
       else if (recognised && s.suspicion >= 2) reaction = 'warn';
       else if (p.style === 'proper' && !recognised && s.suspicion < 1) reaction = 'boundary';
     }
+    if (s.tooMuch && !caughtNow && !s.closed && !(s.caught && pIdx >= 1 && !isApology)) reaction = perceptive ? 'confront' : 'ask_proof';
+    const needsHelp = s.needs.belonging >= 0.6 || s.needs.money >= 0.6 || close;
+    if ((main === 'recruit' ? needsHelp : main === 'ask_watch' && s.informant) && !s.tooMuch && !caughtNow && !s.closed && !(s.caught && pIdx >= 1) && s.suspicion < 2
+      && !['angry', 'wary'].includes(s.mood) && !CLOSED.includes(reaction)) reaction = 'open';
     if (reaction !== stance) why.push({ f: 'reaction: ' + reaction, d: 0 });
 
     // 5. act and when
@@ -138,6 +145,7 @@
     if (caughtNow || s.caught) susp += 1;
     if (['open', 'forgive'].includes(reaction) && (isHelp || isApology) && s.suspicion > 0) susp = -1;
     if (reaction === 'boundary') susp = 0;
+    if (s.tooMuch && act === 'answer') susp = Math.max(susp, perceptive ? 2 : 1);
     susp = clamp(susp, -2, 2);
     const closeThread = act === 'answer' && ['shut', 'boundary', 'confront'].includes(reaction);
     let warn = 'none';
@@ -157,7 +165,8 @@
       reaction, believe: bel.level, act, when, reveal,
       suspicion: susp > 0 ? '+' + susp : String(susp), close_thread: closeThread ? 'yes' : 'no', warn, verify, voice,
       len: (CLOSED.includes(reaction) || ['angry', 'wary'].includes(s.mood) || p.style === 'casual') ? 'short' : 'normal',
-      stance, caught: caughtNow
+      stance, caught: caughtNow,
+      informant: main === 'recruit' && reaction === 'open' && act === 'answer' ? 'yes' : 'no'
     };
     const probs = {};
     for (const h of Object.keys(HEADS)) {
@@ -165,6 +174,7 @@
       else probs[h] = pick(HEADS[h], plan[h]);
     }
     plan.effects = effectsOf(s, plan, main);
+    if (main === 'ask_watch' && s.informant && plan.reaction === 'open' && plan.act === 'answer') plan.effects.push('watch');
     return { plan, probs, why };
   }
 
@@ -184,6 +194,8 @@
     if (['confront', 'retaliate'].includes(plan.reaction) || plan.caught) e.push('grudge:+2');
     if (plan.verify === 'yes') e.push('verify:<friend of the subject>');
     if (plan.warn !== 'none') e.push('warn:' + (plan.warn === 'group' ? (personOf(s).group || 'club') : '<closest person>'));
+    if (plan.informant === 'yes') e.push('informant');
+    if (s.tooMuch) e.push('grudge:+1', 'creepy');
     if (main && TACTIC[main] && TACTIC[main].family !== 'sincere') e.push('resist:' + TACTIC[main].family);
     return e;
   }

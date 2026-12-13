@@ -15,7 +15,7 @@
       hasFact: true, knownShare: 0, contradicts: false, evidence: 'none', heardFromOthers: 0, subjectRel: 50,
       suspicion: 0, pried: 0, caught: false, closed: false, lastReaction: null,
       grudge: 0, resist: 0, goalTouched: false,
-      mood: 'calm', life: 0, left: false, status: 'online', hour: 0.3, daysSince: 1, msgsToday: 1
+      mood: 'calm', tooMuch: false, informant: false, life: 0, left: false, status: 'online', hour: 0.3, daysSince: 1, msgsToday: 1
     }, s);
     out.image = Object.assign({ trust: 50, clean_hands: 50, usefulness: 50, closeness: 50 }, s.image);
     const p = personOf(out);
@@ -88,7 +88,7 @@
     ['pried', 'caught', 'closed'], LAST.map((x) => 'last:' + x),
     ['grudge', 'resist'], NEEDS.map((n) => 'need:' + n), ['goal_touched', 'standing'],
     MOODS.map((m) => 'mood:' + m), ['life', 'left'], STATUSES.map((x) => 'status:' + x),
-    ['hour', 'days_since', 'msgs_today']
+    ['hour', 'days_since', 'msgs_today'], ['too_much']
   );
   function hash(str) { let h = 5381; for (let i = 0; i < str.length; i++) h = ((h * 33) ^ str.charCodeAt(i)) >>> 0; return h.toString(16); }
   const SCHEMA = hash(FEATURE_NAMES.join('|') + '#' + JSON.stringify(HEADS));
@@ -110,7 +110,8 @@
       [clamp(s.grudge, 0, 10) / 10, clamp(s.resist, 0, 1)], NEEDS.map((n) => clamp(s.needs[n], 0, 1)),
       [s.goalTouched ? 1 : 0, clamp(standingOf(s), 0, 2) / 2],
       oneHot(MOODS, s.mood), [clamp(s.life, 0, 1), s.left ? 1 : 0], oneHot(STATUSES, s.status),
-      [clamp(s.hour, 0, 1), clamp(s.daysSince, 0, 14) / 14, clamp(s.msgsToday, 0, 10) / 10]
+      [clamp(s.hour, 0, 1), clamp(s.daysSince, 0, 14) / 14, clamp(s.msgsToday, 0, 10) / 10],
+      [s.tooMuch ? 1 : 0]
     );
   }
 

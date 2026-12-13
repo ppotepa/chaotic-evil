@@ -13,7 +13,8 @@ const ROUTINE={
   ania:  {wd:[[0,'online'],[M(20,30),'away'],[M(21,30),'online'],[M(23,45),'offline']], we:[[0,'offline'],[M(22),'online']]},
   piotr: {wd:[[0,'online'],[M(22,30),'offline']], we:[[0,'away'],[M(20),'online']]},
   kasia: {wd:[[0,'away'],[M(19,30),'online'],[M(21),'away'],[M(22),'online'],[M(23),'offline']], we:[[0,'away'],[M(20,30),'online'],[M(22,30),'offline']]},
-  tomek: {wd:[[0,'online'],[M(20),'offline'],[M(21,30),'online']], we:[[0,'online']]},
+  // Tomek works shifts at the plant: evening-shift weeks (shift) he is off the computer until 22:15; night-shift weeks he is online only until 20:30.
+  tomek: {shift:[[0,'offline'],[M(22,15),'online'],[M(23,15),'offline']], wd:[[0,'online'],[M(20,30),'offline']], we:[[0,'online']]},
   ewa:   {wd:[[0,'offline'],[M(21),'online'],[M(22,30),'offline']], we:[[0,'online'],[M(20),'offline']]},
   jacek: {shift:[[0,'offline'],[M(22),'online']], wd:[[0,'online'],[M(21),'away'],[M(21,30),'online']], we:[[0,'online']]}
 };
@@ -35,10 +36,11 @@ function slots(id,day){
   return r.wd;
 }
 // Routine status at (day, minute), with a seeded jitter of up to ±10 minutes on every change after the first slot.
-function routine(id,day,minute){
+// The seed (state.world.seed; 'wierzbin' for old saves) is part of every jitter hash, so each game has its own evenings.
+function routine(id,day,minute,seed){
   let s='online';
   for(const [i,[from,st]] of slots(id,day).entries()){
-    const at=i?from+Math.round((hash(id+':'+day+':'+i)-.5)*20):0;
+    const at=i?from+Math.round((hash((seed||'wierzbin')+':'+id+':'+day+':'+i)-.5)*20):0;
     if(minute>=at)s=st;
   }
   return s;
@@ -54,7 +56,7 @@ function recentlyActive(st,id){
 function status(st,id){
   const w=world(st);
   if(w&&w.departed[id])return 'offline';
-  let s=routine(id,st.day,st.minute);
+  let s=routine(id,st.day,st.minute,w&&w.seed);
   if(recentlyActive(st,id))s='online';
   if(w&&(w.suspect[id]||0)>=WARY&&s!=='offline')s='invisible';
   return s;
@@ -63,7 +65,7 @@ function status(st,id){
 const shown=(st,id)=>{const s=status(st,id);return s==='invisible'?'offline':s};
 // The next minute today (>= now) the person is online by routine, or null when not again this evening.
 function backAt(st,id){
-  for(let m=st.minute;m<1440;m+=5)if(routine(id,st.day,m)==='online')return m;
+  for(let m=st.minute;m<1440;m+=5)if(routine(id,st.day,m,world(st)?.seed)==='online')return m;
   return null;
 }
 // Seconds until an online person notices a new message: their base, faster with closeness to It, seeded jitter.

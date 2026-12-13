@@ -17,7 +17,7 @@ let tab='model',server={seq:0,items:[],state:'…',provider:null,model:null,call
 const el=document.createElement('aside');
 el.id='devPanel';
 el.innerHTML=`<header><b>OVERMIND</b><span id="dvHead"></span><button data-dv="close" title="Hide until reload">×</button></header>
-<nav>${['model','engine','world','presence','server'].map(t=>`<button data-dv-tab="${t}">${t}</button>`).join('')}</nav><main id="dvBody"></main>`;
+<nav>${['model','engine','world','presence','overmind','server'].map(t=>`<button data-dv-tab="${t}">${t}</button>`).join('')}</nav><main id="dvBody"></main>`;
 document.body.appendChild(el);
 el.addEventListener('click',e=>{
   const t=e.target.closest('[data-dv-tab]');if(t){tab=t.dataset.dvTab;sig='';paint()}
@@ -107,6 +107,25 @@ function presence(){
   }).join('');
   return `<p>replies speed ×${PRESENCE.speed} <button data-dv="fast">×20</button> <button data-dv="slow">×1</button></p><table><tr class="dvh"><td></td><td>status</td><td>queue</td><td>routine today (±10 min)</td></tr>${rows}</table>`;
 }
+// Overmind tab: what the lab (rules and net) would decide for each message the player sent. Observation only; play is unchanged.
+function overmind(){
+  if(typeof OVERMIND_BRIDGE==='undefined'||typeof POLICY_LAB==='undefined')return `<p class="dvn">The lab is not loaded.</p>`;
+  const wOk=typeof OVERMIND_WEIGHTS!=='undefined'&&OVERMIND_WEIGHTS&&OVERMIND_WEIGHTS.schema===POLICY_LAB.SCHEMA;
+  const hd=`<p>weights schema ${esc(typeof OVERMIND_WEIGHTS!=='undefined'?OVERMIND_WEIGHTS.schema:'none')} vs lab ${esc(POLICY_LAB.SCHEMA)} ${wOk?'<i class="ok">match</i>':'<i class="no">mismatch (the net falls back to the rules)</i>'}</p>`;
+  const F=['reaction','believe','reveal','suspicion','warn','voice','act','when','close_thread','verify'];
+  const rows=OVERMIND_BRIDGE.log.slice().reverse().map(o=>{
+    if(o.error)return `<p><i class="no">${esc(o.npc)}: ${esc(o.error)}</i></p>`;
+    const tp=Object.entries(o.recognised.tacticProbs).sort((a,b)=>b[1]-a[1]).map(([k,v])=>k+' '+Math.round(v*100)+'%').join(' · ');
+    const r=o.rules.plan,n=o.net&&o.net.plan;
+    const tr=F.map(f=>{const diff=n&&String(n[f])!==String(r[f]);return `<tr><td class="dvn">${f}</td><td>${esc(r[f])}</td><td${diff?' class="no"':''}>${n?esc(n[f]):'-'}</td></tr>`}).join('')+
+      `<tr><td class="dvn">effects</td><td>${esc((r.effects||[]).join(' '))}</td><td>${n?esc((n.effects||[]).join(' ')):'-'}</td></tr>`;
+    const why=(o.rules.why||[]).map(w=>w.f+(w.d!=null?' '+w.d:'')).join(', ');
+    const diffs=n?F.filter(f=>String(n[f])!==String(r[f])).length:0;
+    return det('o'+o.at,`${esc(o.clock)} <b>${esc(o.npc)}</b> “${esc(short(o.text,50))}” · ${esc(tp)}${diffs?` · <i class="no">${diffs} differ</i>`:''}`,
+      `<table><tr class="dvh"><td></td><td>rules</td><td>net</td></tr>${tr}</table><div class="dvl">why</div><pre>${esc(why)}</pre>${pre('situation',JSON.stringify(o.situation))}`);
+  }).join('');
+  return hd+(rows||'<p class="dvn">Nothing observed yet. Write to someone in the chat.</p>');
+}
 function serverTab(){
   return `<p>trace: ${esc(server.state)}</p><p>provider: ${esc(server.provider||'?')} · model: ${esc(server.model||'-')}</p>
   <pre>${esc(JSON.stringify(server.calls,null,1)||'')}</pre><pre>${esc(JSON.stringify(typeof LLM!=='undefined'?LLM.status():{},null,1))}</pre>`;
@@ -114,13 +133,13 @@ function serverTab(){
 
 function paint(){
   const st=typeof LLM!=='undefined'?LLM.status():{};
-  const s=[tab,state.day,state.minute,tab==='presence'?Math.floor(Date.now()/2000):0,JSON.stringify(state.presence||{}),st.calls,st.busy,st.enabled,server.seq,server.state,(PIPE.record||[]).length,WORLD.ensure(state).log.length,(LLM.traces?LLM.traces().length:0)].join('|');
+  const s=[tab,state.day,state.minute,tab==='presence'?Math.floor(Date.now()/2000):0,JSON.stringify(state.presence||{}),st.calls,st.busy,st.enabled,server.seq,server.state,(PIPE.record||[]).length,WORLD.ensure(state).log.length,(LLM.traces?LLM.traces().length:0),typeof OVERMIND_BRIDGE!=='undefined'?OVERMIND_BRIDGE.log.length:0].join('|');
   el.querySelector('#dvHead').innerHTML=head();
   el.querySelectorAll('[data-dv-tab]').forEach(b=>b.classList.toggle('on',b.dataset.dvTab===tab));
   if(s===sig)return;
   sig=s;
   const body=el.querySelector('#dvBody'),y=body.scrollTop;
-  try{body.innerHTML=({model,engine,world,presence,server:serverTab})[tab]()}catch(e){body.innerHTML=`<pre>${esc(e.stack||e)}</pre>`}
+  try{body.innerHTML=({model,engine,world,presence,overmind,server:serverTab})[tab]()}catch(e){body.innerHTML=`<pre>${esc(e.stack||e)}</pre>`}
   body.scrollTop=y;
 }
 setInterval(()=>{poll().then(paint)},1500);

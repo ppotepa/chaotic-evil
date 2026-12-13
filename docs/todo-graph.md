@@ -1,6 +1,6 @@
 # What is left to do
 
-State on 2026-12-13. An arrow means "needs". Work starts from nodes with nothing left to wait for. The game changes only in group C; everything before it is documents and the standalone lab.
+State on 2026-12-13, after the second working session. An arrow means "needs". Work starts from nodes with nothing left to wait for. The game changes only in group C; everything before it is documents and the standalone lab.
 
 ```mermaid
 graph TD
@@ -82,8 +82,15 @@ graph TD
   C5 --> L6
 ```
 
+## Done in this session
+- **A1–A5:** [town-map.md](town-map.md), [profiles-and-status.md](profiles-and-status.md), [stalking.md](stalking.md), vocabulary additions.
+- **B1–B3:** `map.js` (12 streets, ~140 buildings, ~104 places, ~320 residents, addresses, jobs, neighbours, day plans, presence from place) and `profiles.js` (profiles, status texts with `reveals`, history, last seen); a Map tab in the lab.
+- **B4–B5:** stalking and informants in `town.js`, the `tooMuch` rule, `recruit` and `ask_watch`; the net retrained.
+- **C0:** a seed per new game, reset on load, call limits 60/5000, skips never block, day 0 documented, forum roles, Tomek's shifts, the hosted Marek path removed from the game. **Still open:** F2 (street posts); the server's client injection (`ruin/lib/static.mjs`, `ruin/client/marek.client.js`) and the `online/` deployment still carry the hosted path.
+- **C1:** the game observes. With `?dev`, the lab scripts load, every message to a person is recognised (tactic distribution, topic, names), and the dev panel's `overmind` tab shows the rules plan next to the net plan. Play is unchanged.
+
 ## Notes
-- **A, C0 and C1 can start now, in parallel.** C1 only reads the game's world, and C0 fixes findings F2, F3, F9, F11–F16 from [core-review.md](core-review.md).
+- **Next, startable now:** W (WCL records) and C2 (the plan drives the chat); F2 and the server-side hosted path as small cleanups.
 - **C3 is the big step.** The virtual town becomes the engine under the screen, so it waits for the lab (B2, B5) and for the owner decisions on turn length, the club and the sheets.
 - **Rumour durability (F1)** is solved by the town's beliefs in C3, not by patching the rumour ladder.
 - **The dataset gains engine decisions (F6)** when C2 records the plan with every call.

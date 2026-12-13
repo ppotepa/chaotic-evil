@@ -6,7 +6,7 @@ export function dayKey(value) {
   return Number.isInteger(n) && n >= 0 && n <= 366 ? String(n) : 'none';
 }
 
-export function createLimits({ perDay = 12, total = 500 } = {}) {
+export function createLimits({ perDay = 60, total = 5000 } = {}) {
   const byDay = new Map();
   let used = 0;
   return {
