@@ -1,0 +1,8 @@
+kind: font-2d
+schema_version: 1
+id: ui
+label: Chaotic Evil UI
+format: truetype
+
+source:
+  asset: core/fonts/console-mono

@@ -1,0 +1,18 @@
+id = "chaotic-evil"
+name = "Chaotic Evil"
+version = "0.1.0"
+description = "2D game with light 2.5D elements (parallax depth layers), developed against the Amigo engine."
+authors = ["Paweł Potępa"]
+dependencies = ["core"]
+capabilities = ["rendering_2d", "camera_2d", "text_2d"]
+launcher_category = ["2D", "Games", "Chaotic Evil"]
+
+[scripting]
+mod_script_mode = "disabled"
+
+[[scenes]]
+id = "main"
+label = "Chaotic Evil"
+description = "Starting scene: layered parallax backdrop with a title."
+path = "scenes/main"
+launcher_visible = true

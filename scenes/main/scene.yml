@@ -1,0 +1,85 @@
+version: 1
+scene:
+  id: main
+  label: Chaotic Evil
+  description: Starting scene with depth-ordered parallax layers (2.5D look) and a title.
+
+entities:
+  - id: camera
+    name: chaotic-evil-camera
+    components:
+      - type: Camera2D
+
+  - id: sky
+    name: chaotic-evil-sky
+    components:
+      - type: amigo.gfx.vector-2d.VectorShape2D
+        kind: polygon
+        points:
+          - { x: -720.0, y: -420.0 }
+          - { x: 720.0, y: -420.0 }
+          - { x: 720.0, y: 420.0 }
+          - { x: -720.0, y: 420.0 }
+        stroke_color: "#00000000"
+        stroke_width: 0.0
+        fill_color: "#12040AFF"
+        z_index: -100.0
+
+  - id: far-ridge
+    name: chaotic-evil-far-ridge
+    transform2:
+      translation: { x: 0.0, y: 0.0 }
+      rotation_radians: 0.0
+      scale: { x: 1.0, y: 1.0 }
+    components:
+      - type: amigo.gfx.vector-2d.VectorShape2D
+        kind: polygon
+        points:
+          - { x: -760.0, y: 420.0 }
+          - { x: -760.0, y: 80.0 }
+          - { x: -460.0, y: -40.0 }
+          - { x: -180.0, y: 60.0 }
+          - { x: 120.0, y: -90.0 }
+          - { x: 420.0, y: 40.0 }
+          - { x: 760.0, y: -20.0 }
+          - { x: 760.0, y: 420.0 }
+        stroke_color: "#00000000"
+        stroke_width: 0.0
+        fill_color: "#3A0E1CFF"
+        z_index: -60.0
+
+  - id: near-ridge
+    name: chaotic-evil-near-ridge
+    transform2:
+      translation: { x: 0.0, y: 0.0 }
+      rotation_radians: 0.0
+      scale: { x: 1.0, y: 1.0 }
+    components:
+      - type: amigo.gfx.vector-2d.VectorShape2D
+        kind: polygon
+        points:
+          - { x: -760.0, y: 420.0 }
+          - { x: -760.0, y: 220.0 }
+          - { x: -380.0, y: 150.0 }
+          - { x: 0.0, y: 230.0 }
+          - { x: 360.0, y: 140.0 }
+          - { x: 760.0, y: 210.0 }
+          - { x: 760.0, y: 420.0 }
+        stroke_color: "#00000000"
+        stroke_width: 0.0
+        fill_color: "#070206FF"
+        z_index: -20.0
+
+  - id: title
+    name: chaotic-evil-title
+    transform2:
+      translation: { x: 0.0, y: -180.0 }
+      rotation_radians: 0.0
+      scale: { x: 1.0, y: 1.0 }
+    components:
+      - type: amigo.gfx.text-2d.Text2D
+        content: CHAOTIC EVIL
+        font: chaotic-evil/fonts/ui
+        bounds: { x: 640.0, y: 96.0 }
+
+script: ./scene.rhai
