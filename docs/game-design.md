@@ -30,6 +30,9 @@ In the configured hosted experiment, Settings offers a per-page opt-in for free-
 ## Time
 Next Day is persistent near the taskbar clock. Time Skip offers three days, seven days or next event. Process all scheduled events chronologically; stop at significant story dates and prevent advancement while a reply is pending. No forced daily grind. Save date, messages, choices, pending events, virtual files and tutorial progress. Time moves forward; language changes never reset state. First slice ends November 30, 2006.
 
+## Screenshots as the central act
+The tray button PrtSc (or the Print Screen key) dims the desktop. The player drags a rectangle over any part of it, or clicks a window to keep all of it. The image is reconstructed from the game desktop and stored in My Documents. Every capture records what is inside the frame and what was left out. The rest of the game is built on this record: see [it-image.md](it-image.md) and [rumour-catalog.md](rumour-catalog.md).
+
 ## Presentation
 Low-fi arcade, 4:3 logical canvas (prototype 960 x 720). Pixel-like icons, limited era palette, readable typography, restrained scanlines, stylized XP-era shell rather than exact branded OS. No photorealism. Use scalable rendering while maintaining legibility. Later eras may change devices, app features and social context, but share the same world contracts; upgrades need not occur automatically.
 

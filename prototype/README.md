@@ -5,6 +5,7 @@ Open [index.html](index.html) locally in a modern browser. The Autumn 2006 proto
 - PL / EN, optional intro, six-step tutorial.
 - Desktop, messenger, email, virtual internet, files, phone, calendar.
 - Next Day and Time Skip, 14 event dates and three endings.
+- A first ladder of consequences: doubt choices can lead a person from rumour to leaving the town of Wierzbin; see [consequences](../docs/consequences.md). Local forum and Courier notes appear in the browser.
 - Local scripted NPC replies and the Overmind topic graph. No LLM or external APIs.
 - Local browser storage. Save behavior for file URLs varies by browser.
 - EGO animations are fictional subjective reactions.
@@ -28,7 +29,7 @@ On September 1, ask Mark about the files. Advance one day and open Tom’s conve
 
 Direct questions such as “What is your name?” and “Jak masz na imię?” work offline for all nine contacts. Only an authored choice, including a matching typed reply, commits a story decision. The [optional server edition](../online/README.md) can generate free-text replies from Mark after opt-in. The standalone download needs no configuration.
 
-Run `node --test tests/overmind.test.cjs tests/audio.test.cjs` from the repository root for offline model, audio signal and playback checks. See the [season acceptance criteria](../docs/seasons/autumn-2006.md#acceptance) for browser checks.
+Run `node --test tests/overmind.test.cjs tests/audio.test.cjs tests/dialogue.test.mjs tests/ladder.test.cjs` from the repository root for offline model, audio signal and playback checks. See the [season acceptance criteria](../docs/seasons/autumn-2006.md#acceptance) for browser checks.
 
 ## Compatibility
 

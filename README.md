@@ -10,6 +10,10 @@ Download [the standalone HTML](https://raw.githubusercontent.com/ppotepa/chaotic
 
 No installation, API keys, internet connection or Amigo build required. Choose PL or EN, start a game, follow or skip the tutorial, and use Next Day / Time Skip to progress. All characters, story organizations, messages and telephone interactions are fictional. No real messages or calls are sent.
 
+## Design documents for the LLM Overmind
+
+[Overmind and the LLM](docs/overmind-llm.md) · [WCL context language](docs/wcl.md) · [Rumour catalog](docs/rumour-catalog.md) · [Consequences](docs/consequences.md) · [Wierzbin](docs/town.md) · [It's image](docs/it-image.md) · [Running locally](docs/run-local.md) · [LLM roadmap](docs/llm-roadmap.md). These describe the next stage. The browser prototype implements the screenshot tool and a first ladder of consequences.
+
 ## Optional online conversation
 
 The [local server guide](online/README.md) explains how to run a Cloudflare Worker for generated replies from Mark. The Worker uses Token Harbor's free route for DeepSeek V4.1 Flash. The browser sends messages only after the player selects **Settings → Chat online with Mark**. Each game keeps its own short conversation context. The same scripted season remains available when the provider is unavailable.

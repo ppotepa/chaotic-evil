@@ -1,0 +1,66 @@
+# Overmind and the LLM
+
+**Status:** specification. The browser prototype has a scripted Overmind (`OVERMIND` in `prototype/index.html`) and the opt-in Mark chat in [online/](../online/README.md). Everything else here is planned and will be built test-first, see [llm-roadmap.md](llm-roadmap.md).
+
+## Idea
+
+The game takes place in one fictional town, [Wierzbin](town.md). The player, It, mostly acts through out-of-context material: a cropped screenshot, a half-true remark, a word dropped in the right ear. The town then talks. Overmind is the layer that decides what the town believes, who tells whom, and what happens to people's lives as a result.
+
+Overmind is split in two parts that must never be confused.
+
+| Part | Owns | Never does |
+|---|---|---|
+| **Engine** (deterministic, tested) | world state, who knows what, the graph of who can talk to whom, rumour catalog, life domains, evidence provenance, limits, the save file, all validation | write prose |
+| **LLM** (replaceable, fallible) | what NPCs say, classifying the player's free text into a catalog claim, proposing the day's events in the town, compressing memories | change state directly, invent people, topics or predicates, see anything an NPC does not know |
+
+The LLM only *proposes* operations in [WCL](wcl.md). The engine validates each line and executes the allowed ones. A rejected line is dropped and logged. If a whole response is unusable the engine falls back to authored text.
+
+## Why a context language
+
+Free text between engine and model is expensive, unreliable and impossible to test. WCL is a compact line format used in both directions. It keeps prompts small (a few hundred tokens per call), makes output cheap to parse and lets tests replay recorded model output exactly.
+
+## Calls
+
+| Call | When | Input (WCL records) | Output (WCL ops) | Fallback |
+|---|---|---|---|---|
+| `reply` | the player sends a chat message or mail to an NPC | `@NPC @LIFE @KNOWS @BEL(that NPC's) @IMG @MEM @LAST @TASK reply` | `SAY`, optional `MEM`, `SUSPECT`, `IMG`, `SPREAD` | scripted reply (`freeReply`) |
+| `classify` | free text or a mail with an attachment may contain a claim about someone | message, attachment provenance (`@CAP`) | `CLAIM` with a catalog predicate or `NONE` | keyword topic match (`topicOf`) |
+| `director` | once per in-game day, after the scripted episode | town summary: active threads, beliefs above threshold, life domains, calendar | `SPREAD`, `LIFE`, `POST`, `MAIL`, `SAY` (NPC to It) | authored ladder content ([consequences.md](consequences.md)) |
+| `memory` | when an NPC capsule grows past its limit | old capsule plus the last events | one `MEM` | truncate oldest |
+
+Budget per in-game day: one `director` call, one `reply` or `classify` call per player message. The server enforces the limit, not the browser.
+
+## Knowledge boundary
+
+An NPC prompt contains only that NPC's persona card, its capsule, its own beliefs and those of its direct neighbours in the graph, and the last messages with It. It cannot reveal what it has not been given. This gives the NPCs independent agency and uncertainty, as the project canon requires. The engine rejects a `SAY` that names a person, place or fact from outside the supplied context (a name list is checked).
+
+## Content boundaries
+
+Enforced by the validator, not only by prompts. See [rumour-catalog.md](rumour-catalog.md#excluded) for the list.
+
+- Claims are drawn from a fixed catalog of predicates. The model may not coin new accusations.
+- No accusations that target identity (orientation, health, origin, religion), no sexual offences, nothing involving minors, no instructions for harming a real person.
+- Ruin ends in leaving town. The model never depicts or implies self-harm. Withdrawal and a low tone are allowed, escalation toward harm is not.
+- Everything is fiction. Real organisations, brands and people are not actors.
+
+## Providers
+
+The model is configurable and the game works with none.
+
+| `RUIN_LLM` | Backend | Notes |
+|---|---|---|
+| `tokenharbor` (default) | Token Harbor `chat/completions`, model `deepseek-v4.1-flash:free` | Key in `.env` as `TOKENHARBOR_API_KEY`. Free route only, never retries with a paid model. |
+| `opencode` | local OpenCode (`opencode run`), preferably the same DeepSeek V4.1 Flash free model | no key stored in this repository |
+| `claude` | local Claude Code (`claude -p`) | uses the user's own login |
+| `codex` | local Codex (`codex exec`) | uses the user's own login |
+| `off` | none | scripted play only |
+
+`RUIN_MODEL` overrides the model where the backend allows it. CLI backends are spawned by the local server, one process per call, with a timeout. The exact flags of each CLI are verified when the adapter is written and recorded in [run-local.md](run-local.md). A hosted edition with a shared quota is possible later: the server already owns the key and the per-day limits, so hosting means putting the same server behind a rate limiter.
+
+## Privacy
+
+Only fictional game text enters a prompt: never the player's name, files, e-mail address or system information. Logs stay on the developer's machine in `ruin/logs/` (ignored by Git) and contain WCL, not player identity.
+
+## Failure handling
+
+A call has a timeout and no retries. On timeout, HTTP error, invalid WCL, or a response in which every line is rejected, the engine uses the scripted fallback for that call and marks the turn in the log. The season is always completable without a model.

@@ -24,3 +24,5 @@ For G08, compare the prototype with Amigo's existing audio routing, looping, gai
 G09 can use Mark's optional hosted conversation as a test case. Check bounded character knowledge, session cancellation, local recovery and replay of previously accepted lines. Token Harbor and the Worker remain prototype-specific. Native support is unverified.
 
 For each confirmed gap record existing symbols, exact owner, required contract, smallest implementation, validation and affected content. Do not add renderer heuristics or app-host domain behavior. Verify submodule registration separately: prior inspection found only amigo-codemap in Amigo's .gitmodules. No changes to Amigo are part of this update.
+
+G11 (proposed, P1): world-model service with beliefs, life domains and validated external proposals (WCL). Owner and existing symbols not yet verified. See [overmind-llm.md](overmind-llm.md). The browser implements the reference behaviour. A native engine must provide a deterministic validator and a fallback. No change to Amigo is part of this update.

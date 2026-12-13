@@ -49,3 +49,6 @@ Proposed boundary: request contains fictional actor ID, era, channel, authorized
 
 ## Native integration
 Amigo owns reusable primitives: window management, UI layout/input, app lifecycle, virtual storage, event scheduling, dialogue provider interface, localization, tutorial highlighting and overlay rendering. Chaotic Evil owns content, app profiles, NPC prompts, authored events and audiovisual assets. Confirm actual plugin ownership through Amigo codemap before proposing implementation. Avoid hardcoded game-specific logic in renderer or app host.
+
+## LLM Overmind (planned)
+A local Node server holds the provider key and the per-day call limits and exposes a small API. The engine encodes state as [WCL](wcl.md), a configurable model (Token Harbor, OpenCode, Claude or Codex) answers with proposed operations, and a validator executes only the allowed ones. Scripted content is the fallback for every call. Details: [overmind-llm.md](overmind-llm.md), [run-local.md](run-local.md), [llm-roadmap.md](llm-roadmap.md). The browser script is planned to be split into plain script files so the browser, the server and the tests share one source.

@@ -46,3 +46,11 @@ Continuation of a smaller group, division of the club, or winter break. No endin
 - All three endings remain reachable through authored play.
 - Test the music, desktop and voice levels independently in PL and EN. With animations off, the first chat can still trigger the English EGO line. A previously muted save stays silent until enabled.
 - Verify one arrival alert per time skip, one voice at a time and a distinct arrangement for each finale. Reloading on November 30 must not repeat the announcement.
+
+### Acceptance for the town and LLM Overmind (planned)
+- A rectangle capture, a window capture and the Print Screen key work in PL and EN and the capture appears in My Documents with a PNG export.
+- An all-context run creates no ruin. An all-doubt run ends with at least one departure. Both complete without a model.
+- With a mock model the season is state-identical to the scripted season except for text.
+- Every model line passes validation or is dropped. No accepted line names an unknown person, skips a stage or carries an excluded claim ([rumour-catalog.md](../rumour-catalog.md#excluded)).
+- Ruin ends in leaving town and never in self-harm. No meter, stage name or score is visible.
+- Full criteria and order of work: [llm-roadmap.md](../llm-roadmap.md).

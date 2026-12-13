@@ -24,3 +24,5 @@ flowchart TD
 9. **Expansion:** decide later-era content or extra scenes based on resources and playtesting.
 
 No parallel production engine inside the mod. No new numeric NPC dimensions by default. Each milestone must have an owner, test and explicit exit criteria. Keep current scope narrow.
+
+The LLM Overmind, WCL and town design (step 8 above in detail) is tracked in [llm-roadmap.md](llm-roadmap.md).

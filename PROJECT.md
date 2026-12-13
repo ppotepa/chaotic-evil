@@ -12,6 +12,9 @@ Historical narrative desktop game with an unreliable villain protagonist. Deskto
 - Preserve six NPC parameters: Faith, Trust, Integrity, Awareness, Resilience, Affinity. These are fictional design variables, not psychological measurements.
 - No visible AI dashboards, reputation meters or truth scores.
 
+## Direction: the town and the LLM Overmind
+Decided 2026-12-13. The game takes place in one fictional town, [Wierzbin](docs/town.md). Much of what It does is taken out of context, and the town reacts through a deterministic engine plus an LLM that writes what NPCs say and proposes events, always validated by the engine ([overmind-llm.md](docs/overmind-llm.md)). Claims come from a fixed [rumour catalog](docs/rumour-catalog.md), consequences from [life domains](docs/consequences.md), the reward from [It's image](docs/it-image.md). The model speaks and receives a compact language, [WCL](docs/wcl.md). Delivery is test-first, see [llm-roadmap.md](docs/llm-roadmap.md). This is a scope extension of the six NPC parameters: image dimensions, beliefs and domains are hidden engine state and never displayed. The rule against visible meters stands. The offline scripted season stays complete. Content boundaries are in [rumour-catalog.md](docs/rumour-catalog.md#excluded).
+
 ## Success criterion
 A player can start immediately, learn through interaction, follow a coherent multi-week narrative and reach an ending using only diegetic apps and minimal time controls. NPCs retain independent agency and uncertainty; authentic screenshots do not prove allegations.
 
