@@ -172,7 +172,8 @@ function report(callId,res){if(callId&&typeof LLMHOOK.done==='function'){try{LLM
 // turn(state, 'classify'|'reply', npcId, text, opts) -> {ops, applied, dropped, via} or a Promise of it when a hook is set for the task.
 // opts.offline = true ignores the hooks. A hook answer null / throwing / malformed means the offline driver answers.
 function turn(st,task,npcId,text,opts={}){
-  const hook=!opts.offline&&LLMHOOK[task],lang=st.region==='PL'?0:1;
+  // opts.answer: the hook's answer fetched earlier (PRESENCE asks the model when the person notices the message); null means offline.
+  const hook=!opts.offline&&('answer' in opts?()=>opts.answer:LLMHOOK[task]),lang=st.region==='PL'?0:1;
   const offline=()=>task==='classify'?OFFLINE.classify(st,npcId,text,opts):OFFLINE.reply(st,npcId,text,opts);
   const done=(ops,via)=>{
     let res=apply(st,ops,{task,addressed:npcId});

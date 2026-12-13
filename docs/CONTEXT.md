@@ -13,6 +13,14 @@ One page for agents and contributors. Read this, then only the roadmap node and 
 
 ## File map
 
+The [LPC walk studies](art/lpc-walk/) contain transparent 64×64-cell walk sheets for Marek and Marta, a looping preview, source-layer presets, and credits. The rows face up, left, down, and right. Column 0 is the standing frame, and columns 1–8 form the walk cycle. The samples were composed from upstream LPC layers for visual evaluation of a future city view.
+
+The [avatar concept sheet](art/avatar-concept-v1.png) explores the messenger portraits for Marek, Marta, Robert and Ania in reading order. It is an art reference for the Autumn 2006 prototype.
+
+`tools/avatar-genome` pins Avatar Genome for offline asset authoring. Initialize it with `git submodule update --init -- tools/avatar-genome`. The game can use exported PNGs directly. A future humanoid-only branch or fork can be adopted by pinning its commit here. Keep that commit available from the URL in `.gitmodules` so other contributors can fetch it.
+
+Run `dart tools/generate-avatar-samples.dart` to regenerate the four 64×64 seeded portrait studies in [docs/art/avatar-genome](art/avatar-genome). The script records the seeds and presentation settings and is separate from the browser runtime. These are exploratory assets.
+
 | Area | Files | Role |
 |---|---|---|
 | Page | `prototype/index.html` | markup, CSS, `<script src>` order (`data-headless` = loaded by tests) |
@@ -21,6 +29,7 @@ One page for agents and contributors. Read this, then only the roadmap node and 
 | Engine | `wcl.js` (UMD `WCL`), `world.js` (`WORLD`), `offline.js` (`OFFLINE`, `LLMHOOK`), `pipeline.js` (`PIPE`), `ladder.js` (legacy ladder, old saves only) | headless, deterministic |
 | UI | `windows.js`, `render-chat.js` (`chatHtml`, `sendChat`), `render-mail.js`, `render-apps.js` (web, phone, calendar), `capture.js` (PrtSc snip), `audio.js` (`soundscape`), `boot.js`, `launcher.js`, `ui.js` (listeners), `tutorial-settings.js`, `main.js` | |
 | Model client | `llm-client.js` (`LLM`, `createLlmClient`, `LLM.traces()`), `llm-settings.js` (`LLMSettings`) | opt-in per tab, never on `file://` |
+| Presence | `presence.js` (`PRESENCE`: routines, `status`/`shown`, `enqueue`, `tick`, `pump`), `render-chat.js` (`presenceLoop`, `presenceReply`) | replies are queued and come when the person notices; `PRESENCE.speed` for tests |
 | Dataset | `ruin/lib/dataset.mjs`, `POST /api/dataset/verdict`, `LLMHOOK.done`, `npm run dataset:export` | on by default; `ruin/data/` git-ignored |
 | Dev panel | `devpanel.js` (`DEVPANEL`), server `ruin/lib/dev-trace.mjs`, `GET /api/dev/trace?since=N` | off by default; `?dev` in the URL, `./ruin.ps1 -Dev` (`RUIN_DEV=1`) |
 | Server | `ruin/server.mjs` (`createApp`), `ruin/lib/` (`config`, `limits`, `log`, `guard`, `static`, `dialogue`, `wcl-endpoints`), `ruin/providers/` (`tokenharbor`, `opencode`, `claude`, `codex`, `stub`, `cli`), `ruin/prompts/` (`personas`, `system`, `build`) | loopback only |

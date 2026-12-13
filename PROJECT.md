@@ -7,13 +7,16 @@ Historical narrative desktop game with an unreliable villain protagonist. Deskto
 - Browser development version v0.6-dev in `prototype/index.html` runs offline with scripted dialogue, the Overmind graph, a synthesized score and embedded EGO speech. Git revision `7267278e` preserves the v0.4 reference.
 - The optional `online/` experiment adds opt-in free-text replies from Mark through a stateless Cloudflare Worker and Token Harbor. Local testing used DeepSeek V4.1 Flash on the free route. Public deployment remains unverified.
 - Native mod v0.1: existing scene YAML/Rhai and manifest; no desktop integration yet.
-- Active scope: 2006-09-01 through 2006-11-30. Long-term canon: 2006–2026.
+- Active scope: 2006-09-01 through 2006-11-30 (turn 1). Long-term canon: 2006–2026; the full game is 52 half-year turns ([game-structure.md](docs/game-structure.md), range of years open).
 - PL / EN (US) profiles only.
 - Preserve six NPC parameters: Faith, Trust, Integrity, Awareness, Resilience, Affinity. These are fictional design variables, not psychological measurements.
 - No visible AI dashboards, reputation meters or truth scores.
 
 ## Direction: the town and the LLM Overmind
 Decided 2026-12-13. The game takes place in one fictional town, [Wierzbin](docs/town.md). Much of what It does is taken out of context, and the town reacts through a deterministic engine plus an LLM that writes what NPCs say and proposes events, always validated by the engine ([overmind-llm.md](docs/overmind-llm.md)). Claims come from a fixed [rumour catalog](docs/rumour-catalog.md), consequences from [life domains](docs/consequences.md), the reward from [It's image](docs/it-image.md). The model speaks and receives a compact language, [WCL](docs/wcl.md). Delivery is test-first, see [llm-roadmap.md](docs/llm-roadmap.md). This is a scope extension of the six NPC parameters: image dimensions, beliefs and domains are hidden engine state and never displayed. The rule against visible meters stands. The offline scripted season stays complete. Content boundaries are in [rumour-catalog.md](docs/rumour-catalog.md#excluded).
+
+## Direction: turns and real time
+Decided 2026-12-13. The game has 52 turns of half a year each, every one bringing something new; inside a turn the town runs in real time: people come online and go away, answer late or not at all, and talk to each other with shared group knowledge. See [game-structure.md](docs/game-structure.md) and [messenger-presence.md](docs/messenger-presence.md). Turn 1 (Autumn 2006) stays the vertical slice. The model is on by default and every call is recorded for a future offline game model ([run-local.md](docs/run-local.md#dataset-training-data-for-the-offline-model)).
 
 ## Success criterion
 A player can start immediately, learn through interaction, follow a coherent multi-week narrative and reach an ending using only diegetic apps and minimal time controls. NPCs retain independent agency and uncertainty; authentic screenshots do not prove allegations.

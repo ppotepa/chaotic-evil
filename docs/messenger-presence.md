@@ -1,0 +1,69 @@
+# Messenger presence: realistic replies
+
+Goal: the messenger behaves like Gadu-Gadu in 2006. Nobody answers on cue. There were no read receipts, so silence is ambiguous, and that is part of the game.
+
+## Status comes from the person's day
+Each person has a weekly routine. Their status follows the game clock: the evening runs from 18:15 and one game minute lasts 30 s. A seeded jitter of a few minutes keeps days from being identical.
+
+| Status | Shown as | Meaning |
+|---|---|---|
+| online | green, "Dostępny" | at the computer |
+| away | yellow, "Zaraz wracam" | at the computer but busy (dinner, phone, kids) |
+| offline | grey, "Niedostępny" | not logged in (work, shift, out) |
+| invisible | grey, like offline | logged in, hidden: reads, may answer suddenly or stay silent |
+
+The world changes it, without any visible meter:
+- a person who has left town is always offline;
+- a person who has grown wary of It (suspicion ≥ 3) goes invisible towards It;
+- someone who has just written is online.
+
+## What happens after It sends a message
+
+| Their status | Reply |
+|---|---|
+| online | They notice after a few to ~25 seconds (faster for close friends). Then "pisze..." lasts in proportion to the length of the reply and the person's typing speed. |
+| away | Silence. The message waits until they are back in their routine; then they turn green and answer, often with an excuse. |
+| offline | The message waits until they next log in, possibly the next day; they answer everything at once. |
+| invisible | They read it. They may answer quickly ("bylem niewidoczny"), late, or not at all when they avoid It. |
+
+Rules for every status:
+- **Batching.** Several quick messages get one answer. Writing while they are typing makes them stop and start again.
+- **No answer.** A person can leave a message unanswered, rarely, and only with a bad relationship or while invisible.
+- **First contact.** When someone comes back online with something on their mind, they may write first.
+
+## Model and time
+- **Online replies.** The model is asked as soon as the person notices the message. Its latency (5–15 s) hides inside the natural wait, and "pisze..." lasts at least as long as the answer takes.
+- **Away and offline replies.** The model is asked when the person comes back, so the answer knows the current state of the world.
+- **Presence context for the model.** The model gets the presence context: how late the answer is and how many messages are unanswered. The dataset records it.
+- **Time skips.** Skipping (+30 min, +1 h, next day, ▸▸) never blocks on a reply. Due replies resolve during the skip, so the morning brings the answers from the night.
+
+## People talk to each other in real time
+Inside a turn, people exchange messages without It: a rumour moves while It watches the clock. It sees only traces of these talks:
+- a status description;
+- a forum post;
+- someone saying "Marta mi mowila...";
+- a capture someone forwards.
+
+Groups have a **shared knowledge context**: what the group knows, each piece with its source chain. A member answering It draws on it. That is why a lie told to one member of the club can come back from another member. This builds on the beliefs and spread of the world model; the presence layer only decides **when** the talk happens.
+
+## Implementation: presence.js (headless, deterministic)
+
+| Function | Returns |
+|---|---|
+| `status(state, id)` | the true status |
+| `shown(state, id)` | the status It sees |
+| `noticeDelay` | reply schedule |
+| `typingMs` | reply schedule |
+| `backAt(state, id)` | the next minute the person is back |
+| `tick(state)` | updates `state.contacts[id].status` and releases due replies |
+
+- **Save state.** Pending replies live in `state.presence.queue`, an additive field of save schema v5 (`PRESENCE.ensure` creates it; no version bump). A message still awaiting an answer after a reload goes back to the queue.
+- **Dev panel.** The panel shows the routines, the queue and who answers when.
+
+## Waves
+1. Routines and statuses; time skips of +30 min and +1 h. **Done.**
+2. Online: notice delay, typing time, batching, the model asked early. **Done.**
+3. Away and offline: deferred replies with excuses, resolved during time skips and day changes. **Partly done:** replies wait until the person is back by routine (also across days); excuses need the presence context in WCL (wave 5).
+4. Invisible, avoidance of It, unanswered messages, people writing first.
+5. Presence context in WCL and in the dataset; dev panel tab; browser tests.
+6. Conversations between people in real time and shared group knowledge (needs the world model's spread to run on the clock).

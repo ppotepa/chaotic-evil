@@ -1,0 +1,3 @@
+[submodule "tools/avatar-genome"]
+	path = tools/avatar-genome
+	url = https://github.com/ppotepa/avatars.git

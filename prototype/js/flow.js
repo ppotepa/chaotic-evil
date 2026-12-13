@@ -3,9 +3,7 @@
 // authored day (episode, Overmind relays, ambient mail). state.engine==='ladder' runs the legacy ladder instead of the world model.
 function dayOpen(){
   state.day++;state.minute=18*60+15;
-  for(const [i,id] of Object.keys(state.contacts).entries()){
-    state.contacts[id].status=(state.day+i)%7===0?'offline':(state.day+i)%4===0?'away':'online';
-  }
+  PRESENCE.tick(state);   // statuses follow each person's routine (presence.js)
 }
 function dayClose(){
   const e=STORY.find(x=>x.day===state.day);

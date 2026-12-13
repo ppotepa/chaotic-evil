@@ -1,0 +1,52 @@
+{
+  "upstreamCommit": "5062450da9533a28e24c80fb5da959af3c225b82",
+  "frameSize": [
+    64,
+    64
+  ],
+  "directions": [
+    "up",
+    "left",
+    "down",
+    "right"
+  ],
+  "idleColumn": 0,
+  "walkColumns": [
+    1,
+    2,
+    3,
+    4,
+    5,
+    6,
+    7,
+    8
+  ],
+  "layers": [
+    {
+      "source": "body/bodies/female/walk.png"
+    },
+    {
+      "source": "legs/pants/thin/walk.png",
+      "palette": "cloth",
+      "color": "charcoal"
+    },
+    {
+      "source": "feet/shoes/basic/thin/walk.png",
+      "palette": "cloth",
+      "color": "black"
+    },
+    {
+      "source": "torso/clothes/longsleeve/longsleeve2_cardigan/female/walk.png",
+      "palette": "cloth",
+      "color": "maroon"
+    },
+    {
+      "source": "head/heads/human/female/walk.png"
+    },
+    {
+      "source": "hair/bob_side_part/adult/walk.png",
+      "palette": "hair",
+      "color": "dark_brown"
+    }
+  ]
+}

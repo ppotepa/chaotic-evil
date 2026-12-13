@@ -56,6 +56,7 @@ async function session(fn, url = page) {
       await js(`state.intro=false;document.querySelector('[data-act="language"][data-lang="${lang}"]')?.click()`); await sleep(150);
       await js(`document.querySelector('[data-act="new-game"]').click()`); await sleep(700);
       await js(`document.querySelector('[data-act="skipboot"]')?.click();state.tutorial=6;hideTutorial()`); await sleep(300);
+      await js('PRESENCE.speed=20');   // replies in tests come 20x faster than in play
     };
     const type = async text => { for (const ch of text) await send('Input.dispatchKeyEvent', { type: 'char', text: ch }); };
     const press = async (k, code, vk) => { await send('Input.dispatchKeyEvent', { type: 'rawKeyDown', key: k, code, windowsVirtualKeyCode: vk }); await send('Input.dispatchKeyEvent', { type: 'keyUp', key: k, code, windowsVirtualKeyCode: vk }); };
@@ -110,7 +111,9 @@ const scenarios = {
     await js(`state.activeNpc='adam';openApp('chat');renderApp('chat')`); await sleep(5200);
     await js(`document.querySelector('#chatInput').focus()`);
     await type('hej, co tam u ciebie?'); await press('Enter', 'Enter', 13);
-    for (let i = 0; i < 170 && await js(`pending.has('adam')`); i++) await sleep(150);
+    await sleep(300);
+    if (await js(`state.chats.adam.at(-1).who`) !== 'it' || await js(`pending.has('adam')`)) throw new Error('answered or typing at once (no notice delay)');
+    for (let i = 0; i < 200 && await js(`state.chats.adam.at(-1).who!=='npc'`); i++) await sleep(150);
     const last = await js(`(()=>{const m=state.chats.adam.at(-1);return {who:m.who,text:msgtext(m)}})()`);
     await shot('chat-model');
     const llm = await js('LLM.status()');
@@ -130,7 +133,7 @@ const scenarios = {
     if (geo.fl > 20 || geo.fr > geo.pl || geo.pw < 400) throw new Error('layout: ' + JSON.stringify(geo));
     await js(`LLM.enable(true)`); await js(`state.activeNpc='adam';openApp('chat');renderApp('chat')`); await sleep(5200);
     await js(`document.querySelector('#chatInput').focus()`); await type('hej marek'); await press('Enter', 'Enter', 13);
-    for (let i = 0; i < 170 && await js(`pending.has('adam')`); i++) await sleep(150);
+    for (let i = 0; i < 200 && await js(`state.chats.adam.at(-1).who!=='npc'`); i++) await sleep(150);
     await sleep(1800);
     await js(`document.querySelector('#dvBody details')?.setAttribute('open','')`); await sleep(100);
     const body = await js(`document.querySelector('#dvBody').innerText`);
@@ -147,6 +150,23 @@ const scenarios = {
     const a = await js(`(()=>{let a=state.archives[0];return a&&{kind:a.kind,messages:a.messages.length}})()`);
     if (!a || a.kind !== 'snip' || a.messages < 1) throw new Error('capture in dev layout: ' + JSON.stringify(a));
     return `frame ${Math.round(geo.fr)}px, panel ${Math.round(geo.pw)}px, capture ok`;
+  },
+  // Presence: Kate is away on Monday at 19:00, so a message waits; the "+1 hour" time control brings her back and she answers.
+  async presenceAway({ js, start, type, press, shot }) {
+    await start('PL');
+    await js(`state.day=3;state.minute=19*60;PRESENCE.tick(state);state.activeNpc='kasia';openApp('chat');renderApp('chat')`); await sleep(300);
+    const dot = await js(`document.querySelector('[data-contact="kasia"] .dot').className`);
+    if (!/away/.test(dot)) throw new Error('Kate not shown away: ' + dot);
+    await js(`document.querySelector('#chatInput').focus()`); await type('kasia, masz chwile?'); await press('Enter', 'Enter', 13);
+    await sleep(3000);
+    if (await js(`state.chats.kasia.at(-1).who`) !== 'it') throw new Error('away person answered at once');
+    await js(`toggleTimeMenu()`); await sleep(100);
+    await js(`document.querySelector('[data-act="time-wait"][data-min="60"]').click()`);
+    for (let i = 0; i < 100 && await js(`state.chats.kasia.at(-1).who!=='npc'`); i++) await sleep(150);
+    const last = await js(`(()=>{const m=state.chats.kasia.at(-1);return {who:m.who,at:m.at,text:msgtext(m)}})()`);
+    await shot('presence-away');
+    if (last.who !== 'npc') throw new Error('no answer after she came back');
+    return `answered at ${last.at}: ${last.text.slice(0, 50)}`;
   },
   // Whole season through the UI path with doubt choices, in one language; checks traces render.
   async seasonPL(ctx) { return season(ctx, 'PL'); },

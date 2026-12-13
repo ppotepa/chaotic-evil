@@ -17,11 +17,13 @@ let tab='model',server={seq:0,items:[],state:'…',provider:null,model:null,call
 const el=document.createElement('aside');
 el.id='devPanel';
 el.innerHTML=`<header><b>OVERMIND</b><span id="dvHead"></span><button data-dv="close" title="Hide until reload">×</button></header>
-<nav>${['model','engine','world','server'].map(t=>`<button data-dv-tab="${t}">${t}</button>`).join('')}</nav><main id="dvBody"></main>`;
+<nav>${['model','engine','world','presence','server'].map(t=>`<button data-dv-tab="${t}">${t}</button>`).join('')}</nav><main id="dvBody"></main>`;
 document.body.appendChild(el);
 el.addEventListener('click',e=>{
   const t=e.target.closest('[data-dv-tab]');if(t){tab=t.dataset.dvTab;sig='';paint()}
   if(e.target.closest('[data-dv="close"]')){el.remove();document.body.classList.remove('devmode');resizeFrame()}
+  if(e.target.closest('[data-dv="fast"]')){PRESENCE.speed=20;sig=''}
+  if(e.target.closest('[data-dv="slow"]')){PRESENCE.speed=1;sig=''}
   if(e.target.closest('[data-dv="model-on"]'))LLM.enable(true).then(()=>{sig='';paint()});
   if(e.target.closest('[data-dv="model-off"]'))LLM.enable(false).then(()=>{sig='';paint()});
 });
@@ -93,6 +95,18 @@ function world(){
   <h4>beliefs (${w.beliefs.length}) <span class="dvn">holder → subject · predicate · confidence · via</span></h4><table>${bel||'<tr><td class="dvn">nobody believes anything yet</td></tr>'}</table>`;
 }
 
+// Presence tab: true status vs what It sees, the routine of today, and the reply queue (docs/messenger-presence.md).
+function presence(){
+  if(typeof PRESENCE==='undefined')return '';
+  const q=PRESENCE.ensure(state).queue,wd=new Date(BASE+DAY*state.day).getUTCDay(),we=wd===0||wd===6;
+  const hm=m=>{m=Math.max(m,1095);return String(Math.floor(m/60)).padStart(2,'0')+':'+String(m%60).padStart(2,'0')};
+  const rows=CATALOG_DATA.NPC_IDS.map(id=>{
+    const r=PRESENCE.ROUTINE[id],e=q[id],slots=we?r.we:(r.shift&&Math.floor(state.day/7)%2===0?r.shift:r.wd);
+    const st=PRESENCE.status(state,id),sh=PRESENCE.shown(state,id);
+    return `<tr><td><b>${esc(name(id))}</b></td><td>${st}${st!==sh?` <span class="dvn">(shown ${sh})</span>`:''}${PRESENCE.typing(id)?' <i class="ok">typing</i>':''}</td><td>${e?`<i class="no">${e.n} waiting · ${PRESENCE.lateMinutes(state,e)} min</i>`:''}</td><td class="dvn">${esc(slots.map(([m,s])=>hm(m)+' '+s).join(' → '))}</td></tr>`;
+  }).join('');
+  return `<p>replies speed ×${PRESENCE.speed} <button data-dv="fast">×20</button> <button data-dv="slow">×1</button></p><table><tr class="dvh"><td></td><td>status</td><td>queue</td><td>routine today (±10 min)</td></tr>${rows}</table>`;
+}
 function serverTab(){
   return `<p>trace: ${esc(server.state)}</p><p>provider: ${esc(server.provider||'?')} · model: ${esc(server.model||'-')}</p>
   <pre>${esc(JSON.stringify(server.calls,null,1)||'')}</pre><pre>${esc(JSON.stringify(typeof LLM!=='undefined'?LLM.status():{},null,1))}</pre>`;
@@ -100,13 +114,13 @@ function serverTab(){
 
 function paint(){
   const st=typeof LLM!=='undefined'?LLM.status():{};
-  const s=[tab,state.day,state.minute,st.calls,st.busy,st.enabled,server.seq,server.state,(PIPE.record||[]).length,WORLD.ensure(state).log.length,(LLM.traces?LLM.traces().length:0)].join('|');
+  const s=[tab,state.day,state.minute,tab==='presence'?Math.floor(Date.now()/2000):0,JSON.stringify(state.presence||{}),st.calls,st.busy,st.enabled,server.seq,server.state,(PIPE.record||[]).length,WORLD.ensure(state).log.length,(LLM.traces?LLM.traces().length:0)].join('|');
   el.querySelector('#dvHead').innerHTML=head();
   el.querySelectorAll('[data-dv-tab]').forEach(b=>b.classList.toggle('on',b.dataset.dvTab===tab));
   if(s===sig)return;
   sig=s;
   const body=el.querySelector('#dvBody'),y=body.scrollTop;
-  try{body.innerHTML=({model,engine,world,server:serverTab})[tab]()}catch(e){body.innerHTML=`<pre>${esc(e.stack||e)}</pre>`}
+  try{body.innerHTML=({model,engine,world,presence,server:serverTab})[tab]()}catch(e){body.innerHTML=`<pre>${esc(e.stack||e)}</pre>`}
   body.scrollTop=y;
 }
 setInterval(()=>{poll().then(paint)},1500);

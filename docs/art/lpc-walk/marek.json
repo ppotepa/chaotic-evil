@@ -1,0 +1,52 @@
+{
+  "upstreamCommit": "5062450da9533a28e24c80fb5da959af3c225b82",
+  "frameSize": [
+    64,
+    64
+  ],
+  "directions": [
+    "up",
+    "left",
+    "down",
+    "right"
+  ],
+  "idleColumn": 0,
+  "walkColumns": [
+    1,
+    2,
+    3,
+    4,
+    5,
+    6,
+    7,
+    8
+  ],
+  "layers": [
+    {
+      "source": "body/bodies/male/walk.png"
+    },
+    {
+      "source": "legs/pants/male/walk.png",
+      "palette": "cloth",
+      "color": "navy"
+    },
+    {
+      "source": "feet/shoes/basic/male/walk.png",
+      "palette": "cloth",
+      "color": "black"
+    },
+    {
+      "source": "torso/clothes/longsleeve/longsleeve2/male/walk.png",
+      "palette": "cloth",
+      "color": "slate"
+    },
+    {
+      "source": "head/heads/human/male/walk.png"
+    },
+    {
+      "source": "hair/relm_short/adult/walk.png",
+      "palette": "hair",
+      "color": "light_brown"
+    }
+  ]
+}
