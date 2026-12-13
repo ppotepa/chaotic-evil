@@ -751,6 +751,18 @@ The owner played the demo as a newcomer and listed what breaks the flow. The dec
 8. **A capture is evidence with context.** Each capture keeps when (day and minute), where (app), who, the lines, **why** (the hint or talk that led to it) and **what it may mean** (the claim or topic it proves). The archive card shows: Kiedy · Gdzie · Kto · Dlaczego · Co znaczy. The model's `@CAP` carries the why and the meaning and is not the first record dropped.
 9. **The briefcase shows change.** When a status, a belief or a domain moves, the briefcase marks it as new, for illustration; it stays simple.
 
+## 14b. The demo as a guided tour (director's review, accepted 2026-12-13) [demo]
+
+The full reasoning, the evidence and the checks are in [director-review.md](director-review.md). The owner accepted its direction. These rules now hold.
+
+1. **One guide.** There is no separate tutorial. EGO introduces itself and leads the first evening step by step; the clock waits for each guided step. After that EGO is the only voice that tells the player what to do.
+2. **EGO is a character.** It always addresses "ty", says "my" for wins and "ty" for losses, says what it wants, treats people as material, and uses kindness as a tool (the angel icon is its mask). Its advice always wins. It has the last word in the reckoning, followed by the table "Co z tego miało EGO".
+3. **One lesson a day.** Day 0 talk and keep; 1 plant; 2 mail, calendar, forum; 3 the briefcase and consequences; 4 the mask; 5 the legend and being checked; 6 who hears what; 7 the meeting, visible on screen from 17:30. Marek is present every day.
+4. **No empty screen.** Marek writes within seconds of the goal card. Every chat has a few lines from before 1 September under "wcześniej"; the mail has two old letters; every person has a file ("teczka") in the briefcase from the start.
+5. **Fair losing.** A warning comes before the fatal move. The first move that would expose the player is a strike; the second counts. Rudeness closes the talk for the day and costs trust. The reckoning names the cause in the player's acts and says which endings are wins. Every morning is saved, and a lost week can return to one.
+6. **One interface.** One name per thing (director-review 8.1), four kinds of popup (8.2), no dead control. One cast in both languages: the Polish names. The brands on screen stay as they are for now.
+7. **Hidden in the demo:** Phone, the market and the directory of institutions, writing mail to institutions, the two strangers, "Obserwuj", "Aktualizuj wszystko", "Profil" and the second "Idź spać" in the start menu, the engine block of settings (under "Zaawansowane").
+
 ## 15. Limits
 
 **Content (unchanged):**

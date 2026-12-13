@@ -259,6 +259,7 @@ Needs: W1 plan, WE. Docs: [game-model.md](docs/game-model.md) 7.7.
 - [x] A new day is a new boot: shutdown, boot, fresh desktop, summary, one overnight notice, then EGO (game-model 12.1a); chronological chats and mail; no notice bursts at the start of a day.
 - [x] "Zrób to" / "Do it": an executable step on hints (say, capture, send a capture, wait, sleep, open) performed visibly; optional "Autopilot EGO" (game-model 7.7 item 6).
 - [x] Newcomer week (game-model 14a): model setup with detection and the name first; one move each (1:1); tutorial and EGO as one guide; "Zrób to" played out with its result; hint life; arcade escalation; memory of being ignored (@IGNORED); captures with why and meaning; the briefcase shows change.
+- [ ] Guided tour (game-model 14b, docs/director-review.md): EGO as the one guide and a character, a lesson a day, no empty start, fair losing, one interface, the closing checks of director-review 10.
 - [x] The desktop sky follows the hour (afternoon, sunset, dusk, night); every notice in one column above the EGO balloon.
 - [x] QA round 1: clock locked during the boot, start order goal → tutorial → EGO, plain diary and reckoning, legend as sentences, warnings repeat only when worse.
 - [x] The legend: It always inflates its past; the boast ledger, effects, gossip about It, `@LEGEND`, EGO suggestions, the reckoning (game-model 8.3a).
