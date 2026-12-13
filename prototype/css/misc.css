@@ -22,3 +22,4 @@
 @keyframes crt-scan{0%{opacity:1}100%{opacity:0}}
 @media (prefers-reduced-motion:reduce){.frame.crt-off{animation:crt-fade-off .4s forwards}.frame.crt-on{animation:crt-fade-on .4s}.frame.crt-on::after{display:none}
 @keyframes crt-fade-off{to{opacity:0}}@keyframes crt-fade-on{from{opacity:0}to{opacity:1}}}
+.time-controls button.locked,.time-controls button:disabled{opacity:.4;filter:grayscale(1);cursor:not-allowed}

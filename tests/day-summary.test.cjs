@@ -42,3 +42,17 @@ test('day summary: gains and losses from the world log, and the Jutro line from 
   h.state.region = 'US'; h.state.started = true; h.state.day = 4; h.WORLD.ensure(h.state);
   assert.equal([...h.DaySummary.lines(h.state, 3)].at(-1), 'Tomorrow: call Marta early');
 });
+
+test('day summary: losses and gains are plain sentences, no jargon or raw ids (PL and EN)', () => {
+  for (const region of ['PL', 'US']) {
+    const g = game(region), s = g.state, w = s.world;
+    w.log = [];
+    for (const type of ['alarm', 'traced', 'exposed', 'life', 'give', 'reversal', 'defend', 'departure'])
+      w.log.push({ type, day: 3, npc: 'ewa' });
+    w.log.push({ type: 'legend_clash', day: 3, a: 'ewa', b: 'adam' }, { type: 'claim', from: 'it', subject: 'adam', day: 3 }, { type: 'life', npc: 'adam', day: 3 });
+    const text = [...g.DaySummary.lines(s, 3)].join('\n');
+    assert.ok(text.length > 20);
+    assert.ok(!/podejrzliwo|suspicion|trust:|closeness|it_boasts|_|\bewa\b|\badam\b|undefined|\[object/.test(text), text);
+    assert.ok(!/\d/.test(text), text);
+  }
+});

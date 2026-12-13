@@ -45,3 +45,25 @@ test('an unknown person has an empty archive and the word maps to confidence', (
   W.addBelief(s, { holder: 'marta', subject: 'ewa', pred: 'idiot', c: 45, via: ['it'], day: 2 });
   assert.equal(P.archiveData(s, 'ewa').beliefs[0].word, 'chyba');
 });
+
+test('Moja legenda reads as sentences, never as raw slot keys', () => {
+  const g = campaign.run({ localStorage: { getItem: () => null, setItem() {} }, tutorialDid() {} });
+  const s = g.state, W = g.WORLD, P = g.ProfileWin; s.started = true; s.day = 4;
+  const w = W.ensure(s);
+  const put = (to, slot, value, lang = 'pl', take = 'impressed') => w.legend.push({ id: 'x' + w.legend.length, to, from: 'it', slot, topic: 'work', value, base: value, claim: '', size: 'big', lang, day: 3, minute: 0, take, chain: [{ from: 'it', value }] });
+  put('ania', 'employer', 'korpo'); put('ania', 'city', 'Kraków'); put('ania', 'role', 'kierownik'); put('ania', 'money', 'milion'); put('ania', 'famous_contact', 'prezes'); put('ania', 'project', 'okładki');
+  put('kasia', 'city', 'Kraków', 'pl', 'doubtful');
+  w.legend.push({ id: 'y1', to: 'ania', from: 'marta', slot: 'role', value: 'dyrektor', lang: 'pl', day: 3, chain: [] });
+  for (const region of ['PL', 'EN']) {
+    s.region = region;
+    for (const id of ['ania', 'kasia']) for (const line of P.legendLines(s, id)) {
+      assert.doesNotMatch(line, /\b(?:city|money|employer|role|project|famous_contact|adventure)\b\s*:|: ?(?:Kraków|korpo|milion)/i, line);
+      assert.doesNotMatch(line, /\d/, line);
+    }
+  }
+  s.region = 'PL';
+  const lines = P.legendLines(s, 'ania');
+  assert.ok(lines.includes('Ania myśli, że pracowałem w korpo.') || lines.some(l => /^\S+ myśli, że pracowałem w korpo\./.test(l)), lines.join('|'));
+  assert.ok(lines.some(l => /byłem kierownikiem \(już słyszała, że byłem dyrektorem\)/.test(l)), lines.join('|'));
+  assert.ok(P.legendLines(s, 'kasia').some(l => /w Krakowie/.test(l)));
+});

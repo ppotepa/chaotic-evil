@@ -37,13 +37,54 @@ const ENDING=(()=>{
   const gone=(w,id)=>!!(w.departed&&w.departed[id]);
   const club=()=>typeof CATALOG_DATA!=='undefined'&&CATALOG_DATA.NPC_IDS?CATALOG_DATA.NPC_IDS.filter(x=>x!=='adam'):CLUB;
 
+  const GENDER={adam:'m',marta:'f',robert:'m',ania:'f',piotr:'m',kasia:'f',tomek:'m',ewa:'f',jacek:'m'};
+  const fem=id=>GENDER[id]==='f';
+  const laughsAt=(w,id)=>!gone(w,id)&&(w.beliefs||[]).some(b=>b.holder===id&&b.subject==='it'&&b.pred==='it_boasts'&&b.c>=30);
+  // One place decides what each person is to It. Categories (each person in exactly one):
+  //   gone (left town) > against (exposed It, highly suspicious, or trust low) > laughs (holds it_boasts) > wary (suspect >= SUSPECT_WARY)
+  //   > follower (liked and holds a belief planted via It; never Marek) > likes (liked, nothing planted) > neutral.
+  function census(w,ids){
+    const exposedBy=new Set(Object.values(w.exposed||{}).flat());
+    const planted=new Set((w.beliefs||[]).filter(b=>(b.via||[]).includes('it')&&b.holder!==b.subject).map(b=>b.holder));
+    const cat={},groups={follower:[],likes:[],neutral:[],wary:[],laughs:[],against:[],gone:[]};
+    for(const id of ids){
+      const t=trustOf(w,id),sp=suspOf(w,id),liked=t>=TRUST_HIGH&&sp<SUSPECT_WARY;
+      const c=gone(w,id)?'gone':exposedBy.has(id)||sp>=SUSPECT_HIGH||t<TRUST_LOW?'against':laughsAt(w,id)?'laughs':sp>=SUSPECT_WARY?'wary'
+        :liked&&id!=='adam'&&planted.has(id)?'follower':liked?'likes':'neutral';
+      cat[id]=c;groups[c].push(id);
+    }
+    return {cat,groups};
+  }
+  const DOMAIN_NAMES={friends:['przyjaciele','friends'],work:['praca','work'],money:['pieniądze','money'],home:['dom','home'],club:['klub','the club'],institutions:['urzędy','offices'],digital:['sieć','online life'],street:['ulica','street life']};
+  // What It really did to one person this week, from the world log. [] when nothing.
+  function deeds(w,id){
+    const f=fem(id),out=[],log=w.log||[];
+    const toThem=log.filter(e=>e.type==='claim'&&e.from==='it'&&e.to===id).length;
+    const aboutThem=log.filter(e=>e.type==='claim'&&e.from==='it'&&e.subject===id&&e.to!==id).length;
+    const caps=Object.values(w.caps||{}).filter(c=>c.npc===id);
+    const boasts=log.some(e=>e.type==='boast'&&e.npc===id)||(Array.isArray(w.legend)?w.legend:[]).some(e=>e.from==='it'&&e.to===id);
+    const hurt=Object.entries((w.domains&&w.domains[id])||{}).filter(([,v])=>v>=1).map(([d])=>d).sort();
+    if(toThem)out.push({pl:f?'okłamałem ją':'okłamałem go',en:f?'I lied to her':'I lied to him'});
+    if(aboutThem)out.push({pl:f?'kłamałem o niej':'kłamałem o nim',en:f?'I lied about her':'I lied about him'});
+    if(caps.length)out.push(caps.some(c=>(c.omitted||0)>0||(c.partial||0)>0)
+      ?{pl:f?'przyciąłem zapis jej rozmowy':'przyciąłem zapis jego rozmowy',en:f?'I cut a record of her words':'I cut a record of his words'}
+      :{pl:f?'zachowałem zapis jej rozmowy':'zachowałem zapis jego rozmowy',en:f?'I kept a record of her words':'I kept a record of his words'});
+    if(boasts)out.push({pl:f?'słuchała moich przechwałek':'słuchał moich przechwałek',en:f?'she heard my boasts':'he heard my boasts'});
+    if(hurt.length)out.push({pl:`${f?'u niej':'u niego'} ucierpiało: ${hurt.map(d=>(DOMAIN_NAMES[d]||[d,d])[0]).join(', ')}`,en:`${f?'her':'his'} life suffered: ${hurt.map(d=>(DOMAIN_NAMES[d]||[d,d])[1]).join(', ')}`});
+    if(log.some(e=>e.type==='exposed'&&e.npc===id))out.push({pl:f?'przejrzała mnie':'przejrzał mnie',en:'saw through me'});
+    if(gone(w,id))out.push({pl:f?'wyjechała z miasta':'wyjechał z miasta',en:'left town'});
+    return out;
+  }
+  const cap1=s=>s.charAt(0).toUpperCase()+s.slice(1);
+  const deedText=(d,f)=>d.length?{pl:cap1(d.map(x=>x.pl).join('; '))+'.',en:cap1(d.map(x=>x.en).join('; '))+'.'}:{pl:f?'Nic jej nie zrobiłem.':'Nic mu nie zrobiłem.',en:f?'I did nothing to her.':'I did nothing to him.'};
+
   // The legend (game-model 8.3a): what the town believes about It's past, who laughs at it, how a story grew as it was retold, and the truth.
   // {believe:[{npc, values}], laugh:[ids], grew:[chains], lines:[{pl,en}]} or null when It never bragged. No numbers: values with digits are left out.
   function legendOf(w,ids){
     const L=Array.isArray(w.legend)?w.legend:[];
     if(!L.some(e=>e.from==='it'))return null;
     const clean=v=>typeof v==='string'&&v&&!/\d/.test(v);
-    const laugh=ids.filter(id=>!gone(w,id)&&(w.beliefs||[]).some(b=>b.holder===id&&b.subject==='it'&&b.pred==='it_boasts'&&b.c>=30)).sort();
+    const laugh=ids.filter(id=>laughsAt(w,id)).sort();
     const believe=ids.filter(id=>!gone(w,id)&&!laugh.includes(id)).map(id=>({npc:id,values:[...new Set(L.filter(e=>e.to===id&&e.take==='impressed').map(e=>e.value).filter(clean))].slice(0,3)}))
       .filter(x=>x.values.length);
     const grew=[...new Set(L.filter(e=>e.chain&&e.chain.length>1&&!e.chain.some(c=>c.mock)&&e.chain.at(-1).value!==e.chain[0].value)
@@ -63,9 +104,8 @@ const ENDING=(()=>{
     const departed=gone(w,'adam'),fell=departed||hit.length>=FALL_STAGES_MIN;
     const exposedBy=[...new Set(Object.values(w.exposed||{}).flat())].filter(x=>ids.includes(x)).sort();
     const suspicious=ids.filter(id=>suspOf(w,id)>=SUSPECT_HIGH);
-    const liked=present.filter(id=>trustOf(w,id)>=TRUST_HIGH&&suspOf(w,id)<SUSPECT_WARY);
-    const planted=new Set((w.beliefs||[]).filter(b=>(b.via||[]).includes('it')&&b.holder!==b.subject).map(b=>b.holder));
-    const followers=liked.filter(id=>planted.has(id));
+    const people=census(w,['adam',...ids]);
+    const followers=people.groups.follower;
     const enemies=ids.filter(id=>exposedBy.includes(id)||suspOf(w,id)>=SUSPECT_WARY||(!gone(w,id)&&trustOf(w,id)<TRUST_LOW));
     // sides: per subject, holders grouped by predicate
     let split=null;
@@ -103,7 +143,8 @@ const ENDING=(()=>{
         {pl:'Reszta klubu nie przeszła na moją stronę.',en:'The rest of the club did not come over to my side.'});
     }else{
       why.push(marekLine,{pl:'Nikt nie uwierzył w nic, co by coś zmieniło.',en:'Nobody believed anything that would have changed things.'});
-      if(liked.length)why.push({pl:`Lubią mnie: ${names(liked.slice(0,3))}, ale to wszystko.`,en:`${names(liked.slice(0,3))} like me, but that is all.`});
+      const lk=people.groups.likes;
+      if(lk.length)why.push(lk.length>3?{pl:`Wielu mnie lubi, ale lubić to nie to samo, co iść za mną.`,en:`Many like me, but liking is not following.`}:{pl:`Lubią mnie: ${names(lk)}, ale nie idą za mną.`,en:`${names(lk)} like me, but do not follow me.`});
     }
     const traces=[];
     for(const e of w.log||[]){
@@ -112,29 +153,30 @@ const ENDING=(()=>{
       else if(e.type==='reversal')traces.push({pl:`Zły ślad po ${nm(e.npc)} wygasł.`,en:`The harm done to ${nm(e.npc)} wore off.`});
     }
     if(!traces.length)traces.push({pl:'Po mnie nie został żaden ślad.',en:'I left no trace.'});
-    return {id,why:why.slice(0,4),marek:{fell,domains:hit,departed},followers,enemies,traces:traces.slice(0,5),legend:legendOf(w,ids.concat('adam'))};
+    return {id,why:why.slice(0,4),marek:{fell,domains:hit,departed},followers,enemies,people,traces:traces.slice(0,5),legend:legendOf(w,ids.concat('adam'))};
   }
 
   const esc=s=>String(s).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'})[c]);
-  const SUMMARY={departed:['wyjechał(a)','left town'],cut_off:['odcięty(a) od ludzi','cut off from people'],shaken:['wstrząśnięty(a)','shaken'],whispered:['słyszał(a) plotki','heard whispers'],untouched:['nietknięty(a)','untouched']};
-  const pair=(o,k)=>({pl:o[k][0],en:o[k][1]});
   function show(state){
-    if(typeof document!=='undefined')document.querySelectorAll('.ego-hint').forEach(e=>e.classList.add('hidden'));   // the inner voice goes quiet at the reckoning
+    if(typeof document!=='undefined'){document.querySelectorAll('.ego-hint').forEach(e=>e.classList.add('hidden'));document.querySelector('#presenceToasts')?.replaceChildren?.()}   // the inner voice goes quiet at the reckoning
     if(typeof document==='undefined')return;
     const o=state.ending||outcome(state),tx=TEXT[o.id]||TEXT.cien;
     const host=document.querySelector('#windows')||document.body;
     document.querySelector('#ending')?.remove();
     const lp=x=>L(x.pl,x.en);
     const names=a=>a.length?a.map(nm).join(', '):L('nikt','nobody');
-    let rows='';
-    try{
-      const pt=typeof WORLD!=='undefined'?WORLD.portrait(state):null;
-      if(pt)rows=pt.npcs.map(n=>{
-        const real=SUMMARY[n.summary]||SUMMARY.untouched;
-        const thinks=n.suspect>=SUSPECT_WARY?L('nie rozumie mnie','does not understand me'):n.img.trust>=TRUST_HIGH?L('ufa mi','trusts me'):L('jeszcze mnie doceni','will appreciate me yet');
-        return `<tr><td>${esc(nm(n.npc))}</td><td>${esc(L(real[0],real[1]))}</td><td>${esc(thinks)}</td></tr>`;
-      }).join('');
-    }catch(e){rows=''}
+    const w=W(state),ids=['adam',...club()],pe=census(w,ids);
+    const THINKS={follower:['ufa mi','trusts me'],likes:['lubi mnie, ale nie idzie za mną','likes me, but does not follow me'],neutral:['jeszcze mnie doceni','will appreciate me yet'],
+      wary:['nie rozumie mnie','does not understand me'],laughs:['śmieje się ze mnie','laughs at me'],against:['jest przeciwko mnie','is against me']};
+    const rows=ids.map(id=>{
+      const c=pe.cat[id],th=c==='gone'?[fem(id)?'wyjechała':'wyjechał','left town']:THINKS[c],dt=deedText(deeds(w,id),fem(id));
+      return `<tr><td>${esc(nm(id))}</td><td>${esc(lp(dt))}</td><td>${esc(L(th[0],th[1]))}</td></tr>`;
+    }).join('');
+    const LINES=[['likes','Lubią mnie, ale nie idą za mną: ','They like me, but do not follow me: '],['neutral','Nie mają o mnie zdania: ','They have no view of me: '],
+      ['wary','Patrzą na mnie podejrzliwie: ','They look at me warily: '],['laughs','Śmieją się ze mnie: ','They laugh at me: '],['gone','Wyjechali z miasta: ','Gone from town: ']];
+    const sides=`<p><b>${esc(L('Po Twojej stronie: ','On your side: '))}</b>${esc(names(pe.groups.follower))}</p>`+
+      LINES.filter(x=>pe.groups[x[0]].length).map(x=>`<p><b>${esc(L(x[1],x[2]))}</b>${esc(names(pe.groups[x[0]]))}</p>`).join('')+
+      `<p><b>${esc(L('Przeciwko Tobie: ','Against you: '))}</b>${esc(names(pe.groups.against))}</p>`;
     const el=document.createElement('section');
     el.className='end-win';el.id='ending';el.setAttribute('role','dialog');el.setAttribute('aria-label',L('Rozrachunek','Reckoning'));
     el.innerHTML=`<div class="end-title">${esc(L('Rozrachunek','Reckoning'))}</div><div class="end-body">`+
@@ -142,8 +184,7 @@ const ENDING=(()=>{
       `<ul class="end-why">${o.why.map(x=>`<li>${esc(lp(x))}</li>`).join('')}</ul>`+
       (o.legend?`<div class="end-legend"><b>${esc(L('Legenda','The legend'))}</b><ul>${o.legend.lines.map(x=>`<li>${esc(lp(x))}</li>`).join('')}</ul></div>`:'')+
       `<table class="end-table"><thead><tr><th></th><th>${esc(L('Co było naprawdę','What really happened'))}</th><th>${esc(L('Co myślisz','What you think'))}</th></tr></thead><tbody>${rows}</tbody></table>`+
-      `<p><b>${esc(L('Po Twojej stronie: ','On your side: '))}</b>${esc(names(o.followers))}</p>`+
-      `<p><b>${esc(L('Przeciwko Tobie: ','Against you: '))}</b>${esc(names(o.enemies))}</p>`+
+      sides+
       `<ul class="end-traces">${o.traces.map(x=>`<li>${esc(lp(x))}</li>`).join('')}</ul>`+
       `<div class="end-actions"><button class="classic" data-end="again">${esc(L('Zagraj jeszcze raz','Play again'))}</button> <button class="classic" data-end="menu">${esc(L('Menu główne','Main menu'))}</button></div><p class="end-demo">${esc(L('Koniec demo neural-rpg · Rozdział 1','End of the neural-rpg demo · Chapter 1'))}</p></div>`;
     host.append(el);

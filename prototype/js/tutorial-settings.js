@@ -1,8 +1,8 @@
 'use strict';
 let settingsFromGame=false,mailPending=0;
-function refreshTimeControls(){const sleepBtn=$('#nextDayBtn'),waitBtn=$('#waitBtn'),over=!!state.over;
-  sleepBtn.textContent=over?L('KONIEC TYGODNIA','WEEK OVER'):L('IDŹ SPAĆ ☾','GO TO SLEEP ☾');sleepBtn.disabled=over;sleepBtn.title=L('Zakończ dzień; noc minie poza ekranem','End the day; the night passes offscreen');
-  if(waitBtn){waitBtn.textContent=L('CZEKAJ ▸','WAIT ▸');waitBtn.disabled=over;waitBtn.title=L('Czekaj do następnego zdarzenia (najwyżej 2 godziny)','Wait for the next thing to happen (2 hours at most)')}
+function refreshTimeControls(){const sleepBtn=$('#nextDayBtn'),waitBtn=$('#waitBtn'),over=!!state.over||timeLocked();
+  sleepBtn.textContent=state.over?L('KONIEC TYGODNIA','WEEK OVER'):L('IDŹ SPAĆ ☾','GO TO SLEEP ☾');sleepBtn.disabled=over;sleepBtn.classList.toggle('locked',timeLocked());sleepBtn.title=L('Zakończ dzień; noc minie poza ekranem','End the day; the night passes offscreen');
+  if(waitBtn){waitBtn.textContent=L('CZEKAJ ▸','WAIT ▸');waitBtn.disabled=over;waitBtn.classList.toggle('locked',timeLocked());waitBtn.title=L('Czekaj do następnego zdarzenia (najwyżej 2 godziny)','Wait for the next thing to happen (2 hours at most)')}
   $('#trayRegion').title=L('Język i ustawienia','Language and settings')}
 // What the clock delivered while the player watched or waited: sounds, a toast, the open windows.
 function clockNews(delivered,quiet){
@@ -15,10 +15,15 @@ function clockNews(delivered,quiet){
   if(delivered.length){for(const k of ['chat','mail','web'])if($('#win-'+k))renderApp(k);refreshIcons()}
 }
 // The clock stands still while the goal card or a day summary is open (the overlay rule is in main.js).
+// Shutdown, boot and the diary (state.ui.booting) or a card: Czekaj and Idź spać do nothing. The hint hold after the goal card is no lock.
+function timeLocked(){return clockHeld()||!!(state.ui&&state.ui.booting&&!state.ui.hold)}
+// After the goal card the tutorial card comes first; EGO stays silent (booting) until its first step or 2 game minutes.
+function releaseHold(){const u=state.ui;if(!u||!u.hold)return;if(state.tutorial>=1||state.minute>=u.hold){u.hold=0;endBooting()}}
 function clockHeld(){return typeof document!=='undefined'&&!!(document.querySelector('#goalCard')||document.querySelector('#daySummary'))}
 // The live minute (main.js, every CLOCK.MIN_MS while no overlay is open). At 01:00 the window end puts It to sleep.
 function clockMinute(){
-  if(!state.started||state.over||sleeping)return;
+  if(!state.started||state.over||sleeping||timeLocked())return;
+  releaseHold();
   if(state.minute>=CLOCK.END){playSleep();return}
   const out=CLOCK.tick(state);
   clockNews(out);
@@ -28,7 +33,7 @@ function clockMinute(){
 function closeTimeMenus(){$('#timeMenu').classList.add('hidden');$('#startMenu').classList.add('hidden')}
 // "Czekaj": run the ticks fast to the next interrupt (at most 2 hours); skips never block on an unanswered message.
 function playWait(max=120){
-  if(state.over)return;
+  if(state.over||sleeping||timeLocked())return;
   closeTimeMenus();
   const r=CLOCK.wait(state,max);
   clockNews(r.delivered);
@@ -68,12 +73,19 @@ function freshDesktop(){
   const o=$('#overlay');o.classList.add('hidden');o.innerHTML='';
   refreshAll();
 }
-function endBooting(){if(state.ui)state.ui.booting=false;if(typeof document!=='undefined'){const f=$('.frame');if(f)f.classList.remove('booting','crt-off','crt-on')}if(typeof HINTS!=='undefined'&&HINTS.flush)HINTS.flush(state)}
+// The "while you were away" notice replaces the previous one and hides itself after 8 s.
+function awayNotice(text){
+  document.querySelectorAll('#presenceToasts .ptoast.away').forEach(n=>n.remove());
+  presenceToast(text,'mail');
+  const box=$('#presenceToasts'),t=box&&box.lastElementChild;
+  if(t){t.classList.add('away');setTimeout(()=>t.remove(),8000)}
+}
+function endBooting(){if(state.ui){state.ui.booting=false;state.ui.hold=0}refreshTimeControls();if(typeof document!=='undefined'){const f=$('.frame');if(f)f.classList.remove('booting','crt-off','crt-on')}if(typeof HINTS!=='undefined'&&HINTS.flush)HINTS.flush(state)}
 function playSleep(){
-  if(state.over||sleeping)return;
+  if(state.over||sleeping||timeLocked())return;
   closeTimeMenus();
   tutorialDid(5);
-  sleeping=true;state.ui={booting:true};
+  sleeping=true;state.ui={booting:true};refreshTimeControls();
   const token=sessionToken;
   powerScreen('shutdown',()=>{
     const start=state.day,beforeMail=state.mail.length;
@@ -98,7 +110,7 @@ function afterSleep(out,start,beforeMail){
     if(mailArrived||chatArrived)soundscape.deliveries(mailArrived,state.events.some(event=>event.channel==='peer'&&event.day>start));
     save();
     // The morning order: yesterday's diary first (the clock waits), then one notice for what the night brought, then EGO may speak.
-    const done=()=>{endBooting();const t=typeof DaySummary!=='undefined'?DaySummary.away(out):null;if(t)presenceToast(t,'mail');PIPE.showEgo();queueTutorial()};
+    const done=()=>{endBooting();const t=typeof DaySummary!=='undefined'?DaySummary.away(out):null;if(t)awayNotice(t);PIPE.showEgo();queueTutorial()};
     if(typeof DaySummary!=='undefined')DaySummary.show(state,start,done);
     else{showToast(date()+' · '+(mailArrived||chatArrived?L('Nowe wiadomości.','New messages.'):L('Nowy dzień.','New day.')));done()}
     queueTutorial();
@@ -111,7 +123,7 @@ function endWeek(){
 }
 function enterDesktop(){$('.frame').inert=false;soundscape.enter('desktop');$('#overlay').classList.add('hidden');$('#overlay').innerHTML='';state.started=true;refreshAll();if(!goalCard())queueTutorial()}
 // The goal of the week, once per game, before the tutorial.
-function goalCard(){if(state.goalShown||state.over||typeof document==='undefined')return false;state.goalShown=true;save();const c=document.createElement('div');c.className='goal-card';c.id='goalCard';c.setAttribute('role','dialog');c.innerHTML=`<div><p>${esc(L('Masz tydzień. Do piątkowego zebrania klubu Marek ma upaść, a miasto ma uwierzyć, że to przewidziałeś.','You have a week. By the club meeting on Friday, Mark must fall, and the town must believe you saw it coming.'))}</p><button class="classic" data-goal="ok">${L('Zaczynamy','Let\'s go')}</button></div>`;($('.frame')||document.body).append(c);const b=c.querySelector('button');b.addEventListener('click',e=>{e.stopPropagation();c.remove();queueTutorial()});b.focus();return true}
+function goalCard(){if(state.goalShown||state.over||typeof document==='undefined')return false;state.goalShown=true;save();state.ui=Object.assign(state.ui||{},{booting:true,hold:1e9});refreshTimeControls();const c=document.createElement('div');c.className='goal-card';c.id='goalCard';c.setAttribute('role','dialog');c.innerHTML=`<div><p>${esc(L('Masz tydzień. Do piątkowego zebrania klubu Marek ma upaść, a miasto ma uwierzyć, że to przewidziałeś.','You have a week. By the club meeting on Friday, Mark must fall, and the town must believe you saw it coming.'))}</p><button class="classic" data-goal="ok">${L('Zaczynamy','Let\'s go')}</button></div>`;($('.frame')||document.body).append(c);const b=c.querySelector('button');b.addEventListener('click',e=>{e.stopPropagation();c.remove();if(state.tutorial===0&&state.ui){state.ui.hold=state.minute+2;state.ui.booting=true;refreshTimeControls()}else endBooting();queueTutorial()});b.focus();return true}
 // Drops queued presence replies and in-flight model turns of the previous game (new game and continue).
 function resetRuntime(){if(typeof PRESENCE!=='undefined')PRESENCE.reset();if(typeof LLM!=='undefined')LLM.reset()}
 // A fresh timeline per game (F12): world.seed is random base36; a fixed value can be passed (tests, headless runs).

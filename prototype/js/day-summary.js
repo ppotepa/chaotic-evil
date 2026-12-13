@@ -20,23 +20,24 @@ const DaySummary=(()=>{
     for(const e of log){
       let t=null;
       if(e.type==='post')t=L('Na forum trafiła moja wzmianka.','A line of mine went up on the forum.');
-      else if(e.type==='claim'&&e.from==='it'&&e.subject)t=L(`Podsunąłem coś o: ${who(e.subject)}.`,`I planted something about ${who(e.subject)}.`);
+      else if(e.type==='claim'&&e.from==='it'&&e.subject)t=L(`Podsunąłem ludziom wieść o: ${who(e.subject)}.`,`I slipped people a story about ${who(e.subject)}.`);
       else if(e.type==='exposed'&&e.npc)t=L(`${who(e.npc)} chyba coś zauważył${/a$/.test(who(e.npc))?'a':''}.`,`${who(e.npc)} may have noticed something.`);
       else if(e.type==='departure'&&e.npc)t=L(`${who(e.npc)} zniknął z mojego świata.`,`${who(e.npc)} dropped out of my world.`);
-      else if(e.type==='defend'&&e.npc)t=L(`Osłoniłem się przed: ${who(e.npc)}.`,`I covered myself with ${who(e.npc)}.`);
-      else if(e.type==='reversal'&&e.npc)t=L(`Sytuacja: ${who(e.npc)} odwróciła się.`,`Things turned around with ${who(e.npc)}.`);
+      else if(e.type==='defend'&&e.npc)t=L(`Zatarłem ślady przed: ${who(e.npc)}.`,`I covered my tracks with ${who(e.npc)}.`);
+      else if(e.type==='reversal'&&e.npc)t=L(`${who(e.npc)} zmienił${/a$/.test(who(e.npc))?'a':''} zdanie.`,`${who(e.npc)} changed ${/a$/.test(who(e.npc))?'her':'his'} mind.`);
       if(t&&!seen.has(t)){seen.add(t);out.push(t)}
     }
     // Gains and losses of the day, from the world log: words only.
     const fem=id=>/a$/.test(who(id)),gain=[],loss=[],add=(arr,t)=>{if(!arr.includes(t))arr.push(t)};
     for(const e of log){
-      if(e.type==='claim'&&e.from==='it')add(gain,L('nowa wieść o '+who(e.subject)+' poszła w świat','a new story about '+who(e.subject)+' is out there'));
+      if(e.type==='claim'&&e.from==='it')add(gain,L('wieść o '+who(e.subject)+' poszła w świat','the story about '+who(e.subject)+' is out there'));
       else if(e.type==='life'&&e.npc==='adam')add(gain,L('grunt pod Markiem zaczął się ruszać','the ground under Mark began to move'));
-      else if(e.type==='life'&&e.npc)add(gain,L(who(e.npc)+' stoi po mojej stronie','someone new stands with me: '+who(e.npc)));
+      else if(e.type==='life'&&e.npc)add(gain,L(who(e.npc)+' jest po mojej stronie',who(e.npc)+' is on my side'));
       else if(e.type==='give'&&e.npc)add(gain,L(who(e.npc)+' powierzył'+(fem(e.npc)?'a':'')+' mi coś',who(e.npc)+' trusted me with something'));
-      else if(e.type==='alarm'&&e.npc)add(loss,L('podejrzliwość: '+who(e.npc),'suspicion is rising: '+who(e.npc)));
+      else if(e.type==='alarm'&&e.npc)add(loss,L(who(e.npc)+' zaczął'+(fem(e.npc)?'a':'')+' coś podejrzewać',who(e.npc)+' started to suspect something'));
       else if(e.type==='traced'&&e.npc)add(loss,L(who(e.npc)+' wpadł'+(fem(e.npc)?'a':'')+' na mój trop',who(e.npc)+' picked up my trail'));
-      else if(e.type==='exposed'&&e.npc)add(loss,L('zdradziłem się przed: '+who(e.npc),'I gave myself away to '+who(e.npc)));
+      else if(e.type==='exposed'&&e.npc)add(loss,L('wygadałem się przed: '+who(e.npc),'I let something slip to '+who(e.npc)));
+      else if(e.type==='legend_clash'){for(const id of [e.a,e.b])if(id&&id!=='it')add(loss,L(who(id)+' mniej mi ufa',who(id)+' trusts me less'))}
       else if(e.type==='end'&&e.npc)add(loss,L(who(e.npc)+' zakończył'+(fem(e.npc)?'a':'')+' rozmowę',who(e.npc)+' ended the talk'));
     }
     if(gain.length)out.push(L('Zyski: ','Gains: ')+gain.join('; ')+'.');
@@ -63,7 +64,8 @@ const DaySummary=(()=>{
     const esc2=s=>String(s).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'})[c]);
     el.innerHTML=`<div class="ds-title"><span>${esc2(title)}</span></div><div class="ds-body"><ul>${lines(state,day).map(x=>`<li>${esc2(x)}</li>`).join('')}</ul><div class="ds-actions"><button class="classic" data-ds="ok">OK</button></div></div>`;
     host.append(el);
-    const close=()=>{if(!el.isConnected)return;el.remove();if(typeof queueTutorial==='function')queueTutorial();if(typeof onClose==='function')onClose()};
+    const lock=()=>{if(typeof refreshTimeControls==='function')refreshTimeControls()};lock();
+    const close=()=>{if(!el.isConnected)return;el.remove();lock();if(typeof queueTutorial==='function')queueTutorial();if(typeof onClose==='function')onClose()};
     el.querySelector('[data-ds="ok"]').addEventListener('click',e=>{e.stopPropagation();close()});
     el.addEventListener('keydown',e=>{if(e.key==='Escape')close()});
     el.querySelector('[data-ds="ok"]').focus();

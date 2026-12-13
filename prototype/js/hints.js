@@ -23,6 +23,10 @@ const HINTS=(typeof globalThis!=="undefined"&&globalThis.HINTS)||(()=>{   // a h
   const cap=t=>t.charAt(0).toUpperCase()+t.slice(1);
   const fem=id=>/a$/.test(pname(id,false));
   const g=(id,m,f)=>fem(id)?f:m;
+  // A warning repeats only when its condition got worse since it was last shown, and at most once per 2 days (state.hints.warned).
+  const warnedRec=(s,key)=>{const h=s&&s.hints;return h&&h.warned&&h.warned[key]||null};
+  const warnOk=(s,key,val)=>{const r=warnedRec(s,key);return !r||(s.day-r.day>=2&&val>r.val)};
+  const pick=(s,i,arr)=>arr[(((s.day||0)+i)%arr.length+arr.length)%arr.length];
   const H=(id,kind,pl,en,x)=>Object.assign({id,kind,pl,en},x||{});
   const TH=()=>(has(WORLD)&&WORLD.TH)||{spamListeners:5,spamDays:2};
   const susp=(s,id)=>(W(s).suspect&&W(s).suspect[id])||0;
@@ -211,15 +215,22 @@ const HINTS=(typeof globalThis!=="undefined"&&globalThis.HINTS)||(()=>{   // a h
     for(const id of club()){
       if(gone(s,id))continue;
       const v=susp(s,id);
-      if(v>=WATCH&&v<WARY+2)out.push(H('ostrzezenie:suspect:'+id,'ostrzezenie',
-        `${pname(id,false)} zaczyna ci się przyglądać. Nic ${g(id,'mu','jej')} dziś nie mów o Marku.`,`${pname(id,true)} is starting to watch you. Tell ${g(id,'him','her')} nothing about Mark today.`,{who:id}));
-      else if(trust(s,id)<40&&belief(s,id))out.push(H('ostrzezenie:trust:'+id,'ostrzezenie',
-        `${pname(id,false)} ci już nie ufa. Odpuść plotki, napisz coś o tym, czym żyje.`,`${pname(id,true)} no longer trusts you. Drop the gossip, write about what they care about.`,{who:id}));
+      const ix=club().indexOf(id),n=pname(id,false),ne=pname(id,true);
+      if(v>=WATCH&&v<WARY+2){
+        if(warnOk(s,'suspect:'+id,v))out.push(H('ostrzezenie:suspect:'+id,'ostrzezenie',...pick(s,ix,[
+          [`${n} zaczyna ci się przyglądać. Nic ${g(id,'mu','jej')} dziś nie mów o Marku.`,`${ne} is starting to watch you. Tell ${g(id,'him','her')} nothing about Mark today.`],
+          [`${n} patrzy ci na ręce. O Marku ani słowa, niech ${g(id,'mu','jej')} się uspokoi.`,`${ne} is keeping an eye on you. Not a word about Mark, let ${g(id,'him','her')} settle down.`],
+          [`${n} coś podejrzewa. Dziś pisz ${g(id,'mu','jej')} tylko o rzeczach codziennych.`,`${ne} suspects something. Write ${g(id,'him','her')} only everyday things today.`]]),{who:id,warn:{key:'suspect:'+id,val:v}}));
+      }
+      else if(trust(s,id)<40&&belief(s,id)&&warnOk(s,'trust:'+id,100-trust(s,id)))out.push(H('ostrzezenie:trust:'+id,'ostrzezenie',...pick(s,ix,[
+        [`${n} ci już nie ufa. Odpuść plotki, napisz coś o tym, czym żyje.`,`${ne} no longer trusts you. Drop the gossip, write about what they care about.`],
+        [`${n} przestaje ci wierzyć. Zamiast plotek zapytaj, co u ${g(id,'niego','niej')}.`,`${ne} has stopped believing you. Instead of gossip, ask how ${g(id,'he','she')} is doing.`],
+        [`Zaufanie ${form(id,'gen')} do ciebie spadło. Daj plotkom odpocząć i bądź zwyczajny.`,`${ne}'s trust has dropped. Let the gossip rest and be ordinary.`]]),{who:id,warn:{key:'trust:'+id,val:100-trust(s,id)}}));
     }
-    if(susp(s,'adam')>=WATCH)out.push(H('ostrzezenie:suspect:adam','ostrzezenie','Marek zaczyna łączyć fakty. Bądź dla niego miły, ani słowa o plikach.',
-      'Mark is starting to connect the dots. Be kind to him, not a word about the files.',{who:'adam'}));
-    else if(trust(s,'adam')<60&&marek(s).shaking||trust(s,'adam')<58&&marek(s).fell)out.push(H('ostrzezenie:marek','ostrzezenie',
-      'Marek się od ciebie odsuwa. Napisz do niego, zanim zostanie z tym sam.','Mark is drifting away from you. Write to him before he is alone with it.',{who:'adam'}));
+    if(susp(s,'adam')>=WATCH){if(warnOk(s,'suspect:adam',susp(s,'adam')))out.push(H('ostrzezenie:suspect:adam','ostrzezenie','Marek zaczyna łączyć fakty. Bądź dla niego miły, ani słowa o plikach.',
+      'Mark is starting to connect the dots. Be kind to him, not a word about the files.',{who:'adam',warn:{key:'suspect:adam',val:susp(s,'adam')}}))}
+    else if((trust(s,'adam')<60&&marek(s).shaking||trust(s,'adam')<58&&marek(s).fell)&&warnOk(s,'marek',100-trust(s,'adam')))out.push(H('ostrzezenie:marek','ostrzezenie',
+      'Marek się od ciebie odsuwa. Napisz do niego, zanim zostanie z tym sam.','Mark is drifting away from you. Write to him before he is alone with it.',{who:'adam',warn:{key:'marek',val:100-trust(s,'adam')}}));
     return out;
   }
   const WANT={
@@ -450,6 +461,7 @@ const HINTS=(typeof globalThis!=="undefined"&&globalThis.HINTS)||(()=>{   // a h
       const act=defaultAct(c,s);
       if(act){out.act=act;if(act.pl)out.act.line=explicit(s)}
       if(c.who)out.who=c.who;
+      if(c.warn)out.warn=c.warn;
       return out;
     }
     return null;
@@ -464,6 +476,7 @@ const HINTS=(typeof globalThis!=="undefined"&&globalThis.HINTS)||(()=>{   // a h
     const h=s.hints=store(s)||{};h.shown??={};
     for(const k of Object.keys(h.shown))if(h.shown[k]!==s.day)delete h.shown[k];
     h.shown[hint.id]=s.day;h.last=nowOf(s);
+    if(hint.warn)(h.warned??={})[hint.warn.key]={day:s.day,val:hint.warn.val};
     if(hint.pl||hint.en||hint.kind){   // the history behind the tray icon
       const e=entryOf(s,hint);
       (h.log??=[]).push(e);if(h.log.length>LOG_CAP)h.log.splice(0,h.log.length-LOG_CAP);
@@ -482,9 +495,13 @@ const HINTS=(typeof globalThis!=="undefined"&&globalThis.HINTS)||(()=>{   // a h
   // The advice for day d (what to do that day): the day summary's "Jutro" and, from day 1, the morning hint.
   function adviceLine(s,d){
     const m=marek(s);
-    const watch=club().filter(id=>!gone(s,id)&&susp(s,id)>=WATCH);
+    const watch=club().filter(id=>!gone(s,id)&&susp(s,id)>=WATCH&&!(warnedRec(s,'suspect:'+id)&&warnedRec(s,'suspect:'+id).day>=s.day-1));
     if(d>FINALE_DAY)return null;
-    if(watch.length)return {pl:`${pname(watch[0],false)} ci się przygląda. Daj ${g(watch[0],'mu','jej')} spokój.`,en:`${pname(watch[0],true)} is watching you. Leave ${g(watch[0],'him','her')} alone.`};
+    if(watch.length){const w0=watch[0],n=pname(w0,false),ne=pname(w0,true);
+      const [pl,en]=pick(s,0,[[`${n} ci się przygląda. Daj ${g(w0,'mu','jej')} spokój.`,`${ne} is watching you. Leave ${g(w0,'him','her')} alone.`],
+        [`${n} jest czujn${g(w0,'y','a')}. Przez chwilę nie ruszaj ${g(w0,'jego','jej')} tematu.`,`${ne} is on guard. Stay off ${g(w0,'his','her')} subject for a while.`],
+        [`${n} liczy twoje słowa. Mów mniej, słuchaj więcej.`,`${ne} is counting your words. Say less, listen more.`]]);
+      return {pl,en}}
     if(d===FINALE_DAY)return {pl:'Zebranie klubu o osiemnastej. Co ludzie wiedzą, to powiedzą.',en:'The club meets tonight at six. What people know, they will say.'};
     if(d===FINALE_DAY-1)return {pl:'Ostatni dzień przed zebraniem. Zdecyduj, kto co usłyszy.',en:'The last day before the meeting. Decide who hears what.'};
     if(m.fell)return {pl:'Marek leży. Bądź tym, kto do niego pisze.',en:'Mark is down. Be the one who writes to him.'};

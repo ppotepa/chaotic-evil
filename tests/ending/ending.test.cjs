@@ -90,3 +90,60 @@ test('every outcome has PL and EN title and text', () => {
   const o = g.ENDING.outcome(s);
   assert.ok(o.why.every(x => x.pl && x.en) && o.traces.every(x => x.pl && x.en));
 });
+
+const ALL = ['adam', ...CLUB];
+test('reckoning: each person is in exactly one category; summaries agree with followers', () => {
+  const { g, s, w } = game(); trustAll(w, 80);
+  w.beliefs.push({ holder: 'ania', subject: 'it', pred: 'it_boasts', c: 60, via: [], day: 3 });
+  w.suspect.robert = 3; w.img.kasia.trust = 20; w.departed.jacek = { day: 8 };
+  const o = g.ENDING.outcome(s), gr = o.people.groups;
+  const all = Object.values(gr).flat();
+  assert.deepEqual([...all].sort(), [...ALL].sort());
+  assert.equal(new Set(all).size, ALL.length);
+  assert.deepEqual(gr.follower, o.followers);
+  assert.ok(gr.laughs.includes('ania') && !gr.follower.includes('ania'));
+  assert.ok(gr.wary.includes('robert') && gr.against.includes('kasia') && gr.gone.includes('jacek'));
+  assert.ok(gr.likes.includes('adam'), 'Marek likes It but never follows');
+});
+
+test('reckoning: nobody both laughs and trusts; likes is not on your side', () => {
+  const { g, s, w } = game();
+  for (const id of ALL) w.img[id].trust = 80;
+  for (const id of ['marta', 'ania']) w.beliefs.push({ holder: id, subject: 'it', pred: 'it_boasts', c: 60, via: [], day: 3 });
+  const o = g.ENDING.outcome(s);
+  assert.equal(o.followers.length, 0);
+  assert.ok(o.people.groups.likes.includes('piotr') && o.people.groups.laughs.includes('marta'));
+  assert.ok(!o.people.groups.likes.includes('marta') && !o.followers.includes('marta'));
+});
+
+for (const region of ['PL', 'US']) {
+  test(`reckoning (${region}): rendered rows never show the placeholder and match the category`, () => {
+    const rows = [];
+    const doc = { querySelectorAll: () => [], querySelector: () => null, body: { append() {} },
+      createElement: () => ({ querySelector: () => ({ addEventListener() {}, focus() {} }), setAttribute() {}, set innerHTML(h) { rows.push(h); }, get innerHTML() { return rows.at(-1); } }) };
+    const g = campaign.run({ localStorage: { getItem: () => null, setItem() {} }, tutorialDid() {}, document: doc });
+    g.state.region = region;
+    const s = g.initial(); s.started = true; s.day = 12; s.region = region; g.WORLD.ensure(s);
+    const w = s.world;
+    w.log.push({ type: 'claim', day: 3, from: 'it', to: 'marta', subject: 'robert', pred: 'shady', ev: null });
+    w.caps.c1 = { id: 'c1', day: 3, app: 'chat', npc: 'ania', shown: 2, omitted: 1, partial: 0, owners: ['ania', 'it'] };
+    w.beliefs.push({ holder: 'ania', subject: 'it', pred: 'it_boasts', c: 60, via: [], day: 3 });
+    w.legend.push({ id: 'lg1', from: 'it', to: 'ania', slot: 'job', value: 'pilot', take: 'impressed' });
+    g.ENDING.show(Object.assign(s, { ending: g.ENDING.outcome(s) }));
+    const html = rows.join('');
+    assert.ok(!/nietknięt|untouched/.test(html));
+    const row = id =>  new RegExp(`<tr><td>${g.PEOPLE[id][region === 'PL' ? 'name' : 'en']}</td><td>([^<]*)</td><td>([^<]*)</td>`).exec(html);
+    if (region === 'PL') {
+      assert.match(row("marta")[1], /okłamałem ją/i);
+      assert.match(row("robert")[1], /kłamałem o nim/i);
+      assert.match(row('ania')[1], /zapis jej rozmowy/);
+      assert.match(row('ania')[2], /śmieje się ze mnie/);
+      assert.match(row('piotr')[1], /Nic mu nie zrobiłem/i);
+    } else {
+      assert.match(row('marta')[1], /I lied to her/);
+      assert.match(row('ania')[2], /laughs at me/);
+      assert.match(row('piotr')[1], /I did nothing to him/);
+    }
+    assert.ok(!/trusts me|ufa mi/.test(row('ania')[2]));
+  });
+}

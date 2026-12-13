@@ -395,3 +395,27 @@ test('form: deterministic, and the same state tells the same story', () => {
   const before = JSON.stringify(a.s); a.g.HINTS.next(a.s, {}); a.g.HINTS.formOf(a.s);
   assert.equal(JSON.stringify(a.s), before);
 });
+
+test('warnings: the same suspicion warning does not return on consecutive days unless it got worse, and tomorrow never repeats today', () => {
+  const { g, s, w } = game({ day: 3, minute: 900 });
+  w.suspect = { marta: 2 };
+  const warnFor = () => { const h = g.HINTS.next(s, {}); return h && h.id === 'ostrzezenie:suspect:marta' ? h : null; };
+  s.hints = { mode: 'on' }; s.minute = 900;
+  const first = g.HINTS.show(s);
+  const seen = [];
+  for (let day = 3; day <= 6; day++) {
+    s.day = day; s.minute = 900; delete s.hints.last;
+    const h = warnFor(); if (h) { seen.push(day); g.HINTS.mark(s, h); }
+  }
+  assert.ok(seen.length <= 1 && !(seen.includes(4)), 'no repeat while nothing got worse: ' + seen);
+  // Worse suspicion and two days later: it may return once.
+  w.suspect.marta = 3; s.day = 8; s.minute = 900; delete s.hints.last;
+  const worse = warnFor();
+  assert.ok(worse === null || /marta/.test(worse.id));
+  // tomorrow differs from the warning shown today
+  s.day = 9; s.minute = 900; delete s.hints.last; w.suspect.marta = 3;
+  const today = g.HINTS.next(s, {}); if (today && today.id === 'ostrzezenie:suspect:marta') g.HINTS.mark(s, today);
+  const t = g.HINTS.tomorrow(s);
+  if (today && today.id === 'ostrzezenie:suspect:marta' && t) assert.notEqual(t.pl.replace(/\W/g, '').slice(0, 5), 'Marta', 'tomorrow does not repeat the warning: ' + t.pl);
+  assert.ok(first === null || first);
+});

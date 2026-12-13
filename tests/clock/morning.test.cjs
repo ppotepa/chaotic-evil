@@ -46,3 +46,27 @@ test('the mail list is newest first by day and time', () => {
   g.addMail('adam', ['c', 'c'], ['x', 'x'], { date: '22:00', day: 2, min: 1320 });
   assert.deepEqual(s.mail.map(m => m.subjectPL), ['c', 'b', 'a']);
 });
+
+test('wait is refused while the day transition (shutdown, boot, diary) is running', () => {
+  const g = play(), s = g.state;
+  s.ui = { booting: true };
+  const before = s.minute;
+  const r = g.CLOCK.wait(s, 120);
+  assert.equal(r.minutes, 0);
+  assert.equal(r.interrupt.kind, 'busy');
+  assert.equal(s.minute, before);
+  s.ui.booting = false;
+  assert.ok(g.CLOCK.wait(s, 5).minutes > 0);
+});
+
+test('the window end puts It to sleep once: the day moves by one and a further tick does not move it again', () => {
+  const g = play(), s = g.state, d0 = s.day;
+  s.minute = g.CLOCK.END;
+  g.CLOCK.tick(s);
+  assert.equal(s.day, d0 + 1);
+  assert.ok(s.minute < g.CLOCK.END);
+  const m = s.minute;
+  g.CLOCK.tick(s);
+  assert.equal(s.day, d0 + 1);
+  assert.equal(s.minute, m + 1);
+});

@@ -284,7 +284,9 @@ test('the player sees "Moja legenda" in the archive, and the reckoning sets the 
   W.legendPass(s, 'marta', 'kasia', entry(w, 'marta', 'role').id);
   say(g, s, 'robert', 'postawiłem serwery dla dużej firmy');
   W.legendPass(s, 'robert', 'piotr', entry(w, 'robert', 'project').id);
-  assert.deepEqual(J(g.ProfileWin.archiveData(s, 'ania').legend), [{ slot: 'project', value: 'okładki', take: 'believes' }]);
+  assert.deepEqual(J(g.ProfileWin.archiveData(s, 'ania').legend).map(({ slot, value, take }) => ({ slot, value, take })), [{ slot: 'project', value: 'okładki', take: 'believes' }]);
+  for (const line of g.ProfileWin.legendLines(s, 'ania')) assert.doesNotMatch(line, /\b(?:city|money|employer|project|role)\b\s*:|^wierzy /, line);
+  assert.match(g.ProfileWin.legendLines(s, 'ania')[0], /^Ania myśli, że robiłem okładki\.$/);
   assert.equal(g.ProfileWin.archiveData(s, 'robert').legend[0].take, 'laughs');
   assert.deepEqual(J(g.ProfileWin.archiveData(s, 'kasia').legend), [], 'only what It told the person itself');
   const o = g.ENDING.outcome(s);

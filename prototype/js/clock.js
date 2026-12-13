@@ -183,6 +183,7 @@ function wait(st,maxMinutes=120){
   ensure(st);
   const delivered=[];
   if(st.over)return {minutes:0,interrupt:{kind:'finale'},delivered};
+  if(st.ui&&st.ui.booting&&!st.ui.hold)return {minutes:0,interrupt:{kind:'busy'},delivered};   // a day transition is in progress
   const snap=snapshot(st);
   let n=0;
   while(n<maxMinutes){

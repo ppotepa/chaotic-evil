@@ -245,7 +245,7 @@ const scenarios = {
   // EGO "Zrób to": a hint with a step; one click types the line (visible typing) and sends it through the chat pipeline.
   async egoDoIt({ js, start, shot }) {
     await start('PL');
-    await js(`state.day=1;state.minute=20*60;state.hints={shown:{}};state.settings={autopilot:false};document.querySelector('#egoHint')?.remove();
+    await js(`state.ui={booting:false};state.day=1;state.minute=20*60;state.hints={shown:{}};state.settings={autopilot:false};document.querySelector('#egoHint')?.remove();
       let h=null;for(let i=0;i<14&&!(h&&/^okazja:boast/.test(h.id));i++){state.minute=20*60+i*30;h=HINTS.show(state,{chatId:null})}window.__h=h;!!h`);
     await sleep(500);
     const hint = await js(`({id:window.__h&&window.__h.id,npc:window.__h&&window.__h.act&&window.__h.act.npc,type:window.__h&&window.__h.act&&window.__h.act.type,btn:!!document.querySelector('#egoHint .ego-hint-do'),wpisz:!!document.querySelector('#egoHint .ego-hint-type'),label:document.querySelector('#egoHint .ego-hint-do')?.textContent})`);
