@@ -87,7 +87,7 @@ WCL v0 already exists: line-based records in, ops out, validated ([wcl.md](wcl.m
 
 **Principles**
 - **Ids and fixed vocabularies everywhere.** Prose appears only inside quotes: chat lines, fact texts. One record per line, a fixed order, no JSON.
-- **The plan comes first.** The model reads what to do before it reads the context, so it does not infer decisions.
+- **The plan leads the variable part.** After the stable prefix (system, persona, facts), `@PLAN` is the first record of the variable suffix: the model reads what to do before the context of this call, so it does not infer decisions ([wcl.md](wcl.md#wcl-v1-proposed)).
 - **Only the subgraph the speaker needs:** their facts on the topic, beliefs about the people mentioned, the capsule and the last messages. Nothing else.
 - **Stable prefix, variable suffix.** System, persona and facts change rarely and come first; the plan and messages change per call and come last.
 - **The same language both ways.** The output ops are the ones the engine applies; the dataset stores input and output in WCL. The future offline model reads and writes WCL too.
@@ -105,7 +105,7 @@ WCL v0 already exists: line-based records in, ops out, validated ([wcl.md](wcl.m
 
 | Op | Example | Checked by the engine |
 |---|---|---|
-| `BIO` | `BIO adam family "matka Halina, emerytowana pielegniarka"` | allowed only when the plan says `reveal:new:<topic>`; topic list, exclusions, no contradiction, no new town people |
+| `BIO` | `BIO adam family "matka Teresa, emerytowana pielegniarka"` | allowed only when the plan says `reveal:new:<topic>`; topic list, exclusions, no contradiction, no new town people |
 | `LABEL` (teacher task) | `LABEL kasia stance:deflect why:money_private` | the teacher's opinion of what a person would do; never applied to the world, only recorded |
 
 **Tasks:** `speak` (chat, phone, mail, post), `classify` (tactic, topic, mentions), `memory` (nightly capsule), `teach` (offline labelling, see section 6). Every task has a character budget and a golden prompt test, as today.

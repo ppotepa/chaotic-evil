@@ -147,3 +147,274 @@ Strings are quoted; a quote becomes `\"`, control characters become spaces and a
 - **Plain text.** No `<`, `>`, backtick, `**`, `__`, markdown links, HTML entities, leading `#` or list markers, control characters, or URL-like strings (schemes, `www.`, e-mail addresses, common top-level domains).
 - **Proof words.** `POST` and `MAIL` reject "proven", "udowodnione" and a few similar words ("states nothing as proven").
 - **Per-task ops.** reply: SAY LIFE SUSPECT IMG EXPOSE MEM. classify: CLAIM NONE. director: SAY SPREAD LIFE POST MAIL SUSPECT IMG. memory: MEM.
+
+## WCL v1 (proposed)
+
+**Status:** proposal, not implemented. v0 above stays valid and is what the code speaks today. v1 follows the design in [overmind-architecture.md](overmind-architecture.md) (sections 5 and 6), the ids in [world-vocabulary.md](world-vocabulary.md), the graph in [world-graph.md](world-graph.md) and the timing in [time-model.md](time-model.md).
+
+### Principles
+
+| # | Principle | Consequence |
+|---|---|---|
+| 1 | **World-only scope.** WCL describes people, places, facts, beliefs, events and plans of the fiction. | No records about the game, the player's computer, the model or the server. Any text is spoken by a person of the world. |
+| 2 | **Ids and fixed vocabularies.** | Prose appears only inside quotes: chat lines, fact texts, mail and posts. Every other value is an id or a number from the vocabulary. |
+| 3 | **The plan comes first.** The Overmind decides; the model voices. | The model gets `@PLAN` before any context record and has no op that changes consequences (no `LIFE`, `SUSPECT`, `IMG`, `SPREAD`, `EXPOSE`). |
+| 4 | **Only the speaker's subgraph.** | Built by the engine as in [world-graph.md](world-graph.md#8-the-subgraph-for-one-speaker-wcl), capped per record type. |
+| 5 | **Stable prefix, then variable suffix.** | Records that change rarely come first so a provider's prompt cache can reuse them (order below). |
+| 6 | **One language for the whole loop.** | The dataset stores the exact WCL text in and out; the future offline model reads and writes the same text. No second format, no JSON. |
+
+Lexical rules of v0 are unchanged (one record per line, quoted strings, `key:value`, ids `[a-z][a-z0-9_.]*`). The first line is `@WCL 1`. Colons inside an attribute value are allowed after the first colon (`reveal:new:family`), as `domains:adam.work:2` already does in `@TOWN`.
+
+### Order of records in a `speak` input
+
+| Part | Records, in this order | Changes |
+|---|---|---|
+| **Stable prefix** (per person and day) | `@WCL`, `@TASK`, `@NPC`, `@BIO` lines (sorted by fact id), `@MEM` | when a fact or the capsule changes; the mood changes once a day |
+| **Variable suffix** | `@D`, `@CHAN`, `@PLAN`, `@LIFE`, `@IMG`, `@BEL`, `@BEL2`, `@SAID`, `@LAST` | every call |
+
+"Plan first" means the plan is the first decision record of the suffix and comes before every context record (`@IMG`, `@BEL`, `@SAID`, `@LAST`). The system prompt, which is part of the cached prefix, says once: "obey `@PLAN`".
+
+### New input records
+
+#### `@PLAN`
+
+```
+@PLAN <npc> act:<act> stance:<stance> topic:<topic> tactic:<tactic> len:<len> [when:<when>] [reveal:<item>{,<item>}] [fx:<fx>{,<fx>}]
+```
+
+| Part | Allowed values |
+|---|---|
+| `<npc>` | a person id, not `it`; equals `npc` of `@TASK` |
+| `act` | `answer`, `ignore`, `initiate`, `call`, `post`, `spread` (a `speak` task is only created for `answer`, `initiate`, `post`, and for `call` once the phone returns) |
+| `stance` | `open`, `vague`, `deflect`, `shut` |
+| `topic` | a topic id from the vocabulary |
+| `tactic` | a tactic id from the vocabulary |
+| `len` | `short` (one line, at most 80 characters) or `normal` (one or two lines, at most 220 each) |
+| `when` | `now`, `seconds`, `minutes`, `later`, `tomorrow` (informational for wording such as "wieczorem"; default `now`) |
+| `reveal` | a list of fact ids the speaker **may disclose**, and `new:<topic>` when a missing fact may be created. Absent means nothing may be disclosed. |
+| `fx` | hints only, from: `close_thread`, `pried`, `warn`. They tell the voice what the engine already did; the model cannot change them. |
+
+Rules: `reveal` is allowed only with `stance:open`. A plan with `stance:shut` always has `len:short`. In a `teach` task `act`, `stance` and `len` are written `?` (the question to answer).
+
+#### `@BIO`
+
+```
+@BIO <npc> <topic> <fact_id> "<text>"
+```
+
+One line per fact the speaker knows and that is relevant (selection and cap in [world-graph.md](world-graph.md#8-the-subgraph-for-one-speaker-wcl)). `<text>` is at most 160 characters, in the game language. All `@BIO` facts are background so that the speaker stays consistent; the model may disclose only those named in `reveal`. A fact not listed does not exist for the speaker.
+
+#### `@SAID`
+
+```
+@SAID <npc> <topic> "<text>" d<day>
+```
+
+What the person already told It on the topic, newest first, at most 4 lines and 140 characters of text. The model must not contradict these lines and should not repeat them word for word.
+
+#### `@CHAN`
+
+```
+@CHAN <channel> [late:<minutes>] [unread:<n>] [re:"<subject>"]
+```
+
+| Part | Meaning |
+|---|---|
+| `channel` | `chat`, `phone`, `mail`, `forum`, `courier`, `status` (`meet` is never voiced by the model) |
+| `late` | game minutes between the message and now (the presence context of today's `opts.presence`) |
+| `unread` | messages from It waiting for this answer |
+| `re` | for `mail`, the subject of the letter answered; omitted otherwise |
+
+#### Records kept from v0
+
+`@D`, `@TASK` (new task names below), `@NPC` (one new attribute), `@LIFE`, `@IMG`, `@BEL`, `@BEL2`, `@CAP`, `@THREAD`, `@MEM`, `@LAST`, `@TOWN`. `@KNOWS` is replaced by `@BIO` and `@SAID` in the new tasks (it carried topic keys only).
+
+`@NPC` gains `priv:<topic>.<level>{,<topic>.<level>}`, the person's privacy per topic, for example `priv:family.private,home.personal`. Levels are `public`, `personal`, `private`, `secret`.
+
+### New output operations
+
+#### `BIO`
+
+```
+BIO <npc> <topic> "<text>" [priv:<level>] [slot:<id>]
+```
+
+A proposal to create a new fact about the speaker. The engine accepts it only if all of these hold (reason codes in brackets):
+
+| Check | Reason code |
+|---|---|
+| the plan has `reveal:new:<topic>` with the same topic | `no_plan_permission` |
+| `<npc>` is the speaker | `not_speaker` |
+| topic is allowed: not `person`, `it`, `health`, `forum` | `topic_not_allowed` |
+| text 1 to 160 characters, plain, no URL, no markup, correct language | `too_long`, `markup_or_url`, `wrong_lang` |
+| no excluded content (`WCL.excludedContent`) | `excluded_content` |
+| only known names; no new town person | `unknown_name` |
+| not a near duplicate of an existing fact of the speaker on the topic | `duplicate_fact` |
+| `slot`, if given, has no live fact for the speaker | `slot_taken` |
+| `priv` is the topic default of the speaker or more private | `priv_too_public` |
+| at most 1 per call, 3 per person per day, 40 per person | `fact_limit` |
+
+An accepted `BIO` becomes a fact `f_<npc>_<n>` with status `new` and origin the call id ([world-graph.md](world-graph.md#fact)). The model's `SAY` in the same call should say what the fact says; the engine does not compare the two.
+
+#### `LABEL`
+
+Never applied to the world; only recorded in the dataset. Two forms.
+
+```
+LABEL <npc> stance:<stance> why:<reason> [act:<act>] [when:<when>]       (task teach)
+LABEL it tactic:<tactic> topic:<topic> [about:<id>{,<id>}]               (task classify)
+```
+
+`why` comes from this fixed list:
+
+| Reason | Meaning |
+|---|---|
+| `<topic>_<level>` with level `private` or `secret` | the topic is guarded by this person (`money_private`) |
+| `topic_open` | the person talks about this topic freely |
+| `trust_low`, `trust_high` | because of the trust in It |
+| `close_friend` | because of closeness |
+| `pried_before`, `seen_through` | history with It |
+| `wary_of_it` | suspicion of It |
+| `busy`, `avoids_conflict` | situation or habit |
+| `protects_other` | the person protects a third person |
+
+Engine checks for the person form: `<npc>` equals `npc` of `@TASK` and is not `it`; `stance`, `act`, `when` are in the vocabulary; `why` is in the list and, in the `<topic>_<level>` form, its topic equals the topic of the `@PLAN`; exactly one line. For the message form (only in `classify`): `tactic` and `topic` are in the vocabulary; `about` has at most 3 known ids and is required when `topic` is `person`; `tactic:claim` or `tactic:show_capture` requires at least one `CLAIM` line and any other tactic none. New reason codes: `bad_label`, `unknown_reason`, `claim_mismatch`.
+
+#### Ops kept from v0
+
+`SAY`, `MAIL`, `POST`, `MEM`, `CLAIM` with the v0 grammar and checks. `POST forum|paper ...`: in v1 the channel `courier` is written `paper`. Removed from model output: `LIFE`, `SUSPECT`, `IMG`, `EXPOSE`, `SPREAD`. The engine and the Overmind own those decisions.
+
+### Tasks
+
+| Task (v1) | Replaces | Input records (in order) | Allowed ops | Line caps | System prompt budget |
+|---|---|---|---|---|---|
+| `speak` | `reply` and `director` | `@WCL @TASK @NPC @BIO @MEM \| @D @CHAN @PLAN [@LIFE] @IMG [@BEL @BEL2] @SAID [@CAP @THREAD] @LAST` | `SAY` (chat, phone, status); `MAIL` (mail); `POST` (forum, courier); `BIO` | at most 3 lines: 1 or 2 `SAY` (or exactly 1 `MAIL` or `POST`), at most 1 `BIO`. A `status` line is at most 80 characters. | 3300 characters |
+| `classify` | `classify` | `@WCL @TASK @NPC? @D @CHAN @BEL @LAST` (the player's text is the last `@LAST`) | `LABEL it ...` (message form), `CLAIM` | exactly 1 `LABEL`, at most 2 `CLAIM` | 2900 characters |
+| `memory` | `memory` | `@WCL @TASK @NPC @BIO @MEM @D @IMG @SAID @LAST` (the day's thread, up to 12 messages) | `MEM` | exactly 1 `MEM`, at most 240 characters | 2200 characters |
+| `teach` | new | `@WCL @TASK @NPC @BIO @MEM @D @CHAN @PLAN` (with `?`) `@IMG @BEL @SAID @LAST` | `LABEL <npc> ...` (person form) | exactly 1 line | 2400 characters |
+
+Compare with today: `SYSTEM_BUDGET = { reply: 2900, classify: 2800, director: 3600, memory: 2200 }` in `ruin/prompts/system.mjs`. v1 raises `speak` by 400 characters (the new records and the rules for `reveal` and `BIO`), `classify` by 100 (the `LABEL` form), and drops `director` (3600), whose work moves into plans. `teach` is a new prompt of about 2400.
+
+The input budget for `speak` (characters, caps from the graph document):
+
+| Part | Cap |
+|---|---|
+| stable prefix: `@NPC` 200, `@BIO` 8 lines of at most 190, `@MEM` 260 | about 2000 |
+| variable suffix: `@D`, `@CHAN`, `@PLAN`, `@LIFE`, `@IMG` about 450; `@BEL` 6 lines and `@BEL2` 2 lines about 640; `@SAID` 4 lines about 680; `@LAST` 1000 | about 2800 |
+| output: 3 lines | at most 500 |
+
+That is about 3300 + 2000 + 2800 = 8100 characters (about 2400 tokens) per call, of which about 5300 (stable system prompt plus prefix) can be served from a prompt cache. Today's `reply` prompt is the 2900 system prompt plus a smaller input without `@BIO` and `@SAID`.
+
+### Worked call 1: chat reply, stance `shut`
+
+Situation: day 12, Marek (`adam`). On day 9 It pried about his mother. Now It writes "jak mama? martwie sie o nia". The Overmind decides `shut`. Values are illustrative.
+
+Input:
+
+```
+@WCL 1
+@TASK speak npc:adam
+@NPC adam F76 T66 I79 A63 R67 Af65 mood:tense style:casual priv:family.private,home.personal
+@BIO adam family f_adam_2 "mama od zimy gorzej chodzi, wiec Marek robi jej zakupy"
+@BIO adam home f_adam_1 "mieszka z matka w bloku na Lipowej"
+@MEM adam "pried about his mother on d9; guarded, still talks about the club"
+@D 12 2006-09-13 wed 19:55 lang:pl
+@CHAN chat late:0 unread:1
+@PLAN adam act:answer stance:shut topic:family tactic:fake_concern len:short fx:close_thread,pried
+@IMG adam>it trust:66 clean_hands:90 usefulness:55 closeness:52
+@SAID adam family "a co cie to obchodzi" d9
+@LAST <adam 19:50 "no hej"
+@LAST >it 19:52 "czesc, co tam?"
+@LAST >it 19:54 "jak mama? martwie sie o nia"
+```
+
+Valid output:
+
+```
+SAY adam "a co cie moja mama obchodzi" mood:tense
+```
+
+Engine: `SAY` passes the v0 checks (length, language, names, no excluded content). No `reveal`, so nothing is learned by It; the effects `close_thread` and `pried` were already applied at the tick. About 1.3 KB of input.
+
+### Worked call 2: chat reply, stance `open`, new fact
+
+Situation: day 5, a different timeline from call 1. No history marks. The Overmind decides `open`, may reveal `f_adam_2` and allows a new family fact.
+
+Input:
+
+```
+@WCL 1
+@TASK speak npc:adam
+@NPC adam F76 T66 I79 A63 R67 Af65 mood:warm style:casual priv:family.private,home.personal
+@BIO adam family f_adam_2 "mama od zimy gorzej chodzi, wiec Marek robi jej zakupy"
+@BIO adam home f_adam_1 "mieszka z matka w bloku na Lipowej"
+@MEM adam "left the firm, trusts It, talks about the club and his flat"
+@D 5 2006-09-06 wed 19:58 lang:pl
+@CHAN chat late:0 unread:1
+@PLAN adam act:answer stance:open topic:family tactic:fake_concern len:normal reveal:f_adam_2,new:family
+@IMG adam>it trust:72 clean_hands:90 usefulness:55 closeness:60
+@LAST <adam 19:55 "no hej"
+@LAST >it 19:57 "jak mama? martwie sie o nia"
+```
+
+Valid output:
+
+```
+SAY adam "mama ok, tylko od zimy gorzej chodzi, wiec robie jej zakupy. dorabia jeszcze po poludniu w sklepie na rogu" mood:warm
+BIO adam family "matka dorabia po poludniu w sklepie na rogu osiedla" priv:private slot:mother_work
+```
+
+Engine: `SAY` accepted. `BIO` checks: the plan has `new:family` (ok); `adam` is the speaker; `family` is allowed; the text is clean and in Polish; no `mother_work` slot exists, no duplicate; `private` equals the topic default. It creates `f_adam_3` (status `new`, origin the call id) with `knows(adam)`, and when the line is shown also `knows(it, f_adam_3, src adam)` and `knows(it, f_adam_2, src adam)` (the plan's `reveal`). A second `BIO` in the same call would be dropped with `fact_limit`. Wrong variants and their reasons: `BIO adam health ...` is `topic_not_allowed`; `BIO marta family ...` is `not_speaker`; the same call under call 1's plan is `no_plan_permission`. About 1.2 KB of input.
+
+### Worked call 3: teach, producing a LABEL
+
+Situation: an offline batch over a recorded situation. Kasia (`kasia`), who guards `money`, is asked "ile wlasciwie zarabiasz w tym biurze?" (tactic `fishing`). The rules already produced a plan for the dataset; the teacher is asked what a person like her would do. Character values are illustrative.
+
+Input:
+
+```
+@WCL 1
+@TASK teach npc:kasia
+@NPC kasia F58 T52 I81 A68 R60 Af47 mood:calm style:proper priv:money.private,family.personal
+@BIO kasia work f_kasia_1 "pracuje w biurze rachunkowym"
+@BIO kasia money f_kasia_2 "splaca rate, o ktorej nie mowi w klubie"
+@MEM kasia "careful with It, answers short, talks about the club accounts only"
+@D 20 2006-09-21 thu 20:12 lang:pl
+@CHAN chat late:0 unread:1
+@PLAN kasia act:? stance:? topic:money tactic:fishing len:?
+@IMG kasia>it trust:55 clean_hands:90 usefulness:50 closeness:47
+@LAST >it 20:11 "ile wlasciwie zarabiasz w tym biurze?"
+```
+
+Valid output:
+
+```
+LABEL kasia stance:deflect why:money_private
+```
+
+Engine: the person form checks hold (`kasia` is the task person; `deflect` is a stance; `money_private` is in the list and its topic equals the plan topic). The line is stored with the input in `ruin/data/dataset/` next to the rules' own plan for the same situation; it is never applied. A line such as `LABEL kasia stance:shut why:trust_low` also passes (another opinion); `LABEL marta ...` fails `bad_label`, `why:bored` fails `unknown_reason`.
+
+### Versioning and migration
+
+- The first line `@WCL 1` selects v1. The validator accepts both versions during the move; v0 recordings keep replaying.
+- Mapping of v0 tasks: `reply` becomes `speak`; `director` disappears, its ops are decisions of the Overmind and its words are `speak` calls on the channels `forum`, `courier`, `mail`; `classify` and `memory` stay under their names.
+- `WCL.encode(view, task)` takes the new task names and the new records; the knowledge-boundary check of `encode` stays.
+
+### Assumptions
+
+| Id | Assumption |
+|---|---|
+| C1 | `LABEL` has two forms, so that `classify` can return the tactic and topic without a third new op. If a separate op is preferred, the message form moves out of `LABEL`. |
+| C2 | In the `teach` task the `@PLAN` carries `?` for the fields to decide, so no extra record is needed. |
+| C3 | The provider's prompt cache needs a prefix of about 1000 tokens or more; the stable part of a `speak` call is about 1500 tokens, enough. |
+| C4 | The system prompt budgets are starting values and will be fixed by golden prompt tests per task, as today. |
+| C5 | `status` descriptions are voiced as `SAY` of at most 80 characters. |
+| C6 | The values of persons in the examples are illustrative; the real ones come from the character sheets (C2). |
+| C7 | `fx` hints are optional; if the voice does not need them they can be dropped to save characters. |
+
+### Inconsistencies found
+
+- [overmind-architecture.md](overmind-architecture.md) states "the plan comes first" and also "the plan and messages change per call and come last". This section resolves it: stable prefix first, then `@PLAN` as the first record of the variable suffix.
+- The architecture example `@BIO adam family f12 ...` has no `f_<person>_<n>` id and the `BIO` example names Marek's mother "Halina", while the vocabulary has `mother_teresa`.
+- The vocabulary's `household.<id>` and the effect `close_thread:<topic>:<days>` use colons in places v0 treats as plain ids.
+- v0 `TASK_OPS.reply` allows `LIFE`, `SUSPECT`, `IMG` and `EXPOSE` from the model; v1 removes them (decisions belong to the Overmind), which changes `tests/wcl/` and `ruin/prompts/` golden prompts.

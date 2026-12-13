@@ -70,6 +70,11 @@ Totals: `npm test` 300 tests, 297 pass, 3 live tests skipped; `npm run test:brow
 | **F8** | **Save size.** One season is about 64 KB in localStorage (world 23 KB, chats 22 KB, mail 11 KB). 52 turns at this rate is about 3.3 MB, close to the usual ~5 MB localStorage limit, before facts and group knowledge. | The save will not fit by mid-game. | A snapshot per turn and IndexedDB for the run (section 5). |
 | **F9** | **Call limits** of 12 per game day and 500 per server run were set for a paid provider. | Data gathering stops early. | Make 60/day and 5000/run the defaults for free providers. |
 | **F10** | **Fixed: the validator rejected good replies over a mood** (a210eea). | — | Done. |
+| **F12** | **One timeline for every game.** `world.seed` is always `wierzbin`, and presence jitter hashes `id:day` without a seed. | Every new game plays the same. | A seed per new game (T1), used by every roll, including presence. |
+| **F13** | **Skips block on a pending reply.** `advancePlay` refuses to skip while a reply is pending, while messenger-presence.md says skips never block. | Waiting for an away person stalls time controls. | Skips run the ticks and resolve due replies (T1). |
+| **F14** | **Day 0 starts at 19:42; later days at 18:15.** | Routines see a different evening on day 0. | One opening time, or document day 0 as the exception (T1). |
+| **F15** | **Robert "runs the forum"** in `PEOPLE` and the personas, while the vocabulary and the sheets make Jacek the moderator and Robert the technical admin. | The model hears two versions. | Align `PEOPLE` and personas with the sheets (C2). |
+| **F16** | **Tomek's routine** (offline 20:00–21:30) clashes with his sheet (shift work), and the story later gives him a new job. | Presence and facts disagree. | Routines move into the character sheets as their single source (C2). |
 | **F11** | `LLM.reset()` and `PRESENCE.reset()` are now called on New Game. Load from a save does not call them yet. | A late reply of the old game could land in the new one. | Call them in the load path too. |
 
 ## 4. Target core
