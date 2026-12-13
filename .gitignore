@@ -8,3 +8,15 @@ node_modules/
 ruin/logs/
 tests/browser/out/
 ruin/data/
+
+# --- Local data: never committed (docs/core-review.md, "Data safety") ---
+# Recorded model calls, generated facts awaiting review, local databases, exports.
+ruin/data/
+*.sqlite
+*.sqlite3
+*.db
+*.db-wal
+*.db-shm
+*.jsonl
+!tests/**/fixtures/**/*.jsonl
+train*.jsonl
