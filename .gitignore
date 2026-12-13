@@ -6,3 +6,4 @@
 .wrangler/
 node_modules/
 ruin/logs/
+tests/browser/out/

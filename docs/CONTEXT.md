@@ -1,0 +1,47 @@
+# Working context (read this first)
+
+One page for agents and contributors. Read this, then only the roadmap node and the files you touch. Keep it current: the coordinator updates it after every wave.
+
+**State (2026-12-13):** waves 1–2 committed (split prototype, local server, WCL, world model, CLI providers, prompts). Wave 3 in progress: engine wiring (`offline.js`, `pipeline.js`, `data-driver.js`) and the browser LLM client (`llm-client.js`, `llm-settings.js`). Goal: [chapter-1.roadmap.md](chapter-1.roadmap.md).
+
+## How to work cheaply
+- **Find code with CodeGraph, not by reading files:** `codegraph explore "<symbols or question>"`, `codegraph callers <sym>`, `codegraph impact <sym>`. Run `codegraph sync` if `codegraph status` says the index is stale.
+- **Shell output goes through RTK** (the hook rewrites commands such as `git status` to `rtk git status`). Use `rtk proxy <cmd>` only when you need raw output.
+- **Tests:** `npm test` prints failures and one totals line. `npm run test:verbose` for full output. `npm run test:browser` runs the Chrome smoke suite (one line per scenario, screenshots in `tests/browser/out/`). `npm run check` runs both.
+- **Do not** run `git stash`, `git commit`, `git push` or `git checkout -- <file>` in a shared tree. The coordinator commits.
+- **Report** in at most 150 words: files, API changes, deviations, test totals. No questions back; record decisions in the docs.
+
+## File map
+
+| Area | Files | Role |
+|---|---|---|
+| Page | `prototype/index.html` | markup, CSS, `<script src>` order (`data-headless` = loaded by tests) |
+| Data | `js/data-people.js` (`PEOPLE`), `data-story.js` (`STORY`, `ORGS`, `AMBIENT`), `data-ladder-content.js` (authored PL/EN lines, `NAME_FORMS`, `TOWN`), `data-catalog.js` (UMD `CATALOG`: predicates, domains), `data-driver.js` (`DRIVER`: episode → claim mapping) | |
+| Core | `core.js` (`$`, `B`), `state.js` (`state`, `initial`, `save`, schema v5, `STORE`), `overmind.js` (topic relays, `addMessage`, `addMail`), `episode.js` (`injectEpisode`, `finale`), `story-flow.js` (`resolveChoice`, `freeReply`, `ego`), `flow.js` (`advanceTo`, `advanceToAsync`, `nextDay`) | |
+| Engine | `wcl.js` (UMD `WCL`), `world.js` (`WORLD`), `offline.js` (`OFFLINE`, `LLMHOOK`), `pipeline.js` (`PIPE`), `ladder.js` (legacy ladder, old saves only) | headless, deterministic |
+| UI | `windows.js`, `render-chat.js` (`chatHtml`, `sendChat`), `render-mail.js`, `render-apps.js` (web, phone, calendar), `capture.js` (PrtSc snip), `audio.js` (`soundscape`), `boot.js`, `launcher.js`, `ui.js` (listeners), `tutorial-settings.js`, `main.js` | |
+| Model client | `llm-client.js` (`LLM`, `createLlmClient`), `llm-settings.js` (`LLMSettings`) | opt-in per tab, never on `file://` |
+| Server | `ruin/server.mjs` (`createApp`), `ruin/lib/` (`config`, `limits`, `log`, `guard`, `static`, `dialogue`, `wcl-endpoints`), `ruin/providers/` (`tokenharbor`, `opencode`, `claude`, `codex`, `stub`, `cli`), `ruin/prompts/` (`personas`, `system`, `build`) | loopback only |
+| Launch | `ruin.ps1`, `ruin.sh`, `.env.example` | |
+| Tests | `tests/*.test.*` (legacy suites), `tests/world/`, `tests/wcl/`, `tests/llm/`, `tests/server/`, `tests/providers/`, `tests/prompts/`, `tests/browser/run.mjs`; loader `tests/helpers/load-game.cjs` | |
+
+## Data flow
+
+```
+player action ─▶ PIPE ─▶ claims/beliefs (WORLD) ─▶ dayTick: spread, mutation, domains, departure
+                 │                                      │
+                 └▶ LLMHOOK.reply/classify/director ─▶ server /api/* ─▶ provider ─▶ raw WCL
+                    (null ⇒ OFFLINE driver)              WCL.validate(raw, WORLD.buildCtx) ─▶ WORLD.applyOps
+```
+
+Model and offline ops take the same path: validate, then `WORLD.applyOps`, which re-checks engine rules. Authored text is trusted for wording only.
+
+## Invariants (tests enforce them)
+- Deterministic: no `Math.random`, no `Date.now` in the engine; seeds from day and ids.
+- One domain stage per step, at most two changes per NPC per day; departure is the only final state.
+- No meters, stage names or numbers in the UI. Excluded content never accepted (`WCL.excludedContent`).
+- The browser works offline from `file://`; the model is optional.
+- Save schema v5, v4 saves migrate.
+
+## Where the specs are
+Design: [overmind-llm.md](overmind-llm.md), [wcl.md](wcl.md), [world-model.md](world-model.md), [rumour-catalog.md](rumour-catalog.md), [consequences.md](consequences.md), [it-image.md](it-image.md), [town.md](town.md). Running: [run-local.md](run-local.md). Plans: [chapter-1.roadmap.md](chapter-1.roadmap.md), [llm-roadmap.md](llm-roadmap.md).
