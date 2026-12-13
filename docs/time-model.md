@@ -54,6 +54,8 @@ At the minute that is a multiple of 60 (and for each crossed full hour in a skip
 | 1 | places: each person's place from the routine slot of that hour | `routine` | `at` |
 | 2 | meetings: persons at the same place with a `relation` edge: seeded pick of pairs who talk (at most one talk per person per hour) | `at`, `rel`, params | event `meet`, plan (channel `meet`) |
 | 3 | rumour hops from those talks and from chat: the existing `SPREAD` rules (confidence 30+, adjacent, one hop per belief per day, a belief that did not arrive today) | `beliefs`, `groups`, `used` | `beliefs`, `beliefs2`, `knows`, log |
+| 3a | **pair conversations**: for each pair that talks (from step 2 or by chat), the Overmind picks what they do: talk, `gossip`, compare notes, argue. Gossip passes a belief from one to the other with `via` set to the teller and a strength lowered by the hop. **Comparing notes**: when both hold claims from It on the same subject with different content, a seeded roll (chance grows with their relation and A) finds the contradiction; the result is `caught` for both and a likely `warn`. | `beliefs`, `claims`, `rel`, params | `beliefs`, `rel`, log, plans |
+| 3b | **deeds** of the hour (`lend`, `borrow`, `return`, `attend`, `skip`, `organise`, `post`, `photo`, `vote` and the rest of the deed list): each deed is an event with a place and a list of witnesses (persons at the same place); witnesses form `witness` evidence, the log and the forum leave `trace` evidence; persons who saw or learned react (plan with a reaction) | `at`, `items`, `groups` | `items`, `evidence`, `beliefs`, log, `plans` |
 | 4 | Overmind for all pairs: who writes to It, who writes to whom, who calls; each decision is a **frozen plan** with a due minute inside the next hours | everything via `decide()` | `plans` |
 | 5 | status descriptions: plans for the buddy-list description line | mood, `life` | `plans` |
 | 6 | trim: plans older than their expiry (section 7.5) change to `lapsed` | `plans` | `plans[].state` |
@@ -69,6 +71,10 @@ Runs once at the day change. It closes day `d` and prepares day `d+1`. Order:
 | D1 | the evening of day `d` ends; plans still `frozen` stay frozen | `plans` | none |
 | D2 | **memory capsules**: one job per person who spoke with It on day `d`, queued first in that person's LLM queue (section 8, 9). The day does not wait for it. | `said`, log, chats | `mems`, `mem` when the job returns |
 | D3 | `WORLD.catchUp` to `d+1`: counters reset; decay of beliefs and second-order beliefs; domains advance (`lifeCheck`, `advanceDomain`, at most two changes per person); `autoReversal`; `ruined` then `depart` | `beliefs`, `domains`, `suspect` | the same, `left`, log |
+| D3a | **agenda acts**: for each person in town, the Overmind may choose one act of their own (`write_it`, `write_other`, `post`, `gossip`, `confront`, `ask_help`, `organise`, `withdraw`, `seek`, `leave_town`), driven by their needs and goals; the act becomes a plan or an event | minds, `rel`, `grudge` | `plans`, log |
+| D3b | **town truth**: claims held with strength 0.6 or more by at least 3 people, one with standing 1.5 or more, join `world.truth`; a town truth spreads on its own to more people and decays slower | `beliefs`, `standing` | `truth`, `beliefs` |
+| D3c | **habituation decay**: `resist` falls by 0.1 per turn (applied as a daily share); grudges fade slowly unless fed | `resist`, `grudge` | `resist`, `grudge` |
+| D3d | **It's picture and ego**: the picture is updated from what It observed today (answers, posts, statuses, who wrote first), with the optimism bias; ego grows with successes, falls when It is ignored, when lies are exposed and when people leave; true `influence`, `control`, `reputation`, `exposure` are recomputed | `it`, `beliefs`, observations | `it`, `picture` |
 | D4 | consequence plans: posts and mail for the day (street, club, institutions), thread closings that expire | `threads`, log | `plans` |
 | D5 | offstage hour ticks for the hours before the live window (00:00 to 18:00): steps 3.2 | as 3.2 | as 3.2 |
 | D6 | the day's events: the story episode on its day, or a pick from the event pool by conditions | `STORY`, state | chats, mail, `plans` |
@@ -82,6 +88,9 @@ Rule: D3 runs first, then the offstage hours (where the director's hops now happ
 |---|---|---|---|
 | T1 | last day tick of the turn | all | all |
 | T2 | snapshot of the graph ([world-graph.md](world-graph.md#6-snapshot-per-turn-and-size-budget)) and compaction of the log | graph | `snapshots`, `log` |
+| T2a | **goals**: each person gets 1 to 3 goals from their needs and the events of the turn; **drift**: params move slowly with experience (a person often lied to becomes more perceptive) | minds, log | minds |
+| T2b | **newcomers and departures**: people who leave stay as nodes with `left`; newcomers come from the cast generator with the current town truth already in their heads; children of the background who have grown up arrive as new adults | graph | graph, `groups` |
+| T2c | **the reckoning**: the engine shows the truth next to It's picture: who really believed what, where a lie came out, who warned whom, which board threads were false | `it`, `picture`, `beliefs` | the summary, the dataset labels |
 | T3 | coarse simulation of the half year in steps of a week (no words): relations drift, households change, departures resolve | graph | graph |
 | T4 | the summary for the next turn ("what changed") and new content from the pool | snapshots | `timeline.turn`, events |
 
@@ -92,7 +101,10 @@ Rule: D3 runs first, then the offstage hours (where the director's hops now happ
 | `at` | | W | | |
 | `plans` | R, W (state) | W (create, lapse) | W (consequence plans) | |
 | `knows`, `facts` | W (read effects) | W (spread) | | W (coarse) |
-| `beliefs` | | W (hops) | W (decay) | |
+| `beliefs`, `claims` | | W (hops, gossip, compare notes) | W (decay, town truth) | W (newcomers) |
+| `evidence`, `items` | | W (deeds, witnesses, traces) | | |
+| minds (`needs`, `goals`, `grudge`, `resist`, `standing`, `drift`) | | | W (agenda, decay) | W (goals, drift) |
+| `it`, `picture`, `truth` | | | W | W (reckoning) |
 | `rel` | W (marks) | W (meets) | | W (drift) |
 | `img`, `suspect` | W (effects of It's own message) | | | |
 | `domains`, `left` | | | W | W |
@@ -156,7 +168,7 @@ A skip never **starts** blocked by an unanswered message. Today `advancePlay` sh
 
 ### 7.3 Late wording
 
-When words are written later than the due time, the call carries `late:<minutes>` and the number of unread messages (`@CHAN`, see [wcl.md](wcl.md#wcl-v1-proposed)), as `opts.presence` does today in `PRESENCE.startAnswer`. The plan is not recomputed. The model is told the world state of the moment (the subgraph is built at call time).
+When words are written later than the due time, the call carries `late:<minutes>` and the number of unread messages (`@CHAN`, see [wcl.md](wcl.md#wcl-planned-records)), as `opts.presence` does today in `PRESENCE.startAnswer`. The plan is not recomputed. The model is told the world state of the moment (the subgraph is built at call time).
 
 ### 7.4 Which effects apply when
 
@@ -260,4 +272,6 @@ Parked. When it returns it runs on the minute tick like the messenger and its wo
 | B4 | At most one meeting talk per person per hour; the per-day hop limit stays one per belief. |
 | B5 | Mail that arrives inside a skip is worded at the end of the skip for the five newest items only. |
 | B6 | D2 (capsules) is requested before D3 so a capsule sees only the talk of day `d`; the order inside the per-person queue guarantees the capsule is written before the person's first call of day `d+1`. |
+| B8 | Gossip lowers belief strength by 0.1 per hop; the compare-notes chance is `relation closeness / 100 x A / 100`, tuned later. |
+| B9 | The reckoning reads the same state that the snapshot (T2) stored, so what the player is shown equals what is saved. |
 | B7 | Interrupt I1 also stops a short skip (+30 min, +1 h), so the player never sees an answer scroll by during a skip. |

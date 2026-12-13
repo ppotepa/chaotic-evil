@@ -11,9 +11,9 @@ model text -> WCL.validate(text, WORLD.buildCtx(state, task, addressed)) -> acce
 
 `validate` is the first gate. `applyOps` re-checks every rule against the live state, so a ctx that went stale, or a record built by hand, cannot corrupt the state. The engine is stricter than the validator in places (thresholds and circles below); extra reason codes: `engine_threshold`, `engine_circle`, `departed`, `too_fresh`, `engine_error`, `no_ally`, `already_exposed`. A dropped op never changes state. `buildView(state, npc, task)` produces the WCL view for `WCL.encode`; for an NPC it contains only its own beliefs and its neighbours' (`WCL.boundary` is applied on top).
 
-## State (save v5)
+## State
 
-`state.version` is 5 (the key `ce-desktop-v04-campaign` is unchanged). `state.world`:
+`state.version` carries the save schema (the storage key `ce-desktop-v04-campaign` is unchanged). `state.world`:
 
 | Field | Meaning |
 |---|---|
@@ -26,11 +26,11 @@ model text -> WCL.validate(text, WORLD.buildCtx(state, task, addressed)) -> acce
 | `suspect`, `departed`, `log` | suspicion 0..10 per NPC, `{npc:{day}}`, event log (claim, spread, mutation, question, merge, life, check, reversal, defend, exposed, traced, departure, post, mail) |
 | `mem`, `moods`, `reversed`, `seen`, `compared`, `exposed`, `checked`, `marks`, `ego`, `egoDone`, `used`, `hops` | NPC capsule (240), mood from `SAY`, domains lowered by a reversal (no `LIFE` there afterwards), captures shown, captures compared, who exposed which capture, auto-check days, trust at the first stage 2, EGO queue and earned labels, per-day limit counters, per-day hops |
 
-A v4 save loads, gets a default world (`migrate`, run on load by `world.js` and idempotent) and becomes v5. Fixture: `tests/world/fixtures/save-v4.json`.
+A save written before the world model existed is reset: the loader gives a new game with a default world (`ensure`, run on load by `world.js`, idempotent).
 
 ## Functions (all in the global `WORLD`)
 
-Randomness: `rng(seed)`, `roll(state, day, subject, pred, from, to, purpose)`. State: `ensure(state)`, `migrate(state)`, `catchUp(state, toDay?)` (runs every missed `dayTick`, so a time skip equals daily stepping), `dayTick(state, day?)`. Beliefs: `createBelief`, `addBelief`, `holds`, `claimConf`, `claim(state, from, to, subject, pred, {ev, day})`, `spread(state, subject, pred, a, b, {day})`, `autoSpread(state, {day})` (an offline helper: one seeded hop per thread, to be replaced by the T5 driver), `trace`, `threads`. Captures: `registerCapture`, `detect`, `compare`, `showCapture`, `expose`, `canDetect`. Domains: `lifeCheck`, `advanceDomain`, `reverse`, `defend(state, npc, kind, {ally, day})` with kinds `conversation witness document public trace`, `ruined`, `depart`, `stageOf`, `maxStage`. Image: `imgDelta(state, npc, dim, delta, day)`, `egoStyles`, `earnEgo`, `portrait`. Model I/O: `buildView`, `buildCtx`, `applyOps`, `deriveMood`.
+Randomness: `rng(seed)`, `roll(state, day, subject, pred, from, to, purpose)`. State: `ensure(state)`, `catchUp(state, toDay?)` (runs every missed `dayTick`, so a time skip equals daily stepping), `dayTick(state, day?)`. Beliefs: `createBelief`, `addBelief`, `holds`, `claimConf`, `claim(state, from, to, subject, pred, {ev, day})`, `spread(state, subject, pred, a, b, {day})`, `autoSpread(state, {day})` (an offline helper: one seeded hop per thread, to be replaced by the T5 driver), `trace`, `threads`. Captures: `registerCapture`, `detect`, `compare`, `showCapture`, `expose`, `canDetect`. Domains: `lifeCheck`, `advanceDomain`, `reverse`, `defend(state, npc, kind, {ally, day})` with kinds `conversation witness document public trace`, `ruined`, `depart`, `stageOf`, `maxStage`. Image: `imgDelta(state, npc, dim, delta, day)`, `egoStyles`, `earnEgo`, `portrait`. Model I/O: `buildView`, `buildCtx`, `applyOps`, `deriveMood`.
 
 ## Thresholds
 

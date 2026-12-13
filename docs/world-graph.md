@@ -133,7 +133,7 @@ Notes:
 
 ## 4. What exists today and what is new
 
-| Graph part | Today in `state` (save v5) | Status | Change in v6 |
+| Graph part | Today in `state` | Status | Change |
 |---|---|---|---|
 | person params | `state.contacts[id].params`, `SIDE_BY[id].params` (read by `paramsOf`) | exists | unchanged; `priv` and `routine` come from the sheets |
 | person routine | `PRESENCE.ROUTINE` (code constant, `[from, status]`) | exists | slots get a place; later move into the sheets |
@@ -158,21 +158,21 @@ Notes:
 
 Do not confuse: `world.marks` today is the trust remembered at the first stage 2 of a domain. The new relation marks live in `world.rel`, so no name clash.
 
-## 5. Save v6
+## 5. Save layout
 
-`state.version` becomes 6 (the storage key stays `ce-desktop-v04-campaign`). `state.world.v` becomes 2.
+`state.version` is set to the number the loader accepts (the storage key stays `ce-desktop-v04-campaign`). A save with any other number is reset: the game starts anew, and older saves are not converted. `state.world.v` is the schema of the graph and is checked the same way.
 
 ```
 state: {
-  version: 6,
+  version: <current>,
   timeline: { id: "t_k3f9q2xa", turn: 1 },       // seed lives in world.seed, id is "t_" + seed
-  day, minute, ...                                 // as in v5
+  day, minute, ...
   world: {
-    v: 2, seed: "k3f9q2xa", tick: <last day ticked>,
+    v: <current>, seed: "k3f9q2xa", tick: <last day ticked>,
     beliefs, beliefs2, img, domains, caps, suspect, departed,
     log: [{id:"e_34_1", day, minute, type, actors:[...], at, ...}],
     mem: {adam: "..."}, mems: {adam: [{day, text}]},       // newest 5
-    moods, reversed, seen, compared, exposed, checked, marks, ego, egoDone, used, hops,   // as in v5
+    moods, reversed, seen, compared, exposed, checked, marks, ego, egoDone, used, hops,
     facts:  { f_adam_1: {id, about, topic, text, lang, priv, status, origin, slot?, day, superseded_by?} },
     nextFact: { adam: 3 },
     knows:  [ {p:"adam", f:"f_adam_1", src:"self", day:0}, ... ],
@@ -180,27 +180,30 @@ state: {
     groups: { club: {members:[...], since:0}, "household.adam": {...} },
     at:     { adam: "home", ... },
     said:   [ {p, topic, f, text, day} ],
-    plans:  [ ... ]                                  // frozen plans, see time-model
+    plans:  [ ... ],                                 // frozen plans, see time-model
+    claims: { ... }, evidence: { ... }, items: { ... },   // the knowledge layer, section 10
+    minds:  { adam: {needs, goals, grudge, resist, standing, drift} },
+    truth:  [ claim ids that are town truth ],
+    it:     { influence, reputation, control, mask, exposure, attention, ego },   // true state, engine only
+    picture:{ ... }                                  // It's picture, section 13
   },
   snapshots: { "1": {...slim world of the end of turn 1...} }
 }
 ```
 
-### Migration v5 to v6
+### Building the graph for a new game
 
-`WORLD.migrate` stays idempotent and runs on load. Steps, in order:
+`WORLD.ensure` is idempotent and builds the starting graph for a new timeline. Steps, in order:
 
-1. Keep `world.seed` as it is (old saves are the timeline `t_wierzbin`). Set `state.timeline = {id: 't_' + seed, turn: 1}` if absent.
-2. Create `facts`, `knows`, `nextFact` from the compiled canon bundle (empty until C2 delivers the sheets; the engine runs with no facts).
+1. Set `state.timeline = {id: 't_' + seed, turn: 1}` from the seed drawn in the UI.
+2. Create `facts`, `knows`, `nextFact` from the compiled canon bundle (empty until the sheets are compiled; the engine runs with no facts).
 3. Build `groups` from the vocabulary table (the nine and the side pool; one `household.<id>` for each person with a household in the sheets).
 4. Build `rel` from `TOWN_GRAPH`: one record per adjacent pair, `trust` = mean of the two Trust params, `closeness` = mean of the two Affinity params (assumption A2), no marks.
-5. `mems[p] = [{day: world.tick, text: mem[p]}]` for every person with a capsule.
-6. `at` from the routine at the current day and minute.
-7. `said = []`, `plans = []`, `snapshots = {}`.
-8. Add `id` to existing log entries: `e_<day>_<n>`; `minute` stays absent for old entries.
-9. Set `world.v = 2`, `state.version = 6`.
+5. `mems`, `at` (from the routine at the current day and minute), `said = []`, `plans = []`, `snapshots = {}`.
+6. Build the minds (section 11): needs, goals, `standing`, `resist = 0`, `grudge = 0` from the cast generator and the sheets.
+7. Set the schema numbers.
 
-A v4 save runs the existing v4 to v5 steps first. The loader gate in `state.js` (`state.version!==4&&state.version!==5` resets the game) changes to accept 6. Fixtures: the existing `tests/world/fixtures/save-v4.json` and a new `save-v5.json`; the migration test checks that beliefs, domains, departures and the log are unchanged and that running `migrate` twice changes nothing.
+The loader gate in `state.js` resets the game when `state.version` is not the current one. Tests build their fixtures from the same function and check that running `ensure` twice changes nothing.
 
 ## 6. Snapshot per turn and size budget
 
@@ -245,7 +248,7 @@ Every change to the graph goes through `WORLD.applyOps` (or the tick code), whic
 
 ## 8. The subgraph for one speaker (WCL)
 
-A model call never sees the graph. For a `speak` task about person S, the engine builds a **subgraph** and encodes it as WCL ([wcl.md](wcl.md#wcl-v1-proposed)).
+A model call never sees the graph. For a `speak` task about person S, the engine builds a **subgraph** and encodes it as WCL ([wcl.md](wcl.md#wcl-planned-records)).
 
 Inputs: the speaker `S`, the plan `P` (topic, tactic, reveal), the recognised mentions `M` (people named in It's message) and the channel.
 
@@ -307,19 +310,124 @@ at     adam home (online)
 4. The model proposes, in run B, a new fact `BIO adam family "matka dorabia po poludniu w sklepie na rogu" priv:private slot:mother_work`. The engine checks G6 to G9: the plan allows `new:family`, the topic is allowed, no `mother_work` slot exists, no duplicate, text clean. It accepts, creates `f_adam_3` (counter `nextFact.adam = 3`), adds `knows(adam, f_adam_3, self, d12)` and, because Marek said it, `knows(it, f_adam_3, src adam, d12)`, plus a `said` entry.
 5. Result: the next day's capsule says that Marek mentioned his mother's job; a new game (another timeline) has no `f_adam_3`.
 
-## 10. Assumptions
+## 10. The knowledge layer
+
+Beliefs about people (the rumour catalog) stay as described in section 2. The layer below adds what people believe about facts, deeds and traits, where it came from, and what supports it. The design is in [overmind-expansion.md](overmind-expansion.md#5-knowledge-beliefs-and-lies).
+
+### Three layers
+
+| Layer | Holds | Who sees it |
+|---|---|---|
+| truth | facts as they are, and what It really did | the engine only |
+| beliefs | what each person thinks is true, with strength | each person their own |
+| It's picture | what It thinks people believe | the player (section 13) |
+
+### belief (extended)
+
+A belief now also carries these fields, next to the existing ones:
+
+| Field | Meaning |
+|---|---|
+| `strength` | 0..1; the levels `none`, `doubt`, `some`, `strong` stand for 0, 0.3, 0.6, 0.9. It is the confidence `c` read on the 0..1 scale. |
+| `origin` | who started the claim: `it`, a person id, or `world` |
+| `via` | who the holder heard it from, nearest first (as today) |
+| `since` | the day the belief was formed |
+| `evidence` | ids of evidence nodes that support it |
+
+### claim node
+
+A claim is the content a belief points to. A belief about a person and a predicate (today) is a claim about a trait or a deed; a claim can also be about a fact.
+
+| Field | Meaning |
+|---|---|
+| `id` | `cl_<n>` |
+| `kind` | `fact` (about a fact id `f_...`), `deed` ("Y took the club money", a deed id and the persons) or `trait` ("Y lies": a person and a predicate) |
+| `subject` | the person the claim is about |
+| `content` | the fact id, the deed, or the predicate |
+| `by` | the speaker who first put it into the world and `day` |
+| `true` | engine only: `true`, `half`, `false` or `bluff` (the `truth` dimension of the move that created it) |
+
+Two claims on the same subject with different content are the pair that comparing notes can find (time-model hour tick).
+
+### evidence node
+
+| Field | Meaning |
+|---|---|
+| `id` | `ev_<n>` |
+| `kind` | `capture`, `witness`, `trace`, `hearsay` |
+| `strength` | high for `capture`, medium for `witness` and `trace`, low for `hearsay` |
+| `forged` | `capture` only, engine only: the capture was made by It, not taken from a real exchange |
+| `of` | the claim or deed it supports or contradicts, and which way |
+| `at`, `day` | the place and day (for `witness` and `trace`) |
+| `holder` | who holds it: a person, or `it` |
+
+A `capture` node extends the capture record (`world.caps`): the capture id is the evidence id. A forged capture is detected with a chance that grows with Awareness A and with access to the original (the person was in the exchange, or can ask someone who was).
+
+### item node
+
+| Field | Meaning |
+|---|---|
+| `id` | `item_<n>` or a readable id (`scanner_club`) |
+| `owner` | person or group |
+| `holder` | who has it now |
+| `since` | the day it changed hands |
+
+Items change hands only through the deeds `lend`, `borrow`, `return`, `keep`. Every change is an event with a place and witnesses, so a trace exists.
+
+## 11. Minds
+
+Each person carries a small mind next to the params. All fields are saved per person and change by the rules of [time-model.md](time-model.md).
+
+| Field | Range | Meaning |
+|---|---|---|
+| `needs` | five values 0..1 | `money`, `recognition`, `belonging`, `calm`, `truth`; drawn by the cast generator, moved by events; a high need opens the person to matching tactics |
+| `goals` | 1 to 3 | goal kinds (`find_work`, `keep_club`, `win_argument`, `move_away`, `make_up`, `find_source`, `protect`, `get_ahead`), set at the turn tick from the needs |
+| `grudge` | per person, 0..1 | towards It and towards other people; grows with harm, falls with `forgive`; trust rebuilds three times slower than it falls |
+| `resist` | per tactic family, 0..1 | habituation; +0.2 per use of the family on the person, -0.1 per turn |
+| `standing` | per group, 0.5..2 | the weight of the person's opinion in the group |
+| `drift` | the six params | slow change over turns; a person often lied to becomes more perceptive |
+| `memories` | 5 | the strongest memories about It, carried by the nightly capsules (`mems`) |
+
+Agenda acts (what a person does on their own) are events of the day tick, not stored fields.
+
+## 12. Town truth, It's true state and reputation
+
+**Town truth.** A claim becomes town truth when at least 3 people hold it with strength 0.6 or more and at least one of them has standing 1.5 or more. The engine keeps the list in `world.truth`. A town truth spreads on its own on the day tick, decays slower than other beliefs, and newcomers start with it.
+
+**It's true state** (engine only, never shown during play):
+
+| Value | Meaning |
+|---|---|
+| `influence` | the sum of `strength x standing(person)` over believers of beliefs whose `origin` is It; a belief the person attributes to someone else (`via` is not It) counts double; plus `dependence x standing` for each person who turns to It first |
+| `control(person)` | held when the person has a belief from It with strength 0.6 or more, or dependence 0.6 or more, and does not attribute harm to It |
+| `mask` | the gap between how the town sees It and what It did |
+| `exposure` | how close It is to being found out |
+| `attention` | how much people talk about, write to and mention It |
+| `ego` | It's hunger, 0..100 |
+| `reputation` | `sum of standing(p) x control(p)` over the people in town; every held person adds to it and the important ones add more; `eminence` is the top of this scale |
+
+A person who left town no longer counts in any sum.
+
+## 13. It's picture
+
+It's picture is built only from what It has observed: answers, posts, statuses, who writes first. It holds the same values as the true state, plus the board threads (who It thinks it holds, the collected secrets). An optimism bias of 15 to 30 percent is added, and it grows with ego. The player sees the picture (board, diary, feeling), never the true state. At the turn reckoning the engine shows the truth next to the picture: who believed what, where a lie came out, who warned whom, which threads were false.
+
+## 14. Assumptions
 
 | Id | Assumption |
 |---|---|
 | A1 | In WCL a colon in an id is not allowed (`ID_RE` is lowercase letters, digits, `_`, `.`), so `household.adam` is written `household.adam`. The vocabulary keeps the colon form for documents; the code ids use the dot. |
 | A2 | Starting relation values come from the params; a person pair exists in `rel` only if `TOWN_GRAPH` has the edge. Authored values in the sheets override them later. |
 | A3 | Closeness thresholds for telling a fact (20, 50, 80) are starting values for tuning in C3. |
-| A4 | `health` is not a creatable topic for `BIO` in v1. A canon fact on health may exist in general words, as the vocabulary allows. |
+| A4 | `health` is not a creatable topic for `BIO`. A canon fact on health may exist in general words, as the vocabulary allows. |
 | A5 | The 64 KB figure is the whole save of one season today; the 35 KB and 25 KB figures are estimates to be replaced by measurements in C1. |
 | A6 | Fact text is not shown to the player, so a fact created in one language needs no translation; if the player switches the game language, facts of the other language are still passed to the model as they are. |
 | A7 | The seed is drawn in the UI with the browser's random source once per new game. |
+| A8 | The belief `strength` is the stored confidence `c` divided by 100; no second number is stored. |
+| A9 | Older saves are reset; no conversion exists, so fixtures are built by the same function as a new game. |
+| A10 | The cap for claims, evidence and items is the cap of beliefs (G15) until measured. |
 
-## 11. Inconsistencies found while writing
+## 15. Inconsistencies found while writing
 
 - [overmind-architecture.md](overmind-architecture.md) shows `@BIO adam family f12 ...` and a mother called Halina; the vocabulary names Marek's mother `mother_teresa` and `neighbour_halina` is a neighbour. This document uses `f_<person>_<n>` and `mother_teresa`.
 - `world.seed` is always `wierzbin` today, so all games are the same timeline; the per-game seed is new work.

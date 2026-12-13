@@ -24,24 +24,35 @@ const pickOf = (a) => a[Math.floor(rnd() * a.length)];
 const chance = (p) => rnd() < p;
 const gauss = () => { let u = 0, v = 0; while (!u) u = rnd(); while (!v) v = rnd(); return Math.sqrt(-2 * Math.log(u)) * Math.cos(2 * Math.PI * v); };
 
-// ---- situation generator: the whole space, weighted towards ordinary play ----
-function sample() {
+// ---- situation generator: random casts (unseen ones for validation), the whole space of moves ----
+const CAST = require(join(LAB, 'cast.js'));
+const castPool = (from, count) => { const out = []; for (let i = 0; i < count; i++) out.push(...Object.values(CAST.makeCast('train-' + (from + i)).people)); return out; };
+const TRAIN_PEOPLE = castPool(1, 300), VAL_PEOPLE = castPool(100001, 60), NINE = Object.values(CAST.testCast().people);
+const EVIDENCE = ['none', 'none', 'none', 'hearsay', 'witness', 'capture', 'forged'];
+function sample(pool) {
+  const person = pool === TRAIN_PEOPLE && chance(0.15) ? pickOf(NINE) : pickOf(pool);
+  const t1 = pickOf(V.TACTICS), mixed = chance(0.2);
+  const q = 0.5 + 0.4 * rnd();
+  const needs = chance(0.25) ? Object.fromEntries(V.NEEDS.map((n) => [n, rnd()])) : undefined;
   return {
-    person: pickOf(Object.keys(V.PEOPLE)), tactic: pickOf(V.TACTICS), topic: pickOf(V.TOPICS),
-    privacy: chance(0.15) ? pickOf(V.PRIVACY) : null,
+    person, tactic: mixed ? null : t1, tacticProbs: mixed ? { [t1]: q, [pickOf(V.TACTICS)]: 1 - q } : null,
+    topic: pickOf(V.TOPICS), privacy: chance(0.15) ? pickOf(V.PRIVACY) : null,
     hasFact: chance(0.7), knownShare: chance(0.6) ? 0 : rnd(),
+    contradicts: chance(0.15), evidence: pickOf(EVIDENCE), heardFromOthers: chance(0.6) ? 0 : 1 + Math.floor(rnd() * 3),
+    subjectRel: Math.round(rnd() * 100),
     image: { trust: Math.round(rnd() * 100), clean_hands: Math.round(rnd() * 100), usefulness: Math.round(rnd() * 100), closeness: Math.round(rnd() * 100) },
     suspicion: chance(0.6) ? 0 : Math.floor(rnd() * 5),
     pried: chance(0.7) ? 0 : 1 + Math.floor(rnd() * 3), caught: chance(0.05), closed: chance(0.08),
-    lastStance: chance(0.5) ? null : pickOf(V.STANCES),
+    lastReaction: chance(0.5) ? null : pickOf(V.REACTIONS),
+    grudge: chance(0.6) ? 0 : Math.floor(rnd() * 11), resist: chance(0.6) ? 0 : rnd(), goalTouched: chance(0.15), needs,
     mood: pickOf(V.MOODS), life: chance(0.7) ? 0 : rnd(), left: chance(0.03),
     status: pickOf(V.STATUSES), hour: rnd(), daysSince: Math.floor(rnd() * 15), msgsToday: Math.floor(rnd() * 6)
   };
 }
 const HEADS = Object.keys(V.HEADS);
-function dataset(n) {
+function dataset(n, pool) {
   const X = [], Y = [];
-  for (let i = 0; i < n; i++) { const s = sample(); X.push(Float64Array.from(P.features(s))); Y.push(P.rules(s).probs); }
+  for (let i = 0; i < n; i++) { const s = sample(pool); X.push(Float64Array.from(P.features(s))); Y.push(P.rules(s).probs); }
   return { X, Y };
 }
 
@@ -89,20 +100,20 @@ function adam(n) {
 
 const argmax = (a) => { let k = 0; for (let i = 1; i < a.length; i++) if (a[i] > a[k]) k = i; return k; };
 function evaluate({ X, Y }) {
-  const agree = Object.fromEntries(HEADS.map((h) => [h, 0])); const hist = new Array(4).fill(0); let loss = 0;
+  const agree = Object.fromEntries(HEADS.map((h) => [h, 0])); const hist = new Array(V.REACTIONS.length).fill(0); let loss = 0;
   for (let i = 0; i < X.length; i++) {
     const f = forward(X[i]);
     for (const h of HEADS) { if (argmax(f.out[h]) === argmax(Y[i][h])) agree[h]++; loss -= Math.log(f.out[h][argmax(Y[i][h])] + 1e-12); }
-    hist[argmax(f.out.stance)]++;
+    hist[argmax(f.out.reaction)]++;
   }
   for (const h of HEADS) agree[h] = +(agree[h] / X.length).toFixed(4);
   const q = hist.map((c) => c / X.length), entropy = -q.reduce((a, p) => a + (p ? p * Math.log2(p) : 0), 0);
-  return { agree, loss: +(loss / X.length).toFixed(4), stanceShare: Object.fromEntries(V.STANCES.map((s, i) => [s, +q[i].toFixed(3)])), stanceEntropyBits: +entropy.toFixed(3) };
+  return { agree, loss: +(loss / X.length).toFixed(4), reactionShare: Object.fromEntries(V.REACTIONS.map((s, i) => [s, +q[i].toFixed(3)])), reactionEntropyBits: +entropy.toFixed(3) };
 }
 
 // ---- run ----
 const t0 = Date.now();
-const train = dataset(N), val = dataset(Math.round(N / 8));
+const train = dataset(N, TRAIN_PEOPLE), val = dataset(Math.round(N / 8), VAL_PEOPLE), nine = dataset(Math.round(N / 16), NINE);
 // the golden scenarios are the spec: add exact copies so boundary cases are learned (about 1% of the data)
 for (const [, s] of GOLDEN) for (let k = 0; k < Math.ceil(N / 100 / GOLDEN.length); k++) { train.X.push(Float64Array.from(P.features(s))); train.Y.push(P.rules(s).probs); }
 const NT = train.X.length;
@@ -118,7 +129,7 @@ for (let ep = 1; ep <= EPOCHS; ep++) {
     adam(end - b);
   }
   const ev = evaluate(val);
-  console.log(`epoch ${ep}: train ${(loss / NT).toFixed(4)} val ${ev.loss} stance ${ev.agree.stance} act ${ev.agree.act} reveal ${ev.agree.reveal} voice ${ev.agree.voice}`);
+  console.log(`epoch ${ep}: train ${(loss / NT).toFixed(4)} val ${ev.loss} reaction ${ev.agree.reaction} believe ${ev.agree.believe} act ${ev.agree.act} reveal ${ev.agree.reveal} voice ${ev.agree.voice}`);
   if (ev.loss < best.loss - 1e-4) { best = ev; bestSnap = params.map((L) => [Float64Array.from(L.W), Float64Array.from(L.b)]); worse = 0; }
   else { LR /= 2; if (++worse >= 5) { console.log('early stop'); break; } }
 }
@@ -138,7 +149,7 @@ const golden = GOLDEN.map(([name, s, want]) => {
   return { name, ok: miss.length === 0, miss };
 });
 const nParams = params.reduce((a, L) => a + L.W.length + L.b.length, 0);
-const report = { seed: SEED, n: N, schema: P.SCHEMA, params: nParams, seconds: Math.round((Date.now() - t0) / 1000), val: best, golden: { pass: golden.filter((g) => g.ok).length, of: golden.length, failed: golden.filter((g) => !g.ok) } };
+const report = { seed: SEED, n: N, schema: P.SCHEMA, params: nParams, seconds: Math.round((Date.now() - t0) / 1000), unseenCasts: best, testCast: evaluate(nine), golden: { pass: golden.filter((g) => g.ok).length, of: golden.length, failed: golden.filter((g) => !g.ok) } };
 
 writeFileSync(join(LAB, 'weights.js'),
   '// Generated by tools/overmind/train.mjs; do not edit. ' + JSON.stringify({ seed: SEED, n: N, params: nParams }) + '\n' +
@@ -147,5 +158,5 @@ writeFileSync(join(LAB, 'weights.js'),
 const outDir = join(ROOT, 'ruin', 'data', 'overmind'); mkdirSync(outDir, { recursive: true });
 writeFileSync(join(outDir, 'report.json'), JSON.stringify(report, null, 2));
 writeFileSync(join(LAB, 'report.json'), JSON.stringify(report, null, 2));
-console.log(`params ${nParams}; golden ${report.golden.pass}/${report.golden.of}; stance entropy ${best.stanceEntropyBits} bits; ${report.seconds}s`);
+console.log(`params ${nParams}; golden ${report.golden.pass}/${report.golden.of}; reaction on unseen casts ${best.agree.reaction}, on the nine ${report.testCast.agree.reaction}; entropy ${best.reactionEntropyBits} bits; ${report.seconds}s`);
 if (report.golden.failed.length) console.log('golden failed:', report.golden.failed.map((g) => g.name + ' [' + g.miss + ']').join('; '));

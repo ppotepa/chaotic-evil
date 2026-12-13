@@ -5,82 +5,154 @@
 <title>Overmind lab</title>
 <style>
   :root { --bg:#14161a; --panel:#1d2026; --line:#2c313a; --text:#d8dce3; --dim:#8a93a3; --acc:#7fb4ff;
-          --shut:#e06c6c; --deflect:#e0a35c; --vague:#9aa4b5; --open:#6cc48a; }
+          --c0:#e06c6c; --c1:#e0a35c; --c2:#9aa4b5; --c3:#6cc48a; }
   * { box-sizing:border-box; }
   body { margin:0; background:var(--bg); color:var(--text); font:13px/1.45 system-ui, sans-serif; }
-  header { padding:10px 16px; border-bottom:1px solid var(--line); display:flex; gap:16px; align-items:baseline; }
-  header h1 { font-size:15px; margin:0; } header span { color:var(--dim); }
-  main { display:grid; grid-template-columns:300px 1fr 1fr; gap:12px; padding:12px; }
-  section { background:var(--panel); border:1px solid var(--line); border-radius:6px; padding:10px 12px; }
+  header { padding:8px 16px; border-bottom:1px solid var(--line); display:flex; gap:14px; align-items:center; }
+  header h1 { font-size:15px; margin:0; } header .muted { margin-left:auto; }
+  nav button { background:none; border:1px solid var(--line); color:var(--dim); padding:4px 12px; border-radius:4px; cursor:pointer; }
+  nav button.on { color:var(--text); border-color:var(--acc); }
+  .tab { display:none; padding:12px; gap:12px; } .tab.on { display:grid; }
+  #t-decide { grid-template-columns:310px 1fr 1fr; }
+  #t-cast, #t-town { grid-template-columns:1fr; }
+  section { background:var(--panel); border:1px solid var(--line); border-radius:6px; padding:10px 12px; min-width:0; }
   h2 { font-size:12px; text-transform:uppercase; letter-spacing:.06em; color:var(--dim); margin:0 0 8px; }
-  label { display:grid; grid-template-columns:96px 1fr 34px; align-items:center; gap:6px; margin:3px 0; }
-  label.chk { grid-template-columns:96px 1fr; }
-  select, input[type=range] { width:100%; background:#111317; color:var(--text); border:1px solid var(--line); border-radius:4px; }
+  label { display:grid; grid-template-columns:100px 1fr 34px; align-items:center; gap:6px; margin:2px 0; }
+  label.chk { grid-template-columns:100px 1fr; }
+  select, input { background:#111317; color:var(--text); border:1px solid var(--line); border-radius:4px; }
+  select, input[type=range] { width:100%; }
+  button.b { background:#111317; color:var(--text); border:1px solid var(--line); border-radius:4px; padding:3px 10px; cursor:pointer; }
   output { color:var(--dim); text-align:right; font-variant-numeric:tabular-nums; }
-  .stance { font-size:22px; font-weight:600; margin:2px 0 6px; }
-  .s-shut{color:var(--shut)} .s-deflect{color:var(--deflect)} .s-vague{color:var(--vague)} .s-open{color:var(--open)}
-  table { border-collapse:collapse; width:100%; } td { padding:2px 4px; vertical-align:top; }
-  td:first-child { color:var(--dim); width:90px; }
+  .big { font-size:22px; font-weight:600; margin:2px 0 6px; }
+  .o0{color:var(--c0)} .o1{color:var(--c1)} .o2{color:var(--c2)} .o3{color:var(--c3)}
+  table { border-collapse:collapse; width:100%; } td, th { padding:2px 5px; vertical-align:top; text-align:left; }
+  .kv td:first-child { color:var(--dim); width:96px; }
   .bar { display:flex; height:8px; border-radius:3px; overflow:hidden; background:#111317; margin-top:3px; }
   .bar i { display:block; height:100%; }
-  .diff { outline:1px solid var(--deflect); border-radius:3px; }
+  .diff { outline:1px solid var(--c1); border-radius:3px; }
   .why div { color:var(--dim); } .why b { color:var(--text); font-weight:500; }
   .grid { grid-column:1 / -1; overflow-x:auto; }
-  .grid table td, .grid table th { text-align:center; padding:3px; font-size:11px; border:1px solid var(--line); }
-  .grid th { color:var(--dim); font-weight:500; }
-  .grid td.c { cursor:pointer; min-width:54px; }
+  .grid td, .grid th { text-align:center; padding:2px 3px; font-size:11px; border:1px solid var(--line); }
+  .grid th { color:var(--dim); font-weight:500; } .grid th.l { text-align:left; }
+  .grid td.c { cursor:pointer; min-width:58px; }
   .golden button { display:block; width:100%; text-align:left; margin:2px 0; background:#111317; color:var(--text); border:1px solid var(--line); border-radius:4px; padding:3px 6px; cursor:pointer; font-size:12px; }
-  .golden button.bad { border-color:var(--shut); }
+  .golden button.bad { border-color:var(--c0); }
   .muted { color:var(--dim); }
+  .rows td, .rows th { border-bottom:1px solid var(--line); font-size:12px; }
+  .row select, .row input { width:auto; }
+  .row { display:flex; gap:10px; align-items:center; flex-wrap:wrap; margin-bottom:8px; }
+  .meter { display:inline-block; height:8px; background:var(--acc); border-radius:2px; vertical-align:middle; }
+  .log { max-height:280px; overflow:auto; font-size:12px; color:var(--dim); white-space:pre-wrap; }
 </style>
 </head>
 <body>
-<header><h1>Overmind lab</h1><span>reguły vs mikro-sieć · docs/overmind-policy.md · nie ładuje gry</span><span id="meta"></span></header>
-<main>
+<header>
+  <h1>Overmind lab</h1>
+  <nav><button data-t="decide" class="on">Decyzja</button> <button data-t="cast">Obsada</button> <button data-t="town">Miasto</button></nav>
+  <span class="muted" id="meta"></span>
+</header>
+
+<div class="tab on" id="t-decide">
   <section id="form"><h2>Sytuacja</h2></section>
   <section><h2>Reguły</h2><div id="rules"></div></section>
   <section><h2>Sieć</h2><div id="net"></div></section>
-  <section class="grid"><h2>Macierz: osoba × zagrywka (reguły; obramowanie = sieć się różni) · temat i suwaki z lewej · kliknij komórkę</h2><div id="grid"></div></section>
+  <section class="grid"><h2>Osoba × zagrywka (reguły; ramka = sieć inaczej) · klik wczytuje</h2><div id="grid"></div></section>
   <section class="golden" style="grid-column:1 / -1"><h2>Złote scenariusze</h2><div id="golden"></div></section>
-</main>
+</div>
+
+<div class="tab" id="t-cast">
+  <section>
+    <div class="row"><b>Obsada</b>
+      <select id="cast-kind"><option value="test">testowa (9 kart)</option><option value="gen">losowa z ziarna</option></select>
+      <input id="cast-seed" value="1" size="10"> <button class="b" id="cast-roll">losuj</button>
+      <span class="muted">obsada jest wspólna dla wszystkich zakładek</span></div>
+    <div id="cast-table"></div>
+  </section>
+</div>
+
+<div class="tab" id="t-town">
+  <section>
+    <div class="row"><b>Symulacja</b>
+      strategia <select id="town-strat"><option value="smear">oczernij</option><option value="charm">czaruj</option></select>
+      cel <select id="town-target"></select>
+      dni <input id="town-days" type="number" value="30" min="1" max="180" style="width:60px">
+      ziarno <input id="town-seed" value="1" size="6">
+      <button class="b" id="town-run">uruchom</button></div>
+    <div id="town-out" class="muted">Moduł miasta (town.js) jeszcze nie wczytany.</div>
+  </section>
+</div>
+
 <script src="vocab.js"></script>
+<script src="features.js"></script>
+<script src="rules.js"></script>
+<script src="net.js"></script>
 <script src="policy.js"></script>
+<script src="cast.js"></script>
 <script src="golden.js"></script>
 <script src="weights.js" onerror="window.OVERMIND_WEIGHTS=null"></script>
+<script src="town.js" onerror="window.TOWN=null"></script>
+<script src="director.js" onerror="window.DIRECTOR=null"></script>
 <script>
 (function () {
   const V = VOCAB, P = POLICY_LAB, W = window.OVERMIND_WEIGHTS || null;
-  const COL = { shut: 'var(--shut)', deflect: 'var(--deflect)', vague: 'var(--vague)', open: 'var(--open)' };
-  const S = P.situation({});
   const $ = (id) => document.getElementById(id);
   const esc = (s) => String(s).replace(/[&<>]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;' }[c]));
+  const COL = ['var(--c0)', 'var(--c1)', 'var(--c2)', 'var(--c3)'];
+  const oc = (r) => 'o' + (V.OPENNESS[r] != null ? V.OPENNESS[r] : 2);
 
-  // ---- form ----
+  // ---- tabs ----
+  document.querySelector('nav').onclick = (e) => {
+    const t = e.target.dataset.t; if (!t) return;
+    document.querySelectorAll('nav button').forEach((b) => b.classList.toggle('on', b.dataset.t === t));
+    document.querySelectorAll('.tab').forEach((x) => x.classList.toggle('on', x.id === 't-' + t));
+  };
+
+  // ---- the cast shared by every tab ----
+  let cast = CAST.testCast();
+  const people = () => cast.people;
+  const nameOf = (id) => (people()[id] ? people()[id].name : id);
+
+  // ---- decision tab ----
+  const S = P.situation({});
+  S.person = Object.keys(people())[0];
   const fields = [
-    ['person', 'osoba', Object.keys(V.PEOPLE)], ['tactic', 'zagrywka', V.TACTICS], ['topic', 'temat', V.TOPICS],
-    ['privacy', 'prywatność', ['', ...V.PRIVACY]], ['mood', 'nastrój', V.MOODS], ['status', 'status', V.STATUSES],
-    ['lastStance', 'ostatnio', ['', ...V.STANCES]],
+    ['person', 'osoba', 'people'], ['tactic', 'zagrywka', 'tactics'], ['topic', 'temat', V.TOPICS],
+    ['privacy', 'prywatność', ['', ...V.PRIVACY]], ['evidence', 'dowód', ['none', 'hearsay', 'witness', 'capture', 'forged']],
+    ['mood', 'nastrój', V.MOODS], ['status', 'status', V.STATUSES], ['lastReaction', 'ostatnio', ['', ...V.REACTIONS]],
     ['img.closeness', 'bliskość', [0, 100]], ['img.trust', 'zaufanie', [0, 100]],
-    ['suspicion', 'podejrzenie', [0, 10]], ['pried', 'wścibstwo', [0, 3]], ['life', 'kłopoty', [0, 1, 0.1]],
-    ['knownShare', 'It zna już', [0, 1, 0.1]], ['msgsToday', 'wiad. dziś', [0, 10]], ['hour', 'pora', [0, 1, 0.05]],
-    ['hasFact', 'ma fakt', 'chk'], ['closed', 'wątek zamkn.', 'chk'], ['caught', 'przyłapał', 'chk'], ['left', 'wyjechał', 'chk']
+    ['suspicion', 'podejrzenie', [0, 10]], ['grudge', 'uraz', [0, 10]], ['resist', 'uodpornienie', [0, 1, 0.1]],
+    ['pried', 'wścibstwo', [0, 3]], ['subjectRel', 'lubi obiekt', [0, 100]], ['heardFromOthers', 'słyszał od', [0, 3]],
+    ['life', 'kłopoty', [0, 1, 0.1]], ['knownShare', 'It zna już', [0, 1, 0.1]], ['msgsToday', 'wiad. dziś', [0, 10]],
+    ['hasFact', 'ma fakt', 'chk'], ['contradicts', 'wie inaczej', 'chk'], ['goalTouched', 'jego cel', 'chk'],
+    ['closed', 'wątek zamkn.', 'chk'], ['caught', 'przyłapał', 'chk'], ['left', 'wyjechał', 'chk']
   ];
-  const get = (k) => (k.startsWith('img.') ? S.image[k.slice(4)] : S[k]);
-  const set = (k, v) => { if (k.startsWith('img.')) S.image[k.slice(4)] = v; else S[k] = v; };
-  for (const [k, name, spec] of fields) {
-    const l = document.createElement('label'); let el;
-    if (spec === 'chk') { l.className = 'chk'; el = document.createElement('input'); el.type = 'checkbox'; el.onchange = () => { set(k, el.checked); draw(); }; }
-    else if (typeof spec[0] === 'string') {
-      el = document.createElement('select');
-      el.innerHTML = spec.map((o) => `<option value="${o}">${o === '' ? '(z karty)' : (V.PEOPLE[o] ? V.PEOPLE[o].name + ' · ' + o : o)}</option>`).join('');
-      el.onchange = () => { set(k, el.value || null); draw(); };
-    } else {
-      el = document.createElement('input'); el.type = 'range'; el.min = spec[0]; el.max = spec[1]; el.step = spec[2] || 1;
-      el.oninput = () => { set(k, +el.value); draw(); };
+  const get = (k) => (k.startsWith('img.') ? S.image[k.slice(4)] : k === 'person' ? (typeof S.person === 'string' ? S.person : S.person.id) : S[k]);
+  const set = (k, v) => {
+    if (k.startsWith('img.')) S.image[k.slice(4)] = v;
+    else if (k === 'person') S.person = cast === CAST.testCast() || V.PEOPLE[v] ? v : people()[v];
+    else S[k] = v;
+  };
+  function optionsFor(spec) {
+    if (spec === 'people') return Object.keys(people()).map((id) => `<option value="${id}">${esc(nameOf(id))} · ${people()[id].types.join('+')}</option>`).join('');
+    if (spec === 'tactics') return V.FAMILIES.map((f) => `<optgroup label="${f}">` + V.TACTICS.filter((t) => V.TACTIC[t].family === f).map((t) => `<option>${t}</option>`).join('') + '</optgroup>').join('');
+    return spec.map((o) => `<option value="${o}">${o === '' ? '(brak / z karty)' : o}</option>`).join('');
+  }
+  function buildForm() {
+    $('form').innerHTML = '<h2>Sytuacja</h2>';
+    for (const [k, name, spec] of fields) {
+      const l = document.createElement('label'); let el;
+      if (spec === 'chk') { l.className = 'chk'; el = document.createElement('input'); el.type = 'checkbox'; el.onchange = () => { set(k, el.checked); draw(); }; }
+      else if (typeof spec === 'string' || typeof spec[0] === 'string') {
+        el = document.createElement('select'); el.innerHTML = optionsFor(spec);
+        el.onchange = () => { set(k, el.value || null); draw(); };
+      } else {
+        el = document.createElement('input'); el.type = 'range'; el.min = spec[0]; el.max = spec[1]; el.step = spec[2] || 1;
+        el.oninput = () => { set(k, +el.value); draw(); };
+      }
+      el.dataset.k = k; l.innerHTML = `<span>${name}</span>`; l.appendChild(el);
+      if (spec !== 'chk') l.appendChild(document.createElement('output'));
+      $('form').appendChild(l);
     }
-    el.dataset.k = k; l.innerHTML = `<span>${name}</span>`; l.appendChild(el);
-    if (spec !== 'chk') l.appendChild(document.createElement('output'));
-    $('form').appendChild(l);
   }
   function syncForm() {
     for (const el of $('form').querySelectorAll('[data-k]')) {
@@ -89,56 +161,102 @@
       const o = el.parentNode.querySelector('output'); if (o) o.textContent = el.type === 'range' ? v : '';
     }
   }
-
-  // ---- plans ----
   function card(r, other) {
     if (!r) return `<p class="muted">Brak wag albo inny schemat cech.<br>Uruchom: <code>npm run overmind:train</code></p>`;
-    const p = r.plan, rows = ['act', 'when', 'reveal', 'suspicion', 'warn', 'close_thread', 'voice'];
-    const bar = r.probs.stance.map((x, i) => `<i style="width:${(x * 100).toFixed(1)}%;background:${COL[V.STANCES[i]]}" title="${V.STANCES[i]} ${(x * 100).toFixed(0)}%"></i>`).join('');
-    let h = `<div class="stance s-${p.stance}${other && other.plan.stance !== p.stance ? ' diff' : ''}">${p.stance}</div><div class="bar">${bar}</div>`;
-    h += '<table>' + rows.map((k) => {
-      const pr = r.probs[k], conf = pr ? Math.max(...pr) : 1, d = other && other.plan[k] !== p[k];
-      return `<tr><td>${k}</td><td class="${d ? 'diff' : ''}">${p[k]} <span class="muted">${(conf * 100).toFixed(0)}%</span></td></tr>`;
-    }).join('') + `<tr><td>effects</td><td>${p.effects.map(esc).join('<br>') || '<span class="muted">—</span>'}</td></tr></table>`;
-    if (r.why.length) h += '<div class="why"><h2 style="margin-top:8px">Dlaczego</h2>' + r.why.map((w) => `<div><b>${w.d > 0 ? '+' : ''}${w.d || ''}</b> ${esc(w.f)}</div>`).join('') + '</div>';
+    const p = r.plan, rows = ['believe', 'act', 'when', 'reveal', 'suspicion', 'close_thread', 'warn', 'verify', 'voice'];
+    const rp = r.probs.reaction;
+    const bar = V.REACTIONS.map((x, i) => rp[i] > 0.005 ? `<i style="width:${(rp[i] * 100).toFixed(1)}%;background:${COL[V.OPENNESS[x]]}" title="${x} ${(rp[i] * 100).toFixed(0)}%"></i>` : '').join('');
+    let h = `<div class="big ${oc(p.reaction)}${other && other.plan.reaction !== p.reaction ? ' diff' : ''}">${p.reaction}</div><div class="bar">${bar}</div><table class="kv">`;
+    h += rows.map((k) => { const pr = r.probs[k], conf = pr ? Math.max(...pr) : 1, d = other && other.plan[k] !== p[k];
+      return `<tr><td>${k}</td><td class="${d ? 'diff' : ''}">${p[k]} <span class="muted">${(conf * 100).toFixed(0)}%</span></td></tr>`; }).join('');
+    if (p.effects) h += `<tr><td>effects</td><td>${p.effects.map(esc).join('<br>') || '<span class="muted">—</span>'}</td></tr>`;
+    h += '</table>';
+    if (r.why && r.why.length) h += '<div class="why"><h2 style="margin-top:8px">Dlaczego</h2>' + r.why.map((w) => `<div><b>${w.d > 0 ? '+' : ''}${w.d || ''}</b> ${esc(w.f)}</div>`).join('') + '</div>';
     return h;
   }
-
   function grid() {
-    const people = Object.keys(V.PEOPLE);
-    let h = '<table><tr><th></th>' + people.map((id) => `<th>${V.PEOPLE[id].name}<br><span class="muted">${V.PEOPLE[id].types.join('+')}</span></th>`).join('') + '</tr>';
+    const ids = Object.keys(people());
+    let h = '<table><tr><th></th>' + ids.map((id) => `<th>${esc(nameOf(id))}<br><span class="muted">${people()[id].types.join('+')}</span></th>`).join('') + '</tr>';
     for (const t of V.TACTICS) {
-      h += `<tr><th style="text-align:left">${t}</th>`;
-      for (const id of people) {
-        const s = Object.assign({}, S, { person: id, tactic: t, image: S.image });
-        const r = P.rules(s).plan, n = W && P.net(W, s);
-        const diff = n && n.plan.stance !== r.stance;
-        const txt = r.act === 'ignore' ? '·' : r.stance;
-        h += `<td class="c s-${r.stance}${diff ? ' diff' : ''}" data-p="${id}" data-t="${t}" title="${diff ? 'sieć: ' + n.plan.stance : ''}">${txt}</td>`;
+      h += `<tr><th class="l">${t}</th>`;
+      for (const id of ids) {
+        const s = Object.assign({}, S, { person: people()[id], tactic: t, tacticProbs: null, image: S.image });
+        const r = P.rules(s).plan, n = W && P.net(W, s), diff = n && n.plan.reaction !== r.reaction;
+        h += `<td class="c ${oc(r.reaction)}${diff ? ' diff' : ''}" data-p="${id}" data-t="${t}" title="${diff ? 'sieć: ' + n.plan.reaction : ''}">${r.act === 'ignore' ? '·' : r.reaction}</td>`;
       }
       h += '</tr>';
     }
     $('grid').innerHTML = h + '</table>';
   }
-  $('grid').onclick = (e) => { const c = e.target.closest('td.c'); if (!c) return; S.person = c.dataset.p; S.tactic = c.dataset.t; draw(); };
-
+  $('grid').onclick = (e) => { const c = e.target.closest('td.c'); if (!c) return; set('person', c.dataset.p); S.tactic = c.dataset.t; S.tacticProbs = null; draw(); };
   function golden() {
     $('golden').innerHTML = GOLDEN.map(([name, s, want], i) => {
-      const r = P.rules(s).plan, n = W && P.net(W, s);
-      const ok = (pl) => Object.keys(want).every((k) => pl[k] === want[k]);
+      const r = P.rules(s).plan, n = W && P.net(W, s), ok = (pl) => Object.keys(want).every((k) => pl[k] === want[k]);
       return `<button data-i="${i}" class="${ok(r) && (!n || ok(n.plan)) ? '' : 'bad'}">${ok(r) ? '✓' : '✗'} reguły · ${n ? (ok(n.plan) ? '✓' : '✗') : '–'} sieć · ${esc(name)}</button>`;
     }).join('');
   }
-  $('golden').onclick = (e) => { const b = e.target.closest('button'); if (!b) return; Object.assign(S, P.situation(GOLDEN[+b.dataset.i][1])); draw(); };
-
+  $('golden').onclick = (e) => {
+    const b = e.target.closest('button'); if (!b) return;
+    if (cast.seed !== 'test') useCast(CAST.testCast(), 'test');
+    Object.assign(S, P.situation(GOLDEN[+b.dataset.i][1])); draw();
+  };
   function draw() {
     syncForm();
-    const r = P.rules(S), n = W ? P.net(W, S) : null;
+    const s = Object.assign({}, S, { person: typeof S.person === 'string' && !V.PEOPLE[S.person] ? people()[S.person] : S.person });
+    const r = P.rules(s), n = W ? P.net(W, s) : null;
     $('rules').innerHTML = card(r, n); $('net').innerHTML = card(n, r);
     grid();
   }
-  $('meta').textContent = W ? `sieć: ${W.hidden.join('×')} · seed ${W.seed} · schemat ${W.schema === P.SCHEMA ? 'zgodny' : 'NIEZGODNY'}` : 'sieć: brak wag';
-  golden(); draw();
+
+  // ---- cast tab ----
+  function useCast(c, kind) {
+    cast = c; cast.seed = kind === 'test' ? 'test' : c.seed;
+    S.person = kind === 'test' ? Object.keys(c.people)[0] : Object.values(c.people)[0];
+    buildForm(); drawCast(); fillTargets(); draw();
+  }
+  function drawCast() {
+    const ids = Object.keys(people()), rel = cast.relations || {};
+    const rv = (a, b) => { const k = CAST.pairKey ? CAST.pairKey(a, b) : [a, b].sort().join('|'); return rel[k] ? rel[k].closeness : ''; };
+    let h = '<table class="rows"><tr><th>kto</th><th>archetyp</th><th>wiek</th><th>typy</th><th>F T I A R Af</th><th>waga</th><th>grupa</th><th>potrzeby</th><th>cele</th></tr>';
+    for (const id of ids) {
+      const p = people()[id];
+      h += `<tr><td><b>${esc(p.name)}</b> <span class="muted">${id}</span></td><td>${esc(p.archetype || '')}</td><td>${p.age || ''}</td><td>${p.types.join('+')}</td><td>${p.params.join(' ')}</td><td>${(p.standing || 1).toFixed ? (p.standing || 1).toFixed(2) : p.standing}</td><td>${p.group || ''}</td>`
+        + `<td>${p.needs ? Object.entries(p.needs).filter(([, v]) => v >= 0.5).map(([k, v]) => k + ' ' + v.toFixed(1)).join(', ') : ''}</td><td>${(p.goals || []).join(', ')}</td></tr>`;
+    }
+    h += '</table><h2 style="margin-top:12px">Bliskość par</h2><table class="grid"><tr><th></th>' + ids.map((id) => `<th>${esc(nameOf(id))}</th>`).join('') + '</tr>';
+    for (const a of ids) h += `<tr><th class="l">${esc(nameOf(a))}</th>` + ids.map((b) => { const v = a === b ? '' : rv(a, b); return `<td style="background:rgba(127,180,255,${v ? v / 140 : 0})">${v}</td>`; }).join('') + '</tr>';
+    $('cast-table').innerHTML = h + '</table>';
+  }
+  $('cast-roll').onclick = () => { $('cast-kind').value = 'gen'; useCast(CAST.makeCast($('cast-seed').value), 'gen'); };
+  $('cast-kind').onchange = () => useCast($('cast-kind').value === 'test' ? CAST.testCast() : CAST.makeCast($('cast-seed').value), $('cast-kind').value);
+
+  // ---- town tab ----
+  function fillTargets() { $('town-target').innerHTML = Object.keys(people()).map((id) => `<option value="${id}">${esc(nameOf(id))}</option>`).join(''); }
+  $('town-run').onclick = () => {
+    const T = window.TOWN; if (!T) return;
+    const strat = $('town-strat').value === 'smear' ? T.strategies.smear($('town-target').value) : T.strategies.charm();
+    const Dr = window.DIRECTOR, days = +$('town-days').value;
+    const town = Dr ? Dr.runTurn(cast, $('town-seed').value, days, strat) : T.simulate(cast, $('town-seed').value, strat, days);
+    const truth = T.itState(town), pic = T.itPicture(town), rows = T.reckoning(town);
+    const m = (v, max) => `<span class="meter" style="width:${Math.max(2, Math.min(120, (v / (max || 1)) * 120))}px"></span> ${(+v).toFixed(2)}`;
+    let h = '';
+    if (Dr) { const sm = Dr.summary(town); h += `<p class="big">${esc(sm.ending)}</p><p class="muted">zdarzenia świata: ${esc((sm.events || []).map((e) => 'dzień ' + e.day + ' ' + e.id + ' (' + e.kind + ')').join(' · ') || 'brak')}</p>`; }
+    h += `<table class="kv" style="max-width:640px"><tr><th></th><th>prawda</th><th>obraz It</th></tr>`;
+    for (const k of ['reputation', 'influence', 'mask', 'exposure', 'attention']) if (truth[k] != null)
+      h += `<tr><td>${k}</td><td>${m(truth[k], Math.max(truth[k], pic[k] || 0))}</td><td>${pic[k] != null ? m(pic[k], Math.max(truth[k], pic[k])) : ''}</td></tr>`;
+    h += '</table><h2 style="margin-top:12px">Rozliczenie</h2><table class="rows"><tr>' + Object.keys(rows[0] || {}).map((k) => `<th>${k}</th>`).join('') + '</tr>';
+    for (const r of rows) h += '<tr>' + Object.values(r).map((v) => `<td>${esc(typeof v === 'object' && v !== null ? JSON.stringify(v) : (typeof v === 'number' ? +v.toFixed(2) : v))}</td>`).join('') + '</tr>';
+    h += '</table>';
+    if (town.log) h += '<h2 style="margin-top:12px">Dziennik bez zwykłych rozmów (ostatnie 120)</h2><div class="log">' + esc(town.log.filter((e) => !(e && e.type === 'talk')).slice(-120).map((e) => typeof e === 'string' ? e : JSON.stringify(e)).join('\n')) + '</div>';
+    $('town-out').innerHTML = h; $('town-out').classList.remove('muted');
+  };
+  if (window.TOWN) $('town-out').textContent = 'Wybierz strategię i uruchom.';
+
+  $('meta').textContent = (W ? `sieć ${W.hidden.join('×')} · seed ${W.seed} · schemat ${W.schema === P.SCHEMA ? 'zgodny' : 'NIEZGODNY (npm run overmind:train)'}` : 'sieć: brak wag') + ` · ${V.TACTICS.length} zagrywek · ${V.REACTIONS.length} reakcji`;
+  buildForm(); fillTargets(); golden(); draw();
+  // #cast or #town opens that tab; #town also runs the simulation
+  const tab = location.hash.slice(1);
+  if (tab === 'cast' || tab === 'town') { document.querySelector(`nav button[data-t="${tab}"]`).click(); if (tab === 'town' && window.TOWN) $('town-run').click(); }
 })();
 </script>
 </body>

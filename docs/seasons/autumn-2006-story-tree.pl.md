@@ -1,5 +1,5 @@
 # CHAOTIC EVIL — Autumn 2006
-## Drzewo fabularne makiety v0.3
+## Drzewo fabularne makiety
 
 **SPOILERY.** Dokument dla twórców, nie dla gracza. Wszystkie osoby, organizacje fabularne i wydarzenia są fikcyjne.
 

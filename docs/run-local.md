@@ -31,7 +31,7 @@ Without a provider the server still serves the game, and the game plays the scri
 
 ## Configuration
 
-Order of precedence: process environment, then `.env` in the repository root. Only for `TOKENHARBOR_API_KEY`, the legacy `online/.dev.vars` is read as a last resort. Empty values count as unset.
+Order of precedence: process environment, then `.env` in the repository root. Only for `TOKENHARBOR_API_KEY`, the older `online/.dev.vars` file is read as a last resort. Empty values count as unset.
 
 | Variable | Default | Meaning |
 |---|---|---|

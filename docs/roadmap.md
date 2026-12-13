@@ -2,7 +2,7 @@
 
 ```mermaid
 flowchart TD
-  P0[Browser v0.4 baseline] --> P1[Audit and acceptance fixtures]
+  P0[Browser baseline] --> P1[Audit and acceptance fixtures]
   P1 --> P2[Amigo contract audit]
   P2 --> P3[Native desktop and localized shell]
   P3 --> P4[Messenger + shared world + persistence]
@@ -13,7 +13,7 @@ flowchart TD
   P7 --> P9[Evaluate extra views and later eras]
 ```
 
-1. **Baseline:** preserve exact v0.4 reference and original story tree; document status.
+1. **Baseline:** preserve the exact baseline reference and original story tree; document status.
 2. **Fixtures:** make browser smoke tests reproducible; verify all endings, storage reload, locale switching, time controls, keyboard access and no outbound connections.
 3. **Audit:** check Amigo ownership, submodule registration, scene/UI contracts and reuse opportunities. Record gaps, do not implement blindly.
 4. **Native slice:** desktop windowing, one messenger, world event state, persistence, PL/EN skins. Build incrementally with targeted checks.

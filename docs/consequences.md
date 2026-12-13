@@ -1,6 +1,6 @@
 # Consequences: life domains and the ladder
 
-**Status:** the *Implemented in v0.6-dev* section is in the prototype and tested. The rest is specification.
+**Status:** the *Implemented* section is in the prototype and tested. The rest is specification.
 
 ## Principle
 
@@ -43,9 +43,9 @@ Reversal is possible until a domain reaches stage 3 in work, friends or club (im
 | My Documents | captures with their provenance, never the hidden state |
 | Phone | numbers that stop answering, a voicemail from a side character |
 
-## Implemented in v0.6-dev
+## Implemented
 
-The prototype contains a first version: a 12-step ladder per rumour thread (`advanceLadder` in `prototype/index.html`, tests in `tests/ladder.test.cjs`). It is the scaffold that the domains above replace.
+The prototype contains a first form: a 12-step ladder per rumour thread (`advanceLadder` in `prototype/index.html`, tests in `tests/ladder.test.cjs`). It is the scaffold that the domains above replace.
 
 - A doubt choice seeds a thread on the episode's focus person. Knowers are added from Overmind relays and then from a fixed spread order per person.
 - Heat (doubt choices on the same person, own relays, cropped captures mailed to someone) decides the pace and the outcome of the confrontation. A thread climbs at most one stage per day.
@@ -54,7 +54,7 @@ The prototype contains a first version: a 12-step ladder per rumour thread (`adv
 - Authored content is in the block between `LADDER_CONTENT_START` and `LADDER_CONTENT_END`, in two registers (casual and proper) with declined Polish names.
 - Playtest sample (all-doubt run): one NPC reaches the end, two are reversed, the rest stall in the middle. All-context play creates no threads.
 
-The migration plan is in [llm-roadmap.md](llm-roadmap.md): the ladder becomes the offline fallback, and the domains replace stages 5 to 11 once WCL and the catalog exist.
+The plan is in [llm-roadmap.md](llm-roadmap.md): the ladder becomes the offline fallback, and the domains replace stages 5 to 11 once WCL and the catalog exist.
 
 ## Implemented in the world model (v5 save)
 

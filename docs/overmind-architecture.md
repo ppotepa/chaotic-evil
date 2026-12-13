@@ -81,18 +81,18 @@ The field also carries a daily budget, so the Overmind spends model calls where 
 - **Voice.** Speech synthesis reads the line (decided; the phone itself is parked, section 10).
 - **The plan sets the length:** a shut stance is one line and the person hangs up.
 
-## 5. WCL v1: the project's own context language
+## 5. WCL: the project's own context language
 
-WCL v0 already exists: line-based records in, ops out, validated ([wcl.md](wcl.md)). Version 1 makes it decision-first and cheaper.
+WCL exists today as line-based records in, ops out, validated ([wcl.md](wcl.md)). The planned records make it decision-first and cheaper.
 
 **Principles**
 - **Ids and fixed vocabularies everywhere.** Prose appears only inside quotes: chat lines, fact texts. One record per line, a fixed order, no JSON.
-- **The plan leads the variable part.** After the stable prefix (system, persona, facts), `@PLAN` is the first record of the variable suffix: the model reads what to do before the context of this call, so it does not infer decisions ([wcl.md](wcl.md#wcl-v1-proposed)).
+- **The plan leads the variable part.** After the stable prefix (system, persona, facts), `@PLAN` is the first record of the variable suffix: the model reads what to do before the context of this call, so it does not infer decisions ([wcl.md](wcl.md#wcl-planned-records)).
 - **Only the subgraph the speaker needs:** their facts on the topic, beliefs about the people mentioned, the capsule and the last messages. Nothing else.
 - **Stable prefix, variable suffix.** System, persona and facts change rarely and come first; the plan and messages change per call and come last.
 - **The same language both ways.** The output ops are the ones the engine applies; the dataset stores input and output in WCL. The future offline model reads and writes WCL too.
 
-**New input records** (v1)
+**New input records**
 
 | Record | Example | Purpose |
 |---|---|---|
@@ -137,14 +137,14 @@ The game runs from `file://` with the same plans, only with simpler words.
 
 | Wave | Content |
 |---|---|
-| C0 | rumours accumulate (residue, durability), street posts, call limits, reset on load, remove legacy paths |
+| C0 | rumours accumulate (residue, durability), street posts, call limits, reset on load, remove old paths |
 | T1 | time model in code: hour tick, skips as the same ticks with interrupts, places in routines |
-| C1 | world graph: facts, relations, groups, save v6, snapshot per turn |
+| C1 | world graph: facts, relations, groups, the graph in the save, snapshot per turn |
 | C2 | character sheets for the nine (owner review), `@BIO` |
 | C3 | tactics and topics recognised by rules; **`decide()` with the rules implementation**; `@PLAN`; bank lines per stance × topic; the `voice` field |
 | C3b | **micro Overmind**: trained in Node on the rules (no dependencies, weights as JSON), switch and comparison in the dev panel |
 | C4 | `BIO` op: facts created in play live in the timeline's save; also recorded on the server (SQLite) for review and training; good ones can be promoted to the starting canon |
-| C5 | dataset v2 (plan + outcome), `teach` task, export of the three kinds of pairs |
+| C5 | dataset (plan + outcome), `teach` task, export of the three kinds of pairs |
 | C6 | NPC↔NPC talk on the hour tick, group knowledge; presence waves 3–5; phone calls in real time |
 
 ## 9. Timelines

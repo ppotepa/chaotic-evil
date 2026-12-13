@@ -37,7 +37,7 @@ flowchart TD
 
   subgraph S4[T4 World model]
     T4a[T4a Predicate catalog as data]
-    T4b[T4b Beliefs and source chain, save v5 with migration]
+    T4b[T4b Beliefs and source chain, the world in the save; older saves are reset]
     T4c[T4c Spread, mutation, accumulation]
     T4d[T4d Capture provenance and detection]
     T4e[T4e Life domains and ruin as departure]

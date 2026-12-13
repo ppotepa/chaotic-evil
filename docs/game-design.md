@@ -37,9 +37,9 @@ The tray button PrtSc (or the Print Screen key) dims the desktop. The player dra
 Low-fi arcade, 4:3 logical canvas (prototype 960 x 720). Pixel-like icons, limited era palette, readable typography, restrained scanlines, stylized XP-era shell rather than exact branded OS. No photorealism. Use scalable rendering while maintaining legibility. Later eras may change devices, app features and social context, but share the same world contracts; upgrades need not occur automatically.
 
 ## EGO
-Expressive Gameplay Overlay: transient stylized typography, particles and optional original short arcade sounds. Examples: INTERESTING!, NOTED!, PLOT TWIST!, CHAIN REACTION!, BACKFIRE!, RUINED!!. These are subjective story beats, not a validation of claims or a reward for harm to real people. RUINED!! is a fictional finale reaction; v0.4 has a scripted archive-aware finale rule, not a finalized reputation model. Do not add strategies for increasing real-world damage, targeting vulnerable people, or measuring success by harm. No permanent HUD. Effects must not obscure reading or permanently alter virtual screenshots; allow disabling effects.
+Expressive Gameplay Overlay: transient stylized typography, particles and optional original short arcade sounds. Examples: INTERESTING!, NOTED!, PLOT TWIST!, CHAIN REACTION!, BACKFIRE!, RUINED!!. These are subjective story beats, not a validation of claims or a reward for harm to real people. RUINED!! is a fictional finale reaction; the finale rule is scripted and archive-aware, not a finalized reputation model. Do not add strategies for increasing real-world damage, targeting vulnerable people, or measuring success by harm. No permanent HUD. Effects must not obscure reading or permanently alter virtual screenshots; allow disabling effects.
 
-## Audio in v0.6-dev
+## Audio
 
 The desktop has a quiet computer hum, short app cues and separate incoming chat and mail signals. A time skip produces one transition and at most one arrival alert. A conversation passed between club members can bring back two notes of the title theme when the music channel is free. Ordinary reading leaves room for silence.
 

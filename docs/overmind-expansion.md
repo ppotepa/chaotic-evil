@@ -295,7 +295,7 @@ All names are fictional.
 - **External events:** a plant closes, an election, a holiday, a crisis, a flood. They shift everyone's needs and moods at once.
 - **Cast turnover:** people leave, newcomers arrive from the generator with the town truth already in their heads, and children of the background grow up and become adults in later turns, as new people.
 
-## 12. The Overmind, version 2
+## 12. The Overmind: events, features and heads
 ### 12.1 Events
 
 | Kind | Tick | Decides |
@@ -307,7 +307,7 @@ All names are fictional.
 | `world` | day | which world event from the pools happens |
 | `turn` | turn | goals, newcomers, departures, drift |
 
-### 12.2 Person policy: features, version 2
+### 12.2 Person policy: features
 | Group | Change |
 |---|---|
 | message | the 15 tactic bits are replaced by the classifier distribution over the 5 dimensions (8 + 11 + 3 + 4 + 3 = 29) plus tone (4) |
@@ -318,7 +318,7 @@ All names are fictional.
 | grudge | grudge towards It |
 | group | standing; public or private; norm violated |
 
-### 12.3 Person policy: heads, version 2
+### 12.3 Person policy: heads
 - **`reaction`:** 14 options (replaces `stance`).
 - **`believe`:** 4 options.
 - **`verify_with`:** a score per contact; the highest above a threshold is asked.
@@ -360,7 +360,7 @@ Events come from **pools with preconditions and weights**, not a calendar. The d
 | Step | Content | Touches the game? |
 |---|---|---|
 | E0 | owner review of this document; update the vocabulary, tactics, graph and policy docs | no |
-| E1 | lab v2: dimensions, 14 reactions, `believe`, habituation, needs; a random cast in the lab and in training; a test on unseen characters | no |
+| E1 | lab: dimensions, 14 reactions, `believe`, habituation, needs; a random cast in the lab and in training; a test on unseen characters | no |
 | E2 | lab: knowledge layer (claims, origin, via, comparing notes), influence, control and the biased picture on a small simulated town | no |
 | E3 | lab: the director and event pools; a whole simulated turn without a player (people act on their own) | no |
 | E4 | the game: the board, the diary, the reckoning (from the true and observed states) | yes |

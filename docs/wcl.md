@@ -1,6 +1,6 @@
 # WCL: Wierzbin Context Language
 
-**Status:** specification v0, implemented in `prototype/js/wcl.js` (see [Reference implementation](#reference-implementation)). The script is shared by the browser, the local server and the tests ([llm-roadmap.md](llm-roadmap.md), step T3).
+**Status:** the records described before the planned-records section are implemented in `prototype/js/wcl.js` (see [Reference implementation](#reference-implementation)). The script is shared by the browser, the local server and the tests ([llm-roadmap.md](llm-roadmap.md), step T3).
 
 WCL is a line-oriented text format, UTF-8, used in both directions between the engine and the model. It is deliberately small so that prompts stay short and every line can be validated independently.
 
@@ -148,9 +148,9 @@ Strings are quoted; a quote becomes `\"`, control characters become spaces and a
 - **Proof words.** `POST` and `MAIL` reject "proven", "udowodnione" and a few similar words ("states nothing as proven").
 - **Per-task ops.** reply: SAY LIFE SUSPECT IMG EXPOSE MEM. classify: CLAIM NONE. director: SAY SPREAD LIFE POST MAIL SUSPECT IMG. memory: MEM.
 
-## WCL v1 (proposed)
+## WCL: planned records
 
-**Status:** proposal, not implemented. v0 above stays valid and is what the code speaks today. v1 follows the design in [overmind-architecture.md](overmind-architecture.md) (sections 5 and 6), the ids in [world-vocabulary.md](world-vocabulary.md), the graph in [world-graph.md](world-graph.md) and the timing in [time-model.md](time-model.md).
+**Status:** proposal, not implemented. The records above are what the code speaks today. The planned records follow the design in [overmind-architecture.md](overmind-architecture.md) (sections 5 and 6), the ids in [world-vocabulary.md](world-vocabulary.md), the graph in [world-graph.md](world-graph.md) and the timing in [time-model.md](time-model.md).
 
 ### Principles
 
@@ -163,7 +163,7 @@ Strings are quoted; a quote becomes `\"`, control characters become spaces and a
 | 5 | **Stable prefix, then variable suffix.** | Records that change rarely come first so a provider's prompt cache can reuse them (order below). |
 | 6 | **One language for the whole loop.** | The dataset stores the exact WCL text in and out; the future offline model reads and writes the same text. No second format, no JSON. |
 
-Lexical rules of v0 are unchanged (one record per line, quoted strings, `key:value`, ids `[a-z][a-z0-9_.]*`). The first line is `@WCL 1`. Colons inside an attribute value are allowed after the first colon (`reveal:new:family`), as `domains:adam.work:2` already does in `@TOWN`.
+The lexical rules of WCL today are unchanged (one record per line, quoted strings, `key:value`, ids `[a-z][a-z0-9_.]*`). The first line is `@WCL 1`. Colons inside an attribute value are allowed after the first colon (`reveal:new:family`), as `domains:adam.work:2` already does in `@TOWN`.
 
 ### Order of records in a `speak` input
 
@@ -225,7 +225,7 @@ What the person already told It on the topic, newest first, at most 4 lines and 
 | `unread` | messages from It waiting for this answer |
 | `re` | for `mail`, the subject of the letter answered; omitted otherwise |
 
-#### Records kept from v0
+#### Records kept as they are today
 
 `@D`, `@TASK` (new task names below), `@NPC` (one new attribute), `@LIFE`, `@IMG`, `@BEL`, `@BEL2`, `@CAP`, `@THREAD`, `@MEM`, `@LAST`, `@TOWN`. `@KNOWS` is replaced by `@BIO` and `@SAID` in the new tasks (it carried topic keys only).
 
@@ -280,20 +280,20 @@ LABEL it tactic:<tactic> topic:<topic> [about:<id>{,<id>}]               (task c
 
 Engine checks for the person form: `<npc>` equals `npc` of `@TASK` and is not `it`; `stance`, `act`, `when` are in the vocabulary; `why` is in the list and, in the `<topic>_<level>` form, its topic equals the topic of the `@PLAN`; exactly one line. For the message form (only in `classify`): `tactic` and `topic` are in the vocabulary; `about` has at most 3 known ids and is required when `topic` is `person`; `tactic:claim` or `tactic:show_capture` requires at least one `CLAIM` line and any other tactic none. New reason codes: `bad_label`, `unknown_reason`, `claim_mismatch`.
 
-#### Ops kept from v0
+#### Ops kept as they are today
 
-`SAY`, `MAIL`, `POST`, `MEM`, `CLAIM` with the v0 grammar and checks. `POST forum|paper ...`: in v1 the channel `courier` is written `paper`. Removed from model output: `LIFE`, `SUSPECT`, `IMG`, `EXPOSE`, `SPREAD`. The engine and the Overmind own those decisions.
+`SAY`, `MAIL`, `POST`, `MEM`, `CLAIM` with today's grammar and checks. `POST forum|paper ...`: in the planned records the channel `courier` is written `paper`. Removed from model output: `LIFE`, `SUSPECT`, `IMG`, `EXPOSE`, `SPREAD`. The engine and the Overmind own those decisions.
 
 ### Tasks
 
-| Task (v1) | Replaces | Input records (in order) | Allowed ops | Line caps | System prompt budget |
+| Task (planned) | Replaces | Input records (in order) | Allowed ops | Line caps | System prompt budget |
 |---|---|---|---|---|---|
 | `speak` | `reply` and `director` | `@WCL @TASK @NPC @BIO @MEM \| @D @CHAN @PLAN [@LIFE] @IMG [@BEL @BEL2] @SAID [@CAP @THREAD] @LAST` | `SAY` (chat, phone, status); `MAIL` (mail); `POST` (forum, courier); `BIO` | at most 3 lines: 1 or 2 `SAY` (or exactly 1 `MAIL` or `POST`), at most 1 `BIO`. A `status` line is at most 80 characters. | 3300 characters |
 | `classify` | `classify` | `@WCL @TASK @NPC? @D @CHAN @BEL @LAST` (the player's text is the last `@LAST`) | `LABEL it ...` (message form), `CLAIM` | exactly 1 `LABEL`, at most 2 `CLAIM` | 2900 characters |
 | `memory` | `memory` | `@WCL @TASK @NPC @BIO @MEM @D @IMG @SAID @LAST` (the day's thread, up to 12 messages) | `MEM` | exactly 1 `MEM`, at most 240 characters | 2200 characters |
 | `teach` | new | `@WCL @TASK @NPC @BIO @MEM @D @CHAN @PLAN` (with `?`) `@IMG @BEL @SAID @LAST` | `LABEL <npc> ...` (person form) | exactly 1 line | 2400 characters |
 
-Compare with today: `SYSTEM_BUDGET = { reply: 2900, classify: 2800, director: 3600, memory: 2200 }` in `ruin/prompts/system.mjs`. v1 raises `speak` by 400 characters (the new records and the rules for `reveal` and `BIO`), `classify` by 100 (the `LABEL` form), and drops `director` (3600), whose work moves into plans. `teach` is a new prompt of about 2400.
+Compare with today: `SYSTEM_BUDGET = { reply: 2900, classify: 2800, director: 3600, memory: 2200 }` in `ruin/prompts/system.mjs`. the planned records raise `speak` by 400 characters (the new records and the rules for `reveal` and `BIO`), `classify` by 100 (the `LABEL` form), and drops `director` (3600), whose work moves into plans. `teach` is a new prompt of about 2400.
 
 The input budget for `speak` (characters, caps from the graph document):
 
@@ -334,7 +334,7 @@ Valid output:
 SAY adam "a co cie moja mama obchodzi" mood:tense
 ```
 
-Engine: `SAY` passes the v0 checks (length, language, names, no excluded content). No `reveal`, so nothing is learned by It; the effects `close_thread` and `pried` were already applied at the tick. About 1.3 KB of input.
+Engine: `SAY` passes today's checks (length, language, names, no excluded content). No `reveal`, so nothing is learned by It; the effects `close_thread` and `pried` were already applied at the tick. About 1.3 KB of input.
 
 ### Worked call 2: chat reply, stance `open`, new fact
 
@@ -394,10 +394,10 @@ LABEL kasia stance:deflect why:money_private
 
 Engine: the person form checks hold (`kasia` is the task person; `deflect` is a stance; `money_private` is in the list and its topic equals the plan topic). The line is stored with the input in `ruin/data/dataset/` next to the rules' own plan for the same situation; it is never applied. A line such as `LABEL kasia stance:shut why:trust_low` also passes (another opinion); `LABEL marta ...` fails `bad_label`, `why:bored` fails `unknown_reason`.
 
-### Versioning and migration
+### Header and mapping of tasks
 
-- The first line `@WCL 1` selects v1. The validator accepts both versions during the move; v0 recordings keep replaying.
-- Mapping of v0 tasks: `reply` becomes `speak`; `director` disappears, its ops are decisions of the Overmind and its words are `speak` calls on the channels `forum`, `courier`, `mail`; `classify` and `memory` stay under their names.
+- The first line `@WCL 1` marks the planned records. Recordings made with today's records stay replayable by the same validator.
+- Mapping of today's tasks: `reply` becomes `speak`; `director` disappears, its ops are decisions of the Overmind and its words are `speak` calls on the channels `forum`, `courier`, `mail`; `classify` and `memory` stay under their names.
 - `WCL.encode(view, task)` takes the new task names and the new records; the knowledge-boundary check of `encode` stays.
 
 ### Assumptions
@@ -416,5 +416,5 @@ Engine: the person form checks hold (`kasia` is the task person; `deflect` is a 
 
 - [overmind-architecture.md](overmind-architecture.md) states "the plan comes first" and also "the plan and messages change per call and come last". This section resolves it: stable prefix first, then `@PLAN` as the first record of the variable suffix.
 - The architecture example `@BIO adam family f12 ...` has no `f_<person>_<n>` id and the `BIO` example names Marek's mother "Halina", while the vocabulary has `mother_teresa`.
-- The vocabulary's `household.<id>` and the effect `close_thread:<topic>:<days>` use colons in places v0 treats as plain ids.
-- v0 `TASK_OPS.reply` allows `LIFE`, `SUSPECT`, `IMG` and `EXPOSE` from the model; v1 removes them (decisions belong to the Overmind), which changes `tests/wcl/` and `ruin/prompts/` golden prompts.
+- The vocabulary's `household.<id>` and the effect `close_thread:<topic>:<days>` use colons in places where today's grammar treats them as plain ids.
+- Today's `TASK_OPS.reply` allows `LIFE`, `SUSPECT`, `IMG` and `EXPOSE` from the model; the planned records remove them (decisions belong to the Overmind), which changes `tests/wcl/` and `ruin/prompts/` golden prompts.

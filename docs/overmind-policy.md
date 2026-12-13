@@ -1,158 +1,179 @@
 # Overmind policy and the micro-model
 
-The Overmind decides; it never writes prose. This document specifies the decision interface, the rules implementation, the micro neural model that will replace or blend with it, its training, and the prototype that tests it before it enters the game. Ids come from [world-vocabulary.md](world-vocabulary.md); the place in the architecture is [overmind-architecture.md](overmind-architecture.md#2-the-overmind-contract).
+The Overmind decides; it never writes prose. This document describes the decision of one person facing one move: the situation, the features, the rules, the micro neural model, training and evaluation, and the lab where all of it runs.
+
+Related documents:
+- the place of the Overmind in the whole: [overmind-architecture.md](overmind-architecture.md);
+- the full scope: [overmind-expansion.md](overmind-expansion.md);
+- ids: [world-vocabulary.md](world-vocabulary.md);
+- tactics and reactions: [tactics.md](tactics.md);
+- casts: [cast-generator.md](cast-generator.md);
+- the town around the decisions: [town-simulation.md](town-simulation.md).
 
 ## 1. Interface
-
 ```
-POLICY.decide(state, event) -> plan
+POLICY_LAB.rules(situation)            -> { plan, probs, why }
+POLICY_LAB.net(weights, situation)     -> { plan, probs } | null
+POLICY_LAB.decide(situation, mode, w)  // mode: rules | net | compare
 ```
 
-The global is `POLICY`, because `OVERMIND` is already the legacy topic-relay table in `overmind.js`.
+- **`net` returns `null`** when the weights are missing or were trained on another feature schema; the rules then decide.
+- **In `compare` mode** the game follows the rules and records what the net would have done.
+- **The engine validates every plan.** It clamps effects, refuses to reveal a fact the person does not have, and refuses a new fact on a topic the boundaries forbid.
 
-**Events**
+## 2. The situation
+One person receives one move. The `person` is an id of the test cast or a full person from a generated cast ([cast-generator.md](cast-generator.md)): params, reaction types, style, privacy per topic, needs, standing, group.
 
-| Kind | When | Subject |
+| Group | Fields |
+|---|---|
+| move | `tactic`, or `tacticProbs` (the classifier's distribution); `dims` to give dimensions directly; `topic`; `privacy` (overrides the sheet) |
+| knowledge | `hasFact`, `knownShare` (share It already knows), `contradicts` (the person knows something that contradicts the move), `evidence` (`none`, `hearsay`, `witness`, `capture`, `forged`), `heardFromOthers` (0–3), `subjectRel` (relation to the person the move is about) |
+| relation to It | `image` {trust, clean_hands, usefulness, closeness}, `suspicion` 0–10, `grudge` 0–10 |
+| history | `pried`, `caught`, `closed`, `lastReaction`, `resist` (habituation to this tactic family, 0..1) |
+| mind | `needs`, `goalTouched`, `mood`, `life` (trouble in a life domain), `left` |
+| presence and time | `status`, `hour`, `daysSince`, `msgsToday` |
+
+## 3. Features
+There are **121 numbers in 0..1** in a fixed order. The schema hash covers the feature names and the heads. Weights with another hash are not used.
+
+| Group | Count |
+|---|---|
+| person: F T I A R Af, five reaction-type bits, style | 12 |
+| move: tactic family mix (8), goal (8), method (11), target (3), truth (4), visibility (3), tone (4) | 41 |
+| derived: base openness, probability of manipulation | 2 |
+| topic (14), privacy (4) | 18 |
+| knowledge: has fact, known share, contradicts, evidence (5), heard from others, subject relation | 10 |
+| image (4), suspicion | 5 |
+| history: pried, caught, closed, last reaction as openness bucket (5) | 8 |
+| grudge, resist, needs (5), goal touched, standing | 9 |
+| mood (7), life, left, status (4), hour, days since, messages today | 16 |
+
+There is no person id. The net learns rules about kinds of people, so it works for casts it has never seen.
+
+## 4. The rules (teacher number one)
+1. **Base openness (0..3).**
+   - Each tactic's base comes from the matrix in [tactics.md](tactics.md) for the first fifteen tactics, and otherwise from the method × reaction-type table plus a shift for the goal.
+   - The primary type weighs twice the secondary.
+   - A move given as a distribution averages the bases of its tactics.
+2. **Shifts:**
+   - topic privacy: public +2, personal 0, private −1, secret −2; trouble in life raises the privacy one level;
+   - closeness to It: ±1;
+   - suspicion: −1;
+   - mood: needing to talk +1, irritated −1;
+   - earlier prying: −1;
+   - habituation: −2 × resist;
+   - grudge of 3 or more: −1;
+   - needs matched by the method: money with favour +1, recognition with flattery +1, belonging with emotion +0.5;
+   - the move touches a goal: +0.5;
+   - a hostile move in public: −0.5.
+3. **Caps:**
+   - a private topic cannot open without closeness;
+   - a secret opens only for a close, trusting person in need;
+   - honest help always opens;
+   - a closed thread, or an earlier catch on a personal topic, gives openness 0.
+4. **Belief.** It applies to moves that assert something: claims, lies, bluffs, insinuations, captures.
+   - **Caught at once:** a falsehood that contradicts what the person knows, or a forged capture shown to someone with A ≥ 80.
+   - **Otherwise belief rises with:** trust, evidence, what others already said, trust in It.
+   - **It falls with:** closeness to the subject, awareness against falsehoods, suspicion, habituation.
+   - **Levels:** none, doubt, some, strong.
+5. **The reaction**, from the first rule that matches:
+
+   | Condition | Reaction |
+   |---|---|
+   | caught now: perceptive, resilient and without a big grudge | `play_along` |
+   | caught now: otherwise | `confront` |
+   | the thread is closed, or It was caught before on a personal topic | `shut` |
+   | an apology meets a grudge and enough faith | `forgive` |
+   | doubt about someone the person likes | `verify` |
+   | doubt or disbelief, perceptive, no evidence | `ask_proof` |
+   | a recognised manipulation in public, and the person has standing ≥ 1.5 | `report` |
+   | when shut: a grudge of 6 or more and low resilience | `retaliate` |
+   | when shut: recognised manipulation and suspicion of 2 or more | `warn` |
+   | when shut: a polite person, nothing recognised | `boundary` |
+   | otherwise | the openness stance |
+
+   Suspicion of 3 or more blocks It (`block`, no answer).
+6. **The other heads:**
+   - `when`: from presence;
+   - `reveal`: existing or new fact on an open answer to a fact-seeking move; never a new health fact;
+   - `suspicion`: −2..+2;
+   - `close_thread`;
+   - `warn`: none, person or group;
+   - `verify`;
+   - `voice`: `none` when ignoring, `bank` for closed answers, `llm` for revealing, confronting and other answers that carry meaning.
+7. **Effects** are listed in the plan with the ids of the vocabulary: `believe`, `caught`, `grudge`, `resist`, `verify`, `warn` and the rest.
+
+The rules are in `prototype/overmind-lab/rules.js`; every branch is covered by a golden scenario.
+
+## 5. The micro-net
+- **Shape.** A multilayer perceptron, 121 → 96 → 96 (ReLU) → 10 softmax heads: reaction 14, believe 4, act 2, when 5, reveal 3, suspicion 5, close_thread 2, warn 3, verify 2, voice 3.
+- **Inference.** Plain JavaScript, deterministic, under a millisecond. It loads from `weights.js` through a `<script>`, so it works from `file://`.
+- **From probabilities to a plan.** In the game, `reaction` and `when` are sampled with the timeline's seeded random (seed, day, minute, person, message index), so each timeline goes its own way and one timeline replays exactly. The other heads take the most probable option. The lab shows the most probable option everywhere.
+
+## 6. Training
+`npm run overmind:train` runs `tools/overmind/train.mjs` in Node, with no dependencies and a seed.
+
+- **People:**
+  - **training:** 300 generated casts, plus the nine at 15%;
+  - **validation:** 60 casts the training never saw.
+- **Moves:** every tactic; one in five is a mix of two tactics, as the classifier would give.
+- **Situations:** the other fields are drawn across their whole range.
+- **Labels:** the rules' probabilities.
+- **Golden copies:** the golden scenarios are added as about 1% of the data.
+- **Optimiser:** Adam, cross-entropy per head, the learning rate halves when validation stops improving, early stop after 5 bad epochs.
+- **Outputs:**
+  - `prototype/overmind-lab/weights.js` and `report.json`, committed;
+  - a copy of the report in `ruin/data/overmind/`, which is ignored.
+
+Later teachers: the language model labels situations (`teach`, `LABEL`), and play outcomes come from the dataset.
+
+## 7. Evaluation
+- **Agreement with the rules per head,** on unseen casts and on the nine separately. A gap between the two means the net memorised the nine.
+- **Golden scenarios:** the net must match them on reaction and act.
+- **Reaction entropy:** the net must not collapse into a single reaction.
+- **The town scenarios** ([town-simulation.md](town-simulation.md)): lies are caught by comparing notes, town truth forms, tricks wear out, reputation grows with control.
+
+**Current result** (seed 1, 200,000 situations, 96 × 96, 25,195 weights, about 6 minutes):
+
+| Head | Unseen casts | The nine |
 |---|---|---|
-| `message` | It wrote to a person (chat or mail) | that person |
-| `pair` | hour tick, for each pair of people who can reach each other (online or same place) | the pair |
-| `self` | day tick, for each person | that person: write to It, post, change status description |
+| reaction | 0.88 | 0.90 |
+| believe | 0.97 | — |
+| act, when, reveal, verify | 0.99 | — |
+| warn | 0.97 | — |
+| close_thread | 0.96 | — |
+| suspicion, voice | 0.95 | — |
 
-**Plan**: the fields in world-vocabulary.md (`act`, `when`, `stance`, `reveal`, `effects`, `voice`, `len`), plus:
-- `probs`: the probability of every option, per head;
-- `why`: the top features behind the choice, for the dev panel.
+- Golden scenarios: 22/22.
+- Reaction entropy: 3.2 bits.
+- The small gap between unseen casts and the nine shows that the net learned rules about kinds of people.
 
-Two implementations share the interface: `rules` and `net`. A setting chooses `rules`, `net` or `compare`. In `compare` the game follows the rules and records what the net would have done.
+## 8. Safety
+- The net outputs choices among fixed options; it has no text.
+- The content boundaries are enforced by the engine, not learned.
+- If the weights fail to load or the schema does not match, the rules decide.
+- Within a timeline everything is deterministic.
 
-**The engine validates every plan.** It clamps effects to its limits, refuses a `reveal` of a fact the person does not have, and refuses `new_fact` on topics the boundaries forbid. A plan never bypasses the engine.
-
-## 2. Features
-One fixed-order vector of numbers in 0..1, built from the graph. The order and meaning are versioned: a **feature schema hash** is stored with the weights. If the hash does not match, the net is not used and the rules decide.
-
-| Group | Features | Count |
-|---|---|---|
-| person | F, T, I, A, R, Af (÷100) | 6 |
-| reaction types | one bit per type in the person's sheet (trusting, guarded, perceptive, avoidant, warm), so the net generalises to new characters | 5 |
-| tactic | one-hot over the 15 tactic ids | 15 |
-| topic | one-hot over the 14 topic ids | 14 |
-| topic privacy for this person | one-hot over public, personal, private, secret | 4 |
-| facts | has any fact on the topic; share of those facts It already knows | 2 |
-| image of It | trust, clean_hands, usefulness, closeness (÷100) | 4 |
-| suspicion | suspicion of It (÷10) | 1 |
-| history with It | pried count (cap 3, ÷3), caught lying (0/1), thread on this topic closed (0/1), last stance on this topic (one-hot, 4 + none) | 8 |
-| mood | one-hot over the 7 moods | 7 |
-| life | worst stage among the life domains touched by the topic (÷ final stage); has the person left (0/1) | 2 |
-| presence | status one-hot (online, away, offline, invisible) | 4 |
-| time | hour of the evening (÷ evening length); days since last contact with It (cap 14, ÷14); messages from It today (cap 10, ÷10) | 3 |
-| **total** | | **75** |
-
-`pair` and `self` events use the same vector with the tactic set to none and the topic taken from the strongest open thread. They also add the relation between the two people.
-
-## 3. Network
-
-**Size.** A small multilayer perceptron, 75 → 64 → 64 (ReLU) → heads, 10,714 weights. Stored as JSON with 4 decimals, that is under 100 KB.
-
-**Heads** (softmax each):
-
-| Head | Options | Count |
-|---|---|---|
-| stance | open, vague, deflect, shut | 4 |
-| act | answer, ignore | 2 |
-| when | now, seconds, minutes, later, tomorrow | 5 |
-| reveal | none, existing, new | 3 |
-| suspicion | −2, −1, 0, +1, +2 | 5 |
-| warn | no, yes | 2 |
-| close_thread | no, yes | 2 |
-| voice | llm, bank, none | 3 |
-
-**Inference.** Plain JavaScript (matrix times vector), deterministic, under a millisecond. It loads from a `<script>` (`prototype/js/overmind-weights.js`), so it works from `file://`.
-
-**From probabilities to a plan**
-
-| Heads | Choice | Why |
-|---|---|---|
-| stance, when | **sampled** with the timeline's seeded random (seed + day + minute + person + message index) | this gives each timeline its own course, while one timeline replays exactly |
-| act, reveal, suspicion, warn, close_thread | **argmax** | consequential, so the most likely option |
-| voice | argmax, then the daily model budget | when the budget is spent, `llm` becomes `bank` |
-
-## 4. The rules implementation (teacher number one)
-The rules are the reference and the first teacher.
-
-- **Stance.**
-  1. Start from the default stance of the tactic for the person's reaction type (the matrix in [tactics.md](tactics.md)).
-  2. Shift towards closed for: topic privacy, low image, high suspicion, an earlier pry, a closed thread, a bad mood, a bad life situation.
-  3. Shift towards open for: high closeness, a good mood, `small_talk`, `help`.
-- **Reveal:**
-  - `existing` when the stance is open and a fact on the topic is personal or public;
-  - `new` when the stance is open and no fact exists on an allowed topic;
-  - otherwise `none`.
-- **Effects:**
-  - `pried` and a closed thread after `shut`;
-  - suspicion +1 for a manipulation tactic recognised by a `perceptive` person;
-  - `warn` after a second `shut` on the same topic.
-- **When and act.** From presence (status, notice time) and the stance: a shut door may answer late or not at all.
-- **Voice:**
-  - `bank` for small talk and for a shut stance;
-  - `llm` for an open stance, a new fact, a confrontation, or the first message of the day;
-  - `none` when `act` is `ignore`.
-
-The rules live in `prototype/js/overmind-policy.js`. They are pure functions with headless tests.
-
-## 5. Training
-
-All training runs in Node with no dependencies (`tools/overmind/train.mjs`): a hand-written Adam optimiser, cross-entropy per head, and early stopping on a validation split.
-
-| Source | How | Weight |
-|---|---|---|
-| **Rules** | a situation generator samples feature vectors over the whole space (every person, tactic, topic, privacy and history combination, with noise) and labels them with the rules | the base |
-| **LLM teacher** | the `teach` task labels recorded situations ("how would Kasia react?") with `LABEL` lines | corrections where the rules are crude |
-| **Play** | outcomes from the dataset (the thread was closed, the person warned others, It was caught) | later |
-
-Run outputs go to `ruin/data/overmind/`, which is git-ignored. The **chosen weights** are small and reproducible from a seed, so they are committed together with the training report.
-
-## 6. Evaluation (before the net decides anything)
-- **Agreement with the rules**, per head and per reaction type, with confusion matrices.
-- **Golden scenarios.** A fixed list such as "Ania, fake concern, family, close to It → open" and "Robert, insinuation, money → shut or deflect". The net must match them exactly.
-- **No collapse.** The stance distribution over the generated situations must keep its entropy above a threshold, so the net does not slide into "everyone deflects".
-- **Calibration.** Predicted probabilities against observed frequencies.
-- **Explainability.** For one decision, gradient × input names the features that pushed the choice. The dev panel shows them.
-
-## 7. Safety
-- The net only outputs choices among fixed options; it has no text output.
-- The content boundaries are enforced by the engine, not learned by the net.
-- If the weights fail to load or the feature schema hash does not match, the rules decide.
-- Within a timeline everything is deterministic; tests snapshot plans for fixed seeds.
-
-## 8. The prototype (next)
-
-A **lab page** first, separate from the game, then the game itself:
-
-| Step | Content | Done when |
-|---|---|---|
-| **status** | P0–P2 built as a standalone lab (see below) | |
-| **P0** | `prototype/overmind-lab.html`: pick a person, a tactic, a topic, set relation and history with sliders, see the **rules plan** and the **net plan** side by side, with probabilities and `why`. Loads the same `world-vocabulary` data, `overmind-policy.js` and `overmind-weights.js` as the game. Runs from `file://`. | you can try any combination by hand |
-| **P1** | features and the rules policy as pure functions; tests for every golden scenario | `npm test` green |
-| **P2** | situation generator and trainer in Node; first weights; training report (agreement, entropy, calibration) | the net matches the golden scenarios and agrees with the rules on most cases |
-| **P3** | the net in the browser; the `rules` / `net` / `compare` switch; dev panel tab with both plans | `compare` runs during play without changing it |
-| **P4** | the plan drives the chat: stance, reveal, effects, voice (`@PLAN` in WCL v1) | a browser scenario: prying twice closes the thread, an open answer can create a fact |
-
-P0–P2 do not touch the game. P3 only observes. Only P4 changes how people answer.
-
-### The lab (built 2026-12-13)
-Standalone: it does not load the game, so working on the policy reads only these files.
+## 9. The lab
+`prototype/overmind-lab/` is standalone: it does not load the game, so work on the Overmind reads only these files.
 
 | File | Content |
 |---|---|
-| `prototype/overmind-lab/vocab.js` | ids, the default matrix, the nine people (params, reaction types, topic privacy from the sheets) |
-| `prototype/overmind-lab/policy.js` | `situation`, `features` (75), `SCHEMA`, `rules` (plan, probabilities, why), `net` (forward pass) |
-| `prototype/overmind-lab/golden.js` | the golden scenarios |
-| `prototype/overmind-lab/index.html` | the lab page: situation form, rules plan and net plan side by side, the person × tactic matrix, golden scenarios |
-| `prototype/overmind-lab/weights.js`, `report.json` | trained weights (about 80 KB) and the training report |
-| `tools/overmind/train.mjs` | `npm run overmind:train`: generator, Adam, early stopping, learning-rate halving, golden copies (about 1% of the data) |
-| `tests/overmind-lab/policy.test.cjs` | golden scenarios, the matrix, features, and the net on the golden scenarios |
+| `vocab.js` | ids, tactics with dimensions, reactions, base tables, the test cast |
+| `cast.js` | cast generator and the test cast in full shape |
+| `features.js` | the situation, move dimensions, base openness, the 121 features, the schema hash |
+| `rules.js` | the rules |
+| `net.js` | the forward pass |
+| `policy.js` | one entry point: rules, net, compare |
+| `town.js` | the town: beliefs, gossip, comparing notes, town truth, It's state and picture, reckoning |
+| `golden.js` | the golden scenarios |
+| `index.html` | the lab page |
+| `weights.js`, `report.json` | the trained net and its report |
 
-First training (seed 1, 120,000 situations, about 100 s): agreement with the rules on the validation set is stance 0.91, act 1.00, when 0.99, reveal 0.99, suspicion 0.97, warn 0.99, close_thread 0.98, voice 0.96. Golden scenarios: 13/13. Stance entropy 1.7 bits. Over the uniformly sampled space, 54% of the answers are shut, because most tactics are manipulation; ordinary play will be more open.
+Tests are in `tests/overmind-lab/`.
 
-## Assumptions
-- The 75 features and 8 heads are a first cut; the schema hash makes changing them safe.
-- 64-unit hidden layers are enough to imitate the rules. If agreement stays low, widen them before adding data.
+## 10. Into the game
+1. **The game observes.** The game builds situations from its world, runs `compare`, and the dev panel shows both plans. Play does not change.
+2. **The plan drives the chat:** reaction, belief, reveal, effects and voice; `@PLAN` in WCL.
+3. **The town runs in the game ticks:** beliefs with origin, gossip, comparing notes, town truth. The scripted topic relay in `overmind.js` and the rumour ladder are removed.
+4. **The board, the diary and the reckoning** show It's picture and the truth.

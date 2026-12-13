@@ -11,7 +11,7 @@ Marek/Mark (former technician), Marta/Martha (club organizer), Robert (computer 
 ## Calendar
 September: initial conversations, club preparations, equipment and documentation. October: follow-up records, forum discussion and group disagreement. November: final meetings, changed relationships and resolution. Full original authoring tree: [Polish transcript — spoilers](autumn-2006-story-tree.pl.md).
 
-### Additional conversations in v0.5-dev
+### Additional conversations
 
 These are optional replies between the main story dates. The original authoring tree remains unchanged.
 

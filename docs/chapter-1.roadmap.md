@@ -36,10 +36,10 @@ Chapter 1 is done when all of the following hold at the same commit:
 | F13 | Providers: Token Harbor, OpenCode, Claude, Codex | adapters done, live unverified | each verified once live, documented |
 | F14 | EGO: episode effects, styles (CLEAN HANDS, WHITE KNIGHT, DOUBLE AGENT, BUSTED, BACKFIRE, RUINED) | partial | styles fire from the world model, never more than one at a time |
 | F15 | Endings and portrait of It | endings done, portrait data done | portrait screen |
-| F16 | Tutorial | done for v0.6 | steps for PrtSc, mailing a capture, forum, optional model |
+| F16 | Tutorial | done | steps for PrtSc, mailing a capture, forum, optional model |
 | F17 | Settings: language, audio, effects, model opt-in | done (model row new) | model status line verified in browser |
 | F18 | Audio: score, desktop cues, EGO voice | done | cues for new events (letter, forum post, departure) |
-| F19 | Save, load, migration v4 to v5 | done | save size within browser limits over a full season |
+| F19 | Save and load; older saves are reset | done | save size within browser limits over a full season |
 | F20 | Launchers `ruin.ps1`, `ruin.sh`, local server | done | verified on Windows and Git Bash, macOS and Linux by reading |
 
 ## Milestones
@@ -71,7 +71,7 @@ flowchart TD
 Agent G1 wires the world model into the game with the offline driver (`OFFLINE`, `PIPE`, `LLMHOOK`). Agent G2 delivered the browser client and the Settings row. Exit: season tests (all-context, all-doubt without captures, adversarial with captures, mixed), mock-model equivalence, determinism, Chrome smoke.
 
 ### M1: one consequence engine
-- The world model is the only engine on the default path; the old ladder remains only for old saves and its own legacy tests.
+- The world model is the only engine on the default path; the old ladder remains only as the offline fallback and in its own tests.
 - Finale `RUINED!!` comes from departures; epilogues per departed NPC.
 - Exit: the four season tests green; the old ladder is not called during a new game (asserted).
 
