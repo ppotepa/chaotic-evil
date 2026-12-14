@@ -2,7 +2,7 @@
 /* REPLY_BANK: the offline voice of the nine (open answers here; the outcomes in bank-outcomes.js), by what the player's line does (REPLY_ACTS) and what the plan decides (docs/game-model.md 14b item 15).
  * Two registers: c = casual (Marek, Tomek, Piotr, Robert, Ania, Jacek: lowercase, no diacritics in Polish), p = proper (Marta, Kasia, Ewa: correct
  * Polish, full sentences). Every entry is [pl, en]. Slots: {x} {x:gen|dat|acc|ins|loc} a third person, {v} what a boast is about, {want} {wacc} {wloc}
- * the person's own want, {work} {home} {hobby} {hobby2} {age} {about} the person's own data (data-people.js), {fact} one fact about {x}.
+ * the person's own want, {want_nom} the same as a plain name (after a colon), {work} {home} {hobby} {hobby2} {age} {about} the person's own data (data-people.js), {fact} one fact about {x}.
  * An entry that holds a slot the line cannot fill is skipped. This file: the open answers (the plan is open or vague), the registers. Pure data. */
 const REPLY_BANK=(()=>{
 const PROPER=new Set(['marta','kasia','ewa']);
@@ -49,8 +49,8 @@ offer:{
  c:[['dzieki za trop. {x}? znam, moze sie odezwe','thanks for the lead. {x}? i know them, maybe i’ll get in touch'],['no, to by sie przydalo. napisze do {x:gen} jutro i powiem, ze od ciebie','that would help. i’ll write to {x} tomorrow and mention you'],['czyli mam napisac do {x:gen}? dobra, rozwaze to','so i should write to {x}? ok, i’ll think it over'],['dzieki, ze o mnie pomyslales. a co dokladnie to za robota?','thanks for thinking of me. what exactly is the job?'],['hm, brzmi sensownie. daj mi dzien, zanim sie odezwe','hm, sounds sensible. give me a day before i get in touch']],
  p:[['Dziękuję za wskazówkę. {x}? Znam, może się odezwę.','Thank you for the tip. {x}? I know them, maybe I’ll get in touch.'],['To by się przydało. Napiszę do {x:gen} jutro i powołam się na Ciebie.','That would help. I’ll write to {x} tomorrow and mention you.'],['Mam więc napisać do {x:gen}? Dobrze, rozważę to.','So I should write to {x}? All right, I’ll think it over.'],['Dziękuję, że o mnie pomyślałeś. Co to dokładnie za sprawa?','Thank you for thinking of me. What exactly is it about?'],['Brzmi rozsądnie. Daj mi dzień, zanim się odezwę.','Sounds sensible. Give me a day before I get in touch.']]},
 answer:{
- c:[['no dobra, rozumiem. a co poza tym?','ok, i see. and what else?'],['aha, czyli tak to wyglada. i co dalej?','aha, so that’s how it is. and then?'],['ok, przyjmuje do wiadomosci. cos jeszcze?','ok, noted. anything else?'],['dobra, dzieki za odpowiedz. mow dalej','ok, thanks for the answer. go on'],['hm, ciekawe. to ma sens','hm, interesting. that makes sense'],['mhm, jasne. a jak to sie ma do reszty?','mhm, sure. and how does it fit with the rest?']],
- p:[['Dobrze, rozumiem. A co poza tym?','All right, I see. And what else?'],['Aha, czyli tak to wygląda. Co dalej?','Aha, so that’s how it is. What next?'],['Przyjmuję do wiadomości. Coś jeszcze?','Noted. Anything else?'],['Dziękuję za odpowiedź. Mów dalej.','Thank you for the answer. Go on.'],['Hm, ciekawe. To ma sens.','Hm, interesting. That makes sense.'],['Tak, jasne. A jak to się ma do reszty?','Yes, sure. And how does it fit with the rest?']]},
+ c:[['no dobra, rozumiem. dzieki','ok, i see. thanks'],['aha, czyli tak to wyglada','aha, so that’s how it is'],['ok, przyjmuje do wiadomosci','ok, noted'],['dobra, dzieki za odpowiedz','ok, thanks for the answer'],['hm, ciekawe. to ma sens','hm, interesting. that makes sense'],['mhm, jasne. zapamietam','mhm, sure. i’ll remember']],
+ p:[['Dobrze, rozumiem. Dziękuję.','All right, I see. Thank you.'],['Aha, czyli tak to wygląda.','Aha, so that’s how it is.'],['Przyjmuję do wiadomości.','Noted.'],['Dziękuję za odpowiedź.','Thank you for the answer.'],['Hm, ciekawe. To ma sens.','Hm, interesting. That makes sense.'],['Tak, jasne. Zapamiętam.','Yes, sure. I’ll remember.']]},
 boast:{
  c:[['no no, niezle :) a ja tu normalnie, bez rewelacji','well well, not bad :) and i’m just normal here, nothing special'],['hehe, no popisales sie. dobrze, ze ci wyszlo','heh, you showed off. good that it worked out'],['ciekawe. nie wiedzialem, ze az tak','interesting. i didn’t know it was that much'],['dobra, dobra, uwierze, jak zobacze :)','ok, ok, i’ll believe it when i see it :)'],['gratki. a co teraz planujesz?','congrats. what are you planning now?']],
  p:[['No proszę, nieźle. Ja mam tu raczej zwyczajne sprawy.','Well, not bad. I have rather ordinary matters here.'],['Gratuluję, jeśli tak jest. Chętnie usłyszałabym więcej.','Congratulations, if that is so. I’d like to hear more.'],['Ciekawe. Nie wiedziałam, że aż tak.','Interesting. I didn’t know it was that much.'],['Dobrze, uwierzę, kiedy zobaczę. Ale brzmi imponująco.','All right, I’ll believe it when I see it. But it sounds impressive.'],['Miło słyszeć. Co zamierzasz robić dalej?','Nice to hear. What do you intend to do next?']]},
@@ -79,8 +79,8 @@ other:{
 
 // More variants, so that a person has six and more of each open answer for one day.
 const MORE={
-answer:{c:['no tak, to wiele tlumaczy. a co dalej?|well yes, that explains a lot. and then what?','dobra, zapisalem sobie. cos jeszcze masz?|ok, noted. do you have anything else?','czyli tak. i co o tym sadzisz na koniec?|so that’s it. and what do you think of it in the end?','hmm, no dobrze. a z reszta jak?|hmm, all right. and how about the rest?'],
-  p:['No tak, to wiele tłumaczy. Co dalej?|Well yes, that explains a lot. What next?','Dobrze, zanotowałam sobie. Masz coś jeszcze?|All right, I made a note. Do you have anything else?','Czyli tak. Co o tym sądzisz na koniec?|So that’s it. What do you think of it in the end?','Hm, no dobrze. A jak z resztą?|Hm, all right. And how about the rest?']},
+answer:{c:['no tak, to wiele tlumaczy|well yes, that explains a lot','dobra, zapisalem sobie|ok, noted','czyli tak. dzieki, ze mowisz|so that’s it. thanks for telling me','hmm, no dobrze. niech tak bedzie|hmm, all right. so be it'],
+  p:['No tak, to wiele tłumaczy.|Well yes, that explains a lot.','Dobrze, zanotowałam sobie.|All right, I made a note.','Czyli tak. Dziękuję, że mówisz.|So that’s it. Thank you for telling me.','Hm, no dobrze. Niech tak będzie.|Hm, all right. So be it.']},
 favour:{c:['no, zalezy. co dokladnie mialbym zrobic?|well, it depends. what exactly would i have to do?','hmm, a co ja z tego mam? tak pytam wprost|hmm, and what do i get out of it? just asking'],
   p:['Zależy. Co dokładnie miałabym zrobić?|It depends. What exactly would I have to do?','Hm, a co ja z tego będę miała? Pytam wprost.|Hm, and what do I get out of it? Just asking.']},
 boast:{c:['no prosze. a kto to potwierdzi?|well well. and who will confirm it?','hehe, brzmi jak niezla historia|heh, sounds like a good story'],
@@ -104,5 +104,19 @@ offer:{c:['hm, kto mnie tam zna? nie wiem, czy to ma sens|hm, who knows me there
 };
 for(const k of Object.keys(MORE))for(const r of ['c','p'])OPEN[k][r].push(...MORE[k][r].map(x=>x.split('|')));
 
-return {PROPER,reg,OPEN};
+// The person's own words for what they want, in the cases the lines need (accusative, locative, and the plain name), PL then EN.
+const WANT={
+ adam:{acc:'jakas robote',loc:'jakiejs robocie',nom:'praca',en:'work'},
+ marta:{acc:'pomoc w klubie',loc:'pomocy w klubie',nom:'pomoc w klubie',en:'help with the club'},
+ robert:{acc:'szacunek dla mojej roboty',loc:'szacunku dla mojej roboty',nom:'szacunek dla mojej roboty',en:'respect for my work'},
+ ania:{acc:'miejsce na moje zdjecia',loc:'miejscu na moje zdjecia',nom:'miejsce na moje zdjecia',en:'a place for my photos'},
+ piotr:{acc:'czesci i fuchy',loc:'czesciach i fuchach',nom:'czesci i fuchy',en:'parts and odd jobs'},
+ kasia:{acc:'czyste rachunki',loc:'czystych rachunkach',nom:'czyste rachunki',en:'clean accounts'},
+ tomek:{acc:'spokojna zmiane',loc:'spokojnej zmianie',nom:'spokojna zmiana',en:'a quiet shift'},
+ ewa:{acc:'zarezerwowaną salę',loc:'zarezerwowanej sali',nom:'zarezerwowana sala',en:'a booked hall'},
+ jacek:{acc:'spokojne forum',loc:'spokojnym forum',nom:'spokojne forum',en:'a calm forum'}
+};
+// Where a person works, in their own words, when data-people.js describes them from outside (Marek).
+const WORK_OWN={adam:['wlasnie odszedlem z Net-SERWIS, szukam czegos nowego','just left Net-SERWIS, looking for something new']};
+return {PROPER,reg,OPEN,WANT,WORK_OWN};
 })();

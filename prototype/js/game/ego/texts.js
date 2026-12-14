@@ -146,10 +146,6 @@ EGO.T=(()=>{
   const CHECKS=[['słyszałem to na mieście, nie pamiętam od kogo ani kiedy','i heard it around town, i do not remember from whom or when'],
     ['coś mi mignęło na mieście, nie wiem już kiedy ani od kogo','something reached me around town, i no longer know when or from whom'],
     ['ktoś rzucił to na mieście, nie umiem powiedzieć kto','someone dropped it around town, i cannot say who']];
-  // endorse: a lead-in sentence about the talk that was had, then the request; the pairs are tried in turn.
-  const ENDORSE_LEADS=[['miło mi się z tobą gada.','it is nice talking to you.'],['dobrze, że porozmawialiśmy.','good that we talked.'],['dzięki, że mnie wysłuchałeś.','thanks for hearing me out.']];
-  const endorseAsk=(b,dat,en)=>[[`opowiedz proszę ${dat}, co o mnie myślisz`,`could you tell ${en} what you think of me`],[`powiedz ${dat}, jaki jestem, jak będzie okazja`,`tell ${en} what i am like, when there is a chance`],[`wspomnij o mnie ${dat}, jeśli będziesz miał okazję`,`put in a word about me to ${en}, if you get the chance`]];
-  const endorseLines=(dat,en)=>{const ask=endorseAsk(null,dat,en),out=[];for(let d=0;d<3;d++)for(let i=0;i<3;i++){const l=ENDORSE_LEADS[(i+d)%3],a=ask[i];out.push([l[0]+' '+a[0],l[1]+' '+a[1]])}return out};
   const LEARN=[['rozmowa, czekanie i zrzut okna','talk, waiting and a capture of the window'],['profil człowieka i zrzut wysłany dalej','a person\'s profile, and a capture sent on'],
     ['poczta, kalendarz i forum','mail, the calendar and the forum'],['Aktówka i teczka człowieka','the briefcase and a person\'s file'],['historia EGO i maska dobroci','the EGO history and the mask of kindness'],
     ['„Moja legenda” w profilu','"My legend" in the profile'],['kto co usłyszy przed zebraniem','who hears what before the meeting'],['zebranie klubu','the club meeting']];
@@ -157,5 +153,5 @@ EGO.T=(()=>{
 const lang=s=>s&&s.region==='PL'?'pl':'en';
 const L2=(s,pl,en)=>s&&s.region==='PL'?pl:en;
 const who2=(s,id,c)=>lang(s)==='pl'?form(id,c):pname(id,true);
-return {pname,form,N,cap,fem,g,pick,DAYS_LEFT,PITCH,TOPIC,SLOT_PL,SLOT_EN,BRIDGES,REMIND,REMINDS,WANT,ASK,ASKS,COMFORTS,EVES,HELPS,EXITS,HEARDS,CHECKS,endorseLines,LEARN,DOW,lang,L2,who2};
+return {pname,form,N,cap,fem,g,pick,DAYS_LEFT,PITCH,TOPIC,SLOT_PL,SLOT_EN,BRIDGES,REMIND,REMINDS,WANT,ASK,ASKS,COMFORTS,EVES,HELPS,EXITS,HEARDS,CHECKS,TOPIC,LEARN,DOW,lang,L2,who2};
 })();

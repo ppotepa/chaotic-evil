@@ -28,11 +28,12 @@ const about=n=>({text:n.text,rank:n.rank,who:n.who||null});
 const inView=id=>{const w=id&&document.querySelector('#win-chat');return !!w&&!w.classList.contains('minimized')&&state.activeNpc===id&&activeWin==='chat'};
 
 // Notices sit in the bottom right corner of the desktop; when the EGO balloon is showing, they stack just above it.
+let lastH=0;
 function place(){
   const b=box();if(!b)return;
-  const tb=document.querySelector('.taskbar'),task=tb?tb.offsetHeight:34,h=OS.balloon?OS.balloon.height():0;
-  const ego=h>0?h+10:0;
-  b.style.bottom=(task+8+ego)+'px';
+  const h=OS.balloon?OS.balloon.height():0;
+  b.style.transition=h>lastH?'none':'';lastH=h;   // up: at once, never over the balloon; down: the slide of css/chat.css
+  b.style.bottom=h>0?'calc(var(--task,34px) + '+(8+h+10)+'px)':'';   // the same base as the balloon's own bottom (css/hints.css), so the stack stands exactly above it
 }
 function dismissed(t){
   const n=toasts.get(t);t.remove();if(!n)return;

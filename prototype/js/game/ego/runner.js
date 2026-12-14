@@ -13,13 +13,17 @@ globalThis.EGO=globalThis.EGO||{};
  *   read         OS.open('chat') -> OS.highlight('chat.new')                    line.seen {chat}  (the dwell of TALK: two pulses on the chat)
  *   wait, sleep  OS.activate('time-wait'|'nextday')                            control.activated {name}
  *   open         OS.open(app,{who,tab,page,pick})                              window.visible {app}
- * An event that does not come (the shell was replaced, a model never answered) ends the wait after expect.BEATS pulses or at session.reset. */
+ * An event that does not come (the shell was replaced, a model never answered) ends the wait after expect.BEATS pulses (a deadline in beats of play):
+ * the runner then reports ego.step.failed {step, waiting} on the bus, drops the step (perform returns false, failed() is true) and the rules offer again.
+ * A session.reset ends the wait quietly. */
 EGO.runner=(()=>{
 const {pname,form,L2,lang,who2}=EGO.T;
 const {store,unseenFrom}=EGO.F;
 const R=EGO.rules;
 const chat=(s,id)=>(s.chats&&s.chats[id])||[];
-let busy=false,lastWaiting=false,driven=false,lastAt=null;
+let busy=false,lastWaiting=false,lastFailed=false,driven=false,lastAt=null;
+let cur=null;   // the step under way: {step, state, waiting (the event kind awaited now), failed}
+BUS.declare('ego.step.failed');
 // A driver that calls SESSION.beat (the page) lets the pulses of a dwell pass by itself. With none (a headless run) the runner lets them pass:
 // a window that stands open on lines not seen yet gets its DWELL pulses before the step goes on, as a player's eyes would take them.
 const drive=on=>{driven=!!on};
@@ -37,18 +41,20 @@ function expect(kind,pred){
     const fn=e=>{if(!pred||pred(e.data)){seen=e;off();res(e.data)}};
     const stop=()=>{off();res(null)};
     let n=0;
-    const tick=SESSION.onBeat(()=>{if(++n>BEATS)stop()});
+    const tick=SESSION.onBeat(()=>{if(++n>BEATS){if(cur&&!cur.failed){cur.failed=true;try{BUS.emit(cur.state,'ego.step.failed',{step:cur.step,waiting:kind},'ego')}catch(err){}}stop()}});
     off=()=>{BUS.off(kind,fn);BUS.off('session.reset',stop);SESSION.offBeat(tick)};
     BUS.on(kind,fn);BUS.on('session.reset',stop);
   });
-  return {done,seen:()=>seen,cancel:()=>off()};
+  return {done,seen:()=>seen,cancel:()=>off(),kind};
 }
+// Awaits the event of an expect; a deadline that passed meanwhile drops the step.
+async function got(e){if(cur)cur.waiting=e.kind;const d=await e.done;if(cur){cur.waiting=null;if(cur.failed)throw new Error('ego.step.failed')}return d}
 // A command and the event that ends it: resolves with what the command returned once the event has come (or was given up).
 async function command(kind,pred,fn){
   const e=expect(kind,pred);
   let r;
   try{r=await fn()}catch(err){e.cancel();throw err}
-  if(!e.seen())e.cancel();else await e.done;
+  if(!e.seen())e.cancel();else await got(e);
   return r;
 }
 
@@ -71,7 +77,7 @@ async function reads(s,npc){
     for(let i=0;i<4&&todo.some(m=>m.seenAt===null);i++){
       const e=expect('line.seen',d=>d.chat===npc);
       settle(s);
-      if(todo.some(m=>m.seenAt===null)&&driven)await e.done;
+      if(todo.some(m=>m.seenAt===null)&&driven)await got(e);
       e.cancel();
     }
   }
@@ -91,7 +97,7 @@ async function says(s,npc,text){
     notice(L2(s,form(npc,'nom')+' jeszcze nie odpisał'+(/a$/.test(pname(npc,false))?'a':'')+'. Poczekaj.',pname(npc,true)+' has not answered yet. Wait.'));
     return null}
   {const m=line.seen(),c=chat(s,npc);lastAt=m?c.findIndex(x=>x.id===m.data.id)+1:c.length}   // where the answer will stand: after the line just sent
-  await queued.done;
+  await got(queued);
   return true;
 }
 async function captures(s,npc){
@@ -130,7 +136,7 @@ async function time(s,name){
 async function perform(s,hint,o={}){
   const a=hint&&(hint.act||(hint.type?hint:null));
   if(!s||!a||!a.type||busy)return false;
-  busy=true;lastWaiting=false;
+  busy=true;lastWaiting=false;lastFailed=false;cur={step:a.type,state:s,waiting:null,failed:false};
   try{
     const text=lang(s)==='pl'?a.pl:a.en,npc=a.npc||a.to,ok=!!(npc&&s.contacts&&s.contacts[npc]);
     let did=false,waiting=false;
@@ -165,8 +171,8 @@ async function perform(s,hint,o={}){
           L2(s,'Zrobione: wiadomość do '+n,'Done: message to '+pname(npc,true)))}
     }
     return did;
-  }catch(e){if(globalThis.EGO_DEBUG)console.error(e);return false}
-  finally{busy=false}
+  }catch(e){if(cur&&cur.failed)lastFailed=true;if(globalThis.EGO_DEBUG)console.error(e);return false}
+  finally{busy=false;cur=null}
 }
-return {perform,drive,settle,expect,command,busy:()=>busy,waited:()=>lastWaiting,BEATS};
+return {perform,drive,settle,expect,command,busy:()=>busy,waited:()=>lastWaiting,failed:()=>lastFailed,status:()=>cur?{step:cur.step,waiting:cur.waiting,failed:cur.failed}:null,BEATS};
 })();

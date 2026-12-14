@@ -79,5 +79,5 @@ test('OS.notify.place asks the balloon for its height, so the notices stand abov
   assert.ok(calls.length >= 1, 'the column of notices read the balloon');
   OS.balloon.show(offer); page.document.querySelector('#egoHint').offsetHeight = 100;
   OS.notify.place();
-  const task = 34; assert.equal(col.style.bottom, (task + 8 + 110) + 'px', 'the column stands above the balloon');
+  assert.equal(col.style.bottom, 'calc(var(--task,34px) + ' + (8 + 110) + 'px)', 'the column stands above the balloon (the balloon height plus a gap of 10, over the same base as the balloon)');
 });

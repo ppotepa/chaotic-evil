@@ -59,7 +59,7 @@ const thirdOf=(st,npcId,text)=>{
   return n.filter(id=>id!==npcId&&id!=='it');
 };
 
-function classify(st,npcId,text,opts={}){
+function classifyBase(st,npcId,text,opts={}){
   const raw=String(text||''),f=norm(raw),q=/\?/.test(raw);
   const named=thirdOf(st,npcId,raw),about=named[0]||null;
   const out=(act,x)=>({act,sub:null,about:act==='favour'||act==='news'||act==='ask_other'||act==='offer'?about:null,value:null,topic:null,via:'text',...(x||{})});
@@ -106,8 +106,58 @@ function classify(st,npcId,text,opts={}){
   if(askedBefore(st,npcId,line))return out('answer');
   return out('other');
 }
+
+// What the person asked (docs/game-model.md 14b item 11): a row's own `asks` (copied onto the line, or found by the row id the line carries), else a small reading of the words.
+const ASK_KINDS=['smalltalk','invite','opinion','marek','check','talk','other'];
+const fold=t=>String(t||'').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g,'').replace(/ł/g,'l').replace(/[’']/g,'');
+function asksOf(npcId,m){
+  if(!m)return 'other';
+  if(ASK_KINDS.includes(m.asks))return m.asks;
+  const row=m.week&&WEEK.events.find(e=>e.id===m.week);
+  if(row&&ASK_KINDS.includes(row.asks))return row.asks;
+  const f=fold([m.pl,m.us,m.text].filter(Boolean).join(' | ')),has=re=>re.test(f);
+  if(has(/skad (?:ta |to |ten )?(?:data|wiesz|masz|to)|od kogo (?:to )?(?:slyszal|wiesz|masz)|wyjasnic|kiedy to slyszal|where did you (?:hear|get)|explain (?:that|the date)/))return 'check';
+  if(npcId!=='adam'&&has(/\bmark(?:u|a|iem|owi)\b|\bmarek\b|\bmarc(?:u|iem)\b|slyszal\w* o nim|co u niego|about marek|heard about marek/))return 'marek';
+  if(has(/wpadniesz|przyjdziesz|przyjdz\b|masz ochote|chcesz (?:isc|wpasc|przyjsc|wpadac)|pamietasz o \d|zapraszam|bedziesz (?:tam|w)|come by|are you coming|will you come|want to (?:come|join)/))return 'invite';
+  if(has(/biore\?|brac\?|co o tym (?:myslisz|sadzisz)|co sadzisz|jak (?:ci sie|myslisz)|czy warto|co radzisz|prawda to\?|what do you think|should i\b|worth it/))return 'opinion';
+  if(has(/co tam|co u ciebie|jak (?:tam|leci|sie masz|minal|sie trzymasz)|co slychac|u ciebie (?:spokojnie|ok|dobrze|tez)|a ty co robisz|co robisz|co za tydzien|how are you|how is it going|what are you up to|whats up|how are you holding/))return 'smalltalk';
+  if(has(/pogadamy|masz (?:chwile|minute)|znajdziesz chwile|jestes tam|zyjesz|odpiszesz|mozna liczyc na odpowiedz|moge liczyc na odpowiedz|czy cos sie stalo|\bhalo\b|odpisz|mozemy pogadac|pogadasz|porozmawiasz|wysluchasz|gadamy|moge cos (?:ci )?(?:napisac|powiedziec)|you there|are you alive|will you answer|can we talk|got a minute|will you talk|chat\?/))return 'talk';
+  return 'other';
+}
+// What the answer did, by the kind of the question: invite yes | maybe | no, opinion for | against, marek deflect | story, the rest as one move.
+const NO_INVITE=/\b(?:nie dam rady|nie moge|nie wpadne|nie przyjde|nie bedzie mnie|nie ide|cant|can t|wont|not coming|i cant)\b/;
+const MAYBE_INVITE=/\b(?:jesli dam rade|jak dam rade|moze wpadne|if i can|if i manage|maybe)\b/;
+const AGAINST=/\b(?:nie warto|nie bral|nie kupuj|odpusc|raczej nie|bym nie|not worth|dont|wouldnt|skip it)\b/;
+const FILES=/\b(?:plik\w*|wyniosl\w*|zabral\w*|files?|took)\b/;
+function moveOf(ask,text){
+  const f=fold(text).replace(/[^\p{L}\p{N}\s]/gu,' ').replace(/\s+/g,' ');
+  switch(ask){
+    case 'talk':return 'here';
+    case 'invite':return NO_INVITE.test(f)?'no':MAYBE_INVITE.test(f)?'maybe':'yes';
+    case 'opinion':return AGAINST.test(f)?'against':'for';
+    case 'smalltalk':return 'plain';
+    case 'marek':return FILES.test(f)?'story':'deflect';
+    case 'check':return 'vague';
+    default:return 'vague';
+  }
+}
+// The line of the person that the player's line answers: the nearest line of theirs before it.
+function questionOf(st,npcId,line){
+  const list=(st.chats&&st.chats[npcId])||[];
+  for(let i=(line?list.indexOf(line):list.length)-1;i>=0;i--)if(list[i].who==='npc'&&list[i].source!=='past')return list[i];
+  return null;
+}
+// classify(...), and for an answer: what was asked (ask), what the answer did (move), and the line that asked (question).
+function classify(st,npcId,text,opts={}){
+  const c=classifyBase(st,npcId,text,opts);
+  if(c.act==='answer'){
+    const line=lineOf(st,npcId,opts),q=questionOf(st,npcId,line),ask=asksOf(npcId,q);
+    Object.assign(c,{ask,move:moveOf(ask,text),question:q&&(q.week||q.id)||null});
+  }
+  return c;
+}
 // The subject of a boast when WORLD.readBoast found no slot: nothing (the reply then uses a variant without it).
 function boastValue(){return null}
 
-return {ACTS,classify,egoAct,lineOf,norm};
+return {ACTS,ASK_KINDS,classify,egoAct,lineOf,norm,asksOf,moveOf,questionOf};
 })();

@@ -6,7 +6,7 @@
 const { load } = require('../helpers/load-game.cjs');
 const { sandbox } = require('../helpers/game.cjs');
 
-const loader = load({ suffix: `({get state(){return state}, initial, BUS, TALK, TALK_ORDER, WORLD, ENDING, HINTS, CLOCK, SESSION, PIPE, PRESENCE, REPLIES, REPLY_ACTS, REPLY_BANK, ACQUAINT, OS, WEEK, NAME_FORMS})` });
+const loader = load({ suffix: `({get state(){return state}, initial, BUS, TALK, TALK_ORDER, WORLD, ENDING, HINTS, CLOCK, SESSION, PIPE, PRESENCE, REPLIES, REPLY_ACTS, REPLY_BANK, ACQUAINT, OS, WEEK, NAME_FORMS, EGO, OVERMIND_PLAY})` });
 const hhmm = min => String(Math.floor(min / 60) % 24).padStart(2, '0') + ':' + String(min % 60).padStart(2, '0');
 const DAY = 1440;
 

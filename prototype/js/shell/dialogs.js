@@ -99,5 +99,6 @@ const onOverlay=()=>{sync();return stack.some(e=>e.onOverlay)};   // a screen co
 const top=()=>{sync();const e=stack.at(-1);return e?{id:e.id,kind:e.kind}:null};
 const IDLE=['not-started','reckoning'];   // the derived reasons that only say the clock is not running anyway
 const idle=reason=>IDLE.includes(reason)||stack.some(e=>e.id===reason&&e.idle);
-return {open,close,closeKind,closeOverlay,top,isOpen,onOverlay,sync,idle,KINDS};
+const list=()=>{sync();return stack.map(e=>({id:e.id,kind:e.kind,hold:e.hold}))};
+return {open,close,closeKind,closeOverlay,top,isOpen,onOverlay,sync,idle,list,KINDS};
 })();

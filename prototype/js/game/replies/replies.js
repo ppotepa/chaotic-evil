@@ -9,6 +9,22 @@ const lang=st=>st.region==='PL'?0:1;
 const hash=s=>{let h=2166136261;for(let i=0;i<s.length;i++)h=Math.imul(h^s.charCodeAt(i),16777619);return h>>>0};
 const low=s=>{s=String(s||'').trim();return s&&!/^[A-ZŁŚŻŹĆŃÓĄĘ]{2}/.test(s)?s[0].toLowerCase()+s.slice(1):s};
 const strip=s=>String(s||'').replace(/[.!?]+$/,'');
+// Casual Polish: no diacritics, lower case, but a first name keeps its capital letter in every case form ("do Ani", "z Jackiem"). The plain form of a name
+// that is also a word ("ani") is capitalised only after a preposition or a verb that takes a person.
+const NAMES=(()=>{let rx=null,map={};return ()=>{
+  if(rx)return {rx,map};
+  const forms=new Set();
+  for(const f of Object.values(NAME_FORMS))for(const v of Object.values(f)){const k=plainWords(v);if(k!=='ani'){forms.add(k);map[k]=k[0].toUpperCase()+k.slice(1)}}
+  rx=new RegExp('\\b('+[...forms].join('|')+')\\b','g');
+  return {rx,map};
+}})();
+const PERSON_BEFORE=/\b(do|od|dla|z|ze|u|o|przy|za|na|po|bez|wobec|powiedz|napisz|napisze|powiem|daj|dam|oddam|wspomnij|wspomne|pokaze|pokaz) ani\b/g;
+function casual(text){
+  let t=plainWords(String(text||''));
+  const N=NAMES();
+  t=t.replace(N.rx,m=>N.map[m]);
+  return t.replace(PERSON_BEFORE,(m,w)=>w+' Ani');
+}
 const lat=n=>(n%10>=2&&n%10<=4&&!(n%100>=12&&n%100<=14))?'lata':'lat';
 
 // Every slot a line may use, as [pl, en]; a slot with no value is simply absent and the lines that need it are skipped.
@@ -24,6 +40,7 @@ function slotsOf(st,npc,cls){
     if(P.interests[0])S.hobby=[low(P.interests[0][0]),low(P.interests[0][1])];
     if(P.interests[1])S.hobby2=[low(P.interests[1][0]),low(P.interests[1][1])];
   }
+  if(st.day<5)S.when=['do piątku','on Friday'];
   // The subject of a boast: the topic EGO's step carries (a noun phrase [pl, en]), or a single proper noun of a typed line ("Warszawa"); never the player's clause.
   if(Array.isArray(cls.topic)&&cls.topic[0])S.v=[cls.topic[0],cls.topic[1]||cls.topic[0]];
   else if(typeof cls.value==='string'&&/^\p{Lu}[\p{L}-]{2,}$/u.test(cls.value))S.v=[cls.value,cls.value];
@@ -45,20 +62,21 @@ const woman=npc=>npc==='ania'||REPLY_BANK.PROPER.has(npc);
 function render(st,npc,tpl,S){
   const out=[0,1].map(i=>tpl[i].replace(SLOT_RE,(_,k,c)=>{const v=S[c?k+':'+c:k];return v?v[i]:''}));
   if(/^\{v\}/.test(tpl[0])&&out[0])out[0]=out[0][0].toUpperCase()+out[0].slice(1);
+  if(/^\{v\}/.test(tpl[1])&&out[1]&&REPLY_BANK.PROPER.has(npc))out[1]=out[1][0].toUpperCase()+out[1].slice(1);
   if(!REPLY_BANK.PROPER.has(npc)){
     let pl=out[0];
     if(npc==='ania')pl=pl.replace(/([aeiouy])lem\b/g,'$1lam').replace(/lbym\b/g,'labym');
-    out[0]=plainWords(pl);
+    out[0]=casual(pl);
   }
   return out;
 }
 // The texts this person already sent today (PL and EN), folded.
 // everyone=true: the texts of all people today (no two people send the same words in one day, docs/game-model.md 14b item 17).
-function usedToday(st,npc,everyone){
-  const fold=t=>plainWords(String(t||'')).replace(/\s+/g,' ').trim();
+function usedToday(st,npc,everyone,week){
+  const fold=t=>plainWords(String(t||'')).toLowerCase().replace(/\s+/g,' ').trim();
   const used=new Set();
   for(const id of everyone?Object.keys(st.chats||{}):[npc])for(const m of (st.chats&&st.chats[id])||[]){
-    if(m.who==='it'||m.day!==st.day)continue;
+    if(m.who==='it'||(m.day!==st.day&&!(week&&id===npc&&m.source!=='past')))continue;
     for(const t of [m.pl,m.us,m.text])if(t)used.add(fold(t));
   }
   return {has:p=>used.has(fold(p[0]))||used.has(fold(p[1]))};
@@ -67,8 +85,9 @@ function usedToday(st,npc,everyone){
 // The pair it returns carries .kind, the pool it came from ("open:boast", "yes:favour.about", "part:Q", "neutral" ...).
 // First a text nobody sent today, then (when the pools ran out) one this person did not send today.
 function pick(st,npc,pools,S,key){
-  for(const everyone of [true,false]){
-    const used=usedToday(st,npc,everyone);
+  // a text this person already said in the week is chosen last (docs/game-model.md 14b item 15), then the rule of the day
+  for(const mode of [[true,true],[false,true],[true,false],[false,false]]){
+    const used=usedToday(st,npc,mode[0],mode[1]);
     for(const [kind,pool] of pools){
       const list=pool.filter(t=>fits(t,S));
       if(!list.length)continue;
@@ -110,7 +129,25 @@ const outcomePools=(name,table,npc,cls)=>{
   const key=(name==='part'?REPLY_BANK.GROUP:REPLY_BANK.TABLE)[cls.act]||'S',r=REPLY_BANK.reg(npc);
   return [[name+':'+key,table[key][r]]];
 };
-function line(st,npc,cls,outcome){
+// The reply to an ANSWER: by what the person asked (cls.ask) and what the answer did (cls.move), from REPLY_ANSWERS. After "I am here, go on" the person
+// says what was on their mind: the line of theirs that waits in the queue as the continuation of that question (the week row's `follows`; it is taken out of the queue, the
+// pair carries .takes), else a trouble of their own. A person never answers an answer with a new empty question.
+function answerLine(st,npc,cls){
+  const A=REPLY_ANSWERS,S=slotsOf(st,npc,cls),r=REPLY_BANK.reg(npc),cell=cls.ask+'.'+cls.move,key='answer|'+(cls.question||'')+'|'+cell+'|'+((st.chats&&st.chats[npc])||[]).length;
+  if(cls.move==='here'){
+    const row=cls.question&&WEEK.events.find(x=>x.from===npc&&x.follows===cls.question),e=row&&(st.queue||[]).find(x=>x.id===row.id);
+    if(e){const f=TALK_ORDER.form(st,e);return Object.assign([f.pl??f.en??'',f.en??f.pl??''],{kind:'answer:talk.here:pending',takes:e.id})}
+    const own=(A.TROUBLE[npc]||[]);
+    return own.length?pick(st,npc,[['answer:talk.here',own]],S,key):null;
+  }
+  const pools=[];
+  if(A.BY[npc]&&A.BY[npc][cell])pools.push(['answer:'+cell+':own',A.BY[npc][cell]]);
+  const C=A.CELL[cell]||A.CELL['other.vague'];
+  pools.push(['answer:'+cell,C[r]]);
+  return pick(st,npc,pools,S,key);
+}
+function pickLine(st,npc,cls,outcome){
+  if(cls.act==='answer'&&cls.ask&&(outcome==='open'||outcome==='part')){const a=answerLine(st,npc,cls);if(a)return a}
   const S=slotsOf(st,npc,cls),key=cls.act+'|'+(cls.sub||'')+'|'+(cls.about||'')+'|'+(st.chats&&st.chats[npc]?st.chats[npc].length:0);
   if(outcome==='yes'){
     const T=REPLY_BANK.YES,r=REPLY_BANK.reg(npc);
@@ -131,6 +168,42 @@ function line(st,npc,cls,outcome){
   if(outcome==='shut')return pick(st,npc,outcomePools('shut',REPLY_BANK.SHUT,npc,cls),S,key);
   return pick(st,npc,openPools(st,npc,cls,S),S,key);
 }
+// The outcome that chose the line is stored with it (st.replyNotes) and read by EGO's verdict, so that the verdict never contradicts the reply.
+function noteOutcome(st,npc,pair,cls,outcome){
+  try{
+    const L=st.replyNotes||(st.replyNotes=[]);
+    const eff=(/^(open|yes|part|deflect|shut)\b/.exec(pair.kind||'')||[])[1]||outcome;   // the table the line came from is the outcome it speaks
+    L.push({npc,day:st.day,pl:pair[0],outcome:eff,act:cls.act,kind:pair.kind||''});
+    if(L.length>80)L.splice(0,L.length-80);
+  }catch(e){}
+}
+function line(st,npc,cls,outcome){
+  const pair=pickLine(st,npc,cls,outcome);
+  if(pair)noteOutcome(st,npc,pair,cls,outcome);
+  return pair;
+}
+const REQUEST=['favour','proposal','offer'];
+// stanceOf(state, npc, msg) -> {tone: 'doubt' | 'shut' | '', request}: how the person's line stood to the player's. By the stored outcome (deflect, shut, or an open
+// answer to a request that was not granted); a line the state has no note of (a keyword answer) goes by its text (toneOf).
+function stanceOf(st,npc,msg){
+  const pl=(msg&&(msg.pl||msg.text))||'',n=((st&&st.replyNotes)||[]).filter(x=>x.npc===npc&&x.pl===pl).pop();
+  if(!n)return {tone:toneOf(npc,pl),request:false};
+  const request=REQUEST.includes(n.act);
+  const tone=n.outcome==='shut'?'shut':n.outcome==='deflect'?'doubt':(request&&n.outcome==='open')?'doubt':'';
+  return {tone,request,outcome:n.outcome};
+}
+// toneOf(npc, text) -> 'doubt' (a line of the DEFLECT tables), 'shut' (SHUT) or '': whether a person's line doubted, shrugged or closed the door.
+const TONE_RX={};
+function toneOf(npc,text){
+  const r=REPLY_BANK.reg(npc),nf=s=>plainWords(String(s||'')).toLowerCase().replace(/[^\p{L}\p{N}\s]/gu,' ').replace(/\s+/g,' ').trim();
+  const esc=w=>w.replace(/[.*+?^${}()|[\]\\]/g,m=>'\\'+m);
+  if(!TONE_RX[r]){
+    const mk=(tone,T)=>Object.values(T).flatMap(x=>(x[r]||[]).map(p=>[tone,new RegExp('^'+nf(p[0].replace(SLOT_RE,' ZZ ')).split(' ').map(w=>w==='zz'?'.{0,60}':esc(w)).join(' ')+'$')]));
+    TONE_RX[r]=[...mk('doubt',REPLY_BANK.DEFLECT),...mk('shut',REPLY_BANK.SHUT)];
+  }
+  const f=nf(text),hit=TONE_RX[r].find(([,re])=>re.test(f));
+  return hit?hit[0]:'';
+}
 // A text the person has already sent today: for the keyword answers, which are chosen without the pools.
 const saidToday=(st,npc,pair)=>usedToday(st,npc).has(pair);
 function neutral(st,npc){
@@ -149,5 +222,5 @@ function variants(st,npc,about){
   return out;
 }
 const act=(st,npc,text,opts)=>REPLY_ACTS.classify(st,npc,text,opts||{});
-return {act,line,neutral,saidToday,slotsOf,variants};
+return {act,line,neutral,saidToday,slotsOf,variants,toneOf,stanceOf,casual};
 })();

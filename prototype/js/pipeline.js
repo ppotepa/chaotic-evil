@@ -112,7 +112,7 @@ function fillLine(kind,th,from){
   if(!list||!list.length||!state.contacts[from])return null;
   const spread=WORLD.ensure(state).log.some(e=>e.type==='spread'&&e.subject===th.subject);   // a story going round is told only when the world recorded that it spread
   let line=ladderFill(ladderPick(list,th,from,{spread}),{n:th.subject,k:from,key:th.key});
-  if(LADDER_CASUAL.has(from))line=B(plainWords(line[0]),line[1]);
+  if(LADDER_CASUAL.has(from))line=B(REPLIES.casual(line[0]),line[1]);
   return line;
 }
 function mailLine(st,kind,th,why){

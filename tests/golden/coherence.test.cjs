@@ -22,6 +22,15 @@ const KINDS = {
   'agenda-repeat': 'the same text from one person twice in the week (agenda, follow-up, trace or week row)',
   'question-repeat': 'a question the player did not answer asked a 3rd time, or asked again within 2 days',
   'row-condition': 'a row of the week whose condition did not hold when its line arrived',
+  'answer-generic': 'a reply to an answer taken from the generic table although the question it answers is known (asks)',
+  'reply-week-repeat': 'the same reply text twice in the week from one person',
+  'reply-register': 'a reply in the wrong register for its speaker (diacritics or a capital letter for the casual six; plain lower case for Marta, Kasia, Ewa)',
+  'verdict-plain': 'EGO\'s verdict says "no effect" after a plain answer',
+  'ego-after-stop': 'an EGO request to a person on the same day after a verdict that told the player to stop pressing',
+  'endorse-wording': 'the endorse request used twice in one week (to one person, or the same words to two people)',
+  'verdict-contradicts': 'EGO\'s verdict says it worked after a reply whose outcome was deflect or shut (or open to a request), or says it failed after a yes',
+  'marek-asked-again': 'a person asks about Marek again after the player answered their earlier question about him, with no new trace of Marek reaching them since',
+  'talk-on-exchange-day': 'a request to talk from a person on a day when the player and that person already wrote to each other',
   'trace-voice': 'a trace that is not in the first person of its speaker, names its speaker, or tells of a story going round that the world never recorded'
 };
 // counted and printed, never failing (EGO answers them: part Y): a question from a person the bot left without an answer by the end of the day
@@ -127,6 +136,7 @@ function check(rec) {
   for (const o of rec.offers) if (o.act && (o.act.type === 'say' || o.act.type === 'send_capture' || o.act.type === 'capture') && o.unseen > 0)
     add('offer-unseen', `d${o.day} ${hhmm(o.minute)} ${o.id} -> ${o.act.to} (${o.unseen} unseen): ${en ? o.en : o.pl}`);
   extra(rec, add, info, text, quote, chats);
+  round(rec, add, text, quote, chats);
   rec.info = info;
   return br;
 }
@@ -194,6 +204,28 @@ function extra(rec, add, info, text, quote, chats) {
         a.push(m);
       }
     }
+    // a question about Marek asked again after the player answered the first (unless a new trace reached the person since); a request to talk on a day of an exchange
+    {
+      const asked = [];
+      const TALKQ = /pogadamy|pogadac|porozmawiasz|masz (chwile|minute)|znajdziesz chwile|ktos.* wysluch|jestes tam|can we talk|got a minute|will you talk|talk to me|are you there|will listen/;
+      list.forEach((m, i) => {
+        if (m.who !== 'npc' || !/^(agenda|followup|week)$/.test(m.source || '')) return;
+        const x = norm(text(m)), t = absOf(m);
+        if (/\?\s*$/.test(text(m).trim()) && mentions(text(m)).includes('adam') && id !== 'adam') {
+          const prior = asked.filter(p => list.slice(p.i + 1, i).some(y => y.who === 'it'));
+          if (prior.length) {
+            const since = prior[prior.length - 1];
+            const fresh = g.OVERMIND_PLAY && g.OVERMIND_PLAY.traceSince ? g.OVERMIND_PLAY.traceSince(s, id, 'adam', absOf(since.m)) : false;
+            if (!fresh) add('marek-asked-again', quote(id, since.m), ...list.slice(since.i + 1, i).filter(y => y.who === 'it').slice(-1).map(y => quote(id, y)), quote(id, m));
+          }
+          asked.push({ m, i });
+        }
+        if (TALKQ.test(x) && /^(agenda|followup)$/.test(m.source || '')) {
+          const today = list.slice(0, i).filter(y => y.day === m.day);
+          if (today.some(y => y.who === 'it') && today.some(y => y.who === 'npc')) add('talk-on-exchange-day', ...today.slice(-2).map(y => quote(id, y)), quote(id, m));
+        }
+      });
+    }
     // traces
     for (const m of list) if (m.who === 'npc' && m.source === 'trace') {
       const n = norm(text(m)), why = [];
@@ -211,6 +243,73 @@ function extra(rec, add, info, text, quote, chats) {
     });
   }
   for (const r of rec.rows) if (!r.ok) add('row-condition', `d${r.day} ${hhmm(r.minute)} ${r.from} row ${r.id}: the condition "${r.cond}" did not hold when the line arrived`);
+}
+
+// the later rules of round P: replies to answers, register, EGO's verdicts and the endorse request
+function round(rec, add, text, quote, chats) {
+  const { g, s } = rec, en = rec.lang === 'EN';
+  const CASUAL = new Set(['adam', 'robert', 'ania', 'piotr', 'tomek', 'jacek']);
+  const DIAC = /[ąćęłńóśźż]/i, LOW = /^[a-ząćęłńóśźż]/;
+  const NO_EFFECT = /bez efektu|niczego nie ruszy|nic z tego|no effect|moved nothing|nothing came of it/i;
+  const STOP = /nie naciskaj|do not push/i;
+  for (const [id, list] of chats) {
+    const seen = new Map();
+    for (const m of list) if (m.who === 'npc' && /^reply/.test(m.source || '')) {
+      const k = norm(text(m)); if (k.length < 3) continue;
+      if (seen.has(k)) add('reply-week-repeat', quote(id, seen.get(k)), quote(id, m)); else seen.set(k, m);
+      if (!en) {
+        const x = text(m).trim();
+        const nameFirst = Object.values(g.NAME_FORMS || {}).some(f => Object.values(f).some(v => norm(v) === norm(x.split(/[\s?!.,:]+/)[0])));   // a line may start with a first name, which always has its capital
+        const bad = CASUAL.has(id) ? (DIAC.test(x) || (/^[A-ZĄĆĘŁŃÓŚŹŻ]/.test(x) && !nameFirst)) : (LOW.test(x) && !/^[a-z]+\s?:/.test(x));
+        if (bad) add('reply-register', quote(id, m) + '   (' + (CASUAL.has(id) ? 'casual' : 'proper') + ')');
+      }
+      const a = rec.replyOf.get(id + '|' + m.day + '|' + m.pl);
+      if (a && a.cls && a.cls.act === 'answer' && a.cls.ask && a.cls.ask !== 'other' && a.kind && !/^answer:/.test(a.kind) && !(/^(deflect|shut):/.test(a.kind) && ['marek', 'check'].includes(a.cls.ask)))
+        add('answer-generic', quote(id, [...list.slice(0, list.indexOf(m))].reverse().find(x => x.who === 'it') || m) + '   (asked: ' + a.cls.ask + ')', quote(id, m) + '   (' + a.kind + ')');
+    }
+  }
+  // EGO's verdicts: after a plain answer never "no effect"; after "do not push" no request to that person the same day
+  const verdicts = rec.timeline.filter(r => r.kind === 'hint.offered' && /^ocena:/.test(r.id));
+  const stopped = [];
+  for (const v of verdicts) {
+    const id = v.id.split(':')[1], sayText = en ? v.en : v.pl;
+    const list = (s.chats[id] || []).filter(m => m.source !== 'past');
+    const mine = list.filter(m => m.who === 'it' && (m.day < v.day || (m.day === v.day && (absOf(m) ?? 0) <= v.day * DAY + v.minute)));
+    const last = mine[mine.length - 1];
+    const act = last && rec.acts.find(a => a.npc === id && a.day === last.day && a.text === text(last));
+    if (act && act.cls.act === 'answer' && NO_EFFECT.test(sayText)) add('verdict-plain', quote(id, last), 'EGO: ' + sayText);
+    if (STOP.test(sayText)) stopped.push({ id, day: v.day, t: v.day * DAY + v.minute });
+  }
+  // the verdict reads the outcome that chose the reply: a win after a doubt or a closed door, or a loss after a yes, contradicts the reply
+  const WON = /^(zadziałało|tak:)|kupił|połknął|nie zawahał|it worked|bought it|swallowed|did not hesitate|believes it|^yes:/i;
+  const LOST = /bez efektu|nic z tego|nie uwierzył|zbył|sceptyczn|chłodna odpowiedź|rzuci\S* się|wolał|wymijająco|wisi w powietrzu|no effect|nothing came|did not believe|brushed it off|sceptical|cool reply|jump at|rather not|evasively|hangs in the air/i;
+  const REQ = ['favour', 'proposal', 'offer'];
+  for (const v of verdicts) {
+    const id = v.id.split(':')[1], sayText = en ? v.en : v.pl;
+    const list = (s.chats[id] || []).filter(m => m.source !== 'past');
+    const mine = list.filter(m => m.who === 'it' && (m.day < v.day || (m.day === v.day && (absOf(m) ?? 0) <= v.day * DAY + v.minute)));
+    const last = mine[mine.length - 1]; if (!last) continue;
+    const rep = list.slice(list.indexOf(last) + 1).find(m => m.who === 'npc' && /^reply/.test(m.source || ''));
+    const a = rep && rec.replyOf.get(id + '|' + rep.day + '|' + rep.pl);
+    if (!a || !a.cls) continue;
+    const oc = (/^(open|yes|part|deflect|shut)\b/.exec(a.kind || '') || [])[1] || a.outcome;   // the table the line came from is the outcome it speaks
+    const refused = oc === 'deflect' || oc === 'shut' || (REQ.includes(a.cls.act) && oc === 'open');
+    if (refused && WON.test(sayText) && !/nie uwierz|did not believe/i.test(sayText)) add('verdict-contradicts', quote(id, last), quote(id, rep) + '   (' + oc + ')', 'EGO: ' + sayText);
+    if (oc === 'yes' && LOST.test(sayText)) add('verdict-contradicts', quote(id, last), quote(id, rep) + '   (yes)', 'EGO: ' + sayText);
+  }
+  for (const o of rec.offers) {
+    if (!o.act || o.act.type !== 'say' || !o.act.to) continue;
+    const at = o.day * DAY + o.minute;
+    const st = stopped.find(x => x.id === o.act.to && x.day === o.day && x.t <= at);
+    if (st && (o.act.says === 'favour' || /^okazja:endorse/.test(o.id))) add('ego-after-stop', 'EGO told to stop pressing ' + st.id + ' on day ' + st.day, 'then at d' + o.day + ' ' + hhmm(o.minute) + ': ' + (en ? o.en : o.pl));
+  }
+  // the endorse request: once to a person in the week, and no two people get the same words
+  const words = new Map();
+  for (const [id, list] of chats) {
+    const mine = list.filter(m => m.who === 'it' && g.EGO.T.isEndorse(text(m)));
+    if (mine.length > 1) add('endorse-wording', ...mine.map(m => quote(id, m)));
+    for (const m of mine) { const k = norm(text(m)); if (words.has(k) && words.get(k)[0] !== id) add('endorse-wording', quote(words.get(k)[0], words.get(k)[1]), quote(id, m)); else words.set(k, [id, m]); }
+  }
 }
 
 const all = [];

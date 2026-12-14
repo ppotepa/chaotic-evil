@@ -25,7 +25,7 @@ test('local introductions use the contact’s localized name, even during a stor
     }
   }
   assert.notEqual(freeReply('adam', 'what is your name doing on that receipt?')[1], "I'm Marek :)");
-  assert.equal(freeReply('adam', 'Cześć!')[1], 'Hey! How are you?');
+  assert.equal(freeReply('adam', 'Cześć!')[1], 'hey! how are you?'); // Marek writes in lower case
 });
 
 test('a topic crosses one link per night, once, through saves and sleeps', () => {

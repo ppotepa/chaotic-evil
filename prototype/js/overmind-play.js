@@ -118,7 +118,10 @@ const OWN_NEWS={
 const PROPER=['marta','kasia','ewa'];
 const FOLD={ą:'a',ć:'c',ę:'e',ł:'l',ń:'n',ó:'o',ś:'s',ź:'z',ż:'z',Ą:'A',Ć:'C',Ę:'E',Ł:'L',Ń:'N',Ó:'O',Ś:'S',Ź:'Z',Ż:'Z'};
 const fold=t=>t.replace(/[ąćęłńóśźżĄĆĘŁŃÓŚŹŻ]/g,c=>FOLD[c]);
-const reg=(id,p)=>PROPER.includes(id)?[p[0].charAt(0).toUpperCase()+p[0].slice(1),p[1]]:[fold(p[0]),p[1]];
+const sentences=t=>t.charAt(0).toUpperCase()+t.slice(1).replace(/([.?!]\s+)(\p{Ll})/gu,(m,a,b)=>a+b.toUpperCase());
+// English too: the proper three write sentences with capitals, the casual six keep a lower-case "i"
+const lowI=t=>t.replace(/\bI\b(?=[\s']|$)/g,'i');
+const reg=(id,p)=>PROPER.includes(id)?[sentences(p[0]),sentences(p[1])]:[fold(p[0]),lowI(p[1])];
 // Who the player knows: Marek from the first message, anyone else once a line was exchanged (a person who never wrote to It is not named).
 const knows=(st,id)=>id==='adam'||((st.chats&&st.chats[id])||[]).length>0;
 // What was said today (any person): no two people send the same words in one day. Saved in the agenda book.
@@ -185,8 +188,8 @@ function line(kind,st,id,x){
     case 'news':return x&&x.departed
       ?pick(st,id,'gone',[[`wiesz, że ${form(x.subject,'nom')} wyjechał${FEMALE.includes(x.subject)?'a':''}? tak po prostu`,`did you know ${nameOf(x.subject)[1]} left town? just like that`],
         [`${form(x.subject,'nom')} podobno wyjechał${FEMALE.includes(x.subject)?'a':''} z miasta. słyszałeś?`,`apparently ${nameOf(x.subject)[1]} left town. did you hear?`]])
-      :x&&x.domain?pick(st,id,'life',[[`słyszałeś o ${form(x.subject,'loc')}? coś się u ${g(x.subject,'niego','niej')} dzieje ${DOMAIN_WORD[x.domain][0]}`,`heard about ${nameOf(x.subject)[1]}? something is going on with ${g(x.subject,'him','her')} ${DOMAIN_WORD[x.domain][1]}`],
-        [`u ${g(x.subject,'niego','niej')} ${DOMAIN_WORD[x.domain][0]} chyba coś nie tak. wiesz coś o ${form(x.subject,'loc')}?`,`something seems off with ${g(x.subject,'him','her')} ${DOMAIN_WORD[x.domain][1]}. do you know anything about ${nameOf(x.subject)[1]}?`]])
+      :x&&x.domain?pick(st,id,'life',[[`słyszałeś o ${form(x.subject,'loc')}? coś się u ${g(x.subject,'niego','niej')} dzieje ${DOMAIN_WORD[x.domain][0]}`,`did you hear about ${nameOf(x.subject)[1]}? there is trouble for ${g(x.subject,'him','her')} ${DOMAIN_WORD[x.domain][1]}`],
+        [`u ${g(x.subject,'niego','niej')} ${DOMAIN_WORD[x.domain][0]} chyba coś nie tak. wiesz coś o ${form(x.subject,'loc')}?`,`something seems off for ${g(x.subject,'him','her')} ${DOMAIN_WORD[x.domain][1]}. do you know anything about ${nameOf(x.subject)[1]}?`]])
       :reg(id,x.own);
     case 'proof':{const t=W().legendLine(x.entry,'proof');return [t.pl,t.en]}
     case 'small':return pick(st,id,'small',POOL_SMALL.map(p=>[FEMALE.includes(id)?p[0].replace('wpadłem','wpadłam'):p[0],p[1]]));
@@ -273,7 +276,15 @@ function candidates(st,a){
 // What a person would write to It now, by their state (first that fits): help, confront, question, news, small talk.
 function writeKind(st,a,id,s,t){
   const w=W().ensure(st),day=st.day;
-  if(fallen(st,id))return a.asked[id+'|help|'+day]?null:{kind:'help',motive:id==='adam'?'his life fell apart this week; he turns to It for help':`${id} is down and asks It for help`};
+  if(fallen(st,id)){
+    if(a.asked[id+'|help|'+day])return null;
+    // no request to talk on a day when both have written already: the line continues (a sentence of news from the person's own week) or there is none
+    if(exchangedToday(st,id)){
+      const own=OWN_NEWS[id],i=a.news[id+':n']||0;
+      return own&&i<own.length&&!a.news[dayKey(st,id)]?{kind:'news',own:own[i],i,motive:`${id} goes on after the talk with a sentence of their own week`}:null;
+    }
+    return {kind:'help',motive:id==='adam'?'his life fell apart this week; he turns to It for help':`${id} is down and asks It for help`};
+  }
   if(s>=3&&!a.asked[id+'|confront|'+day]&&!a.asked[id+'|confront|'+(day-1)]){   // a confrontation every other day at most
     const b=passable(st,id).find(b=>(b.via||[]).includes('it'));
     return {kind:'confront',subject:b?b.subject:null,motive:`${id} suspects It (${s}) and confronts it`+(b?` about ${b.subject}`:'')};
@@ -293,9 +304,16 @@ function writeKind(st,a,id,s,t){
   if(t>=70&&!a.asked[id+'|small|'+day]&&!a.asked[id+'|small|'+(day-1)])return {kind:'small',i:(a.asked[id+'|small:n']||0),motive:`${id} likes It and wants to chat`};
   return null;
 }
-/* What a person may ask It again. Every question line (ending in ?) is kept in a.asks[id] {evId, day, topic}. A person who owes It nothing writes
+/* What a person may ask It again. Every question line (with a ? in it) is kept in a.asks[id] {evId, day, topic}. A person who owes It nothing writes
    when no earlier question of theirs is unanswered and unseen; the same question unanswered is asked once more, after two days, in other words that refer to
    the first ("pytałam już, ale ..."), and never a third time. gate returns {block} or {reask}. */
+/* A new trace of a subject reached a person since a day: a spread of it to them, or a life event of the subject (stage 2 and up) on a later day. Day granularity. */
+function traceSince(st,id,subject,sinceAbs){
+  const w=W().ensure(st),d0=Math.floor(sinceAbs/DAY_MIN);
+  return w.log.some(e=>e.day>d0&&((e.type==='spread'&&e.subject===subject&&e.to===id)||(e.type==='life'&&e.npc===subject&&e.stage>=2)));
+}
+// both wrote today: the player and this person (a line of the past does not count)
+const exchangedToday=(st,id)=>{const c=(st.chats?.[id]||[]).filter(m=>m.source!=='past'&&(m.day??st.day)===st.day);return c.some(m=>m.who==='it')&&c.some(m=>m.who==='npc')};
 const owes=(st,id)=>!!(st.presence&&st.presence.queue&&st.presence.queue[id]);
 function topicOf(wr){return wr.kind==='help'||wr.kind==='small'||wr.kind==='proof'?wr.kind:wr.subject?'about:'+wr.subject:null}
 function gate(st,a,id,wr){
@@ -306,8 +324,28 @@ function gate(st,a,id,wr){
   const same=topic?open.filter(x=>x.e.topic===topic):[];
   if(same.length>=2)return {block:true};
   if(same.length===1)return st.day-same[0].e.day>=2?{reask:true}:{block:true};
+  // a question about a person that the player answered is not asked again, unless a new trace of that person reached this one since: then the line refers to the answer
+  if(topic&&/^about:/.test(topic)&&wr.kind!=='confront'){
+    // the person's own earlier question about the subject, from the agenda or from a row of the week, that the player answered
+    const sub=topic.slice(6),forms=['nom','gen','dat','acc','ins','loc'].map(c=>foldWords(form(sub,c)));
+    const asked=m=>m.who==='npc'&&/^(agenda|followup|week)$/.test(m.source||'')&&/\?/.test(m.pl||m.text||'')&&forms.some(f=>new RegExp('(^| )'+f+'( |$)').test(foldWords(m.pl||m.text||'')));
+    let at=-1,n=0;chat.forEach((m,i)=>{if(i<lastIt&&asked(m)&&chat.slice(i+1).some(y=>y.who==='it')){at=i;n++}});
+    if(n>=2)return {block:true};   // asked twice and answered twice: that is enough for one week
+    if(at>=0){
+      if(!traceSince(st,id,sub,(chat[at].day??st.day)*DAY_MIN))return {block:true};
+      const ans=chat.slice(at+1).find(m=>m.who==='it');
+      return {after:true,nothing:!!ans&&NOTHING.test(foldWords(ans.text||ans.pl||''))};
+    }
+  }
   return {};
 }
+// the answer the player gave was "I know nothing": the new question says so
+const NOTHING=/nie wiem|nic pewnego|nie chce powtarzac|nie zgadywac|tyle co ty|nic nie slyszal/;
+const AFTER=(id,pl,en,nothing)=>{
+  const low=s=>s.charAt(0).toLowerCase()+s.slice(1);
+  const pre=nothing?['mówiłeś, że nic nie wiesz, ale ','you said you know nothing, but ']:['wiem, co mówiłeś, ale ','I know what you said, but '];
+  return PROPER.includes(id)?[sentences(pre[0]+low(pl)),pre[1]+low(en)]:[fold(pre[0])+pl,lowI(pre[1])+low(en)];
+};
 const REASK=(id,pl,en)=>{
   const low=s=>s.charAt(0).toLowerCase()+s.slice(1),pre=g(id,'pytałem','pytałam')+' już, ale zapytam jeszcze raz: ';
   return PROPER.includes(id)?[pre.charAt(0).toUpperCase()+pre.slice(1)+low(pl),'I asked already, but once more: '+low(en)]:[fold(pre)+pl,'asked already, but once more: '+en];
@@ -322,16 +360,20 @@ function writeIt(st,a,id,wr){
   if(!l)return null;
   let [pl,en]=l;
   if(gt.reask)[pl,en]=REASK(id,pl,en);
+  if(gt.after)[pl,en]=AFTER(id,pl,en,gt.nothing);
   if(wrote(a,id,pl))return null;
   (a.mine[id]??=[]).push(foldWords(pl));
   remember(st,a,pl);
   const at=Math.min(st.minute+3+Math.floor(draw(st,id,'write-at')*10),END-1);
   const evId='ag'+day+'_'+st.minute+'_'+id;
-  const e=typeof CLOCK!=='undefined'?CLOCK.schedule(st,{id:evId,day,minute:at,kind:'chat',from:id,to:'it',pl,en,motive:wr.motive}):null;
+  // a request to talk that is overtaken (both have written by the time it is due) turns into a sentence of the person's own week (talk-order form: open)
+  const own=wr.kind==='help'&&OWN_NEWS[id]&&OWN_NEWS[id][a.news[id+':n']||0],cont=own?reg(id,own):null;
+  const e=typeof CLOCK!=='undefined'?CLOCK.schedule(st,{id:evId,day,minute:at,kind:'chat',from:id,to:'it',pl,en,motive:wr.motive,...(cont?{forms:{open:{pl:cont[0],en:cont[1]}}}:{})}):null;
   if(!e)return null;
+  if(cont)a.news[id+':n']=(a.news[id+':n']||0)+1;   // that sentence of their week is spent, used or not
   a.writes[day]=(a.writes[day]||0)+1;
   a.per[dayKey(st,id)]=(a.per[dayKey(st,id)]||0)+1;
-  if(/\?\s*$/.test(pl))(a.asks[id]??=[]).push({evId,day,topic:topicOf(wr)||wr.kind});
+  if(/\?/.test(pl))(a.asks[id]??=[]).push({evId,day,topic:topicOf(wr)||wr.kind});
   if(wr.kind==='help'||wr.kind==='confront')a.asked[id+'|'+wr.kind+'|'+day]=1;
   if(wr.kind==='question')a.asked[id+'|q|'+wr.subject]=1;
   if(wr.kind==='proof'){a.asked[id+'|proof|'+wr.entry.id]=1;a.asked[id+'|proof|'+day]=1}
@@ -451,7 +493,7 @@ function hour(st,h){
   }
   return done;
 }
-const api={hour,candidates,reachCount,voice,line,gate,REASK,POOL,RATE,PER_HOUR,WRITE_HOUR,WRITE_DAY,QUIET};
+const api={traceSince,exchangedToday,AFTER,hour,candidates,reachCount,voice,line,gate,REASK,POOL,RATE,PER_HOUR,WRITE_HOUR,WRITE_DAY,QUIET};
 BUS.on('hour.struck',(e,st)=>hour(st,e.data.hour));
 return api;
 })();

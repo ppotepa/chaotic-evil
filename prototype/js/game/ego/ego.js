@@ -44,12 +44,12 @@ const HINTS=globalThis.HINTS||(()=>{   // a host (a test sandbox) may bring its 
     OS.balloon.working(true);
     const did=await run.perform(s,hint,{auto:isAuto});
     OS.balloon.working(false);
-    if(did||run.waited()){OS.balloon.hide();if(!did&&!isAuto&&shownHint&&shownHint.id===hint.id)R.unmark(s,shownHint)}   // waiting: the hint is offered again later
+    if(did||run.waited()||run.failed()){OS.balloon.hide();if(!did&&(!isAuto||run.failed())&&shownHint&&shownHint.id===hint.id)R.unmark(s,shownHint)}   // waiting, or a step that failed on its deadline (ego.step.failed): the hint is offered again later
     return did;
   }
   function render(s,hint){
     OS.balloon.show(hint);
-    hideAt=hint.guide?Infinity:pulse+(hint.lesson?20:12);lastShown=hint.id;
+    hideAt=hint.guide?Infinity:pulse+(hint.lesson?45:12);lastShown=hint.id;
     if(autopilot(s)&&hint.act&&hint.act.type&&!(hint.act.type==='wait'&&R.pendingReply(s)))auto={at:pulse+autoBeats()+readBeats(s,hint),s,hint,id:hint.id,touched:OS.input.touched};   // Autopilot EGO: after a pause, unless the player touches the game meanwhile
   }
   const openChatId=s=>OS.isOpen('chat')&&!OS.isMinimized('chat')?s.activeNpc||null:null;
@@ -79,6 +79,14 @@ const HINTS=globalThis.HINTS||(()=>{   // a host (a test sandbox) may bring its 
     restAt=pulse;
     run.perform(s,{id:'auto:rest',kind:'zegar',pl:'',en:'',act:{type:(s.minute||0)>=25*60?'sleep':'wait'}},{auto:true});
   }
+  // The autopilot is hands-off: the goal card and the day's diary get their OK from it after the pause of a reader (the clock waits for them otherwise).
+  let dlgKind=null,dlgAt=0;
+  function autoDialogs(s){
+    const k=OS.dialog.isOpen('card')?'card':OS.dialog.isOpen('diary')?'diary':null;
+    if(!k||!autopilot(s)){dlgKind=null;return}
+    if(dlgKind!==k){dlgKind=k;dlgAt=pulse;return}
+    if(pulse-dlgAt>=autoBeats()+3){dlgAt=pulse;OS.input.activate(k==='card'?'goal.ok':'diary.ok')}
+  }
   // Once per beat of play: the balloon's life (how long it stays, the fade), the autopilot's pause, the next hint.
   function loop(){
     try{
@@ -89,10 +97,11 @@ const HINTS=globalThis.HINTS||(()=>{   // a host (a test sandbox) may bring its 
         if(OS.input.touched===a.touched&&lastShown===a.id&&OS.balloon.shown()&&!(a.s.ui&&a.s.ui.booting)&&!modal())doIt(a.s,a.hint,true);
       }
       if(s)OS.tray.set('ego',R.egoTray(s));
+      if(s&&s.started)autoDialogs(s);
       if(s&&OS.balloon.shown()&&G.guideOn(s)){const gh=G.guideHint(s);if(!gh||gh.id!==lastShown){G.guideSync(s);if(!gh)OS.balloon.hide()}}
       if(OS.balloon.shown()){
         if(pulse>=hideAt-1)OS.balloon.fade();
-        if(pulse>=hideAt){OS.balloon.hide();if(s&&shownHint&&shownHint.id===lastShown)R.unmark(s,shownHint)}
+        if(pulse>=hideAt){OS.balloon.hide();if(s&&shownHint&&shownHint.id===lastShown&&shownHint.kind!=='zegar')R.unmark(s,shownHint)}   // an unused line of the clock is not offered again the same day
       }
       if(!s||!s.started||s.over||mode(s)==='off'){OS.balloon.hide();return}
       G.guideSync(s);
@@ -145,7 +154,7 @@ const HINTS=globalThis.HINTS||(()=>{   // a host (a test sandbox) may bring its 
   OS.control('ego.button',()=>{try{MORNINGS.open()}catch(err){}OS.balloon.hide()});
   OS.control('ego.history',d=>{const s=cur();if(d&&d.only==='open'){if(!OS.dialog.isOpen('egoLog')&&s)openLog(s)}else toggleLog(s)});
 
-  const API={KINDS,MODES,COOLDOWN,LOG_CAP,autopilotBeats:2,start,next:R.next,line:R.line,mark:R.mark,show,flush,perform:run.perform,tomorrow:R.tomorrow,lessonLine:EGO.lessons.lessonLine,
+  const API={KINDS,MODES,COOLDOWN,LOG_CAP,autopilotBeats:2,start,next:R.next,line:R.line,mark:R.mark,show,flush,perform:run.perform,tomorrow:R.tomorrow,waitCap:R.waitCap,lessonLine:EGO.lessons.lessonLine,
     mode,setMode,stuck,acted,formOf,history:R.history,unseen:R.unseen,markSeen:R.markSeen,toggleLog,closeLog,
     guideOn:G.guideOn,guideHolds:G.guideHolds,guideTarget:G.guideTarget,guideSync:G.guideSync,guideStart:G.guideStart,guideEnd:G.guideEnd,guideHint:G.guideHint,
     tally:R.tally,LESSONS:EGO.lessons.LESSONS,guideSteps:()=>G.GUIDE};

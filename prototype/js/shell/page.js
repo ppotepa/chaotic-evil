@@ -115,6 +115,7 @@ const FIELDS={
   'time-wait':()=>'#waitBtn','nextday':()=>'#nextDayBtn',
   'titlebar':app=>'#win-'+app+' .titlebar','win':app=>'#win-'+app,
   'archive':id=>'#win-archive [data-archive="'+id+'"]','open':app=>'.deskicon[data-open="'+app+'"]',
+  'goal.ok':()=>'#goalCard button','diary.ok':()=>'#daySummary [data-ds="ok"]',
   'tray.snap':()=>'#traySnap','tray.ego':()=>'#trayEgo','ego.log':()=>'#egoLog'
 };
 const field=(name,arg)=>{const sel=FIELDS[name];return sel?document.querySelector(sel(arg)):null};
@@ -149,8 +150,9 @@ OS.attach({view,state:()=>state});
   BUS.on('*',e=>{n++;seen.push({n,kind:e.kind,data:e.data});if(seen.length>800)seen.splice(0,200)});
   globalThis.TEST_HOOK={
     get n(){return n},
+    recent:k=>seen.slice(-(k||30)).map(e=>e.n+" "+e.kind+" "+JSON.stringify(e.data||null).slice(0,80)),
     waitFor(kind,pred,ms,since){
-      const test=pred?new Function('d','return ('+pred+')'):()=>true,hit=e=>e.kind===kind&&!!test(e.data);
+      const test=pred?new Function('d','return ('+pred+')'):()=>true,hit=e=>(kind==='*'||e.kind===kind)&&!!test(e.data);
       return new Promise((resolve,reject)=>{
         const old=seen.find(e=>e.n>since&&hit(e));
         if(old){resolve({n:old.n,data:old.data});return}

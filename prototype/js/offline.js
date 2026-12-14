@@ -16,6 +16,14 @@ const LLMHOOK={reply:null,classify:null,director:null,done:null};   // done(call
 const TRUSTED=new WeakSet();
 const trusted=op=>{TRUSTED.add(op);return op};
 
+// The line that a reply brings from the queue keeps the id of its week row, so that everything that waits for that row (EGO's premise) finds it.
+BUS.on('line.added',(e,st)=>{
+  const c=st.carry,d=e.data||{};
+  if(!c||d.chat!==c.npc||d.who!=='npc')return;
+  const m=(st.chats[c.npc]||[]).find(x=>x.id===d.id);
+  if(m){m.week=c.week;delete st.carry}
+});
+
 const OFFLINE=(()=>{
 const isNpc=id=>CATALOG_DATA.NPC_IDS.includes(id);
 const lang=st=>st.region==='PL'?0:1;
@@ -153,7 +161,9 @@ const doneToday=(st,npc,type)=>WORLD.ensure(st).log.some(e=>e.type===type&&e.npc
 // planned(state, npc, text, opts) -> the reply ops the engine's plan asks for. The plan decides the outcome (bye, agree, give a part, deflect,
 // shut, or an open answer); what the player's line does (REPLY_ACTS) decides the words: an agreement answers only a proposal or a request, a
 // boast is never agreed with, a question gets the person's own data. Every line is chosen by REPLIES and is not repeated within a day.
-const NO_GIVE=new Set(['greeting','thanks','accusation']);
+const NO_GIVE=new Set(['greeting','thanks','accusation','answer']);
+// An answer to a question that is not about a third person's story is never doubted or shut out: the stance tables are for a check of a story.
+const STANCE_ASK=new Set(['check']);
 function planned(st,npcId,text,opts){
   const plan=WORLD.planOf(st,npcId),li=lang(st);
   if(plan.exit==='now'||(plan.stance==='shut'&&plan.exit==='soon')){
@@ -167,13 +177,16 @@ function planned(st,npcId,text,opts){
     return [say('yes'),{kind:'AGREE',data:{npc:npcId,what:['rozwazy propozycje: '+want[0],'will consider the offer: '+want[1]][li]}}];
   if(plan.concede!=='none'&&!NO_GIVE.has(cls.act)&&!doneToday(st,npcId,'give'))
     return [say('part'),{kind:'GIVE',data:{npc:npcId,item:'fact',what:['teraz liczy sie: '+want[0],'what matters now: '+want[1]][li]}}];
-  if(plan.stance==='shut'||plan.stance==='deflect')return [say(plan.stance)];
+  if((plan.stance==='shut'||plan.stance==='deflect')&&(cls.act!=='answer'||STANCE_ASK.has(cls.ask)))return [say(plan.stance)];
   // an open answer: the scripted keyword answers that are specific come first (peer topics, the name, games, files, dues, the drive, the forum, photos)
-  if(!['greeting','thanks','comfort','accusation'].includes(cls.act)){
-    const sp=specificReply(npcId,text,opts.topic);
+  if(!['greeting','thanks','comfort','accusation','answer'].includes(cls.act)){
+    const sp=specificReply(npcId,text,opts.topic,cls);
     if(sp&&!REPLIES.saidToday(st,npcId,sp))return [sayOp(st,npcId,sp)];
   }
-  return [say('open')];
+  // what the person says after "I am here, go on" may be a line of theirs that waited in the queue: it is said now and leaves the queue
+  const pair=REPLIES.line(st,npcId,cls,'open')||BANK.deflect[0];
+  if(pair.takes){st.queue=(st.queue||[]).filter(e=>e.id!==pair.takes);st.carry={npc:npcId,week:pair.takes}}
+  return [sayOp(st,npcId,pair)];
 }
 // reply(state, npcId, text, opts) -> accepted ops: [SAY (+ MEM / IMG / SUSPECT)].
 // The words are the existing scripted ones (freeReply and the Overmind relays); a cropped capture the NPC owns gets the authored "busted" line.

@@ -88,3 +88,22 @@ test('an act with no person or no text does nothing and takes no hint', async ()
   assert.equal(await g.EGO.runner.perform(s, { id: 't:none', act: { type: 'say', npc: 'nobody', pl: 'x', en: 'x' } }), false);
   assert.equal(seen.includes('hint.taken'), false);
 });
+
+test('a step whose event never comes fails on its deadline: ego.step.failed on the bus, the step dropped, the runner free again', async () => {
+  const { g, s } = game();
+  const fails = [];
+  g.BUS.on('ego.step.failed', e => fails.push(e.data));
+  s.chats.adam.push({ who: 'npc', at: '15:01', day: 0, pl: 'hej', us: 'hey', week: 'w0_901_adam', seenAt: null });
+  const hl = g.OS.highlight; g.OS.highlight = Object.assign((...a) => { g.OS.minimize('chat'); return hl(...a); }, hl);   // the window goes away at once: the dwell never completes, line.seen never comes
+  g.EGO.runner.drive(true);           // as on the page: the pulses come from a driver
+  try {
+    const p = g.EGO.runner.perform(s, { id: 't:read', kind: 'czytanie', act: { type: 'read', npc: 'adam', to: 'adam' } });
+    for (let i = 0; i < 4 * (g.EGO.runner.BEATS + 2); i++) { g.SESSION.beat(s); await new Promise(r => setImmediate(r)); }
+    assert.equal(await p, false, 'the step is dropped');
+  } finally { g.EGO.runner.drive(false); g.OS.highlight = hl; }
+  assert.ok(fails.length >= 1, 'ego.step.failed was reported');
+  assert.deepEqual(J(fails[0]), { step: 'read', waiting: 'line.seen' });
+  assert.equal(g.EGO.runner.failed(), true);
+  assert.equal(g.EGO.runner.busy(), false, 'the runner is free: the rules can offer again');
+  assert.equal(g.EGO.runner.status(), null);
+});

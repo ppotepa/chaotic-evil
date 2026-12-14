@@ -77,7 +77,7 @@ test('the gate: unseen holds everything, a seen question unanswered waits two da
   g.WORLD.ensure(st).seed = 'gate';
   const a = { asks: {} };
   const chat = st.chats.marta;
-  const ask = (evId, day, seen) => { chat.push({ who: 'npc', week: evId, day, min: 1000, seenAt: seen ? { day, minute: 1010 } : null, pl: 'x?', us: 'x?' }); (a.asks.marta ??= []).push({ evId, day, topic: 'about:adam' }); };
+  const ask = (evId, day, seen) => { chat.push({ who: 'npc', week: evId, day, min: 1000, source: 'agenda', seenAt: seen ? { day, minute: 1010 } : null, pl: 'wiesz coś o Marku?', us: 'do you know anything about Marek?' }); (a.asks.marta ??= []).push({ evId, day, topic: 'about:adam' }); };
   const wr = { kind: 'news', subject: 'adam', domain: 'work' };
   assert.deepEqual({ ...P.gate(st, a, 'marta', wr) }, {}, 'nothing asked yet');
   ask('e1', 2, false);
@@ -89,8 +89,20 @@ test('the gate: unseen holds everything, a seen question unanswered waits two da
   st.day = 5;
   ask('e2', 4, true);
   assert.equal(P.gate(st, a, 'marta', wr).block, true, 'never a third time');
-  chat.push({ who: 'it', pl: 'tak', us: 'yes', day: 5, min: 1000 });
-  assert.deepEqual({ ...P.gate(st, a, 'marta', wr) }, {}, 'answered: the talk starts afresh');
+  chat.push({ who: 'it', pl: 'nie wiem nic pewnego', us: 'i know nothing sure', day: 5, min: 1000 });
+  assert.equal(P.gate(st, a, 'marta', wr).block, true, 'answered, and nothing new about him reached her: not asked again');
+  g.WORLD.ensure(st).log.push({ type: 'life', npc: 'adam', domain: 'work', stage: 2, day: 6 });
+  st.day = 6;
+  assert.equal(P.gate(st, a, 'marta', wr).block, true, 'asked twice and answered twice: enough for the week, whatever came since');
+  // one answered question and a new trace: asked again, referring to the answer
+  const c2 = st.chats.ania;
+  c2.push({ who: 'npc', week: 'f1', day: 3, min: 1000, source: 'agenda', seenAt: { day: 3, minute: 1010 }, pl: 'wiesz coś o Marku?', us: 'do you know anything about Marek?' });
+  (a.asks.ania ??= []).push({ evId: 'f1', day: 3, topic: 'about:adam' });
+  c2.push({ who: 'it', pl: 'nie wiem nic pewnego', us: 'i know nothing sure', day: 3, min: 1010 });
+  const again = P.gate(st, a, 'ania', wr);
+  assert.equal(again.after, true, 'answered, and a new trace of him came since: asked again, referring to the answer');
+  assert.equal(again.nothing, true, 'the answer was "I know nothing", the new line says so');
+  assert.match(P.AFTER('marta', 'u niego w domu chyba coś nie tak. wiesz coś o Marku?', 'x?', true)[0], /^Mówiłeś, że nic nie wiesz, ale u niego w domu chyba coś nie tak\. Wiesz coś o Marku\?$/);
 });
 
 test('the second ask refers to the first, in the person\'s own register and gender', () => {

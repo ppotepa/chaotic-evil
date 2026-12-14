@@ -31,7 +31,8 @@ function closeTimeMenus(){$('#timeMenu').classList.add('hidden');$('#startMenu')
 function playWait(max=120){
   if(state.over||timeLocked())return;
   closeTimeMenus();
-  const r=SESSION.wait(state,max);
+  const cap=HINTS.waitCap(state);   // never over the moment the last day's lesson is due
+  const r=SESSION.wait(state,Math.min(max,cap));
   clockNews(r.delivered);
   const it=r.interrupt;
   if(it&&(it.kind==='reply'||it.kind==='online'))OS.notify({text:it.at+' · '+name(it.from)+(it.kind==='reply'?L(' jest przy komputerze.',' is at the computer.'):L(' jest dostępny.',' is online.')),kind:'info',rank:4});

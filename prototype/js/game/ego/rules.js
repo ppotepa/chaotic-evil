@@ -79,12 +79,12 @@ const {lessons,LESSON_AT}=EGO.lessons;
     // the answers come before the boasts and the endorsements (a new line of talk to somebody), after the rest of the openings (the capture, the files, the week's own news)
     const lateOpen=h=>/^okazja:(boast|endorse)/.test(h.id);
     const held=h=>h.who&&open.has(h.who)&&/^(czytanie:(want|open)|okazja:boast)/.test(h.id);
-    const out=[...warnings(s),...rec.filter(h=>h.kind==='ostrzezenie'),...judges(s),...reading(s,ctx&&ctx.chatId).filter(h=>!held(h)),...lessons(s),...reads(s),...praise(s,f),...opens.filter(h=>!lateOpen(h)),...ans,...opens.filter(h=>lateOpen(h)&&!held(h)),...rec.filter(h=>h.kind!=='ostrzezenie'),...clock(s)];
+    const out=[...warnings(s),...rec.filter(h=>h.kind==='ostrzezenie'),...judges(s),...reading(s,ctx&&ctx.chatId).filter(h=>!held(h)),...reads(s),...lessons(s),...praise(s,f),...opens.filter(h=>!lateOpen(h)),...ans,...opens.filter(h=>lateOpen(h)&&!held(h)),...rec.filter(h=>h.kind!=='ostrzezenie'),...clock(s)];
     return out.map((h,i)=>({h,i})).sort((a,b)=>rank(s,a.h)-rank(s,b.h)||a.i-b.i).map(x=>x.h);
   }
-  // (A "read" step is last among the equals: a stream of new lines must not starve the day's lesson.)
+  // (Among the equals a read of new lines comes before the lesson, "read it before you do anything"; a lesson of the afternoon still goes before the openings and, within its rank, before the person EGO is focused on, so a stream of lines cannot hide it for long.)
   // A lesson waits behind the day's openings until the afternoon (16:00), then it goes first, so every day teaches its one thing without starving the game; the meeting lesson goes before everything.
-  function rank(s,h){const k=h.kind;return h.id==='lekcja:meeting'?-1:h.judge?0.5:k==='ostrzezenie'?0:k==='wyjscie'||k==='czytanie'||(k==='lekcja'&&(s.minute||0)>=LESSON_AT)?1:k==='okazja'?2:3}
+  function rank(s,h){const k=h.kind;return h.id==='lekcja:meeting'?-1:h.judge?0.5:k==='ostrzezenie'?0:k==='wyjscie'||k==='czytanie'||(h.lesson&&(s.minute||0)>=LESSON_AT)?1:k==='okazja'?2:3}
   // Which voice pushes: the devil for the dark game (plant, smear, hook, capture, warnings of being caught), the angel for the mask
   // (comfort, help, an offer, trust, letting a talk go). Both are It; the angel is the mask, not a conscience.
   const ANGEL_ID=/^(okazja:(help|eve|console)|ostrzezenie:(marek|trust:)|zegar:late)/;
@@ -102,6 +102,12 @@ const {lessons,LESSON_AT}=EGO.lessons;
     if(!last||last.who!=='it'||!last.awaitingReply||last.day!==s.day)return false;
     return !WORLD.endedToday(s,id);
   }
+  // Game minutes a "Czekaj" may run before the lesson of the last day is due (the meeting lesson shows from 17:30, so a wait must not jump over it); Infinity when none.
+  function waitCap(s){
+    const L=EGO.lessons.LESSONS.find(x=>x.key==='meeting'),h=store(s);
+    if(!s||!L||s.day!==L.day||(s.minute||0)>=L.from||(h&&h.lessons&&h.lessons.meeting!==undefined))return Infinity;
+    return L.from-(s.minute||0);
+  }
   function next(s,ctx={}){
     if(!s||!s.started||s.over||mode(s)==='off')return null;
     if(!ctx.force){const gh=guideHint(s);if(gh)return gh}   // one guide: on the first evening EGO leads, step by step
@@ -109,7 +115,7 @@ const {lessons,LESSON_AT}=EGO.lessons;
     const urgent=!ctx.force&&lessons(s).some(x=>x.id==='lekcja:meeting')&&!spentNow(s,{id:'lekcja:meeting'});
     if(!ctx.force&&!urgent&&h&&Number.isFinite(h.last)&&nowOf(s)-h.last<cd&&nowOf(s)>=h.last)return null;
     const foc=h&&h.focus&&h.focus.day===s.day?h.focus.npc:null;   // after a done act the same person comes first (within a rank)
-    const cs=foc?candidates(s,ctx).map((c,n)=>({c,n})).sort((a,b)=>rank(s,a.c)-rank(s,b.c)||((a.c.who!==foc)-(b.c.who!==foc))||a.n-b.n).map(x=>x.c):candidates(s,ctx);
+    const cs=foc?candidates(s,ctx).map((c,n)=>({c,n})).sort((a,b)=>rank(s,a.c)-rank(s,b.c)||(!!b.c.lesson-!!a.c.lesson)||((a.c.who!==foc)-(b.c.who!==foc))||a.n-b.n).map(x=>x.c):candidates(s,ctx);
     for(const c of cs){
       if((shownToday(s,c.id)&&!c.lesson)||spentNow(s,c)||c.pl===lastText(s)||textTired(s,c))continue;
       const who=c.who||targetOf(c.act);
@@ -135,7 +141,7 @@ const {lessons,LESSON_AT}=EGO.lessons;
     const night=(s.minute||0)>=24*60;
     if(shownToday(s,id))return null;
     const c=night?H(id,'zegar','Późno. Idź spać.','It is late. Go to sleep.'):H(id,'zegar','Nic tu po nas. Poczekaj, niech się coś zadzieje.','Nothing for us here. Wait, let something happen.');
-    const lt=lastText(s);if(lt===c.pl)return null;
+    const lt=lastText(s);if(lt===c.pl||textTired(s,c))return null;   // the same sentence at most twice a day, also when a balloon went unused
     return {id,kind:'zegar',side:'devil',tone:formOf(s).tone,pl:c.pl,en:c.en,act:night?{type:'sleep'}:{type:'wait'}};
   }
   // EGO's current line for one person (the tutorial's "write" step types it): the hint's own line when it is for them, else a plain question.
@@ -216,5 +222,5 @@ const {lessons,LESSON_AT}=EGO.lessons;
   const unseen=s=>{const h=store(s);return h&&h.n?Math.max(0,Math.min(h.n-(h.seen||0),logOf(s).length)):0};
   function markSeen(s){const h=store(s);if(h)h.seen=h.n||0}
   function egoTray(s){const n=s?unseen(s):0;return {badge:n>0?1:0,title:lang(s)==='pl'?'EGO: historia podpowiedzi':'EGO: hint history'}}
-return {awaitReply,whatOf,awaiting,pendingReply,noteSaid,fresh,reads,sigOf,spend,spentNow,shownToday,candidates,sideOf,lockedTo,next,line,entryOf,mark,unmark,said,tomorrow,tomorrowLine,tally,harms,setLast,flagDone,history,unseen,markSeen,egoTray,hhmm};
+return {waitCap,awaitReply,whatOf,awaiting,pendingReply,noteSaid,fresh,reads,sigOf,spend,spentNow,shownToday,candidates,sideOf,lockedTo,next,line,entryOf,mark,unmark,said,tomorrow,tomorrowLine,tally,harms,setLast,flagDone,history,unseen,markSeen,egoTray,hhmm};
 })();

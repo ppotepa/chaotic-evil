@@ -79,19 +79,8 @@ function setMode(s,m){if(!s||!MODES.includes(m))return mode(s);(s.hints=store(s)
 /* ---------------------------------------------------------------- a question left hanging (docs/game-model.md 14b item 11, 17) */
   // The kind of a question: a row's own `asks` field (smalltalk | invite | opinion | marek | check | talk), else a small reading of the line.
   const ASK_KINDS=['smalltalk','invite','opinion','marek','check','talk','other'];
-  const fold=t=>String(t||'').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g,'').replace(/ł/g,'l').replace(/[’']/g,'');
-  function askKind(id,m){
-    if(m&&ASK_KINDS.includes(m.asks))return m.asks;
-    const f=fold(m&&[m.pl,m.us,m.text].filter(Boolean).join(' | '));
-    const has=re=>re.test(f);
-    if(has(/skad (?:ta |to |ten )?(?:data|wiesz|masz|to)|od kogo (?:to )?(?:slyszal|wiesz|masz)|wyjasnic|kiedy to slyszal|where did you (?:hear|get)|explain (?:that|the date)/))return 'check';
-    if(id!=='adam'&&has(/\bmark(?:u|a|iem|owi)\b|\bmarek\b|\bmarc(?:u|iem)\b|slyszal\w* o nim|co u niego|about marek|heard about marek/))return 'marek';
-    if(has(/wpadniesz|przyjdziesz|przyjdz\b|masz ochote|chcesz (?:isc|wpasc|przyjsc|wpadac)|pamietasz o \d|zapraszam|bedziesz (?:tam|w)|come by|are you coming|will you come|want to (?:come|join)/))return 'invite';
-    if(has(/biore\?|brac\?|co o tym (?:myslisz|sadzisz)|co sadzisz|jak (?:ci sie|myslisz)|czy warto|co radzisz|prawda to\?|what do you think|should i\b|worth it/))return 'opinion';
-    if(has(/co tam|co u ciebie|jak (?:tam|leci|sie masz|minal)|co slychac|u ciebie (?:spokojnie|ok|dobrze)|a ty co robisz|co robisz|how are you|how is it going|what are you up to|whats up/))return 'smalltalk';
-    if(has(/pogadamy|masz chwile|jestes tam|zyjesz|odpiszesz|mozna liczyc na odpowiedz|moge liczyc na odpowiedz|czy cos sie stalo|\bhalo\b|odpisz|mozemy pogadac|moge cos (?:ci )?(?:napisac|powiedziec)|you there|are you alive|will you answer|can we talk|got a minute/))return 'talk';
-    return 'other';
-  }
+  // The reading of the words lives with the reply voice (replies/acts.js asksOf), which answers by the same kind.
+  const askKind=(id,m)=>REPLY_ACTS.asksOf(id,m);
   // The question the player has not answered: the last line of the person that was seen, no line of the player after it, from today or yesterday,
   // not a line of the offline voice (a reply asks back, and a talk of questions would never end). Returns {m, kind} or null.
   function asked(s,id){
@@ -140,10 +129,19 @@ function setMode(s,m){if(!s||!MODES.includes(m))return mode(s);(s.hints=store(s)
   // A follower who believes a boast and a circle mate who has not heard that slot: let the follower tell it (third-party endorsement).
   // An exchange about It with that person: a line of It's, then an answer of theirs that was seen (the boast was heard and answered).
   const exchanged=(s,id)=>{const c=chat(s,id),i=c.findIndex(m=>m.who==='it');return i>=0&&c.slice(i+1).some(m=>m.who==='npc'&&m.source!=='past'&&isSeen(m)&&/^reply/.test(m.source||''))};
+  // The first reply of the person after the boast was sent (the last line of It's that day before it): did it doubt, deflect or close the door?
+  function doubted(s,e){
+    const c=chat(s,e.to);let at=-1;
+    c.forEach((m,i)=>{if(m.who==='it'&&m.day===e.day)at=i});
+    const r=c.slice(at+1).find(m=>m.who==='npc'&&/^reply/.test(m.source||''));
+    return !!r&&['doubt','shut'].includes(REPLIES.stanceOf(s,e.to,r).tone);
+  }
   function endorser(s){
     const L=ledger(s);
     for(const e of L){
       if(e.from!=='it'||e.take!=='impressed'||gone(s,e.to)||unseenFrom(s,e.to).length||trust(s,e.to)<60||susp(s,e.to)>=WATCH||!exchanged(s,e.to))continue;
+      if(chat(s,e.to).some(m=>m.who==='it'&&EGO.T.isEndorse(m.text)))continue;   // the request goes to a person once in the week
+      if(doubted(s,e))continue;                                                    // not after a reply that doubted, shrugged or shut the door
       const b=club().concat('adam').filter(n=>n!==e.to&&!gone(s,n)&&mates(e.to,n)&&ACQUAINT.knows(s,e.to,n)&&!L.some(x=>x.to===n&&x.slot===e.slot)).sort()[0];
       if(b&&!/\d/.test(e.value))return {e,b};
     }
