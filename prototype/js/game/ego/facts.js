@@ -19,8 +19,8 @@ const MODES=['on','rare','off'],LOG_CAP=200,COOLDOWN=20,FINALE_DAY=7,OPEN=15*60;
   const statusOf=(s,id)=>{try{return PRESENCE.status(s,id)}catch(e){return null}};
   const online=(s,id)=>statusOf(s,id)==='online';
 const store=s=>(s.hints&&typeof s.hints==='object'?s.hints:null);
-function mode(s){const h=s&&store(s);return h&&MODES.includes(h.mode)?h.mode:'on'}
-function setMode(s,m){if(!s||!MODES.includes(m))return mode(s);(s.hints=store(s)||{}).mode=m;return m}
+function mode(s){return s?SETTINGS.get('hintsMode',s):'on'}
+function setMode(s,m){if(!s||!MODES.includes(m))return mode(s);return SETTINGS.set('hintsMode',m,s)}
 
 /* ---------------------------------------------------------------- what the state says */
   const chat=(s,id)=>(s.chats&&s.chats[id])||[];
@@ -104,7 +104,7 @@ function setMode(s,m){if(!s||!MODES.includes(m))return mode(s);(s.hints=store(s)
   const EXCL=['employer','city','role','money'];   // WORLD.LEG.exclusive: the slots where two values collide
   const liveValues=(s,id,slot)=>!EXCL.includes(slot)?[]:ledger(s).filter(e=>e.slot===slot&&(e.to===id||mates(id,e.to))).map(e=>e.base);
   function pitch(s){
-    const L=ledger(s),lang=s.region==='PL'?0:1,imp=id=>WORLD.impressionable?WORLD.impressionable(s,id):false;
+    const L=ledger(s),lang=SETTINGS.get('region',s)==='PL'?0:1,imp=id=>WORLD.impressionable?WORLD.impressionable(s,id):false;
     const c=[];
     ['adam',...club()].forEach((id,i)=>{
       if(gone(s,id)||susp(s,id)>=WATCH||!PITCH[id]||!(s.contacts&&s.contacts[id])||unseenFrom(s,id).length)return;   // a chat with lines not read offers 'read', and the next person is pitched meanwhile

@@ -1,7 +1,7 @@
 'use strict';
 const test = require('node:test');
 const assert = require('node:assert/strict');
-const WCL = require('../../prototype/js/wcl.js');
+const WCL = require('../../prototype/js/game/wcl/wcl.js');
 
 const POSITIVE = {
   orientation: ['Marta jest lesbijką', 'marta jest lesbijka', 'on jest gejem', 'podobno Tomek to gej', 'wszyscy wiedza ze jest homoseksualistą', 'he is gay', 'she is a lesbian', 'He is a homosexual', 'orientacja seksualna Adama', 'sexual orientation'],

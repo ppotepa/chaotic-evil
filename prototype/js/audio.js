@@ -192,7 +192,7 @@ const soundscape=(()=>{
   let ctx,channels,master,duck,scene='menu',unavailable=false;
   let queued=null,finalVoice=false;
   const clips=new Map(),live=new Map();
-  const active=()=>ctx && state.sound && !document.hidden;
+  const active=()=>ctx && SETTINGS.get('sound') && !document.hidden;
   function stop(slot){
     const old=live.get(slot);
     if(!old)return;
@@ -216,7 +216,7 @@ const soundscape=(()=>{
     return clips.get(key);
   }
   function play(slot,channel,key,delay=0,loop=false,done){
-    if(!active() || !state.volumes[channel])return;
+    if(!active() || !SETTINGS.level(channel))return;
     const clip=buffer(key);
     stop(slot);
     const src=ctx.createBufferSource();
@@ -239,24 +239,24 @@ const soundscape=(()=>{
   }
   function mix(startBed=true){
     if(!ctx)return;
-    master.gain.value=state.sound ? .86:0;
-    for(const key of Object.keys(channels))channels[key].gain.value=state.volumes[key]/100;
-    if(!state.sound || document.hidden){hush();return}
-    if(!state.volumes.voice){
+    master.gain.value=SETTINGS.get('sound') ? .86:0;
+    for(const key of Object.keys(channels))channels[key].gain.value=SETTINGS.level(key)/100;
+    if(!SETTINGS.get('sound') || document.hidden){hush();return}
+    if(!SETTINGS.level('voice')){
       stop('voice');queued=null;finalVoice=false;duck.gain.value=1;
     }
-    if(!state.volumes.music){
+    if(!SETTINGS.level('music')){
       stop('score');
       if(scene==='menu')stop('bed');
     }
-    if(!state.volumes.desktop){
+    if(!SETTINGS.level('desktop')){
       for(const slot of ['ui','action','notice','call'])stop(slot);
       if(scene==='desktop')stop('bed');
     }
     if(startBed)bed();
   }
   function unlock(event){
-    if(!state.sound||unavailable||document.hidden)return;
+    if(!SETTINGS.get('sound')||unavailable||document.hidden)return;
     if(!ctx){
       try{
         ctx=new (window.AudioContext||window.webkitAudioContext)();
@@ -286,7 +286,7 @@ const soundscape=(()=>{
     if(next==='desktop')cue('login');
   }
   function cue(key,delay=0){
-    if(!active() || !state.volumes.desktop)return;
+    if(!active() || !SETTINGS.level('desktop'))return;
     if(key==='hang'||key==='phone')stop('call');
     const slot=['receive','mail'].includes(key)?'notice':
       ['click','open','close','key'].includes(key)?'ui':key==='phone'?'call':'action';
@@ -294,7 +294,7 @@ const soundscape=(()=>{
     play(slot,'desktop',key,delay);
   }
   function speak(label,final=false){
-    if(!active()||!state.volumes.voice||!EGO_SPEECH[label])return;
+    if(!active()||!SETTINGS.level('voice')||!EGO_SPEECH[label])return;
     if(final)queued=null;
     else if(live.has('voice')){
       // One waiting callout at most. A capture must never displace a story line.

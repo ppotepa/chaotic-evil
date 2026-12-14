@@ -92,7 +92,8 @@ test('the real week plus the world: the same play gives the same save', () => {
 test('no global randomness or clock in the engine sources', () => {
   const { readFileSync } = require('node:fs');
   const { join } = require('node:path');
-  for (const f of ['world.js', 'data-catalog.js']) {
+  const worldParts = require('node:fs').readdirSync(join(__dirname, '../../prototype/js/game/world')).map(n => 'game/world/' + n);
+  for (const f of [...worldParts, 'data-catalog.js']) {
     const src = readFileSync(join(__dirname, '../../prototype/js', f), 'utf8').replace(/\/\*[\s\S]*?\*\//g, '').replace(/\/\/.*$/gm, '');
     assert.equal(/Math\.random|Date\.now|new Date\(\)|performance\.now/.test(src), false, f);
   }

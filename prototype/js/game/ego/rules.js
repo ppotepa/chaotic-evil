@@ -176,7 +176,7 @@ const {lessons,LESSON_AT}=EGO.lessons;
   }
   // The day the player plays next: after the night (the summary opens at 15:00 of the new day) it is today, otherwise tomorrow.
   // The pair also reads as a string in the player's language (String(t)), for callers that print it directly.
-  const said=(s,t)=>Object.defineProperty(t,'toString',{value:()=>s.region==='PL'?t.pl:t.en,enumerable:false});
+  const said=(s,t)=>Object.defineProperty(t,'toString',{value:()=>SETTINGS.get('region',s)==='PL'?t.pl:t.en,enumerable:false});
   function tomorrow(s){
     if(!s||mode(s)==='off'||!heardLine(s))return null;
     const t=tomorrowLine(s);

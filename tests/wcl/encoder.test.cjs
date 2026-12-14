@@ -1,7 +1,7 @@
 'use strict';
 const test = require('node:test');
 const assert = require('node:assert/strict');
-const WCL = require('../../prototype/js/wcl.js');
+const WCL = require('../../prototype/js/game/wcl/wcl.js');
 
 const view = () => ({
   day: 34, date: '2006-10-04', weekday: 'wed', time: '19:40', lang: 'pl',

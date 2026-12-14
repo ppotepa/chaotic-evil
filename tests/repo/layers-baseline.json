@@ -1,32 +1,33 @@
 {
  "totals": {
-  "page": 16,
+  "page": 0,
   "time": 0,
-  "guards": 233,
+  "guards": 174,
   "reassign": 1,
-  "escaper": 7,
+  "escaper": 5,
   "twoLang": 3,
-  "big": 6
+  "big": 4
  },
  "files": {
   "adapters/driver.js": {},
+  "adapters/storage.js": {
+   "guards": 1
+  },
   "audio.js": {
    "big": 1
   },
   "boot.js": {},
   "briefcase.js": {
-   "guards": 13,
+   "guards": 12,
    "escaper": 1,
    "twoLang": 1,
    "big": 1
   },
   "capture.js": {},
   "clock.js": {
-   "guards": 28
+   "guards": 20
   },
-  "core.js": {
-   "page": 1
-  },
+  "core.js": {},
   "data-catalog.js": {
    "guards": 1
   },
@@ -60,15 +61,10 @@
    "guards": 17,
    "escaper": 1
   },
-  "ending.js": {
-   "page": 4,
-   "guards": 12,
-   "escaper": 1,
-   "big": 1
-  },
   "episode.js": {},
   "flow.js": {},
   "game/ego/ego.js": {},
+  "game/ego/endorse.js": {},
   "game/ego/facts.js": {},
   "game/ego/guide.js": {},
   "game/ego/lessons.js": {},
@@ -77,11 +73,59 @@
   "game/ego/runner.js": {},
   "game/ego/steps.js": {},
   "game/ego/texts.js": {},
+  "game/ego/verdicts.js": {},
   "game/ego/warnings.js": {},
+  "game/ending.js": {
+   "guards": 2,
+   "big": 1
+  },
+  "game/mornings.js": {
+   "guards": 1
+  },
   "game/notice-plan.js": {},
+  "game/replies/acts.js": {},
+  "game/replies/answers.js": {},
+  "game/replies/bank-outcomes.js": {},
+  "game/replies/bank.js": {},
+  "game/replies/people.js": {},
+  "game/replies/replies.js": {},
+  "game/replies/smalltalk.js": {},
+  "game/talk-order.js": {},
   "game/talk.js": {},
+  "game/wcl/base.js": {},
+  "game/wcl/checks.js": {
+   "guards": 1
+  },
+  "game/wcl/encoder.js": {},
+  "game/wcl/excluded.js": {},
+  "game/wcl/handlers.js": {},
+  "game/wcl/parser.js": {},
+  "game/wcl/text.js": {},
+  "game/wcl/validate.js": {},
+  "game/wcl/wcl.js": {},
+  "game/world/api.js": {},
+  "game/world/base.js": {},
+  "game/world/beliefs.js": {},
+  "game/world/boasts.js": {},
+  "game/world/captures.js": {
+   "guards": 1
+  },
+  "game/world/domains.js": {},
+  "game/world/followups.js": {
+   "guards": 1
+  },
+  "game/world/image.js": {},
+  "game/world/legend.js": {},
+  "game/world/lines.js": {},
+  "game/world/night.js": {},
+  "game/world/ops.js": {},
+  "game/world/reply.js": {
+   "guards": 4
+  },
+  "game/world/view.js": {},
   "kernel/bus.js": {},
   "kernel/session.js": {},
+  "kernel/settings.js": {},
   "launcher.js": {
    "guards": 2
   },
@@ -94,11 +138,6 @@
    "twoLang": 1
   },
   "main.js": {},
-  "mornings.js": {
-   "page": 6,
-   "guards": 10,
-   "escaper": 1
-  },
   "offline.js": {
    "guards": 1
   },
@@ -130,42 +169,36 @@
   "render-mail.js": {
    "guards": 2
   },
-  "settings-screen.js": {
-   "guards": 5
-  },
+  "settings-screen.js": {},
   "shell/balloon.js": {},
   "shell/controls.js": {},
   "shell/dialogs.js": {},
+  "shell/dom.js": {},
+  "shell/mixer.js": {},
+  "shell/mornings-view.js": {},
   "shell/notices.js": {},
   "shell/os.js": {},
   "shell/page.js": {},
   "shell/power.js": {},
   "shell/programs.js": {},
+  "shell/reckoning.js": {
+   "guards": 1
+  },
   "shell/recording.js": {},
   "shell/snap.js": {},
+  "shell/start.js": {},
+  "shell/time.js": {
+   "guards": 1
+  },
   "sky.js": {
    "guards": 2
   },
-  "state.js": {
-   "page": 3
-  },
+  "state.js": {},
   "story-flow.js": {},
-  "tutorial-settings.js": {
-   "guards": 13
-  },
   "ui-config.js": {
    "guards": 1
   },
   "ui.js": {},
-  "wcl.js": {
-   "guards": 2,
-   "big": 1
-  },
-  "windows.js": {},
-  "world.js": {
-   "page": 2,
-   "guards": 21,
-   "big": 1
-  }
+  "windows.js": {}
  }
 }

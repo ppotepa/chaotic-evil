@@ -246,7 +246,7 @@ function candidates(st,a){
       a.bragged[t.e.id+'|'+t.n]=1;
       const r=W().legendPass(st,id,t.n,t.e.id,{day});
       if(!r.ok)return null;
-      const line=r.line[st.region==='PL'?'pl':'en'];
+      const line=r.line[SETTINGS.get('region',st)==='PL'?'pl':'en'];
       return log(st,{npc:id,act:'brag',target:t.n,motive:r.mock?`${id} laughs at what Artur claimed and tells ${t.n}`:`${id} passes on what Artur claimed about his past to ${t.n}`,
         slot:t.e.slot,value:r.entry.value,mock:r.mock,clash:r.clash,text:line});
     }});

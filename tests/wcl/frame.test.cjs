@@ -3,7 +3,7 @@
 // the input budget with its drop order, and the repeat check of SAY.
 const test = require('node:test');
 const assert = require('node:assert/strict');
-const WCL = require('../../prototype/js/wcl.js');
+const WCL = require('../../prototype/js/game/wcl/wcl.js');
 
 const WHO = {
   pl: { name: 'Robert', age: 29, home: 'Wierzbin, osiedle przy rynku', work: 'Naprawa komputerów (stoisko przy rynku), techniczny admin forum', knowsIt: 'Zna go z forum, od zeszłego lata.' },

@@ -93,7 +93,7 @@ const {trust,W}=EGO.F;
     // the legend: the devil's tuned boast (a line to send on days 0-1, the voice later); the angel lets a follower tell it
     if(s.day>0||heardLine(s)){
       const pb=pitch(s);
-      if(pb){const lang=s.region==='PL'?0:1;out.push(H('okazja:boast:'+pb.id,'okazja',pb.p.hint[0],pb.p.hint[1],{who:pb.id,side:'devil',act:{to:pb.id,pl:pb.p.act[0],en:pb.p.act[1],topic:pb.p.topic}}))}
+      if(pb){const lang=SETTINGS.get('region',s)==='PL'?0:1;out.push(H('okazja:boast:'+pb.id,'okazja',pb.p.hint[0],pb.p.hint[1],{who:pb.id,side:'devil',act:{to:pb.id,pl:pb.p.act[0],en:pb.p.act[1],topic:pb.p.topic}}))}
       const en=endorser(s);
       if(en&&WORLD.legendAbout){const {e,b}=en,ab=WORLD.legendAbout(e),alts=endorseSet(s,e.to,b,(PASS[e.to]||{})[e.slot]||PASS_SLOT[e.slot]);
         out.push(H('okazja:endorse:'+e.to+'+'+b,'okazja',`Niech ${pname(e.to,false)} opowie ${form(b,'dat')} ${ab.pl}. Z ${g(e.to,'jego','jej')} ust brzmi lepiej.`,

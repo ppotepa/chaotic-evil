@@ -1,29 +1,17 @@
 'use strict';
 $('#startBtn').addEventListener('click',()=>OS.start.toggle());
+// Whatever the player does may move something the highlight points at (shell/balloon.js draws it again once per frame).
+document.addEventListener('click',queueTutorial);
+window.addEventListener('resize',queueTutorial);document.addEventListener('pointerup',queueTutorial);document.addEventListener('keydown',queueTutorial);
 // Input unlocks audio, including keyboard navigation on the title screen.
 document.addEventListener('click',soundscape.unlock,true);
 document.addEventListener('keydown',soundscape.unlock,true);
 document.addEventListener('visibilitychange',soundscape.visibility);
-document.addEventListener('change',e=>{
-  if(e.target.id==='fxSetting')state.fx=e.target.checked;
-  if(e.target.id==='introSetting')state.intro=e.target.checked;
-  if(e.target.id==='soundSetting')setSound(e.target.checked);
-  save();
-});
-document.addEventListener('input',e=>{
-  const channel=e.target.dataset.volume;
-  if(!channel)return;
-  state.volumes[channel]=e.target.valueAsNumber;
-  updateMixer();
-  soundscape.mix();
-  save();
-});
 document.addEventListener('click',e=>{
   const button=e.target.closest('button');
   if(!button)return;
   const d=button.dataset;
-  if(d.preview){soundscape.preview(d.preview);return}
-  if(button.id==='traySound'){setSound(!state.sound);return}
+  if(d.preview||button.id==='traySound')return;   // the sound panel and the tray button make their own sound (shell/mixer.js)
   if(d.digit||d.dial)soundscape.cue('key');
   else if(d.open||d.task)soundscape.cue('open');
   else if(d.window)soundscape.cue('close');

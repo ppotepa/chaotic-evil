@@ -5,7 +5,7 @@
 const PULSE=(()=>{
 let timer=null,hooks=null,beats=0,waiting=[];
 // Test-only pace (beats per real second): ?pace=N in the URL or localStorage 'pace'. Absent or 1 = the pace of play. The rules count beats, never seconds.
-const pace=()=>{let n=1;try{const q=/[?&]pace=(\d+(?:\.\d+)?)/.exec(globalThis.location&&location.search||'');const v=q?q[1]:globalThis.localStorage&&localStorage.getItem('pace');if(v&&Number(v)>0)n=Math.min(200,Number(v))}catch(e){}return n};
+const pace=()=>{let n=1;try{const q=/[?&]pace=(\d+(?:\.\d+)?)/.exec(globalThis.location&&location.search||'');const v=q?q[1]:SETTINGS.get('pace');if(v&&Number(v)>0)n=Math.min(200,Number(v))}catch(e){}return n};
 const every=()=>Math.max(5,Math.round(SESSION.BEAT_MS/pace()));
 const per=()=>Math.max(1,Math.round(pace()*every()/SESSION.BEAT_MS));
 const tickN=()=>{for(let i=per();i>0;i--)step()};

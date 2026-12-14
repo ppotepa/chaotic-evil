@@ -6,7 +6,7 @@ import { createRequire } from 'node:module';
 import { dayKey } from './limits.mjs';
 import { buildPrompt } from '../prompts/build.mjs';
 
-const WCL = createRequire(import.meta.url)('../../prototype/js/wcl.js');
+const WCL = createRequire(import.meta.url)('../../prototype/js/game/wcl/wcl.js');
 
 export const ENDPOINTS = {
   '/api/npc/reply': ['reply', 'classify'],

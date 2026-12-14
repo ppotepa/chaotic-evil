@@ -21,6 +21,7 @@
  *   guide        a guided step of EGO waits for the player's act (set and released by game/ego/guide.js)
  * Day change in steps, each returning what happened so the page can play its animation between them:
  *   closeDay -> night -> morning (events day.closing, night.ran, morning.reached).
+ * fresh(prefs, seed) builds the state of a new game (shell/start.js calls it).
  */
 const SESSION=(()=>{
 const BEAT_MS=1000;                         // the length of a beat in the pace of play (a unit, not a timer)
@@ -158,5 +159,15 @@ async function advanceToAsync(st,target){
   if(target>MAX_DAY&&!st.over)await day();
 }
 
-return {BEAT_MS,BEATS_PER_MINUTE,beat,onBeat,offBeat,get pulses(){return pulses},advance,wait,sleep,closeDay,night,morning,advanceTo,advanceToAsync,reply,hold,release,holdWhen,held};
+// A new game: a clean state that carries the player's choices (prefs from SETTINGS.keep), the past of the town seeded and the week's chance
+// seeded with `seed` (the page picks one). The state becomes the live one; the caller redraws.
+function fresh(prefs,seed){
+  state={...initial(),started:true};
+  SETTINGS.restore(SETTINGS.CARRIED,prefs,state);
+  seedPast(state);
+  WORLD.ensure(state).seed=seed;
+  return state;
+}
+
+return {BEAT_MS,BEATS_PER_MINUTE,fresh,beat,onBeat,offBeat,get pulses(){return pulses},advance,wait,sleep,closeDay,night,morning,advanceTo,advanceToAsync,reply,hold,release,holdWhen,held};
 })();

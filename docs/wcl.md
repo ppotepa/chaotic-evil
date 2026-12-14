@@ -1,6 +1,6 @@
 # WCL: Wierzbin Context Language
 
-**Status:** the records described before the planned-records section are implemented in `prototype/js/wcl.js` (see [Reference implementation](#reference-implementation)). The script is shared by the browser, the local server and the tests ([llm-roadmap.md](llm-roadmap.md), step T3).
+**Status:** the records described before the planned-records section are implemented in `prototype/js/game/wcl/wcl.js` (see [Reference implementation](#reference-implementation)). The script is shared by the browser, the local server and the tests ([llm-roadmap.md](llm-roadmap.md), step T3).
 
 WCL is a line-oriented text format, UTF-8, used in both directions between the engine and the model. It is deliberately small so that prompts stay short and every line can be validated independently.
 
@@ -92,7 +92,7 @@ The first line of every prompt carries `@WCL 0`. A change that breaks old record
 
 ## Reference implementation
 
-`prototype/js/wcl.js`: UMD classic script (`module.exports` under Node, `window.WCL` in a page), no DOM, no dependencies. Tests: `tests/wcl/` (`node --test "tests/wcl/*.test.cjs"`).
+`prototype/js/game/wcl/wcl.js`: UMD classic script (`module.exports` under Node, `window.WCL` in a page), no DOM, no dependencies. Tests: `tests/wcl/` (`node --test "tests/wcl/*.test.cjs"`).
 
 ### API
 

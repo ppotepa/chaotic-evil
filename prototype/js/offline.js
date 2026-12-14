@@ -26,7 +26,7 @@ BUS.on('line.added',(e,st)=>{
 
 const OFFLINE=(()=>{
 const isNpc=id=>CATALOG_DATA.NPC_IDS.includes(id);
-const lang=st=>st.region==='PL'?0:1;
+const lang=st=>SETTINGS.get('region',st)==='PL'?0:1;
 const fold=t=>plainWords(String(t||'')).replace(/[^\p{L}\p{N}\s.'_-]/gu,' ').replace(/\s+/g,' ').trim();
 // pair -> the text of the game's language
 const textOf=(st,pair)=>pair[lang(st)];
@@ -81,7 +81,7 @@ function classify(st,npcId,text,opts={}){
 // The legend (game-model 8.3a): the reader's self-claims of It as BOAST ops for the addressed person (one of the nine).
 function boastRaw(st,npcId,text){
   if(!isNpc(npcId))return [];
-  return WORLD.readBoast(text,st.region==='PL'?'pl':'en').map(b=>({kind:'BOAST',data:{to:npcId,slot:b.slot,value:b.value,size:b.size,claim:b.claim}}));
+  return WORLD.readBoast(text,SETTINGS.get('region',st)==='PL'?'pl':'en').map(b=>({kind:'BOAST',data:{to:npcId,slot:b.slot,value:b.value,size:b.size,claim:b.claim}}));
 }
 function boastOps(st,npcId,text){const ops=boastRaw(st,npcId,text);return ops.length?PIPE.admit(st,'classify',npcId,ops):[]}
 function claimOp(st,w,npcId,to,raw,opts){

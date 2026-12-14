@@ -4,7 +4,7 @@ const test = require('node:test');
 const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const path = require('node:path');
-const WCL = require('../../prototype/js/wcl.js');
+const WCL = require('../../prototype/js/game/wcl/wcl.js');
 const { makeCtx } = require('./ctx.cjs');
 
 const dir = path.join(__dirname, 'fixtures');

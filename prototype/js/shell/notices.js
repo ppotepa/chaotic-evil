@@ -86,8 +86,8 @@ OS.notify=notify;
 /* ---- stamps ---- */
 const stamps=[];let busy=false,polling=false,fxTimer=0;
 function stamp(label){
-  const mode=state.egoFx||'full';
-  if(!state.fx||mode==='off'){soundscape.announce(label);return}
+  const mode=SETTINGS.get('egoFx');
+  if(!SETTINGS.get('fx')||mode==='off'){soundscape.announce(label);return}
   if(stamps.length>=4)stamps.shift();
   stamps.push(label);pump();
 }
@@ -96,7 +96,7 @@ function pump(){
   if(OS.dialog.isOpen()||up()>=AT_ONCE){if(!polling){polling=true;setTimeout(()=>{polling=false;pump()},RETRY_MS)}return}
   const label=stamps.shift();busy=true;
   soundscape.announce(label);
-  const mode=state.egoFx||'full',el=document.querySelector('#ego'),reduced=mode==='reduced',b=el.querySelector('b');
+  const mode=SETTINGS.get('egoFx'),el=document.querySelector('#ego'),reduced=mode==='reduced',b=el.querySelector('b');
   el.style.setProperty('--ego-color',EGO_COLORS[label]||'#e4ed89');
   b.textContent=label;
   b.style.fontSize=label.length>13?'45px':label.length>9?'54px':'72px';

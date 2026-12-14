@@ -1,6 +1,6 @@
 'use strict';
 // Realistic WCL inputs for prompt tests (not a test file). Built with WCL.encode from fixture views.
-const WCL = require('../../prototype/js/wcl.js');
+const WCL = require('../../prototype/js/game/wcl/wcl.js');
 
 const base = (over) => Object.assign({
   day: 34, date: '2006-10-04', weekday: 'wed', time: '19:40', lang: 'pl',

@@ -8,7 +8,7 @@ import { handleWcl, cleanOutput, checkRequest, MAX_TOKENS, MAX_LINES, WCL_MAX_CH
 import { createStubProvider } from '../../ruin/providers/stub.mjs';
 
 const require = createRequire(import.meta.url);
-const WCL = require('../../prototype/js/wcl.js');
+const WCL = require('../../prototype/js/game/wcl/wcl.js');
 const { inputs } = require('../prompts/fixtures.cjs');
 const IN = inputs();
 const logLines = app => readFileSync(join(app.logs, readdirLog(app)), 'utf8').trim().split('\n').map(l => JSON.parse(l));

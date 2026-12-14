@@ -23,7 +23,6 @@ const LLMSettings = (() => {
     }
     return t('Silnik gotowy.', 'The engine is ready.');
   }
-  const SOURCE_KEY = 'ce.llm.source';
   const KEY_RE = /^[A-Za-z0-9_\-.]{16,200}$/;
   let pickApi = false, testing = false, tested = null, keyNote = '';
   const shortModel = m => String(m || '').replace(/-UD-Q\w+$|-Q\d\w*$/i, '');
@@ -122,7 +121,7 @@ const LLMSettings = (() => {
       <span class="set-l">${t('Wywołania', 'Calls')}</span><div class="set-c" id="llmUsage">${usageText(st)}</div>
       <span class="set-l">${t('Stan', 'Status')}</span><div class="set-c"><div id="llmStatus" role="status">${text(st)}</div></div>`;
   }
-  const remember = name => { try { localStorage.setItem(SOURCE_KEY, name); } catch {} };
+  const remember = name => SETTINGS.set('llmSource', name);
   if (typeof document !== 'undefined') {
     document.addEventListener('change', e => {
       if (!e.target || e.target.id !== 'llmSource' || typeof LLM === 'undefined') return;
@@ -155,7 +154,7 @@ const LLMSettings = (() => {
     });
     // A model is required: probe the server once at load and switch on when a source answers (file:// and a server without a source stay quiet).
     let source = null;
-    try { source = localStorage.getItem(SOURCE_KEY); } catch {}
+    source = SETTINGS.get('llmSource');
     if (typeof LLM !== 'undefined' && source !== 'off' && /^https?:$/.test(location.protocol)) LLM.enable(true).then(st => {
       // The source picked last time wins over the server's default, when the server still offers it.
       const want = (st.choices || []).find(c => c.name === source && c.configured === 'yes');
@@ -170,11 +169,10 @@ const LLMSettings = (() => {
  * SetupScreen.run(done) shows the steps in #overlay and calls done() when the player has continued. Skipped under window.QUICK_BOOT / SKIP_SETUP. */
 const SetupScreen = (() => {
   const t = (pl, en) => (typeof L === 'function' ? L(pl, en) : en);
-  const SOURCE_KEY = 'ce.llm.source';
   const OFF = 'off';
   const web = () => typeof location !== 'undefined' && /^https?:$/.test(location.protocol);
-  const get = () => { try { return localStorage.getItem(SOURCE_KEY); } catch { return null; } };
-  const put = v => { try { localStorage.setItem(SOURCE_KEY, v); } catch {} };
+  const get = () => SETTINGS.get('llmSource');
+  const put = v => SETTINGS.set('llmSource', v);
   const clean = s => String(s || '').replace(/[\u0000-\u001f\u007f<>]/g, ' ').replace(/\s+/g, ' ').trim().slice(0, 24);
   const WHY = {
     ready: () => t('Gotowy', 'Ready'), no_key: () => t('Brak klucza', 'No key'), binary_not_found: () => t('Nie znaleziono programu', 'Program not found'),
@@ -247,11 +245,11 @@ const SetupScreen = (() => {
 
   function nameStep(list, back, done) {
     const o = box('name');
-    const lang = () => (state.region === 'PL' ? 'pl' : 'en');
+    const lang = () => (SETTINGS.get('region') === 'PL' ? 'pl' : 'en');
     const src = get(), current = src && src !== OFF ? label(list, src) : t('Offline (bez modelu)', 'Offline (no model)');
     o.innerHTML = `<div class="launcher ce-settings" id="setupName"><div class="set-form"><h2>${t('Jak się nazywasz?', 'What is your name?')}</h2>
       <p class="set-hint" style="display:block">${t('Tak będą nazywać cię ludzie w mieście.', 'This is what people in town will call you.')}</p>
-      <div class="set-c"><input id="setupNameInput" type="text" maxlength="24" autocomplete="off" spellcheck="false" aria-label="${t('Imię', 'Name')}" value="${esc(state.playerName || 'Artur')}">
+      <div class="set-c"><input id="setupNameInput" type="text" maxlength="24" autocomplete="off" spellcheck="false" aria-label="${t('Imię', 'Name')}" value="${esc(SETTINGS.get('playerName'))}">
         <button type="button" data-setup="roll">${t('Losuj', 'Roll')}</button></div>
       <p class="set-out" id="setupModelNote">${t('Model', 'Model')}: ${esc(current)} · <button type="button" class="classic" data-setup="change">${t('Zmień', 'Change')}</button></p>
       <div class="set-c"><button type="button" class="classic" data-setup="next">${t('Dalej', 'Continue')}</button></div></div></div>`;
@@ -261,7 +259,7 @@ const SetupScreen = (() => {
       if (!b) return;
       if (b.dataset.setup === 'roll') { input.value = pickName(lang()); }
       else if (b.dataset.setup === 'change') { o.onclick = null; back(); }
-      else if (b.dataset.setup === 'next') { o.onclick = null; state.playerName = clean(input.value) || 'Artur'; save(); done(); }
+      else if (b.dataset.setup === 'next') { o.onclick = null; SETTINGS.set('playerName', clean(input.value) || 'Artur'); done(); }
     };
     input.onkeydown = e => { if (e.key === 'Enter') o.querySelector('[data-setup="next"]').click(); };
   }

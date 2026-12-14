@@ -119,14 +119,14 @@ function mailLine(st,kind,th,why){
   const list=LADDER_MAIL[kind];
   if(!list||!list.length)return null;
   const e=ladderPick(list,th,th.subject),k=knowers(st,th.subject,why).at(-1)||th.subject,ctx={n:th.subject,k,key:th.key};
-  const s=ladderFill(e.s,ctx),b=ladderFill(e.b,ctx),lang=st.region==='PL'?0:1;
+  const s=ladderFill(e.s,ctx),b=ladderFill(e.b,ctx),lang=SETTINGS.get('region',st)==='PL'?0:1;
   return trusted({kind:'MAIL',data:{sender:e.from==='street'?'street':'org',subject:s[lang],body:b[lang],pair:{s,b}}});
 }
 function postLine(st,channel,list,th,why){
   if(!list||!list.length)return null;
   const threads=WORLD.threads(st),t=threads.find(x=>x.subject===th.subject&&x.predicate===why)||threads.find(x=>x.subject===th.subject);
   if(!t)return null;
-  const e=ladderPick(list,th,th.subject),ctx={n:th.subject,key:th.key},tt=ladderFill(e.t,ctx),pp=ladderFill(e.p,ctx),lang=st.region==='PL'?0:1;
+  const e=ladderPick(list,th,th.subject),ctx={n:th.subject,key:th.key},tt=ladderFill(e.t,ctx),pp=ladderFill(e.p,ctx),lang=SETTINGS.get('region',st)==='PL'?0:1;
   return trusted({kind:'POST',data:{channel,title:tt[lang],body:pp[lang],subject:th.subject,predicate:t.predicate,pair:{t:tt,p:pp}}});
 }
 
@@ -197,7 +197,7 @@ function turn(st,task,npcId,text,opts={}){
     }
   }
   if(task==='reply'&&WORLD.endedToday(st,npcId))return {ops:[],applied:[],dropped:[],via:'ended'};
-  const hook=!opts.offline&&('answer' in opts?()=>opts.answer:LLMHOOK[task]),lang=st.region==='PL'?0:1;
+  const hook=!opts.offline&&('answer' in opts?()=>opts.answer:LLMHOOK[task]),lang=SETTINGS.get('region',st)==='PL'?0:1;
   const offline=()=>task==='classify'?OFFLINE.classify(st,npcId,text,opts):OFFLINE.reply(st,npcId,text,opts);
   const OUT=['AGREE','GIVE','PROMISE','END'];
   // Who wrote the reply: the model (reply.model) or the canned bank (reply.bank). A model that failed never lets the bank speak: the person sends

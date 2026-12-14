@@ -24,8 +24,7 @@ function layout(){
   r.setProperty('--dbg-top',Math.max(0,Math.round((h-720*s)/2))+'px');
   document.querySelectorAll('.win:not(.max)').forEach(x=>{try{fit(x)}catch{}});
 }
-const orig=window.resizeFrame;
-if(typeof orig==='function')window.resizeFrame=function(){const v=orig.apply(this,arguments);layout();return v};
+onResizeFrame(layout);
 window.addEventListener('resize',layout);
 
 // ================= LEFT: Pip-Boy =================

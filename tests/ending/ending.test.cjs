@@ -4,7 +4,7 @@ const assert = require('node:assert/strict');
 const { load } = require('../helpers/load-game.cjs');
 const { sandbox } = require('../helpers/game.cjs');
 
-const campaign = load({ suffix: '({state, initial, WORLD, ENDING, PEOPLE})' });
+const campaign = load({ suffix: '({state, initial, WORLD, ENDING, RECKONING, PEOPLE})' });
 function game(region = 'PL') {
   const g = campaign.run(sandbox());
   const s = g.initial(); s.started = true; s.day = 12; s.region = region;
@@ -130,7 +130,7 @@ for (const region of ['PL', 'US']) {
     w.caps.c1 = { id: 'c1', day: 3, app: 'chat', npc: 'ania', shown: 2, omitted: 1, partial: 0, owners: ['ania', 'it'] };
     w.beliefs.push({ holder: 'ania', subject: 'it', pred: 'it_boasts', c: 60, via: [], day: 3 });
     w.legend.push({ id: 'lg1', from: 'it', to: 'ania', slot: 'job', value: 'pilot', take: 'impressed' });
-    g.ENDING.show(Object.assign(s, { ending: g.ENDING.outcome(s) }));
+    g.RECKONING.show(Object.assign(s, { ending: g.ENDING.outcome(s) }));
     const html = rows.join('');
     assert.ok(!/nietknięt|untouched/.test(html));
     const row = id =>  new RegExp(`<tr><td>${g.PEOPLE[id][region === 'PL' ? 'name' : 'en']}</td><td>([^<]*)</td><td>([^<]*)</td>`).exec(html);

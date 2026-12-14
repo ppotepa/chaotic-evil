@@ -6,13 +6,13 @@ const { game } = require('./helpers.cjs');
 
 test('index.html loads wcl, the catalog and the world as headless scripts in a sensible order', () => {
   const files = headlessFiles(), at = f => files.indexOf('js/' + f);
-  for (const f of ['wcl.js', 'data-catalog.js', 'world.js']) assert.ok(at(f) >= 0, f);
-  assert.ok(at('wcl.js') < at('world.js'));
-  assert.ok(at('data-catalog.js') < at('world.js'));
-  assert.ok(at('data-ladder-content.js') < at('world.js'));
-  assert.ok(at('state.js') < at('world.js'));
-  assert.ok(at('world.js') < at('capture.js'));
-  assert.ok(at('world.js') < at('story-flow.js'));
+  for (const f of ['game/wcl/wcl.js', 'data-catalog.js', 'game/world/base.js']) assert.ok(at(f) >= 0, f);
+  assert.ok(at('game/wcl/wcl.js') < at('game/world/base.js'));
+  assert.ok(at('data-catalog.js') < at('game/world/base.js'));
+  assert.ok(at('data-ladder-content.js') < at('game/world/base.js'));
+  assert.ok(at('state.js') < at('game/world/base.js'));
+  assert.ok(at('game/world/api.js') < at('capture.js'));
+  assert.ok(at('game/world/api.js') < at('story-flow.js'));
 });
 
 test('the headless game exposes WORLD, WCL and the catalog data, and the week runs to its last day', () => {

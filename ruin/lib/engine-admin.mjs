@@ -7,7 +7,7 @@ import { performance } from 'node:perf_hooks';
 import { guardedCall } from './guard.mjs';
 import { handleWcl } from './wcl-endpoints.mjs';
 
-const WCL = createRequire(import.meta.url)('../../prototype/js/wcl.js');
+const WCL = createRequire(import.meta.url)('../../prototype/js/game/wcl/wcl.js');
 
 export const KEY_PATTERN = /^[A-Za-z0-9_\-.]{16,200}$/;
 

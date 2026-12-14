@@ -84,6 +84,9 @@ body.devmode .frame{left:12px;top:12px;transform:scale(var(--scale,1));transform
 </div>
 <div id="overlay" class="overlay hidden"></div>
 <script src="js/core.js" data-headless></script>
+<script src="js/shell/dom.js" data-headless></script>
+<script src="js/adapters/storage.js" data-headless></script>
+<script src="js/kernel/settings.js" data-headless></script>
 <script src="js/data-people.js" data-headless></script>
 <script src="js/data-names.js" data-headless></script>
 <script src="js/data-story.js" data-headless></script>
@@ -91,7 +94,15 @@ body.devmode .frame{left:12px;top:12px;transform:scale(var(--scale,1));transform
 <script src="js/data-past.js" data-headless></script>
 <script src="js/data-irl.js" data-headless></script>
 <script src="js/data-ladder-content.js" data-headless></script>
-<script src="js/wcl.js" data-headless></script>
+<script src="js/game/wcl/base.js" data-headless></script>
+<script src="js/game/wcl/parser.js" data-headless></script>
+<script src="js/game/wcl/encoder.js" data-headless></script>
+<script src="js/game/wcl/excluded.js" data-headless></script>
+<script src="js/game/wcl/text.js" data-headless></script>
+<script src="js/game/wcl/checks.js" data-headless></script>
+<script src="js/game/wcl/handlers.js" data-headless></script>
+<script src="js/game/wcl/validate.js" data-headless></script>
+<script src="js/game/wcl/wcl.js" data-headless></script>
 <script src="js/data-catalog.js" data-headless></script>
 <script src="js/state.js" data-headless></script>
 <script src="js/kernel/bus.js" data-headless></script>
@@ -99,7 +110,20 @@ body.devmode .frame{left:12px;top:12px;transform:scale(var(--scale,1));transform
 <script src="js/game/talk-order.js" data-headless></script>
 <script src="js/game/notice-plan.js" data-headless></script>
 <script src="js/overmind.js" data-headless></script>
-<script src="js/world.js" data-headless></script>
+<script src="js/game/world/base.js" data-headless></script>
+<script src="js/game/world/captures.js" data-headless></script>
+<script src="js/game/world/beliefs.js" data-headless></script>
+<script src="js/game/world/domains.js" data-headless></script>
+<script src="js/game/world/lines.js" data-headless></script>
+<script src="js/game/world/followups.js" data-headless></script>
+<script src="js/game/world/night.js" data-headless></script>
+<script src="js/game/world/image.js" data-headless></script>
+<script src="js/game/world/reply.js" data-headless></script>
+<script src="js/game/world/boasts.js" data-headless></script>
+<script src="js/game/world/legend.js" data-headless></script>
+<script src="js/game/world/view.js" data-headless></script>
+<script src="js/game/world/ops.js" data-headless></script>
+<script src="js/game/world/api.js" data-headless></script>
 <script src="js/data-driver.js" data-headless></script>
 <script src="js/game/replies/bank.js" data-headless></script>
 <script src="js/game/replies/bank-outcomes.js" data-headless></script>
@@ -140,8 +164,10 @@ body.devmode .frame{left:12px;top:12px;transform:scale(var(--scale,1));transform
 <script src="js/briefcase.js" data-headless></script><!-- js:briefcase -->
 <script src="js/debug-panels.js"></script><!-- js:debug -->
 <script src="js/day-summary.js" data-headless></script><!-- js:misc -->
-<script src="js/ending.js" data-headless></script><!-- js:ending -->
-<script src="js/mornings.js" data-headless></script>
+<script src="js/game/ending.js" data-headless></script><!-- js:ending -->
+<script src="js/shell/reckoning.js" data-headless></script>
+<script src="js/game/mornings.js" data-headless></script>
+<script src="js/shell/mornings-view.js"></script>
 <script src="js/game/ego/texts.js" data-headless></script><!-- js:hints -->
 <script src="js/game/ego/endorse.js" data-headless></script>
 <script src="js/game/ego/facts.js" data-headless></script>
@@ -159,7 +185,9 @@ body.devmode .frame{left:12px;top:12px;transform:scale(var(--scale,1));transform
 
 <script src="js/sky.js"></script>
 <script src="js/ui.js"></script>
-<script src="js/tutorial-settings.js"></script>
+<script src="js/shell/mixer.js"></script>
+<script src="js/shell/time.js"></script>
+<script src="js/shell/start.js"></script>
 <script src="js/adapters/driver.js"></script>
 <script src="js/main.js"></script>
 <script>/* ?dev only: the Overmind lab (observer) loads in order; plain play never fetches it */

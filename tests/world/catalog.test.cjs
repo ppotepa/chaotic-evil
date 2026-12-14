@@ -1,7 +1,7 @@
 'use strict';
 const test = require('node:test');
 const assert = require('node:assert/strict');
-const WCL = require('../../prototype/js/wcl.js');
+const WCL = require('../../prototype/js/game/wcl/wcl.js');
 const DATA = require('../../prototype/js/data-catalog.js');
 const { game, J } = require('./helpers.cjs');
 

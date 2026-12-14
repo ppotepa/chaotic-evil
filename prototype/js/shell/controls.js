@@ -32,8 +32,8 @@ c('nextday',()=>playSleep());
 c('calendar',()=>OS.open('calendar'));
 c('reset',()=>{
   if(!confirm(L('Rozpocząć nową rozgrywkę?','Start a new session?')))return;
-  const region=state.region,fx=state.fx,prefs=soundPrefs();
-  sessionToken++;state=initial();state.region=region;state.fx=fx;Object.assign(state,prefs);
+  const prefs=SETTINGS.keep(['region','fx','sound','volumes']);
+  sessionToken++;state=initial();SETTINGS.restore(['region','fx','sound','volumes'],prefs);
   CLOCK.start(state);pending.clear();OS.closeAll();activeWin=null;
   selectedArchive=null;selectedMail=null;mailFolder='inbox';phoneNumber='';phoneText='';webPage='home';
   OS.refresh('all');save();launcher();

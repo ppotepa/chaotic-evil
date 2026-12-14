@@ -9,7 +9,7 @@ import { handleWcl } from '../ruin/lib/wcl-endpoints.mjs';
 import { createLocalProvider } from '../ruin/providers/local.mjs';
 
 const require = createRequire(import.meta.url);
-const WCL = require('../prototype/js/wcl.js');
+const WCL = require('../prototype/js/game/wcl/wcl.js');
 const { PEOPLE } = require('../prototype/overmind-lab/vocab.js');
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), '..');
 

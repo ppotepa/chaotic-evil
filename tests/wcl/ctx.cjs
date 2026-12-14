@@ -1,6 +1,6 @@
 'use strict';
 // Shared validator context for the tests. Not a test file (no .test.cjs suffix).
-const WCL = require('../../prototype/js/wcl.js');
+const WCL = require('../../prototype/js/game/wcl/wcl.js');
 
 const catalog = {
   'fired.for_cause': { weight: 3, category: 'work', domains: ['work', 'institutions', 'home'] },

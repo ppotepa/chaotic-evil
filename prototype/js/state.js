@@ -1,29 +1,24 @@
 'use strict';
 const STORE='ce-desktop-v04-campaign', BASE=Date.UTC(2006,8,1), DAY=86400000, MAX_DAY=7;   // Chapter 1: day 0 = Fri 1 Sep 2006 to day 7 = Fri 8 Sep, the club meeting at 18:00 (clock.js)
-const DEFAULT_VOLUMES={music:42,desktop:68,voice:78};
-const initial=()=>({version:5,started:false,tutorial:0,intro:false,region:'PL',day:0,minute:15*60,/* every day opens at 15:00; the window runs to 01:00 (minute 1500) */activeNpc:'adam',contacts:JSON.parse(JSON.stringify(PEOPLE)),chats:Object.fromEntries(Object.keys(PEOPLE).map(id=>[id,[]])),mail:[],archives:[],calls:[],events:[],unread:{},choices:{},seen:{},standing:{},sound:true,volumes:{...DEFAULT_VOLUMES},fx:true,ending:null,over:false,ladder:{threads:{},day:-1},street:[],queue:[],weekLoaded:[],log:[],logSeq:0,talk:{n:0}});
+const initial=()=>({version:5,started:false,tutorial:0,intro:SETTINGS.default('intro'),region:SETTINGS.default('region'),day:0,minute:15*60,/* every day opens at 15:00; the window runs to 01:00 (minute 1500) */activeNpc:'adam',contacts:JSON.parse(JSON.stringify(PEOPLE)),chats:Object.fromEntries(Object.keys(PEOPLE).map(id=>[id,[]])),mail:[],archives:[],calls:[],events:[],unread:{},choices:{},seen:{},standing:{},sound:SETTINGS.default('sound'),volumes:SETTINGS.default('volumes'),fx:SETTINGS.default('fx'),ending:null,over:false,ladder:{threads:{},day:-1},street:[],queue:[],weekLoaded:[],log:[],logSeq:0,talk:{n:0}});
 let state;
 try{
-  const raw=localStorage.getItem(STORE);
+  const raw=STORAGE.get(STORE);
   state=raw?JSON.parse(raw):null;
   if(!state){
-    const old=JSON.parse(localStorage.getItem('ce-desktop-v03-campaign')||'null');
+    const old=JSON.parse(STORAGE.get('ce-desktop-v03-campaign')||'null');
     state=old?.version===3?{...initial(),...old,version:4,started:true,tutorial:6}:initial();
   }
   if(state.version!==4&&state.version!==5)state=initial();
 }catch{state=initial()}
 state.street??=[];
-if(typeof state.sound!=='boolean')state.sound=true;
-state.volumes=Object.fromEntries(Object.entries(DEFAULT_VOLUMES).map(([key,fallback])=>{
-  const value=state.volumes?.[key];
-  return [key,Number.isFinite(value)?Math.min(100,Math.max(0,Math.round(value))):fallback];
-}));
+SETTINGS.clean(state);
 let storageOK=true;
 function save(){
   const raw=JSON.stringify(state);
-  try{localStorage.setItem(STORE,raw);storageOK=true}catch{storageOK=false}
+  try{STORAGE.set(STORE,raw);storageOK=true}catch{storageOK=false}
 }
-const pl=()=>state.region==='PL', L=(a,b)=>pl()?a:b, tr=p=>p?.[pl()?0:1]??'', name=id=>state.contacts[id]?L(state.contacts[id].name,state.contacts[id].en):tr(ORGS[id])||id;
+const pl=()=>SETTINGS.get('region')==='PL', L=(a,b)=>pl()?a:b, tr=p=>p?.[pl()?0:1]??'', name=id=>state.contacts[id]?L(state.contacts[id].name,state.contacts[id].en):tr(ORGS[id])||id;
 const clock=()=>`${String(Math.floor(state.minute/60)%24).padStart(2,'0')}:${String(state.minute%60).padStart(2,'0')}`;
 // civil(day): the calendar date of a game day (day 0 = Fri 1 Sep 2006) by plain arithmetic, so no part of the game needs a clock or a Date.
 // Returns {y, m (1-12), d, wd (0 = Sunday ... 6 = Saturday), iso}.

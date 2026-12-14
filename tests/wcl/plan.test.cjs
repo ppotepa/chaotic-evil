@@ -1,7 +1,7 @@
 // @PLAN in the encoder and the outcome ops (AGREE, GIVE, PROMISE, END) in the validator: only what the plan allows.
 const test = require('node:test');
 const assert = require('node:assert/strict');
-const WCL = require('../../prototype/js/wcl.js');
+const WCL = require('../../prototype/js/game/wcl/wcl.js');
 const { makeCtx } = require('./ctx.cjs');
 
 const plan = (o) => Object.assign({ stance: 'vague', concede: 'none', want: 'work', steps: 3, exit: 'none' }, o);

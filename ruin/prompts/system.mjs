@@ -1,8 +1,8 @@
 // System prompts per task. English instructions; quoted game text follows `lang`.
 // Persona cards, catalog ids, the side pool and the circles rules are appended by build.mjs.
-// Limits mirror WCL.LIMITS / WCL.TASK_OPS in prototype/js/wcl.js (a test keeps them in step).
+// Limits mirror WCL.LIMITS / WCL.TASK_OPS in prototype/js/game/wcl/wcl.js (a test keeps them in step).
 import { createRequire } from 'node:module';
-const WCL = createRequire(import.meta.url)('../../prototype/js/wcl.js');
+const WCL = createRequire(import.meta.url)('../../prototype/js/game/wcl/wcl.js');
 
 export const TASKS = ['reply', 'classify', 'director', 'memory'];
 // Character budgets of systemPrompt(task, lang) alone (tested).

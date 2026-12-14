@@ -1,7 +1,7 @@
 'use strict';
 const test = require('node:test');
 const assert = require('node:assert/strict');
-const WCL = require('../../prototype/js/wcl.js');
+const WCL = require('../../prototype/js/game/wcl/wcl.js');
 
 test('parses ops with args, attrs, quoted strings and escapes', () => {
   const r = WCL.parse('SAY adam "say \\"hi\\" back" mood:down\nCLAIM tomek>adam adam thief ev:cap_1 frame:"no, wiesz co"');

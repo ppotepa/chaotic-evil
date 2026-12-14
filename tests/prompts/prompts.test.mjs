@@ -9,7 +9,7 @@ import { buildPrompt, catalogHint, loadCatalog, BUILTIN_CATALOG, npcOf } from '.
 import { PERSONAS, SIDE, NPC_IDS, personaCard, CARD_MAX } from '../../ruin/prompts/personas.mjs';
 
 const require = createRequire(import.meta.url);
-const WCL = require('../../prototype/js/wcl.js');
+const WCL = require('../../prototype/js/game/wcl/wcl.js');
 const { inputs } = require('./fixtures.cjs');
 const { PEOPLE } = loadPeople();
 const GOLDEN = fileURLToPath(new URL('./golden/', import.meta.url));

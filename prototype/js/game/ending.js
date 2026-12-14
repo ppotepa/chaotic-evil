@@ -31,7 +31,7 @@ const ENDING=(()=>{
       p:['Ktoś zobaczył, kto to robi. Drzwi zamykają się jedne po drugich, a ja słyszę każde. To na pewno nieporozumienie.','Someone saw who was doing it. The doors close one after another and I hear each one. It must be a misunderstanding.']}
   };
   const W=s=>(s&&s.world)||{};
-  const nm=id=>{const p=typeof PEOPLE!=='undefined'&&PEOPLE[id];return p?L(p.name,p.en||p.name):id};
+  const nm=id=>{const p=PEOPLE[id];return p?L(p.name,p.en||p.name):id};
   const trustOf=(w,id)=>(w.img&&w.img[id]&&w.img[id].trust)??50;
   const suspOf=(w,id)=>(w.suspect&&w.suspect[id])||0;
   const gone=(w,id)=>!!(w.departed&&w.departed[id]);
@@ -172,9 +172,9 @@ const ENDING=(()=>{
      causeLines(w) -> [{kind, pl, en, tip:{pl,en}}], the heaviest kinds first, at most three. */
   const NUM_D=[null,null,['dwóm','two'],['trzem','three'],['czterem','four'],['pięciu','five'],['sześciu','six'],['siedmiu','seven'],['ośmiu','eight']];
   const dayWord=n=>n<=1?['jednego dnia','a single day']:n===2?['dwa dni','two days']:['kilka dni','a few days'];
-  const firstName=id=>{const p=typeof PEOPLE!=='undefined'&&PEOPLE[id];return p?p.name:id};
-  const formDat=id=>(typeof NAME_FORMS!=='undefined'&&NAME_FORMS[id]&&NAME_FORMS[id].dat)||firstName(id);
-  const formLoc=id=>(typeof NAME_FORMS!=='undefined'&&NAME_FORMS[id]&&NAME_FORMS[id].loc)||firstName(id);
+  const firstName=id=>{const p=PEOPLE[id];return p?p.name:id};
+  const formDat=id=>(NAME_FORMS[id]&&NAME_FORMS[id].dat)||firstName(id);
+  const formLoc=id=>(NAME_FORMS[id]&&NAME_FORMS[id].loc)||firstName(id);
   const andList=(a,pl)=>a.length<2?a.join(''):a.slice(0,-1).join(', ')+(pl?' i ':' and ')+a.at(-1);
   const SLOT_TWO={city:['dwa różne miasta','two different cities'],employer:['dwóch różnych pracodawców','two different employers'],role:['dwie różne posady','two different jobs'],money:['dwie różne kwoty','two different sums'],
     famous_contact:['dwóch różnych znajomych','two different famous friends'],project:['dwa różne projekty','two different projects'],adventure:['dwie różne przygody','two different adventures']};
@@ -229,7 +229,7 @@ const ENDING=(()=>{
     const w=W(state),o=state.ending||outcome(state),all=w.causes||[],lastKind=all.length?all.at(-1).kind:null;
     if(o.id==='zdemaskowany')return {state:'lost',cause:lastKind||(Object.values(w.exposed||{}).some(a=>a.length)?'exposed':'suspicion')};
     if(state.over)return {state:o.id==='cien'?'no_win':'open',cause:null};
-    const ids=club(),present=ids.filter(id=>!gone(w,id)),maxDay=typeof MAX_DAY==='number'?MAX_DAY:7,left=Math.max(0,maxDay-(state.day||0)-1);
+    const ids=club(),present=ids.filter(id=>!gone(w,id)),maxDay=MAX_DAY,left=Math.max(0,maxDay-(state.day||0)-1);
     const dom=(w.domains&&w.domains.adam)||{},vals=Object.values(dom).sort((a,b)=>b-a);
     const lacking=Math.max(0,FALL_STAGE-(vals[0]||0))+Math.max(0,FALL_STAGE-(vals[1]||0));
     const departed=gone(w,'adam'),fell=departed||o.marek.fell,canFall=fell||Math.ceil(lacking/2)<=left;
@@ -260,10 +260,11 @@ const ENDING=(()=>{
 
   // The tip may already begin with the label ("Następnym razem powiedz..."): print it once.
   const tipText=t=>t.replace(/^(Następnym razem|Next time),?\s*/i,'');
-  const esc=s=>String(s).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'})[c]);
-  function show(state){
-    OS.balloon.hide();OS.notify.clear();OS.stamp.clear();   // the inner voice goes quiet at the reckoning
-    if(typeof document==='undefined')return;
+
+  /* The reckoning as data for the screen (shell/reckoning.js draws it): every text already in the language of the moment, nothing of the page.
+     {id, title, kind:{k,text}|null, text, why[], legend[]|null, causes:{lines[],tip}|null, rows:[{name,deed,thinks}], follower, groups:[{label,names}],
+      against, traces[], last, ego:[{k,v}], itName}. */
+  function view(state){
     const o=state.ending||outcome(state),tx=TEXT[o.id]||TEXT.cien;
     const lp=x=>L(x.pl,x.en);
     const names=a=>a.length?a.map(nm).join(', '):L('nikt','nobody');
@@ -272,40 +273,30 @@ const ENDING=(()=>{
       wary:['nie rozumie mnie','does not understand me'],laughs:['śmieje się ze mnie','laughs at me'],against:['jest przeciwko mnie','is against me']};
     const rows=ids.map(id=>{
       const c=pe.cat[id],th=c==='gone'?[fem(id)?'wyjechała':'wyjechał','left town']:THINKS[c],dt=deedText(deeds(w,id),fem(id));
-      return `<tr><td>${esc(nm(id))}</td><td>${esc(lp(dt))}</td><td>${esc(L(th[0],th[1]))}</td></tr>`;
-    }).join('');
+      return {name:nm(id),deed:lp(dt),thinks:L(th[0],th[1])};
+    });
     const LINES=[['likes','Lubią mnie, ale nie idą za mną: ','They like me, but do not follow me: '],['neutral','Nie mają o mnie zdania: ','They have no view of me: '],
       ['wary','Patrzą na mnie podejrzliwie: ','They look at me warily: '],['laughs','Śmieją się ze mnie: ','They laugh at me: '],['gone','Wyjechali z miasta: ','Gone from town: ']];
-    const sides=`<p><b>${esc(L('Po Twojej stronie: ','On your side: '))}</b>${esc(names(pe.groups.follower))}</p>`+
-      LINES.filter(x=>pe.groups[x[0]].length).map(x=>`<p><b>${esc(L(x[1],x[2]))}</b>${esc(names(pe.groups[x[0]]))}</p>`).join('')+
-      `<p><b>${esc(L('Przeciwko Tobie: ','Against you: '))}</b>${esc(names(pe.groups.against))}</p>`;
-    const el=document.createElement('section');
-    el.className='end-win';el.id='ending';el.setAttribute('role','dialog');el.setAttribute('aria-label',L('Rozrachunek','Reckoning'));
-    el.innerHTML=`<div class="end-title">${esc(L('Rozrachunek','Reckoning'))} · ${esc(itName())}</div><div class="end-body">`+
-      `<h2>${esc(L(tx.t[0],tx.t[1]))}</h2>`+(o.kind||KIND[o.id]?`<p class="end-kind endk-${esc((o.kind||KIND[o.id]).k)}">${esc(L((o.kind||KIND[o.id]).pl,(o.kind||KIND[o.id]).en))}</p>`:'')+`<p class="end-text">${esc(L(tx.p[0],tx.p[1]))}</p>`+
-      `<ul class="end-why">${o.why.map(x=>`<li>${esc(lp(x))}</li>`).join('')}</ul>`+
-      (o.legend?`<div class="end-legend"><b>${esc(L('Legenda','The legend'))}</b><ul>${o.legend.lines.map(x=>`<li>${esc(lp(x))}</li>`).join('')}</ul></div>`:'')+
-      (o.causes&&o.causes.length?`<div class="end-causes"><b>${esc(L('Co się stało','What happened'))}</b><ul>${o.causes.map(x=>`<li>${esc(lp(x))}</li>`).join('')}</ul><p class="end-tip">${esc(L('Następnym razem: ','Next time: ')+tipText(lp(o.causes[0].tip)))}</p></div>`:'')+
-      `<table class="end-table"><thead><tr><th></th><th>${esc(L('Co było naprawdę','What really happened'))}</th><th>${esc(L('Co myślisz','What you think'))}</th></tr></thead><tbody>${rows}</tbody></table>`+
-      sides+
-      `<ul class="end-traces">${o.traces.map(x=>`<li>${esc(lp(x))}</li>`).join('')}</ul>`+
-      `<div class="end-ego"><p class="end-last"><b>EGO:</b> ${esc(L(LAST[o.id][0],LAST[o.id][1]))}</p><table class="end-table end-egotable"><caption>${esc(L('Co z tego miało EGO','What EGO got out of it'))}</caption><tbody>${egoTable(state,o).map(r=>`<tr><td>${esc(L(r.pl,r.en))}</td><td>${esc(L(r.vpl,r.ven))}</td></tr>`).join('')}</tbody></table></div>`+
-      `<div class="end-actions"><button class="classic" data-end="mornings">${esc(L('Wróć do poranka','Return to a morning'))}</button> <button class="classic" data-end="again">${esc(L('Zagraj jeszcze raz','Play again'))}</button> <button class="classic" data-end="menu">${esc(L('Menu główne','Main menu'))}</button></div><p class="end-demo">${esc(L('Koniec demo neural-rpg · Rozdział 1','End of the neural-rpg demo · Chapter 1'))}</p></div>`;
-    OS.dialog.open('screen',{id:'ending',parent:'#windows',draw:()=>el});
-    const b=el.querySelector('[data-end="menu"]');
-    b.addEventListener('click',e=>{e.stopPropagation();OS.dialog.close('ending');if(typeof launcher==='function')launcher()});
-    el.querySelector('[data-end="again"]').addEventListener('click',e=>{e.stopPropagation();OS.dialog.close('ending');if(typeof newGame==='function'){state.started=false;newGame()}});
-    el.querySelector('[data-end="mornings"]').addEventListener('click',e=>{e.stopPropagation();if(typeof MORNINGS!=='undefined')MORNINGS.open()});
-    b.focus({preventScroll:true});el.scrollTop=0;   // the reckoning opens at its top, not at the buttons
+    const k=o.kind||KIND[o.id];
+    return {id:o.id,title:L(tx.t[0],tx.t[1]),kind:k?{k:k.k,text:L(k.pl,k.en)}:null,text:L(tx.p[0],tx.p[1]),why:o.why.map(lp),
+      legend:o.legend?o.legend.lines.map(lp):null,
+      causes:o.causes&&o.causes.length?{lines:o.causes.map(lp),tip:L('Następnym razem: ','Next time: ')+tipText(lp(o.causes[0].tip))}:null,
+      rows,follower:names(pe.groups.follower),
+      groups:LINES.filter(x=>pe.groups[x[0]].length).map(x=>({label:L(x[1],x[2]),names:names(pe.groups[x[0]])})),
+      against:names(pe.groups.against),traces:o.traces.map(lp),last:L(LAST[o.id][0],LAST[o.id][1]),
+      ego:egoTable(state,o).map(r=>({k:L(r.pl,r.en),v:L(r.vpl,r.ven)})),itName:itName()};
   }
 
+  // The reckoning is shown by the shell: it registers with whenFinished and gets the state when the finale decided it.
+  const finishers=[];
+  const whenFinished=fn=>{finishers.push(fn);return fn};
   function finish(state){
     if(state.over&&state.ending)return state.ending;
     state.ending=outcome(state);state.over=true;
-    if(typeof save==='function')save();
-    if(typeof document!=='undefined')show(state);
+    save();
+    for(const fn of finishers)fn(state);
     return state.ending;
   }
-  return {OUTCOMES,TEXT,KIND,LAST,outcome,outlook,causeLines,egoTable,finish,show};
+  return {OUTCOMES,TEXT,KIND,LAST,outcome,outlook,causeLines,egoTable,view,finish,whenFinished};
 })();
 if(typeof module!=='undefined'&&module.exports)module.exports={ENDING};

@@ -4,4 +4,6 @@ function login(){OS.dialog.open('screen',{id:'login',content:`<div class="loginb
 configs.calendar={icon:'▦',cls:'calendar',title:()=>L('Kalendarz','Calendar'),label:()=>L('Kalendarz','Calendar'),pos:[585,270,340,350]};
 // With the dev panel (devpanel.js) the frame sits at the left and the panel takes the rest, at least DEV_MIN px.
 const DEV_MIN=460;
-let scaleFactor=1;function resizeFrame(){const dev=document.body.classList.contains('devmode');scaleFactor=Math.min((innerWidth-24-(dev?DEV_MIN:0))/960,(innerHeight-24)/720,1.7);if(dev)document.documentElement.style.setProperty('--devleft',Math.round(960*Math.max(.22,scaleFactor)+30)+'px');scaleFactor=Math.max(.22,scaleFactor);document.documentElement.style.setProperty('--scale',scaleFactor);document.querySelectorAll('.win:not(.max)').forEach(fit)}
+// A part that lays out around the frame (the debug panels) registers with onResizeFrame; resizeFrame runs it after its own math.
+const frameHooks=[];function onResizeFrame(fn){frameHooks.push(fn)}
+let scaleFactor=1;function resizeFrame(){const dev=document.body.classList.contains('devmode');scaleFactor=Math.min((innerWidth-24-(dev?DEV_MIN:0))/960,(innerHeight-24)/720,1.7);if(dev)document.documentElement.style.setProperty('--devleft',Math.round(960*Math.max(.22,scaleFactor)+30)+'px');scaleFactor=Math.max(.22,scaleFactor);document.documentElement.style.setProperty('--scale',scaleFactor);document.querySelectorAll('.win:not(.max)').forEach(fit);for(const fn of frameHooks)fn()}

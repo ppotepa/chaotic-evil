@@ -27,7 +27,7 @@ const HINTS=globalThis.HINTS||(()=>{   // a host (a test sandbox) may bring its 
   let getState=null,started=false;
   let pulse=0,hideAt=0,lastShown=null,shownHint=null,queued=false,restAt=-1e9,userAt=-1e9,seenTouch=0,auto=null,dismissed={id:'',at:-1e9};
   const autoBeats=()=>Math.max(1,API.autopilotBeats|0);
-  const autopilot=s=>!!(s&&s.settings&&s.settings.autopilot);
+  const autopilot=s=>!!s&&SETTINGS.get('autopilot',s);
   // The autopilot reads before it acts: its pause grows with the length of the text of the person's unseen lines (one more beat per 40 characters).
   const readBeats=(s,hint)=>{const to=hint&&(hint.who||(hint.act&&(hint.act.npc||hint.act.to)));return to?Math.min(12,Math.ceil(F.unseenFrom(s,to).reduce((n,m)=>n+String(m.text??m.pl??'').length,0)/40)):0};
   // A card or the diary stands in the middle of the screen (the goal card, the day's summary).

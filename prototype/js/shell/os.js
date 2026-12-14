@@ -12,7 +12,16 @@ globalThis.OS=globalThis.OS||{};
  *                                        stops it; resolves true when all of it is in    OS.input.focus(name,arg)    OS.input.field(name,arg)
  *   OS.input.activate(name,arg)          presses the control (a click on the page, the registered function in a recording)
  *   OS.capture({window:app}|{region,at}|{pick:true})   keeps a window, a region, or lets the player select; the page walk is the view's
- *                                        (view.measure), the archive record is the game's (OS.capture.sink(fn)). */
+ *                                        (view.measure), the archive record is the game's (OS.capture.sink(fn)).
+ *
+ * Members of OS, by file. This file (the core, headless): program(def), programs(), attach({view,state}); open(app,args), focus, minimize, restore,
+ * close, closeTop, closeAll, toggleMax, toggleTask, isOpen, isMinimized, top, refresh('all'|'top'|'tasks'|'icons'|app), setBadge, paintBadges;
+ * control(name,fn), controls(), activate(name,data,el); input.{field,value,type,focus,activate,actor,touched}; capture and capture.{sink,active,cancel};
+ * start.{toggle,hide,shown}, taskbar.{set,get}, tray.{set,get}, menu.{context,close}.
+ * Other files add: dialog (shell/dialogs.js: open, close, closeKind, closeOverlay, top, isOpen, onOverlay, sync, idle, list, KINDS), notify (with
+ * pending, place, clear) and stamp (shell/notices.js), power.{instant,hold,release,shutdown,boot} (shell/power.js), snap.{active,cancel,pick,measure}
+ * (shell/snap.js), balloon and highlight (shell/balloon.js), taskbar.sync/reason and
+ * the page view (shell/page.js); the controls of the shell and of each program are registered by shell/controls.js and shell/programs.js. */
 (()=>{
 const KINDS=['window.opened','window.focused','window.minimized','window.restored','window.closed','window.visible','control.activated','input.done','capture.done','capture.started'];
 BUS.declare(KINDS,{log:false});

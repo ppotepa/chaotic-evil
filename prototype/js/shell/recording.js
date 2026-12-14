@@ -10,7 +10,12 @@ globalThis.OS=globalThis.OS||{};
  *               (window.opened|visible|..., control.activated, notice.raised|shown, dialog.opened|closed, input.done, capture.done, power.up|down).
  *   Fields      a field of the page (the chat box, the send button, a contact, the mail form) exists while the window it belongs to is open; it
  *               has a value, so OS.input.type into 'chat.box' and OS.input.activate('send') reach sendChat() exactly as on the page.
- *   Time        nothing waits: typing is at once, power screens take no time, a notice shows when no dialog is open. */
+ *   Time        nothing waits: typing is at once, power screens take no time, a notice shows when no dialog is open.
+ *
+ * Members it gives OS (the twins of the page files): attach (with the view in memory); taskbar.reason, taskbar.sync, taskbar.reflect;
+ * dialog (open, close, closeKind, closeOverlay, top, isOpen, onOverlay, sync, idle, list, KINDS: as shell/dialogs.js); notify (pending, shown,
+ * place, clear) and stamp (pending, clear); balloon (show, hide, fade, shown, current, working, isWorking, height, history, history.close) and
+ * highlight (follow, sync, clear, lasting); power (hold, release, shutdown, boot); controls 'time-wait' and 'nextday' (SESSION.wait and SESSION.sleep without a page), 'newmail' and the fields of FIELD_OWNER. */
 BUS.declare(['dialog.opened','dialog.closed','notice.shown','notice.dismissed','balloon.shown','balloon.hidden','highlight.done'],{log:false});
 (()=>{
 const FIELD_OWNER={'chat.box':'chat','chat.wait':'chat','send':'chat','contact':'chat','mail.to':'mail','mail.subject':'mail','mail.attachment':'mail',

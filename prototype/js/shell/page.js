@@ -82,14 +82,14 @@ function menuClose(){document.getElementById('ctxMenu')?.remove()}
 // The top of the page: the language, the era, the tray and the time buttons.
 function paintTop(){
   SKY.paint(state);
-  document.body.dataset.region=state.region;document.body.dataset.era=era().id;document.documentElement.lang=pl()?'pl':'en';
+  document.body.dataset.region=SETTINGS.get('region');document.body.dataset.era=era().id;document.documentElement.lang=pl()?'pl':'en';
   OS.tray.set('clock',{text:clock(),badge:date(),title:date()});
   OS.tray.set('region',{text:pl()?'PL':'EN',title:L('Zmień język: PL / EN','Switch language: PL / EN')});
   OS.tray.set('snap',{title:L('Zrzut (Print Screen): kliknij okno albo zaznacz fragment ekranu','Capture (Print Screen): click a window or select part of the screen')});
   $('#startLabel').textContent=['classic','aero'].includes(era().id)?(era().id==='classic'?'start':''):'';
   document.title='CHAOTIC EVIL · Autumn 2006';
   OS.taskbar.sync();
-  OS.tray.set('sound',{state:state.sound,label:L('Dźwięk','Sound'),title:state.sound?L('Wycisz dźwięk','Mute audio'):L('Włącz dźwięk','Enable audio')});
+  OS.tray.set('sound',{state:SETTINGS.get('sound'),label:L('Dźwięk','Sound'),title:SETTINGS.get('sound')?L('Wycisz dźwięk','Mute audio'):L('Włącz dźwięk','Enable audio')});
 }
 // A disabled "Czekaj" or "Idź spać" says why, and says it in the language of the moment: the reason comes from the holds of the session.
 function timeReason(){return state.over?L('Tydzień się skończył.','The week is over.'):L('Zegar stoi: zamknij najpierw kartę albo dziennik na środku ekranu.','The clock is paused: close the card or the diary in the middle of the screen first.')}

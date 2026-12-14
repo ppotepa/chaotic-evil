@@ -13,5 +13,5 @@ function earlierConsequences(e){
  if(e.key==='after'){if(mode('meeting')==='wait'||mode('last')==='wait')addMessage('marta',B('Nie udało nam się już porozmawiać na spokojnie. Może innym razem.','We never got to talk properly. Maybe another time.'));else if(mode('meeting')==='context')addMessage('marta',B('Dzięki za tamtą rozmowę o faktach. Jeszcze próbujemy się dogadać.','Thanks for that talk about the facts. We’re still trying to work things out.'));}
 }
 function injectEpisode(e){if(state.events.some(x=>x.type==='episode'&&x.key===e.key))return;state.events.push({type:'episode',key:e.key,day:e.day});state.contacts[e.focus].status='online';for(let [id,messages] of Object.entries(e.chats)){state.contacts[id].status='online';messages.forEach((pair,i)=>addMessage(id,pair,'npc',`${String(Math.floor(state.minute/60)).padStart(2,'0')}:${String(Math.max(0,state.minute%60-messages.length+i)).padStart(2,'0')}`,{episode:e.key}));}for(let [id,s,b] of e.mail)addMail(id,s,b);earlierConsequences(e);}
-// The 14 episodes no longer run on a calendar (D10): the week (data-week.js, clock.js) drives the days and ENDING (ending.js) ends
+// The 14 episodes no longer run on a calendar (D10): the week (data-week.js, clock.js) drives the days and ENDING (game/ending.js) ends
 // the chapter. injectEpisode stays for the material of later threads; nothing calls it on a day.
