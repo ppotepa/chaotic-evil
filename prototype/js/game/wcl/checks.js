@@ -14,7 +14,7 @@ const isInt = (s) => /^[+-]?\d+$/.test(String(s));
 function beliefConfs(ctx, q) {
     const b = ctx.beliefs;
     let found = [];
-    if (typeof b === 'function') {
+    if (typeof b === 'function') {   // data: a check is a function or a plain value
       let r; try { r = b(q); } catch (e) { r = null; }
       found = r == null || r === false ? [] : Array.isArray(r) ? r : [r];
     } else if (Array.isArray(b)) {

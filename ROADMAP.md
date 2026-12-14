@@ -86,7 +86,7 @@ Only the **browser prototype** is built (`prototype/`). It is a living prototype
 
 **Built on 2026-12-13 (local commits from `c077b8c`, not pushed):**
 - the week: `clock.js` (minute, hour and day ticks; "Czekaj", "Idź spać"; window 15:00–01:00; a game minute in 3 s), `data-week.js` (76 events with motives, gated on the world);
-- the ending: `ending.js` (five outcomes from world state, the reckoning screen);
+- the ending: `game/ending.js` (five outcomes from world state, the reckoning screen);
 - profiles with number, home, work, interests, about, how they know It; presence notices, "Obserwuj";
 - consequences that land in days; spam and contradictions raise suspicion, circles pass warnings;
 - the framed talk: `@WHO`, `@NOW`, `@CHAN`, `@OPEN`, `@GAP`, day marks, `@PLAN`; outcome ops; mail replies in game time; the model's director at the day tick; strangers.
@@ -149,7 +149,7 @@ Needs: none. Closes: A4, A7, A9, T1–T8. Docs first: [time-model.md](docs/time-
 - [x] The day tick: decay, plans for the next day; the morning shows what arrived overnight.
 - [x] The clock: a long live window (proposal 15:00–01:00), one game minute in 3 real seconds, a speed setting.
 - [x] "Czekaj" (run ticks fast to the next interrupt) and "Idź spać" (end the day); interrupts as in the time model.
-- [x] Remove the second engine and the choice handler; retire the 14-episode calendar (D10). Kept: `data-ladder-content.js` (authored lines the offline driver still uses); `episode.js` is unused and can go.
+- [x] Remove the second engine and the choice handler; retire the 14-episode calendar (D10). Kept: `data-ladder-content.js` (authored lines the offline driver still uses); `episode.js` is gone.
 - [x] Rewrite the tests that encode 91 days.
 - **Done when:** a week can be played from the first minute to the last day with things arriving inside each day, and waiting gives the same world as stepping.
 
@@ -245,7 +245,7 @@ Needs: W1, W2. Closes: A6, F1–F3. Docs: [game-model.md](docs/game-model.md) 8.
 
 ### Demo: dynamic hints and the frame (C1, now)
 Needs: W1 plan, WE. Docs: [game-model.md](docs/game-model.md) 7.7.
-- [x] `hints.js`: the hint engine (kinds, priority, cooldown, settings) and the EGO line in the UI.
+- [x] `game/ego/`: the hint engine (kinds, priority, cooldown, settings) and the EGO line in the UI.
 - [x] Day 0–1: suggested lines through virtual typing; from day 2 the voice only.
 - [x] The goal card at a new game; the title screen names the neural-rpg demo.
 - [x] The calendar shows the week and the Friday meeting; the day summary says won and lost and gives "Jutro: …".
@@ -259,13 +259,29 @@ Needs: W1 plan, WE. Docs: [game-model.md](docs/game-model.md) 7.7.
 - [x] A new day is a new boot: shutdown, boot, fresh desktop, summary, one overnight notice, then EGO (game-model 12.1a); chronological chats and mail; no notice bursts at the start of a day.
 - [x] "Zrób to" / "Do it": an executable step on hints (say, capture, send a capture, wait, sleep, open) performed visibly; optional "Autopilot EGO" (game-model 7.7 item 6).
 - [x] Newcomer week (game-model 14a): model setup with detection and the name first; one move each (1:1); tutorial and EGO as one guide; "Zrób to" played out with its result; hint life; arcade escalation; memory of being ignored (@IGNORED); captures with why and meaning; the briefcase shows change.
-- [ ] Guided tour (game-model 14b, docs/director-review.md): EGO as the one guide and a character, a lesson a day, no empty start, fair losing, one interface, the closing checks of director-review 10.
+- [x] Guided tour (game-model 14b, docs/director-review.md): EGO as the one guide and a character, a lesson a day, no empty start, fair losing, one interface. The closing checks of director-review 10 run in `npm run qa:tour` (checks 1, 2, 3, 9, 10, 12, 13) and in the tests (the rest); the status table is at the end of director-review.md. Open: the owner's call on the real brand names on screen (D2 there), and a human playtest.
 - [x] The desktop sky follows the hour (afternoon, sunset, dusk, night); every notice in one column above the EGO balloon.
 - [x] QA round 1: clock locked during the boot, start order goal → tutorial → EGO, plain diary and reckoning, legend as sentences, warnings repeat only when worse.
 - [x] The legend: It always inflates its past; the boast ledger, effects, gossip about It, `@LEGEND`, EGO suggestions, the reckoning (game-model 8.3a).
 - **Done when:** a scripted first-time run guided only by the hints reaches an outcome other than Cień. **Met:** the hint-guided bot ends as Prorok on four seeds, PL and EN; Marek falls on day 3 (`tests/hints/hints.test.cjs`).
 - [ ] A human playtest of the demo with a real model; tune hint wording and frequency.
 - [ ] The reckoning's "nietknięty(a)": gendered forms per person.
+
+### Structure of the code (done; features were frozen until it ended)
+Docs: [docs/architecture-review.md](docs/architecture-review.md) (the review and its Status table), [docs/CONTEXT.md](docs/CONTEXT.md) (the code map).
+- [x] Stage 0: golden weeks and the layer counts (`tests/golden/`, `tests/repo/`).
+- [x] Stage 1: the bus and the one talk service (`kernel/bus.js`, `game/talk.js`, `game/talk-order.js`).
+- [x] Stage 2: the day without a page (`kernel/session.js`, `adapters/driver.js`).
+- [x] Stage 3: the shell (`shell/`, the recording shell for tests).
+- [x] Stage 4: EGO on the shell (`game/ego/`).
+- [x] Stage 5: coherent talks (game-model 14b items 9 to 27; `tests/golden/coherence.test.cjs`).
+- [x] Stage 6: clearing (`game/world/`, `game/wcl/`, `game/replies/`).
+- [x] Decision A4: classic scripts stay, because the game opens from `file://`.
+- [ ] Guards for optional parts: 173 `typeof` guards remain (the count may only fall).
+- [ ] Second HTML escapers (5 files) and second two-language helpers (3 files).
+- [ ] Four files over the size limit: `audio.js`, `overmind-play.js`, `briefcase.js`, `game/ending.js`.
+- [ ] Questions the bot leaves unanswered: the coherence check counts 2 to 5 a week and does not fail on it.
+- [ ] The `apps` and `data` layers sit flat in `prototype/js`; only their layer in `tests/repo/layers.json` marks them.
 
 ### W6: the spine of Chapter 1 (C1)
 Needs: W1, W3, W4. Closes: O4, O7, O8. Docs: [game-model.md](docs/game-model.md) 13.
@@ -333,7 +349,7 @@ Needs: W5, W7.
 
 - [ ] F2 street posts.
 - [ ] Hosted Marek remnants on the server (`ruin/lib/static.mjs` injection, `ruin/client/marek.client.js`).
-- [ ] The old phone code in `flow.js` (bypassed, not removed).
+- [x] The phone code in `flow.js` is removed; `flow.js` keeps two skips.
 - [ ] Aktówka "Aktualizuj wszystko" only explains.
 - [ ] Text size works only partly (fixed pixel sizes).
 - [ ] The Pip-Boy OBRAZ tab is mostly empty.

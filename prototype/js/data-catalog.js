@@ -8,7 +8,7 @@
   const api = factory();
   if (typeof module === 'object' && module.exports) module.exports = api;
   else root.CATALOG_DATA = api;
-})(typeof self !== 'undefined' ? self : this, function () {
+})(typeof self !== 'undefined' ? self : this, function () {   // UMD: one file for Node and the page
   'use strict';
 
   const EXCLUDED_NOTE = 'No predicate may claim anything about identity (orientation, health, origin, religion), a sexual offence, ' +

@@ -1,5 +1,5 @@
 'use strict';
-// What a person asks It again (overmind-play.js gate): never the same text twice in the week, nothing new while an earlier question of theirs is unanswered and
+// What a person asks It again (game/play/ gate): never the same text twice in the week, nothing new while an earlier question of theirs is unanswered and
 // unseen, a question the player left unanswered is asked once more after two days in words that refer to the first, never a third time.
 const test = require('node:test');
 const assert = require('node:assert/strict');

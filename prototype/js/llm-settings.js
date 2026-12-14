@@ -4,7 +4,7 @@
  * The player picks the source, tests it and pastes an API key here. Words only: no file paths, no word "provider".
  * Needs llm-client.js (LLM) and L() from ui.js. */
 const LLMSettings = (() => {
-  const lang = () => (typeof L === 'function' ? L : (pl, en) => en);
+  const lang = () => L;
   const CLI = n => n === 'claude' || n === 'codex';
   /** One plain sentence for the status line. Never a path or an internal name. */
   function text(st) {
@@ -48,7 +48,7 @@ const LLMSettings = (() => {
   function bootText(st) {
     const t = lang();
     const game = t('Gra wczytana ✓', 'Game loaded ✓');
-    if (typeof location === 'undefined' || !/^https?:$/.test(location.protocol)) return game + ' · ' + t('bez serwera: gotowe teksty', 'no server: scripted text');
+    if (typeof location === 'undefined' || !/^https?:$/.test(location.protocol)) return game + ' · ' + t('bez serwera: gotowe teksty', 'no server: scripted text');   // browser API: not there in a headless game
     if (!st.probed) return game + ' · ' + t('sprawdzanie silnika…', 'checking the engine…');
     const cur = (st.choices || []).find(c => c.name === st.active);
     const who = cur ? sourceName(cur) : t('silnik', 'engine');
@@ -58,16 +58,20 @@ const LLMSettings = (() => {
     if (!st.available) return game + ' · ' + t('brak silnika: gotowe teksty', 'no engine: scripted text');
     return game + ' · ' + t('silnik wyłączony: gotowe teksty', 'engine off: scripted text');
   }
-  /** Tray icon: three bars that pulse while the model loads, steady while it answers, hidden otherwise. */
+  // How many times in a row the model gave no usable reply and the person wrote the stand-in line (model.failed); 0 after the next model reply.
+  let slipped = 0;
+  /** Tray icon: three bars that pulse while the model loads, steady while it answers, amber after a failed reply, hidden otherwise. */
   function tray() {
-    const el = typeof document !== 'undefined' && document.getElementById('trayModel');
-    if (!el || typeof LLM === 'undefined') return;
+    const el = typeof document !== 'undefined' && document.getElementById('trayModel');   // browser API: not there in a headless game
+    if (!el) return;
     const st = LLM.status(), t = lang();
     const on = st.loading || st.enabled || st.lastError === 'local_error';
     el.classList.toggle('hidden', !on);
     el.classList.toggle('loading', !!st.loading);
     el.classList.toggle('thinking', !!st.busy && !st.loading);
     el.classList.toggle('failed', !st.loading && !st.enabled && st.lastError === 'local_error');
+    el.classList.toggle('slipped', slipped > 0 && !st.loading);
+    if (slipped > 0 && !st.loading && !st.busy) { el.title = t('Model nie odpowiedział: rozmówca napisał zdanie zastępcze. Spróbuj napisać jeszcze raz.', 'The model gave no reply: the person wrote a stand-in line. Try writing again.'); return; }
     el.title = st.busy && !st.loading ? t('Model myśli…', 'The model is thinking…') : st.loading ? t(`Wczytywanie modelu… ${st.loading.seconds} s`, `Loading the model… ${st.loading.seconds} s`)
       : st.enabled ? t('Model gotowy', 'Model ready') : t('Model nie wystartował', 'The model failed to start');
   }
@@ -81,16 +85,16 @@ const LLMSettings = (() => {
   const usageText = st => {
     const t = lang(), u = st.usage;
     if (!u) return '–';
-    const day = typeof state !== 'undefined' && state ? state.day : null;
+    const day = state ? state.day : null;
     const today = u.byDay && day != null ? (u.byDay[day] || 0) : 0;
     return t(`dziś ${today}, razem ${u.total || 0}`, `today ${today}, in all ${u.total || 0}`);
   };
   function paint() {
     tray();
-    const boot = typeof document !== 'undefined' && document.getElementById('bootStatus');
-    if (boot && typeof LLM !== 'undefined') { const st = LLM.status(); boot.textContent = bootText(st); boot.classList.toggle('loading', !!st.loading); }
-    const el = typeof document !== 'undefined' && document.getElementById('llmStatus');
-    if (!el || typeof LLM === 'undefined') return;
+    const boot = typeof document !== 'undefined' && document.getElementById('bootStatus');   // browser API: not there in a headless game
+    if (boot) { const st = LLM.status(); boot.textContent = bootText(st); boot.classList.toggle('loading', !!st.loading); }
+    const el = typeof document !== 'undefined' && document.getElementById('llmStatus');   // browser API: not there in a headless game
+    if (!el) return;
     const st = LLM.status(), set = (id, v) => { const n = document.getElementById(id); if (n) n.textContent = v; };
     el.textContent = text(st);
     set('llmHint', hint(st)); set('llmTestOut', testText()); set('llmUsage', usageText(st)); set('llmKeyNote', keyNote);
@@ -101,7 +105,6 @@ const LLMSettings = (() => {
   }
   /** Grid cells (label, control, label, control…) of the Engine section. Starts the one-time health probe; the status line fills in when it answers. */
   function rows() {
-    if (typeof LLM === 'undefined') return '';
     const t = lang(), st = LLM.status();
     if (!st.probed) LLM.probe().then(paint, paint);
     const opt = c => `<option value="${c.name}"${c.name === shown(st) ? ' selected' : ''}${c.configured === 'yes' || c.name === 'tokenharbor' ? '' : ' disabled'}>${sourceName(c, t)}</option>`;
@@ -122,9 +125,9 @@ const LLMSettings = (() => {
       <span class="set-l">${t('Stan', 'Status')}</span><div class="set-c"><div id="llmStatus" role="status">${text(st)}</div></div>`;
   }
   const remember = name => SETTINGS.set('llmSource', name);
-  if (typeof document !== 'undefined') {
+  if (typeof document !== 'undefined') {   // browser API: not there in a headless game
     document.addEventListener('change', e => {
-      if (!e.target || e.target.id !== 'llmSource' || typeof LLM === 'undefined') return;
+      if (!e.target || e.target.id !== 'llmSource') return;
       const name = e.target.value, st = LLM.status();
       tested = null;
       pickApi = name === 'tokenharbor' && !hasKey(st);
@@ -135,7 +138,7 @@ const LLMSettings = (() => {
     });
     document.addEventListener('click', e => {
       const b = e.target && e.target.closest && e.target.closest('[data-llm]');
-      if (!b || typeof LLM === 'undefined') return;
+      if (!b) return;
       const t = lang();
       if (b.dataset.llm === 'test') {
         testing = true; tested = null; paint();
@@ -155,22 +158,25 @@ const LLMSettings = (() => {
     // A model is required: probe the server once at load and switch on when a source answers (file:// and a server without a source stay quiet).
     let source = null;
     source = SETTINGS.get('llmSource');
-    if (typeof LLM !== 'undefined' && source !== 'off' && /^https?:$/.test(location.protocol)) LLM.enable(true).then(st => {
+    if (source !== 'off' && /^https?:$/.test(location.protocol)) LLM.enable(true).then(st => {
       // The source picked last time wins over the server's default, when the server still offers it.
       const want = (st.choices || []).find(c => c.name === source && c.configured === 'yes');
       return want && st.active !== want.name ? LLM.choose(want.name) : st;
     }).then(paint, paint);
   }
-  if (typeof LLM !== 'undefined' && LLM.onChange) LLM.onChange(paint);
+  if (LLM.onChange) LLM.onChange(paint);
+  BUS.on('model.failed', () => { slipped++; tray(); });
+  BUS.on('line.added', e => { if (slipped && e.source === 'reply.model') { slipped = 0; tray(); } });
+  BUS.on('session.reset', () => { slipped = 0; tray(); });
   return { rows, paint, tray, bootText, text };
 })();
 
 /* First-run setup of a new game (game-model 14a): "Model" (what answers for the people), then "Name".
  * SetupScreen.run(done) shows the steps in #overlay and calls done() when the player has continued. Skipped under window.QUICK_BOOT / SKIP_SETUP. */
 const SetupScreen = (() => {
-  const t = (pl, en) => (typeof L === 'function' ? L(pl, en) : en);
+  const t = L;   // the one two-language helper (state.js)
   const OFF = 'off';
-  const web = () => typeof location !== 'undefined' && /^https?:$/.test(location.protocol);
+  const web = () => typeof location !== 'undefined' && /^https?:$/.test(location.protocol);   // browser API: not there in a headless game
   const get = () => SETTINGS.get('llmSource');
   const put = v => SETTINGS.set('llmSource', v);
   const clean = s => String(s || '').replace(/[\u0000-\u001f\u007f<>]/g, ' ').replace(/\s+/g, ' ').trim().slice(0, 24);
@@ -188,7 +194,6 @@ const SetupScreen = (() => {
       return r.ok ? await r.json() : [];
     } catch { return null; }
   }
-  const esc = x => String(x).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
   const box = id => OS.dialog.open('screen', { id, draw() {} });   // the overlay, as the screen 'setup' or 'name'
   // The server names the sources in Polish; the game language decides what the player reads.
   const NAMES = { tokenharbor: () => t('API (klucz)', 'API (key)'), local: () => t('Model lokalny', 'Local model'), stub: () => t('Silnik testowy', 'Test engine') };
@@ -201,11 +206,11 @@ const SetupScreen = (() => {
     const notes = {};
     const draw = () => {
       const rows = (list || []).map(p => `<div class="set-sec" data-src="${p.id}"><div class="set-grid">
-        <label class="set-l"><input type="radio" name="srcPick" value="${p.id}"${pick === p.id ? ' checked' : ''}${p.ready ? '' : ' disabled'}> ${esc(provName(p))}</label>
+        <label class="set-l"><input type="radio" name="srcPick" value="${p.id}"${pick === p.id ? ' checked' : ''}${p.ready ? '' : ' disabled'}> ${escPlain(provName(p))}</label>
         <div class="set-c"><span class="set-out" data-why="${p.why}">${whyText(p.why)}</span>
           ${p.ready ? `<button type="button" data-setup="test" data-id="${p.id}">${t('Test', 'Test')}</button>` : ''}
           ${p.needsKey && !p.ready ? `<input type="password" data-key autocomplete="off" spellcheck="false" maxlength="200" aria-label="${t('Klucz API', 'API key')}"> <button type="button" data-setup="key" data-id="${p.id}">${t('Zapisz klucz', 'Save key')}</button>` : ''}
-          <div class="set-hint">${esc(notes[p.id] || '')}</div></div></div></div>`).join('');
+          <div class="set-hint">${escPlain(notes[p.id] || '')}</div></div></div></div>`).join('');
       o.innerHTML = `<div class="launcher ce-settings" id="setupModel"><div class="set-form"><h2>${t('Model', 'Model')}</h2>
         <p class="set-hint" style="display:block">${t('Co odpowiada za ludzi w grze. Offline zawsze działa: odpowiadają gotowe teksty.', 'What answers for the people in the game. Offline always works: scripted text answers.')}</p>
         ${list ? rows : `<p class="set-out">${t('Nie widzę serwera gry. Żeby użyć modelu, uruchom go poleceniem: npm start', 'The game server is not running. To use a model, start it with: npm start')}</p>`}
@@ -219,8 +224,8 @@ const SetupScreen = (() => {
       const id = b.dataset.id, kind = b.dataset.setup;
       if (kind === 'next') {
         o.onclick = null;
-        if (pick === OFF) { put(OFF); if (typeof LLM !== 'undefined') LLM.enable(false); }
-        else { put(pick); if (typeof LLM !== 'undefined') await LLM.choose(pick); }
+        if (pick === OFF) { put(OFF); LLM.enable(false); }
+        else { put(pick); await LLM.choose(pick); }
         return done(pick);
       }
       const row = b.closest('[data-src]'), hint = row.querySelector('.set-hint');
@@ -234,7 +239,7 @@ const SetupScreen = (() => {
         const input = row.querySelector('[data-key]'), key = input ? input.value.trim() : '';
         if (input) input.value = '';
         if (!/^[A-Za-z0-9_\-.]{16,200}$/.test(key)) { notes[id] = t('To nie wygląda na cały klucz.', 'That does not look like a whole key.'); hint.textContent = notes[id]; return; }
-        const ok = typeof LLM !== 'undefined' && await LLM.saveKey(key);
+        const ok = await LLM.saveKey(key);
         notes[id] = ok ? '' : t('Nie udało się zapisać klucza.', 'The key could not be saved.');
         if (ok) { list = (await probe()) || list; pick = id; }
         draw();
@@ -249,9 +254,9 @@ const SetupScreen = (() => {
     const src = get(), current = src && src !== OFF ? label(list, src) : t('Offline (bez modelu)', 'Offline (no model)');
     o.innerHTML = `<div class="launcher ce-settings" id="setupName"><div class="set-form"><h2>${t('Jak się nazywasz?', 'What is your name?')}</h2>
       <p class="set-hint" style="display:block">${t('Tak będą nazywać cię ludzie w mieście.', 'This is what people in town will call you.')}</p>
-      <div class="set-c"><input id="setupNameInput" type="text" maxlength="24" autocomplete="off" spellcheck="false" aria-label="${t('Imię', 'Name')}" value="${esc(SETTINGS.get('playerName'))}">
+      <div class="set-c"><input id="setupNameInput" type="text" maxlength="24" autocomplete="off" spellcheck="false" aria-label="${t('Imię', 'Name')}" value="${escPlain(SETTINGS.get('playerName'))}">
         <button type="button" data-setup="roll">${t('Losuj', 'Roll')}</button></div>
-      <p class="set-out" id="setupModelNote">${t('Model', 'Model')}: ${esc(current)} · <button type="button" class="classic" data-setup="change">${t('Zmień', 'Change')}</button></p>
+      <p class="set-out" id="setupModelNote">${t('Model', 'Model')}: ${escPlain(current)} · <button type="button" class="classic" data-setup="change">${t('Zmień', 'Change')}</button></p>
       <div class="set-c"><button type="button" class="classic" data-setup="next">${t('Dalej', 'Continue')}</button></div></div></div>`;
     const input = o.querySelector('#setupNameInput');
     o.onclick = e => {
@@ -265,8 +270,8 @@ const SetupScreen = (() => {
   }
 
   async function run(done) {
-    const skip = typeof window !== 'undefined' && (window.QUICK_BOOT || window.SKIP_SETUP);
-    if (skip || typeof document === 'undefined') return done();
+    const skip = typeof window !== 'undefined' && (window.QUICK_BOOT || window.SKIP_SETUP);   // browser API: not there in a headless game
+    if (skip || typeof document === 'undefined') return done();   // browser API: not there in a headless game
     const list = await probe();
     const saved = get(), skipModel = saved === OFF || (list && saved && list.some(p => p.id === saved && p.ready));
     const model = () => modelStep(list, () => nameStep(list, model, done));

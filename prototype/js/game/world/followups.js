@@ -27,7 +27,7 @@ function ignoredStep(state,w,day){
     if(days<1)continue;
     if(e.snub<SNUB_MAX&&/\?/.test(text)){e.snub++;imgDelta(state,npc,'closeness',-2,day);imgDelta(state,npc,'trust',-1,day);note(w,'snub',{day,npc,days})}
     if(!e.followed){
-      const at=typeof CLOCK!=='undefined'&&CLOCK.schedule?followAt(state,w,npc,msgs,day,CLOCK.finaleAt().day):null;
+      const at=followAt(state,w,npc,msgs,day,CLOCK.finaleAt().day);
       if(at!=null){
         const sent=(w.follows[npc]??=[]),v=FOLLOW[npc]||FOLLOW.adam,txt=v[Math.min(sent.length,v.length-1)];
         const ev=CLOCK.schedule(state,{id:'ig'+day+'_'+npc,day,minute:at,kind:'chat',from:npc,to:'it',pl:txt[0],en:txt[1],motive:npc+' wrote and It did not answer'});

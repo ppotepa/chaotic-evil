@@ -27,7 +27,6 @@ const SESSION=(()=>{
 const BEAT_MS=1000;                         // the length of a beat in the pace of play (a unit, not a timer)
 const BEATS_PER_MINUTE=CLOCK.MIN_MS/BEAT_MS; // 3
 const held_=new WeakMap();                  // state -> Set of reasons set by their owners
-const probes=new Map();                     // reason -> fn(state): a reason an owner computes from state
 let cur=null;                               // the day change in progress: {start, mail, out}
 const watchers=[];                          // fn(state, pulse): called on every pulse, held or not (onBeat)
 let pulses=0;
@@ -35,14 +34,12 @@ let pulses=0;
 const set=st=>{let s=held_.get(st);if(!s){s=new Set();held_.set(st,s)}return s};
 function hold(st,reason){set(st).add(String(reason));return held(st)}
 function release(st,reason){set(st).delete(String(reason));return held(st)}
-function holdWhen(reason,fn){probes.set(String(reason),fn)}
 function held(st){
   const out=[];
   if(!st.started)out.push('not-started');
   if(st.over)out.push('reckoning');
   if(st.ui&&st.ui.booting&&!st.ui.hold)out.push('boot');
   for(const r of set(st))out.push(r);
-  for(const [r,fn] of probes){try{if(fn(st))out.push(r)}catch{}}
   return out;
 }
 
@@ -169,5 +166,5 @@ function fresh(prefs,seed){
   return state;
 }
 
-return {BEAT_MS,BEATS_PER_MINUTE,fresh,beat,onBeat,offBeat,get pulses(){return pulses},advance,wait,sleep,closeDay,night,morning,advanceTo,advanceToAsync,reply,hold,release,holdWhen,held};
+return {BEAT_MS,BEATS_PER_MINUTE,fresh,beat,onBeat,offBeat,get pulses(){return pulses},advance,wait,sleep,closeDay,night,morning,advanceTo,advanceToAsync,reply,hold,release,held};
 })();

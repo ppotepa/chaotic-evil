@@ -9,7 +9,7 @@
   const api = factory(root);
   if (typeof module === 'object' && module.exports) module.exports = api;
   else { root.createLlmClient = api.createLlmClient; root.LLM = api.LLM; }
-})(typeof globalThis !== 'undefined' ? globalThis : this, function (root) {
+})(typeof globalThis !== 'undefined' ? globalThis : this, function (root) {   // UMD client: runs under Node and in a page, so every global is optional
   'use strict';
 
   const ENDPOINT = { reply: '/api/npc/reply', classify: '/api/npc/reply', director: '/api/director/day' };
@@ -23,16 +23,16 @@
 
   function pickLocation(deps) {
     if (deps.location !== undefined) return deps.location;
-    return typeof root.location !== 'undefined' ? root.location : null;
+    return typeof root.location !== 'undefined' ? root.location : null;   // UMD client: runs under Node and in a page, so every global is optional
   }
 
   function createLlmClient(deps = {}) {
-    const getFetch = () => deps.fetch || (typeof root.fetch === 'function' ? root.fetch.bind(root) : null);
+    const getFetch = () => deps.fetch || (typeof root.fetch === 'function' ? root.fetch.bind(root) : null);   // UMD client: runs under Node and in a page, so every global is optional
     const now = () => (deps.now || Date.now)();
     const setT = (fn, ms) => (deps.setTimeout || root.setTimeout)(fn, ms);
     const clearT = id => (deps.clearTimeout || root.clearTimeout)(id);
-    const getWCL = () => deps.WCL || (typeof WCL !== 'undefined' ? WCL : root.WCL) || null;
-    const getWORLD = () => deps.WORLD || (typeof WORLD !== 'undefined' ? WORLD : root.WORLD) || null;
+    const getWCL = () => deps.WCL || (typeof WCL !== 'undefined' ? WCL : root.WCL) || null;   // UMD client: runs under Node and in a page, so every global is optional
+    const getWORLD = () => deps.WORLD || (typeof WORLD !== 'undefined' ? WORLD : root.WORLD) || null;   // UMD client: runs under Node and in a page, so every global is optional
     const timeoutMs = deps.timeoutMs || TIMEOUT_MS;
     const failLimit = deps.failLimit || FAIL_LIMIT;
     const cooldownMs = deps.cooldownMs || COOLDOWN_MS;
@@ -302,7 +302,7 @@
 
     /** Sets LLMHOOK.reply / classify / director (creating LLMHOOK when the engine has not). Idempotent. */
     function install() {
-      const hook = deps.hook || (typeof LLMHOOK !== 'undefined' ? LLMHOOK : (root.LLMHOOK = { reply: null, classify: null, director: null }));
+      const hook = deps.hook || (typeof LLMHOOK !== 'undefined' ? LLMHOOK : (root.LLMHOOK = { reply: null, classify: null, director: null }));   // UMD client: runs under Node and in a page, so every global is optional
       hook.reply = reply; hook.classify = classify; hook.director = director; hook.done = done;
       return hook;
     }

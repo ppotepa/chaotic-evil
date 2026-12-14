@@ -11,7 +11,7 @@ const PIPE=(()=>{
 const NPCS=CATALOG_DATA.NPC_IDS;
 // A model that was asked and gave no usable reply: the tray's model icon and the dev panel listen (data: {chat, task, code}).
 BUS.declare('model.failed');
-const isThen=v=>v&&typeof v.then==='function';
+const isThen=v=>v&&typeof v.then==='function';   // a hook may answer at once or with a promise
 const seq=(v,fn)=>isThen(v)?v.then(fn):fn(v);
 
 /* ------------------------------------------------------------------ admit: ops -> accepted ops */
@@ -56,7 +56,7 @@ const TEXT_KEYS={SAY:['text','pair','tag'],MAIL:['subject','body','pair'],POST:[
 const strip=(kind,d)=>{const o={...d};for(const k of TEXT_KEYS[kind]||[])delete o[k];return o};
 const lastSubject=(st,since)=>{const l=[...WORLD.ensure(st).log.slice(since)].reverse().find(e=>['life','reversal','departure'].includes(e.type));return l&&l.npc};
 // The institution that writes in a MAIL of the day: the one of the person the day's last event was about (the club when there is none).
-const orgFor=(st,since)=>(typeof LADDER_ORG!=='undefined'&&LADDER_ORG[lastSubject(st,since)])||'club';
+const orgFor=(st,since)=>LADDER_ORG[lastSubject(st,since)]||'club';
 function pushEgo(w,label){if(!w.ego.includes(label))w.ego.push(label);if(w.ego.length>40)w.ego.splice(0,w.ego.length-40)}
 // EGO from what the log says since index `from`: a found manipulation, a thread turned back, a first talk in the club; plus the styles of it-image.md.
 function postStep(st,from,to){
@@ -175,6 +175,7 @@ async function dayAsync(st=state){
 function dress(st,since){return apply(st,OFFLINE.traceOps(st,since),{task:'director',since})}
 
 // Tells the model client what the engine did with a model answer (the dataset label). Optional hook; never throws.
+// optional: the model client sets LLMHOOK.done, a headless game has none
 function report(callId,res){if(callId&&typeof LLMHOOK.done==='function'){try{LLMHOOK.done(callId,res)}catch{}}}
 
 /* ------------------------------------------------------------------ player input */
@@ -219,7 +220,7 @@ function turn(st,task,npcId,text,opts={}){
     if(task==='reply'&&via==='model'&&!res.applied.some(a=>a.op==='SAY')){const f=failReply('no_line');return {...f,ops:[...ops,...f.ops],applied:[...res.applied,...f.applied],dropped:[...res.dropped,...f.dropped]}}
     return {ops,applied:res.applied,dropped:res.dropped,via};
   };
-  if(typeof hook==='function'){
+  if(typeof hook==='function'){   // optional: no hook means the offline driver answers
     let p;
     try{p=Promise.resolve(hook(st,npcId,text,opts))}catch{p=Promise.resolve({failed:'error'})}
     return p.catch(()=>({failed:'error'})).then(r=>{

@@ -9,7 +9,7 @@ Expands section 3 and 4 of [overmind-architecture.md](overmind-architecture.md).
 | Quantity | Today | Source |
 |---|---|---|
 | One game minute | 30 s of real time, while no overlay is open | `main.js`: `setInterval(..., 30000)` increments `state.minute` and calls `PRESENCE.tick` |
-| Live window of a day | 18:15 to 23:59 (`minute` is capped at 1439) | `flow.js` `dayOpen` sets `minute = 18*60+15`; the clock stops at 1439 |
+| Live window of a day | 15:00 to 01:00 (`minute` counts from the day's midnight and runs to 1500) | `state.js` opens every day at 15:00; `kernel/session.js` ends the window at 01:00 |
 | First day | starts at 19:42 | `initial()` in `state.js` |
 | Day zero | 1 September 2006, `state.day` counts from 0 | `BASE` in `state.js` |
 | Turn length | 90 days (`MAX_DAY`) | open decision in the architecture doc (turn 1 is 90 days or half a year) |

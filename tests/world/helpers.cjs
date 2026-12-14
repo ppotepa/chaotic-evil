@@ -1,7 +1,7 @@
 'use strict';
 // Shared loader for the world-model tests (not a test file). Each call to game() is a fresh vm context.
 const { load } = require('../helpers/load-game.cjs');
-const { sandbox } = require('../helpers/game.cjs');
+const { sandbox, storageStub } = require('../helpers/game.cjs');
 
 const campaign = load({ suffix: `
   ({state, initial, advanceTo, WORLD, WCL, CATALOG_DATA, STORY, PEOPLE, SPREAD, OVERMIND, NAME_FORMS,
@@ -12,7 +12,7 @@ const campaign = load({ suffix: `
 const J = x => JSON.parse(JSON.stringify(x));
 
 function game(saved) {
-  return campaign.run(sandbox({ localStorage: { getItem: () => saved, setItem() {} } }));
+  return campaign.run(sandbox({ localStorage: storageStub(saved) }));
 }
 
 // A fresh, started state of its own (not the global one) plus the world API.

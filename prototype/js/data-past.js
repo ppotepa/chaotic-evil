@@ -60,11 +60,10 @@ function seedPast(state){
   state.mail=Array.isArray(state.mail)?state.mail:[];
   for(const p of PAST_MAIL){
     if(state.mail.some(m=>m.id===p.id))continue;
-    let from=p.from;try{if(typeof name==='function')from=name(p.from)||p.from}catch(e){}
+    let from=p.from;try{from=name(p.from)||p.from}catch(e){}
     state.mail.push({id:p.id,fromId:p.from,from,subjectPL:p.subjectPL,subjectUS:p.subjectUS,pl:p.pl,us:p.us,date:p.at,day:p.day,min:_pastMin(p.at),read:p.read,folder:'inbox',past:true});
   }
   // newest first, as addMail keeps it
   state.mail.sort((a,b)=>((b.day??0)*1440+(b.min??0))-((a.day??0)*1440+(a.min??0)));
   return state;
 }
-if (typeof module !== 'undefined') module.exports = { PAST_LINES, PAST_MAIL, seedPast };

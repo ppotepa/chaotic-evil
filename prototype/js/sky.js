@@ -2,7 +2,7 @@
 // The wallpaper follows the game day (15:00-01:00): the night picture is palette-swapped into afternoon, evening, dusk and night.
 // Only the sky bands, stars, moon, sun and town windows change; hills keep their colours (brightness per period). No-op without a DOM canvas.
 const SKY=(()=>{
-  const can=typeof document!=='undefined'&&typeof Image!=='undefined';
+  const can=typeof document!=='undefined'&&typeof Image!=='undefined';   // browser API: a headless game has no page or images
   const BANDS={ // the 7 sky bands, top to bottom
     afternoon:[[74,144,216],[94,162,226],[116,180,235],[140,197,241],[164,211,245],[189,224,247],[214,236,250]],
     evening:[[62,76,138],[110,86,152],[164,98,148],[210,114,124],[238,142,106],[246,178,104],[250,208,136]],

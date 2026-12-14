@@ -1,5 +1,5 @@
 'use strict';
-// The Overmind in play (prototype/js/overmind-play.js, docs/game-model.md 10): the town's agenda acts each game hour.
+// The Overmind in play (prototype/js/game/play/, docs/game-model.md 10): the town's agenda acts each game hour.
 const test = require('node:test');
 const assert = require('node:assert/strict');
 const { load } = require('../helpers/load-game.cjs');
@@ -164,9 +164,9 @@ test('the reply frame of an agenda message names its motive; with the model on t
   assert.equal(st.opening, undefined, 'the real state never carries the opening');
 });
 
-test('no randomness or wall clock in overmind-play.js', () => {
+test('no randomness or wall clock in game/play/', () => {
   const { readFileSync } = require('node:fs');
   const { join } = require('node:path');
-  const src = readFileSync(join(__dirname, '../../prototype/js/overmind-play.js'), 'utf8').replace(/\/\*[\s\S]*?\*\//g, '').replace(/\/\/.*$/gm, '');
+  const src = ['base', 'acts', 'hour'].map(f => readFileSync(join(__dirname, `../../prototype/js/game/play/${f}.js`), 'utf8')).join('\n').replace(/\/\*[\s\S]*?\*\//g, '').replace(/\/\/.*$/gm, '');
   assert.equal(/Math\.random|Date\.now|new Date\(|performance\.now/.test(src), false);
 });

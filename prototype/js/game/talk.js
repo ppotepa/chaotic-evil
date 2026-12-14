@@ -85,7 +85,6 @@ BUS.on('mail.received',(e,st)=>{const m=(st.mail||[]).find(x=>x.id===e.data.id);
 const pending=st=>onScreen(st).length;
 const lines=(state,chat)=>state.chats[chat]||[];
 const unseen=(state,chat)=>lines(state,chat).filter(m=>m.seenAt===null);
-const seenLines=(state,chat)=>lines(state,chat).filter(isSeen);
 const last=(state,chat,who)=>[...lines(state,chat)].reverse().find(m=>!who||m.who===who)||null;
-return {SOURCES,DWELL,add,isSeen,mailSeen,pending,unseen,seenLines,lines,last,passed:m=>made.has(m)};
+return {SOURCES,DWELL,add,isSeen,mailSeen,pending,unseen,lines,last,passed:m=>made.has(m)};
 })();

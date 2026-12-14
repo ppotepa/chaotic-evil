@@ -1,6 +1,6 @@
 'use strict';
 /* TALK_ORDER: the one place that decides when a person's line may appear in the chat (docs/architecture-review.md 2.2,
- * docs/game-model.md 14b items 9 and 17). The clock's delivery (clock.js) and the engine's say (world.js pushSay) both ask it.
+ * docs/game-model.md 14b items 9 and 17). The clock's delivery (clock.js) and the engine's say (game/world/ops.js pushSay) both ask it.
  * mayDeliver(state, line) answers true or the reason to wait: 'reply' | 'spacing' | 'draft' | 'closing' | 'order', or 'moot' (drop it).
  *   - after the player's message to a person the next line from that person is the reply; a scheduled line waits for it and then for SPACING
  *   - between two lines of one person there are SPACING game minutes unless the second is the reply
@@ -20,8 +20,6 @@ const DAY_MIN=1440,SPACING=8,DRAFT_MAX=10,HOLD_MAX=90;
 BUS.declare('line.held',{log:false});
 const abs=st=>st.day*DAY_MIN+st.minute;
 const quiet=f=>{try{return f()}catch{return undefined}};
-const pad=n=>String(n).padStart(2,'0');
-const hhmm=m=>pad(Math.floor(m/60)%24)+':'+pad(m%60);
 const book=st=>{const b=st.talkOrder??={};b.draft??={};b.pending??=[];b.n??=0;return b};
 
 // Absolute minute of a chat line (null when unknown): its own min, else its HH:MM (before 10:00 is after midnight of the day's night).

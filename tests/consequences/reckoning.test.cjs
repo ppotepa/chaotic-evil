@@ -231,7 +231,7 @@ test('EGO table: how often the player listened, what it cost, what EGO got; word
 
 test('the reckoning page shows the kind, EGO\'s word, the table and the way back', () => {
   const rows = [];
-  const doc = { querySelectorAll: () => [], querySelector: () => null, body: { append() {}, classList: { add() {} } },
+  const doc = { addEventListener() {}, querySelectorAll: () => [], querySelector: () => null, body: { append() {}, classList: { add() {} } },
     createElement: () => ({ querySelector: () => ({ addEventListener() {}, focus() {} }), setAttribute() {}, set innerHTML(h) { rows.push(h); }, get innerHTML() { return rows.at(-1); } }) };
   const g = loader.run({ ...sandbox(), document: doc });
   const s = g.initial(); s.started = true; s.day = 7; s.region = 'PL'; g.WORLD.ensure(s);
@@ -311,7 +311,7 @@ test('mornings: a failing storage is ignored silently, and a full one drops the 
 test('every ending page carries its kind, EGO\'s last word and the EGO table, in both languages', () => {
   for (const region of ['PL', 'US']) for (const id of ['prorok', 'dobry_kolega', 'dziel_i_rzadz', 'cien', 'zdemaskowany']) {
     const rows = [];
-    const doc = { querySelectorAll: () => [], querySelector: () => null, body: { append() {}, classList: { add() {} } },
+    const doc = { addEventListener() {}, querySelectorAll: () => [], querySelector: () => null, body: { append() {}, classList: { add() {} } },
       createElement: () => ({ querySelector: () => ({ addEventListener() {}, focus() {} }), setAttribute() {}, set innerHTML(h) { rows.push(h); }, get innerHTML() { return rows.at(-1); } }) };
     const g = loader.run({ ...sandbox(), document: doc });
     const s = g.initial(); s.started = true; s.day = 7; s.region = region; g.WORLD.ensure(s);

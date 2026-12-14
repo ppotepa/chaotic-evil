@@ -45,7 +45,7 @@ function routine(id,day,minute,seed){
   }
   return s;
 }
-const world=st=>typeof WORLD!=='undefined'?WORLD.ensure(st):null;
+const world=st=>WORLD.ensure(st);
 function recentlyActive(st,id){
   const last=[...(st.chats[id]||[])].reverse().find(m=>m.who==='npc');
   if(!last||last.day!==st.day)return false;
@@ -57,7 +57,7 @@ function status(st,id){
   const w=world(st);
   if(w&&w.departed[id])return 'offline';
   // a person who ended the talk today steps away from the keyboard for the rest of the evening
-  if(w&&typeof WORLD!=='undefined'&&WORLD.endedToday&&WORLD.endedToday(st,id))return 'away';
+  if(w&&WORLD.endedToday(st,id))return 'away';
   let s=routine(id,st.day,st.minute,w&&w.seed);
   const h=held(st,id);
   if(h)s=h;
@@ -145,7 +145,7 @@ function tick(st){
 // run[id] = {phase:'wait'|'notice'|'typing', at:ms, answer:Promise|null, ready:bool, ops:null|array, until:ms, token}
 const run=new Map();
 let token=0;
-const replyHook=()=>typeof LLMHOOK!=='undefined'&&typeof LLMHOOK.reply==='function'?LLMHOOK.reply:null;   // the model's reply hook, when one is set
+const replyHook=()=>typeof LLMHOOK.reply==='function'?LLMHOOK.reply:null;   // the model's reply hook, when one is set
 const sayLength=r=>{const s=r&&Array.isArray(r.ops)&&r.ops.find(o=>o&&o.kind==='SAY');return s&&s.data&&typeof s.data.text==='string'?s.data.text.length:40};
 function startAnswer(st,id,e,job){
   // The model is asked when the person notices the message (the hook does nothing when the model is off).

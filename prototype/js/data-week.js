@@ -147,4 +147,4 @@ const WEEK={
   marek_not_captured:s=>{try{return !_weekCap(s)}catch(e){return false}}
  }
 };
-if (typeof module !== 'undefined') module.exports = { WEEK };
+if (typeof module !== 'undefined') module.exports = { WEEK };   // UMD: Node tests require this file

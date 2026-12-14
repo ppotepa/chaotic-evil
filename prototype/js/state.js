@@ -19,7 +19,9 @@ function save(){
   try{STORAGE.set(STORE,raw);storageOK=true}catch{storageOK=false}
 }
 const pl=()=>SETTINGS.get('region')==='PL', L=(a,b)=>pl()?a:b, tr=p=>p?.[pl()?0:1]??'', name=id=>state.contacts[id]?L(state.contacts[id].name,state.contacts[id].en):tr(ORGS[id])||id;
-const clock=()=>`${String(Math.floor(state.minute/60)%24).padStart(2,'0')}:${String(state.minute%60).padStart(2,'0')}`;
+// The one clock text: minute of the day to 'HH:MM'. wrap=false lets hours run past 24 (a minute counted from the day's midnight).
+const hhmm=(m,wrap=true)=>String(wrap?Math.floor(m/60)%24:Math.floor(m/60)).padStart(2,'0')+':'+String(m%60).padStart(2,'0');
+const clock=()=>hhmm(state.minute);
 // civil(day): the calendar date of a game day (day 0 = Fri 1 Sep 2006) by plain arithmetic, so no part of the game needs a clock or a Date.
 // Returns {y, m (1-12), d, wd (0 = Sunday ... 6 = Saturday), iso}.
 const civil=day=>{

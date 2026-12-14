@@ -58,7 +58,7 @@ The domains replaced stages 5 to 11.
 
 ## Implemented in the world model
 
-The domains, the gating and ruin as departure are implemented in `prototype/js/world.js` (`dayTick`, `lifeCheck`, `reverse`, `defend`), tested in `tests/world/`. Chosen numbers:
+The domains, the gating and ruin as departure are implemented in `prototype/js/game/world/` (`night.js`, `domains.js`: `dayTick`, `lifeCheck`, `reverse`, `defend`), tested in `tests/world/`. Chosen numbers:
 
 | Rule | Value |
 |---|---|

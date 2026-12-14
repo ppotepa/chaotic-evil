@@ -207,7 +207,6 @@ const {lessons,LESSON_AT}=EGO.lessons;
     e.done_for_you=true;if(auto)e.auto=true;
   }
   const dayLabel=(d,L)=>`${DOW[L][((d%7)+7)%7]} ${1+d}.09`;
-  const hhmm=m=>String(Math.floor(m/60)).padStart(2,'0')+':'+String(m%60).padStart(2,'0');
   const logOf=s=>(store(s)&&store(s).log)||[];
   // history(s, 'pl'|'en') -> [{day, label, items: newest first}] newest day first.
   function history(s,L='pl'){

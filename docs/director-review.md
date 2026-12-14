@@ -40,9 +40,9 @@ Evidence from the audits. File references are to `prototype/js`.
 | Dead ends | Phone: every call answers "Brak środków". Internet: mostly static. Mail to institutions: one canned reply. Stalking and a town map exist only in documents. "Obserwuj" and "Aktualizuj wszystko" teach nothing. |
 | Hidden danger | Cutting a capture can expose the player. Nothing mentions it, and the tutorial teaches the dangerous gesture (drag a rectangle). |
 | EGO | Always addresses "ty". Two clock lines say "ja" and are really Artur. The angel lines are plainly kind. No hint shows self-interest. The reckoning hides EGO. Following EGO wins: 8 Prorok and 4 Dobry kolega in 12 weeks. |
-| Losing | Spam to five people on day 0, 1 or 2 ends "Zdemaskowany" even with perfect play after. EGO's own plant hints send the same story to four people, one short of the limit. The suspicion warning stops once suspicion is high (`hints.js`, shown only for values 2 to 4). Insults raise no suspicion, the offline replies even agree, and the diary says "niczego nie zepsułem". |
+| Losing | Spam to five people on day 0, 1 or 2 ends "Zdemaskowany" even with perfect play after. EGO's own plant hints send the same story to four people, one short of the limit. The suspicion warning stops once suspicion is high (`game/ego/warnings.js`, shown only for values 2 to 4). Insults raise no suspicion, the offline replies even agree, and the diary says "niczego nie zepsułem". |
 | Reckoning | Says who suspects the player. Does not say what the player did, and does not say which endings are failures. |
-| Language | The briefcase checks region `'EN'` while the value is `'US'` (`briefcase.js:15`), so it is Polish in the English game. All 75 week events lack Polish diacritics, including office mail. Typos: "zacząła" (day-summary), "Lez" (`hints.js:375`). The English calendar says "Marek" (`render-apps.js:13`). |
+| Language | The briefcase checks region `'EN'` while the value is `'US'` (`briefcase.js:15`), so it is Polish in the English game. All 75 week events lack Polish diacritics, including office mail. Typos: "zacząła" (day-summary), "Lez" (`game/ego/`). The English calendar says "Marek" (`render-apps.js:13`). |
 | Names | The player is Artur, It, Ita or "ty". The messenger is Gadu-Gadu, Komunikator or AIM. A capture is zrzut, obraz, Obrazy, Zrzuty ekranu or Kopie, and its notice shows `capture_0003_….png`. The calendar is Data i godzina, Kalendarz or Dziennik. |
 | Popups | Eleven styles. Worst moment: seven elements at once. The tutorial card covers window title bars. |
 | Windows | Fixed positions under the EGO corner; seven open windows make the taskbar unreadable; the mail "Wyślij" is below the fold; the stamp is cut by the frame; the EGO balloon's tail points at the clock; "Profil" in the start menu opens a contact's profile. |
@@ -223,10 +223,10 @@ Small, certain, and independent of the decisions above.
 |---|---|---|
 | 1 | The briefcase is Polish in the English game | `briefcase.js:15` (`'EN'` against `'US'`) |
 | 2 | A click on the already selected contact does not advance the guide | `ui.js:33` |
-| 3 | The suspicion warning stops at high suspicion | `hints.js:219` (`v>=WATCH&&v<WARY+2`) |
+| 3 | The suspicion warning stops at high suspicion | `game/ego/warnings.js` (`v>=WATCH&&v<WARY+2`) |
 | 4 | An insult becomes a rumour; offline replies agree to insults and nonsense | the classifier path, the offline bank |
-| 5 | EGO's plant hints reach four listeners, one under the spam limit | `hints.js`, `WORLD.TH.spamListeners` |
-| 6 | "zacząła" for "zaczęła"; "Lez" for "Leż"; a Polish hint mixed with English | `day-summary.js:37`, `hints.js:375`, `world.js:1058` |
+| 5 | EGO's plant hints reach four listeners, one under the spam limit | `game/ego/warnings.js`, `WORLD.TH.spamListeners` |
+| 6 | "zacząła" for "zaczęła"; "Lez" for "Leż"; a Polish hint mixed with English | `day-summary.js`, `game/ego/`, `game/world/` |
 | 7 | The English calendar says "Marek" | `render-apps.js:13` |
 | 8 | "It's picture, not the truth" | `profile.js` |
 | 9 | "Kopie: N" counts people | `briefcase.js` |
@@ -297,5 +297,29 @@ The owner's own diagnosis is confirmed: the game does not track what the player 
 
 The rules that close these breaks are in [game-model.md](game-model.md) 14b, items 9 and 11 to 17. Two checks join the conditions of section 10:
 
-13. **Coherent talks:** the transcript check of the "Zrób to" week (two seeds, both languages) finds none of the breaks above: no repeated line to one person, no reply of the wrong kind, no line whose premise is unread, no greeting in an open talk, no two lines of one person within the spacing.
+13. **Coherent talks:** the transcript check of the "Zrób to" week (three seeds, both languages) finds none of the breaks above: no repeated line to one person, no reply of the wrong kind, no line whose premise is unread, no greeting in an open talk, no two lines of one person within the spacing.
 14. **No silent fallback:** with a model on, every canned line is marked and logged.
+
+## Status
+
+Checked against the code and the tour (`tests/browser/tour.mjs`). "Tour check N" is the number of a condition in section 10. The tour warns and never throws on a warning.
+
+| Section | State | How it is checked |
+|---|---|---|
+| 0 to 2. Verdict, audience, what was true | Closed | The findings are answered by the rows below |
+| 3. Seven decisions | Built | Each is a row below |
+| 4. EGO the character | Built | `tests/hints/voice.test.cjs` (voice, motive lines, the angel as a mask); the table "Co z tego miało EGO" is in `game/ending.js` |
+| 5. The week as a guided tour | Built | Tour check 2: one guided visit per feature on its day (profile 1, mail, calendar and forum 2, briefcase 3, EGO 4, legend 5, meeting 7); `tests/hints/voice.test.cjs` |
+| 6. Minute zero | Built | Past lines and letters (`data-past.js`), a file per person in the briefcase, Marek at 15:01 (`tests/week/data.test.cjs`); tour check 1 (first message within 20 s, in the run at reading speed) |
+| 7. Winning, losing, coming back | Built | `tests/consequences/reckoning.test.cjs` (strike, rudeness, three bad plays, the cause named), `tests/ending/`, the browser scenario `morningReturn`; tour check 3 (every run ends in a win) |
+| 8.1 One name per thing | Built | The word lists in the browser suite (`tests/browser/run.mjs`) in both languages; `tests/ui/names.test.cjs` |
+| 8.2 Four kinds of popup | Built | Tour check 9: at most two notices, one balloon, one stamp at a time; `tests/shell/` |
+| 8.3 Windows and controls | Mostly built | Tour check 10 (no dead control); the taskbar goes compact above five windows, Esc closes the top window, dates and names are tested. Not each of the nine points has its own check |
+| 8.4 Hidden in the demo | Built | `DEMO_HIDE` in `ui-config.js`; `tests/ui/names.test.cjs` |
+| 9. Defects to fix | Built, not each checked | The suspicion warning and the plant limit are pinned in `tests/hints/voice.test.cjs`; the others are covered by the name and date tests |
+| 10. Definition of done | Built | Checks 1, 2, 3, 9, 10, 12 and 13 run in `npm run qa:tour`; 4 to 8, 11 and 14 are in the test suites. Check 12 (under 40 minutes at reading speed) is measured by the tour's run R on one seed |
+| 11. Order of work | Done | All six waves |
+| 12. Decisions for the owner | Taken, except D2 | D1 and D3 to D7 are built. D2 (the real brand names on screen) is still open: the brands stay as they are |
+| 13. Conversation coherence | Built | `tests/golden/coherence.test.cjs` (25 kinds of break, all zero) and tour check 13; every canned line has a source, and a failed model is counted and announced as `model.failed` |
+
+Open: D2; a human playtest with a real model; the tour measures time at reading speed on one run only.

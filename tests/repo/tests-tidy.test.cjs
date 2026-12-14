@@ -11,7 +11,7 @@ const path = require('node:path');
 const TESTS = path.join(__dirname, '..');
 const BASE = {
   browserSleeps: 29,   // sleep( calls in tests/browser (run.mjs 15, tour.mjs 14; the definitions are not calls)
-  copiedStubs: 4       // getItem: () => ... in a test file outside tests/helpers: the four tests that need a saved game in storage (audio, overmind, world/helpers, llm/privacy)
+  copiedStubs: 0       // getItem: () => ... in a test file outside tests/helpers: a saved game in storage comes from storageStub() of tests/helpers/game.cjs
 };
 
 const walk = (dir, out = []) => {

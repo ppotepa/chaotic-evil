@@ -4,14 +4,14 @@
 const DaySummary=(()=>{
   const times=n=>n<=1?L('raz','once'):n===2?L('dwa razy','twice'):n===3?L('trzy razy','three times'):L('wiele razy','many times');
   const list=a=>a.length<3?a.join(L(' i ',' and ')):a.slice(0,-1).join(', ')+L(' i ',' and ')+a.at(-1);
-  const who=id=>typeof name==='function'?name(id):id;
+  const who=id=>name(id);
   const dayIs=(x,day)=>(x.day??-1)===day;
   // The diary's last lines, each once, in the game language: what was learned today ("Dziś:"), and one "Jutro:" line that joins the advice of the hints
   // with the next lesson. HINTS.lessonLine(state,day) -> {today,tomorrow}: strings with their own labels, or {pl,en}.
   const unlabel=t=>String(t||'').replace(/^(Dziś|Jutro|Today|Tomorrow):?\s*/i,'');
   function lesson(out,state,day,advice){
     let r=null;
-    try{if(typeof HINTS!=='undefined'&&HINTS&&typeof HINTS.lessonLine==='function')r=HINTS.lessonLine(state,day)}catch(e){}
+    try{r=HINTS.lessonLine(state,day)}catch(e){}
     const txt=v=>!v?'':typeof v==='string'?v:L(v.pl,v.en);
     const today=txt(r&&r.today),next=unlabel(txt(r&&r.tomorrow));
     if(today&&!out.includes(today))out.push(today);
@@ -59,7 +59,7 @@ const DaySummary=(()=>{
     const causesToday=(w&&w.causes||[]).filter(c=>c.day===day).length>0||!!(w&&w.strike&&w.strike.day===day);
     if(gain.length)out.push(L('Zyski: ','Gains: ')+gain.join('; ')+'.');
     if(loss.length)out.push(L('Straty: ','Losses: ')+loss.join('; ')+'.');
-    const tomorrow=()=>{try{const t=typeof HINTS!=='undefined'&&HINTS&&typeof HINTS.tomorrow==='function'?HINTS.tomorrow(state):null;return t?unlabel(t):null}catch(e){return null}};
+    const tomorrow=()=>{try{const t=HINTS.tomorrow(state);return t?unlabel(t):null}catch(e){return null}};
     if(!out.length){const q=[L('Spokojny dzień.','A quiet day.')];lesson(q,state,day,tomorrow());return q}
     const img=w&&w.img||{},v=Object.values(img);
     if(v.length){
@@ -72,16 +72,15 @@ const DaySummary=(()=>{
     return out;
   }
   function show(state,day,onClose){
-    if(typeof document==='undefined')return;
+    if(typeof document==='undefined')return;   // browser only: a headless game has no page to draw the diary on
     const el=document.createElement('section');
     el.className='ds-win';el.id='daySummary';el.setAttribute('role','dialog');
     el.setAttribute('aria-label',L('Dziennik','Diary'));
     const title=L('Dziennik: ','Diary: ')+dateAt(day);
-    const esc2=s=>String(s).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'})[c]);
-    el.innerHTML=`<div class="ds-title"><span>${esc2(title)}</span></div><div class="ds-body"><ul>${lines(state,day).map(x=>`<li>${esc2(x)}</li>`).join('')}</ul><div class="ds-actions"><button class="classic" data-ds="ok">OK</button></div></div>`;
+    el.innerHTML=`<div class="ds-title"><span>${escPlain(title)}</span></div><div class="ds-body"><ul>${lines(state,day).map(x=>`<li>${escPlain(x)}</li>`).join('')}</ul><div class="ds-actions"><button class="classic" data-ds="ok">OK</button></div></div>`;
     OS.dialog.open('diary',{id:'daySummary',draw:()=>el});
     const lock=()=>OS.taskbar.sync();lock();
-    const close=()=>{if(!el.isConnected)return;OS.dialog.close('daySummary');lock();if(typeof queueTutorial==='function')queueTutorial();if(typeof onClose==='function')onClose()};
+    const close=()=>{if(!el.isConnected)return;OS.dialog.close('daySummary');lock();queueTutorial();if(onClose)onClose()};
     el.querySelector('[data-ds="ok"]').addEventListener('click',e=>{e.stopPropagation();close()});
     el.addEventListener('keydown',e=>{if(e.key==='Escape')close()});
     el.querySelector('[data-ds="ok"]').focus();

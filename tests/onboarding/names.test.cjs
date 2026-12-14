@@ -24,7 +24,7 @@ test('pickName is deterministic with a seeded rnd and stays in the list', () => 
 test('IT_PROFILE.nick defaults to Artur and follows state.playerName', () => {
   const vm = require('node:vm');
   const fs = require('node:fs');
-  const ctx = vm.createContext({ B: (pl, en) => ({ pl, en }) });
+  const ctx = vm.createContext({ B: (pl, en) => ({ pl, en }), state: null });   // the game's state is a global the profile reads
   const src = fs.readFileSync(require('node:path').join(__dirname, '../../prototype/js/data-people.js'), 'utf8');
   vm.runInContext(src + '\nthis.P = IT_PROFILE;', ctx);
   assert.equal(ctx.P.nick, 'Artur');

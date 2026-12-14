@@ -6,7 +6,7 @@ State on 2026-12-13. Evidence: a real conversation the owner played in English a
 
 | # | Cause | Evidence | Effect |
 |---|---|---|---|
-| 1 | **There is no "yes".** The reply task allows SAY, MEM, SUSPECT, IMG, LIFE, EXPOSE. No operation lets a person agree, hand something over, promise or concede. | `prototype/js/wcl.js` TASK_OPS; system prompt "Allowed ops" | The model can only talk. Handing the notes over has no meaning in the engine, so a careful model keeps asking. |
+| 1 | **There is no "yes".** The reply task allows SAY, MEM, SUSPECT, IMG, LIFE, EXPOSE. No operation lets a person agree, hand something over, promise or concede. | `prototype/js/game/wcl/base.js` TASK_OPS; system prompt "Allowed ops" | The model can only talk. Handing the notes over has no meaning in the engine, so a careful model keeps asking. |
 | 2 | **No plan.** The model decides alone how open Mark is. The Overmind policy (rules plus the trained net) exists only in the lab and the dev panel; it does not drive the chat yet. | no @PLAN in the input | A safety-minded model defaults to "do not hand files to a stranger". It is the model's caution, not Mark's. |
 | 3 | **The persona writes the loop.** "Cares about: his own notes", "answers a question with a question when unsure", high Integrity and Awareness ("notices gaps"). | `ruin/prompts/personas.mjs` | Every vague answer from It gets another question. |
 | 4 | **Memory locks the stance.** The model writes its own capsule, and it wrote: "Profile stays with me until someone says who and where it goes." The next call reads it as a rule. | @MEM in the last call | Each turn hardens the wall; nothing ever softens it. |
@@ -31,7 +31,7 @@ It     18:17          i mean you started the convo first
 
 | # | Cause | Evidence | Effect |
 |---|---|---|---|
-| 1 | **Canned openers dropped into a private chat.** Every third day `flow.js` dayClose pushes a line from `AMBIENT` (`data-story.js`) as a message from a rotating person. The line is written like a status text, addressed to nobody, and has nothing to do with the person's state or with It. | `AMBIENT` robert, `state.day%3===0` | People "write" to It for no reason. It does not know how to answer. |
+| 1 | **Canned openers dropped into a private chat.** Every third day the day close pushed a line from `AMBIENT` (`data-story.js`) as a message from a rotating person. The line is written like a status text, addressed to nobody, and has nothing to do with the person's state or with It. | `AMBIENT` robert, `state.day%3===0` | People "write" to It for no reason. It does not know how to answer. |
 | 2 | **The model does not know who opened the talk or why.** The input has no opener, no reason and no intent. | no record in WCL | Robert asks "need something?", as if It had opened, and contradicts his own first message. |
 | 3 | **@LAST has no dates.** 19:41 (day 0) and 18:15 (day 3) look like one evening, with the time running backwards. | `@LAST <robert 19:41`, then `@LAST <robert 18:15` | The model cannot see a three-day gap or a new talk. |
 | 4 | **No life threads.** Robert's fan (day 0) and his drivers (day 3) belong to one story, his PC, but nothing in the engine keeps it. | empty `@MEM`, no @STATE | Every line is a one-off; the person has no ongoing life. |

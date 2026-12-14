@@ -71,7 +71,7 @@ function playSleep(){
   OS.power.shutdown(()=>{
     SESSION.night(state);
     const m=SESSION.morning(state);
-    if(!m||typeof m.then!=='function'){afterSleep(m);return}
+    if(!m||typeof m.then!=='function'){afterSleep(m);return}   // data: a sleep may finish at once or return a promise
     // The model's director is running: the night waits for it (never longer than the client's own timeout); the shutdown screen stays.
     m.catch(()=>null).then(res=>{
       if(token!==sessionToken)return;

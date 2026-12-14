@@ -6,9 +6,8 @@ const DebugPanels=(()=>{
 const on=/[?&]dev\b/.test(location.search);
 if(!on)return {on:false,mountRight(){},off(){}};
 const LEFT=300,RIGHT=360;
-const esc=s=>String(s??'').replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
 const $q=(r,s)=>r.querySelector(s);
-const tx=(pl,en)=>typeof L==='function'?L(pl,en):en;
+const tx=L;   // the one two-language helper (state.js)
 const nm=id=>{try{return name(id)}catch{return id}};
 const world=()=>WORLD.ensure(state);
 
@@ -32,7 +31,7 @@ const PIP_TABS=[['stat','STAT','STAT'],['img','OBRAZ','IMAGE'],['files','AKTA','
 let pipTab='stat',pipSig='',pip=null;
 const DIMS=[['trust','Trust','trust'],['clean_hands','Clean hands','clean_hands'],['usefulness','Usefulness','usefulness'],['closeness','Closeness','closeness']];
 const bar=(v,max=100,cls='')=>{const p=Math.max(0,Math.min(100,v/max*100));return `<span class="pbar ${cls}"><i style="width:${p.toFixed(0)}%"></i></span>`};
-const row=(k,v)=>`<div class="prow"><span>${esc(k)}</span><b>${v}</b></div>`;
+const row=(k,v)=>`<div class="prow"><span>${escPlain(k)}</span><b>${v}</b></div>`;
 const ids=()=>CATALOG_DATA.NPC_IDS.filter(id=>state.contacts&&state.contacts[id]);
 
 function pipStat(){
@@ -40,11 +39,11 @@ function pipStat(){
   const susp=n.map(id=>w.suspect[id]||0),sMax=Math.max(0,...susp);
   const left=n.filter(id=>w.departed[id]).length;
   return `<div class="pcap">${tx('Stan It','It status')}</div>
-  <div class="pgrid"><div>${tx('Dzień','Day')}<b>${state.day}</b></div><div>${tx('Godzina','Time')}<b>${esc(clock())}</b></div><div>${tx('Podejrz.','Suspect')}<b>${sMax}/10</b></div><div>${tx('Odeszli','Left')}<b>${left}</b></div></div>
+  <div class="pgrid"><div>${tx('Dzień','Day')}<b>${state.day}</b></div><div>${tx('Godzina','Time')}<b>${escPlain(clock())}</b></div><div>${tx('Podejrz.','Suspect')}<b>${sMax}/10</b></div><div>${tx('Odeszli','Left')}<b>${left}</b></div></div>
   <div class="pcap">${tx('Obraz u miasta (średnia)','Image in town (avg)')}</div>
   ${DIMS.map(([d,pl,en])=>`<div class="pdim"><span>${tx(pl,en)}</span>${bar(avg(d))}<b>${avg(d).toFixed(0)}</b></div>`).join('')}
   <div class="pcap">${tx('Podejrzenia wobec It','Suspicion of It')}</div>
-  ${n.map(id=>`<div class="pdim"><span>${esc(nm(id))}</span>${bar(w.suspect[id]||0,10,(w.suspect[id]||0)>=6?'hot':'')}<b>${w.suspect[id]||0}</b></div>`).join('')}
+  ${n.map(id=>`<div class="pdim"><span>${escPlain(nm(id))}</span>${bar(w.suspect[id]||0,10,(w.suspect[id]||0)>=6?'hot':'')}<b>${w.suspect[id]||0}</b></div>`).join('')}
   <div class="pcap">${tx('Zasoby','Stock')}</div>
   ${row(tx('Przechwycenia','Captures'),(state.archives||[]).length)}${row(tx('Przekonania w mieście','Beliefs in town'),w.beliefs.length)}${row('EGO',(w.egoDone||[]).length)}${row(tx('Zdarzenia','Events'),w.log.length)}`;
 }
@@ -52,25 +51,25 @@ function pipImg(){
   const w=world();
   return `<div class="pcap">${tx('Obraz It vs prawda, osoba po osobie','It picture vs truth, per person')}</div>`+ids().map(id=>{
     const im=w.img[id]||{},aw=(state.contacts[id].params||[])[3],about=w.beliefs.filter(b=>b.holder===id&&b.subject==='it');
-    return `<div class="pperson${w.departed[id]?' gone':''}"><h5>${esc(nm(id))}${w.departed[id]?' ('+tx('odszedł','left')+')':''}</h5>
+    return `<div class="pperson${w.departed[id]?' gone':''}"><h5>${escPlain(nm(id))}${w.departed[id]?' ('+tx('odszedł','left')+')':''}</h5>
     ${DIMS.map(([d,pl,en])=>`<div class="pdim s"><span>${tx(pl,en)}</span>${bar(im[d]??0)}<b>${im[d]??'-'}</b></div>`).join('')}
     <div class="pdim s"><span>${tx('Czujność','Awareness')}</span>${bar(aw??0)}<b>${aw??'-'}</b></div>
-    <div class="pnote">${tx('Wie o It','Believes of It')}: ${about.length?about.map(b=>esc(b.pred)+' '+Math.round(b.c)).join(', '):'-'}</div></div>`;
+    <div class="pnote">${tx('Wie o It','Believes of It')}: ${about.length?about.map(b=>escPlain(b.pred)+' '+Math.round(b.c)).join(', '):'-'}</div></div>`;
   }).join('');
 }
 function pipFiles(){
   const w=world(),arch=(state.archives||[]).slice(-8).reverse(),mine=w.beliefs.filter(b=>b.holder==='it').sort((a,b)=>b.c-a.c).slice(0,12);
-  const caps=arch.map(a=>{const c=w.caps[a.id]||{};return `<div class="pline">${esc(a.filename||a.id)} <span>${esc(nm(a.npc||'it'))} · ${tx('pokazano','shown')} ${c.shown??'?'}${c.omitted?' · '+tx('pominięto','cut')+' '+c.omitted:''}</span></div>`}).join('');
-  const topics=ids().map(id=>{const d=Object.entries(w.domains[id]||{}).filter(([,v])=>v);return d.length?`<div class="pline">${esc(nm(id))} <span>${d.map(([k,v])=>esc(k)+':'+v).join(' ')}</span></div>`:''}).join('');
+  const caps=arch.map(a=>{const c=w.caps[a.id]||{};return `<div class="pline">${escPlain(a.filename||a.id)} <span>${escPlain(nm(a.npc||'it'))} · ${tx('pokazano','shown')} ${c.shown??'?'}${c.omitted?' · '+tx('pominięto','cut')+' '+c.omitted:''}</span></div>`}).join('');
+  const topics=ids().map(id=>{const d=Object.entries(w.domains[id]||{}).filter(([,v])=>v);return d.length?`<div class="pline">${escPlain(nm(id))} <span>${d.map(([k,v])=>escPlain(k)+':'+v).join(' ')}</span></div>`:''}).join('');
   return `<div class="pcap">${tx('Ostatnie przechwycenia','Last captures')}</div>${caps||`<div class="pnote">${tx('brak','none')}</div>`}
   <div class="pcap">${tx('Tematy, które It zna','Topics It knows')}</div>${topics||`<div class="pnote">${tx('brak','none')}</div>`}
-  <div class="pcap">${tx('Co It wie (przekonania)','What It believes')}</div>${mine.map(b=>`<div class="pline">${esc(nm(b.subject))} <span>${esc(b.pred)} · ${Math.round(b.c)}</span></div>`).join('')||`<div class="pnote">${tx('brak','none')}</div>`}`;
+  <div class="pcap">${tx('Co It wie (przekonania)','What It believes')}</div>${mine.map(b=>`<div class="pline">${escPlain(nm(b.subject))} <span>${escPlain(b.pred)} · ${Math.round(b.c)}</span></div>`).join('')||`<div class="pnote">${tx('brak','none')}</div>`}`;
 }
 function pipTime(){
   const w=world(),ev=w.log.slice(-60).reverse();
   return `<div class="pcap">${tx('Dziennik działań It','Log of It\'s actions')}</div>`+(ev.map(e=>{
     const rest=Object.entries(e).filter(([k])=>!['type','day','npc'].includes(k)).map(([k,v])=>k+'='+(typeof v==='object'?JSON.stringify(v):v)).join(' ');
-    return `<div class="pline"><u>d${e.day??'-'}</u> <b>${esc(e.type)}</b> ${esc(nm(e.npc||e.subject||''))}<span>${esc(rest.slice(0,70))}</span></div>`;
+    return `<div class="pline"><u>d${e.day??'-'}</u> <b>${escPlain(e.type)}</b> ${escPlain(nm(e.npc||e.subject||''))}<span>${escPlain(rest.slice(0,70))}</span></div>`;
   }).join('')||`<div class="pnote">${tx('pusto','empty')}</div>`);
 }
 function paintPip(force){
@@ -82,7 +81,7 @@ function paintPip(force){
     const m=$q(pip,'.pmain'),y=m.scrollTop;
     m.innerHTML=({stat:pipStat,img:pipImg,files:pipFiles,time:pipTime})[pipTab]();m.scrollTop=y;
     $q(pip,'.pclock').textContent=`${tx('D','D')}${state.day} ${clock()}`;
-  }catch(e){const m=$q(pip,'.pmain');if(m)m.innerHTML=`<pre>${esc(e.stack||e)}</pre>`}
+  }catch(e){const m=$q(pip,'.pmain');if(m)m.innerHTML=`<pre>${escPlain(e.stack||e)}</pre>`}
 }
 function buildPip(){
   if(pip||!document.body)return;
@@ -166,15 +165,15 @@ function drawFlow(t){
   ['input','h1 96','h2 96','heads'].forEach((s,i)=>{const x=i===0?4:geo.cols[i][0][0]-12;g.fillText(i===0?`${A.names.length} in`:s,x,0)});
 }
 function startFlow(o){
-  if(typeof OVERMIND_BRIDGE==='undefined')return;
+  if(typeof OVERMIND_BRIDGE==='undefined')return;   // optional: the Overmind lab loads only with ?dev
   const A=OVERMIND_BRIDGE.activations(o.situation);
   if(!A){flow.act=null;flow.msg=tx('Wagi nie pasują do schematu; decyzje podejmują reguły.','Weights do not match the lab schema; the rules decide.');return}
   flow.msg='';flow.act=A;
   flow.e1=OVERMIND_BRIDGE.topEdges(A,null,1,FLOW_K);flow.e2=OVERMIND_BRIDGE.topEdges(A,null,2,FLOW_K);flow.eh=OVERMIND_BRIDGE.headEdges(A,null,FLOW_K);
   flow.t0=performance.now();flow.o=o;
   const tops=A.names.map((n,i)=>[n,A.layers[0][i]]).filter(x=>x[1]>0).sort((a,b)=>b[1]-a[1]).slice(0,10);
-  flow.text=`<div class="lv-k">${tx('najsilniejsze cechy','top features')}</div><div class="lv-chips">${tops.map(([n,v])=>`<span>${esc(n)} <b>${v.toFixed(2)}</b></span>`).join('')}</div>
-  <div class="lv-k">${tx('głowice (wybór, pewność)','heads (choice, confidence)')}</div><div class="lv-chips">${Object.entries(A.heads).map(([n,h])=>`<span>${esc(n)} <b>${esc(h.label)}</b> ${Math.round(h.probs[h.argmax]*100)}%</span>`).join('')}</div>`;
+  flow.text=`<div class="lv-k">${tx('najsilniejsze cechy','top features')}</div><div class="lv-chips">${tops.map(([n,v])=>`<span>${escPlain(n)} <b>${v.toFixed(2)}</b></span>`).join('')}</div>
+  <div class="lv-k">${tx('głowice (wybór, pewność)','heads (choice, confidence)')}</div><div class="lv-chips">${Object.entries(A.heads).map(([n,h])=>`<span>${escPlain(n)} <b>${escPlain(h.label)}</b> ${Math.round(h.probs[h.argmax]*100)}%</span>`).join('')}</div>`;
   tick();
 }
 function tick(){
@@ -186,11 +185,11 @@ function tick(){
 
 function planHtml(o){
   if(!o)return `<p class="lv-n">${tx('Czekam na wiadomość do kogoś w czacie.','Waiting for a message to someone in the chat.')}</p>`;
-  if(o.error)return `<p class="lv-bad">${esc(o.npc)}: ${esc(o.error)}</p>`;
+  if(o.error)return `<p class="lv-bad">${escPlain(o.npc)}: ${escPlain(o.error)}</p>`;
   const F=['reaction','believe','reveal','suspicion','warn','voice','act','when','close_thread','verify'],r=o.rules.plan,n=o.net&&o.net.plan;
-  const tp=Object.entries(o.recognised.tacticProbs).sort((a,b)=>b[1]-a[1]).map(([k,v])=>`${esc(k)} ${Math.round(v*100)}%`).join(' · ');
-  return `<div class="lv-msg"><b>${esc(o.npc)}</b> <span>${esc(o.clock)}</span> &ldquo;${esc(o.text.slice(0,60))}&rdquo;</div><div class="lv-n">${tp}</div>
-  <table class="lv-t"><tr><th></th><th>${tx('reguły','rules')}</th><th>${tx('sieć','net')}</th></tr>${F.map(f=>{const d=n&&String(n[f])!==String(r[f]);return `<tr><td>${f}</td><td>${esc(r[f])}</td><td class="${d?'d':''}">${n?esc(n[f]):'-'}</td></tr>`}).join('')}</table>`;
+  const tp=Object.entries(o.recognised.tacticProbs).sort((a,b)=>b[1]-a[1]).map(([k,v])=>`${escPlain(k)} ${Math.round(v*100)}%`).join(' · ');
+  return `<div class="lv-msg"><b>${escPlain(o.npc)}</b> <span>${escPlain(o.clock)}</span> &ldquo;${escPlain(o.text.slice(0,60))}&rdquo;</div><div class="lv-n">${tp}</div>
+  <table class="lv-t"><tr><th></th><th>${tx('reguły','rules')}</th><th>${tx('sieć','net')}</th></tr>${F.map(f=>{const d=n&&String(n[f])!==String(r[f]);return `<tr><td>${f}</td><td>${escPlain(r[f])}</td><td class="${d?'d':''}">${n?escPlain(n[f]):'-'}</td></tr>`}).join('')}</table>`;
 }
 
 // Belief network: ring layout, holder -> subject. New edges flash.
@@ -242,13 +241,13 @@ function updateBel(){
 
 function liveRefresh(){
   if(!live||!document.body.contains(live))return;
-  const B=typeof OVERMIND_BRIDGE!=='undefined'?OVERMIND_BRIDGE:null,lg=B?B.log:[];
+  const B=typeof OVERMIND_BRIDGE!=='undefined'?OVERMIND_BRIDGE:null,lg=B?B.log:[];   // optional: the Overmind lab loads only with ?dev
   const o=lg.length?lg[lg.length-1]:null;
   if(o&&o.at!==lastSeen){
     lastSeen=o.at;
     $q(live,'#lvPlan').innerHTML=planHtml(o);
     if(o.situation)startFlow(o);else if(o.error)flow.msg=o.error;
-    $q(live,'#lvFlowText').innerHTML=flow.msg?`<p class="lv-bad">${esc(flow.msg)}</p>`:flow.text||'';
+    $q(live,'#lvFlowText').innerHTML=flow.msg?`<p class="lv-bad">${escPlain(flow.msg)}</p>`:flow.text||'';
   }
   if(flow.act&&!flow.raf)drawFlow(Math.min(1,(performance.now()-flow.t0)/ANIM_MS));
   updateBel();
@@ -262,7 +261,7 @@ function mountRight(host){
   host.appendChild(live);
   flow={canvas:$q(live,'#lvFlow'),act:null,msg:'',text:''};bel={canvas:$q(live,'#lvBel'),info:$q(live,'#lvBelInfo')};
   lastSeen=0;lastBeliefKeys=null;
-  const o=typeof OVERMIND_BRIDGE!=='undefined'&&OVERMIND_BRIDGE.log.length?OVERMIND_BRIDGE.log.at(-1):null;
+  const o=typeof OVERMIND_BRIDGE!=='undefined'&&OVERMIND_BRIDGE.log.length?OVERMIND_BRIDGE.log.at(-1):null;   // optional: the Overmind lab loads only with ?dev
   if(o&&o.at)lastSeen=0;
   liveRefresh();
 }
@@ -272,7 +271,7 @@ function boot(){buildPip();layout()}
 if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',boot);else boot();
 setInterval(()=>{paintPip(false);liveRefresh()},1000);
 // a new message is a game event: refresh at once instead of waiting for the timer
-setInterval(()=>{if(typeof OVERMIND_BRIDGE!=='undefined'){const o=OVERMIND_BRIDGE.log.at(-1);if(o&&o.at!==lastSeen)liveRefresh()}},200);
+setInterval(()=>{if(typeof OVERMIND_BRIDGE!=='undefined'){const o=OVERMIND_BRIDGE.log.at(-1);if(o&&o.at!==lastSeen)liveRefresh()}},200);   // optional: the Overmind lab loads only with ?dev
 window.addEventListener('resize',()=>{if(flow&&flow.act){flow.geo=null;drawFlow(1)}if(bel)belTick()});
 
 function off(){if(pip){pip.remove();pip=null}layout()}

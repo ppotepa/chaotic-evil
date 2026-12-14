@@ -1,6 +1,6 @@
 # It's image and the reward
 
-**Status:** implemented in `prototype/js/world.js` (`imgDelta`, `egoStyles`, `earnEgo`, `portrait`), no UI yet, see [world-model.md](world-model.md). `episodeEffect` and the finale `RUINED!!` rule exist in the prototype.
+**Status:** implemented in `prototype/js/game/world/` (`image.js`: `imgDelta`, `egoStyles`, `earnEgo`, `portrait`), no UI yet, see [world-model.md](world-model.md). `episodeEffect` and the finale `RUINED!!` rule exist in the prototype.
 
 ## The point
 

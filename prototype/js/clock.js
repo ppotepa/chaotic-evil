@@ -13,15 +13,14 @@ const HOLD_MIN=60;              // a status set by an event outlasts the routine
 const KINDS=['chat','mail','status','post','online','offline'];
 const abs=(day,minute)=>day*DAY_MIN+minute;
 const now=st=>abs(st.day,st.minute);
-const hhmm=m=>String(Math.floor(m/60)%24).padStart(2,'0')+':'+String(m%60).padStart(2,'0');
 // 'HH:MM' of a week row to the minute of its day; '00:xx' is after midnight of that day's night (1440+xx).
 function minuteOfAt(at){
   const m=/^(\d\d?):(\d\d)$/.exec(String(at||''));if(!m)return null;
   const h=+m[1],mm=+m[2];
   return (h===0?DAY_MIN:h*60)+mm;
 }
-const week=()=>typeof WEEK!=='undefined'&&WEEK?WEEK:null;
-const presence=()=>typeof PRESENCE!=='undefined'?PRESENCE:null;   // the messenger's presence, when it is loaded
+const week=()=>WEEK;
+const presence=()=>PRESENCE;
 function finaleAt(){const f=week()?.finale;return {day:f?.day??7,minute:f?.minute??18*60}}
 
 function ensure(st){
@@ -47,9 +46,9 @@ function schedule(st,ev){
 // Does a week event's condition pass? A missing WEEK or a missing condition includes the event.
 function passes(st,ev){
   const c=ev.if;if(!c)return true;
-  if(typeof c==='function'){try{return !!c(st)}catch{return false}}
+  if(typeof c==='function'){try{return !!c(st)}catch{return false}}   // data: a condition is a function or the name of one
   const f=week()?.conditions?.[c];
-  if(typeof f!=='function')return true;
+  if(typeof f!=='function')return true;   // data: an unknown condition name includes the event
   try{return !!f(st)}catch{return false}
 }
 // Schedules the week's events of `day` once per game (state.weekLoaded keeps the days already loaded).
@@ -86,7 +85,7 @@ function deliver(st,e,label){
   const t=e.held?now(st):abs(e.day,e.minute),at=hhmm(t%DAY_MIN),toIt=(e.to||'it')==='it';
   const rec={id:e.id,kind:e.kind,from:e.from,to:e.to||'it',day:label,minute:t-abs(label,0),at,stop:!!e.stop};
   if(e.kind==='chat'){
-    if(toIt&&typeof ensureStranger==='function'&&!st.contacts[e.from])ensureStranger(e.from);
+    if(toIt&&!st.contacts[e.from])ensureStranger(e.from);
     if(toIt&&st.chats[e.from]&&st.contacts[e.from]){
       const f=TALK_ORDER.form(st,e);
       addMessage(e.from,B(f.pl??f.en??'',f.en??f.pl??''),'npc',at,{day:label,min:rec.minute,week:e.id,...(offstage?{offline:true}:{})},sourceOf(e));
@@ -95,7 +94,7 @@ function deliver(st,e,label){
     }
   }else if(e.kind==='mail'){
     if(toIt){
-      const known=st.contacts[e.from]||(typeof ORGS!=='undefined'&&ORGS[e.from]);
+      const known=st.contacts[e.from]||ORGS[e.from];
       addMail(e.from||'street',pair(e,'subject_pl','subject_en'),pair(e,'pl','en'),{date:at,day:label,min:rec.minute,week:e.id,...(offstage?{offline:true}:{}),...(known?{}:anon)});
       rec.shown=true;
     }
@@ -155,7 +154,7 @@ function finaleDue(st){const f=finaleAt();return st.day>f.day||(st.day===f.day&&
 function finale(st){
   if(st.over)return;
   presence()?.tick(st);   // the buddy list as at 18:00, also when the finale is slept through
-  if(typeof ENDING!=='undefined'&&ENDING&&typeof ENDING.finish==='function')ENDING.finish(st);
+  ENDING.finish(st);
   if(!st.over){st.over=true;st.ending??=null}
   if(!st.events.some(e=>e.type==='finale'))st.events.push({type:'finale',day:st.day,at:hhmm(st.minute)});
   BUS.emit(st,'finale.reached',{day:st.day},'clock');
@@ -185,7 +184,7 @@ function tick(st){
 }
 // What stops a wait. `before` is the snapshot taken at its start.
 function snapshot(st){
-  const w=typeof WORLD!=='undefined'?WORLD.ensure(st):null;
+  const w=WORLD.ensure(st);
   const reach=id=>presence()?presence().status(st,id):st.contacts[id]?.status;
   const watch={};for(const id of st.watch||[])if(st.contacts[id])watch[id]=reach(id)==='online';
   const waiting={};for(const id of Object.keys(presence()?presence().ensure(st).queue:{})){const s=reach(id);waiting[id]=s==='online'||s==='invisible'}
@@ -203,7 +202,7 @@ function interruptOf(st,delivered,snap){
     if(r&&!snap.waiting[id])return {kind:'reply',from:id,at:hhmm(st.minute)};
     snap.waiting[id]=r;
   }
-  const w=typeof WORLD!=='undefined'?WORLD.ensure(st):null;
+  const w=WORLD.ensure(st);
   if(w&&w.log.length>snap.log){
     const hit=w.log.slice(snap.log).find(x=>x.type==='exposed'||x.type==='departure');
     snap.log=w.log.length;
@@ -272,10 +271,10 @@ function night(st){
   if(a.done)return a;
   return {out:[...a.out,...overnight(st).out],done:false};
 }
-function dayWork(st){if(typeof PIPE!=='undefined')PIPE.applyDay(st)}
+function dayWork(st){PIPE.applyDay(st)}
 // The morning: the town's day close (Overmind relays), the buddy list, the finale when it is due, then morning.reached.
 function morning(st){
-  if(typeof advanceOvermind==='function')advanceOvermind();
+  advanceOvermind();
   presence()?.tick(st);
   if(finaleDue(st))finale(st);
   BUS.emit(st,'morning.reached',{day:st.day},'clock');
@@ -300,9 +299,9 @@ async function sleepAsync(st,work){
 /* ------------------------------------------------------------------ replies to It's mail (docs/gap-review.md M2) */
 // FNV-1a of a string to [0,1): the only "randomness" of the clock, a function of the seed, the person and the day.
 function unit(s){let h=2166136261;for(let i=0;i<s.length;i++){h^=s.charCodeAt(i);h=Math.imul(h,16777619)}return ((h>>>0)%100000)/100000}
-const seedOf=st=>String((typeof WORLD!=='undefined'&&WORLD.ensure?WORLD.ensure(st).seed:null)||'wierzbin');
+const seedOf=st=>String(WORLD.ensure(st).seed||'wierzbin');
 const weekdayOf=day=>(5+day)%7;   // day 0 = Friday 1 Sep 2006; 0 = Sunday
-const isOrg=id=>typeof ORGS!=='undefined'&&!!ORGS[id];
+const isOrg=id=>!!ORGS[id];
 const isPerson=(st,id)=>!!st.contacts[id];
 // When the person answers: 30-180 game minutes after `from` (an absolute minute), seeded by person and day. Outside their online
 // hours (PRESENCE.routine) the answer waits for the next time they are online within 36 hours, else the next morning at 9:00.
@@ -336,16 +335,16 @@ async function answerMail(st,o){
   }
   const from=now(st);
   let text=null;
-  const hook=typeof LLMHOOK!=='undefined'&&typeof LLMHOOK.reply==='function'?LLMHOOK.reply:null;
+  const hook=typeof LLMHOOK.reply==='function'?LLMHOOK.reply:null;   // optional: the model's reply slot is empty without a model
   if(hook&&api.modelOn()){try{text=sayText(await hook(st,id,subject+'. '+body,{channel:'mail',topic:o.topic}))}catch{text=null}}
   let pl,en;
   if(text){pl=en=text}
-  else{const l=typeof freeReply==='function'?freeReply(id,body,o.topic):ORG_LINE();pl=l[0];en=l[1]}
+  else{const l=freeReply(id,body,o.topic);pl=l[0];en=l[1]}
   const t=replyAt(st,id,from);
   return schedule(st,{...base,day:Math.floor(t/DAY_MIN),minute:t%DAY_MIN,pl,en});
 }
 // Is the model's hook usable now? (the page's LLM client, when it is enabled); tests replace this.
-const modelOn=()=>typeof LLM!=='undefined'&&!!LLM&&!!LLM.enabled&&typeof LLMHOOK!=='undefined'&&!!LLMHOOK.director;
+const modelOn=()=>typeof LLM!=='undefined'&&!!LLM&&!!LLM.enabled&&!!LLMHOOK.director;   // LLM: the model client is not loaded in a headless game
 // sleepDay(state): the day transition, through the model's director when it is on (a Promise), else the sync rules path (an array).
 // A failing model call never blocks: the rules director answers.
 function sleepDay(st){
@@ -355,4 +354,3 @@ function sleepDay(st){
 const api={modelOn,sleepDay,closeDay,overnight,dayWork,morning,answerMail,replyAt,orgReplyAt,MIN_MS,OPEN,END,schedule,tick,wait,sleep,sleepAsync,loadDay,start,deliverDue,minuteOfAt,hhmm,finaleAt,finaleDue};
 return api;
 })();
-if(typeof module!=='undefined'&&module.exports)module.exports=CLOCK;

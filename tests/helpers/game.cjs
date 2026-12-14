@@ -21,7 +21,9 @@ const { load } = require('./load-game.cjs');
 const loader = load({ suffix: `({get state(){return state}, initial, BUS, TALK, WORLD, WCL, ENDING, HINTS, CLOCK, SESSION, PIPE, PRESENCE, LLMHOOK, OFFLINE, PEOPLE, OS, save, makeSnipArchive, storeSnip})` });
 
 // The standing stubs of a headless game's sandbox; `extra` adds or replaces.
-const sandbox = (extra = {}) => ({ localStorage: { getItem: () => null, setItem() {} }, tutorialDid() {}, ...extra });
+// `saved` is the text a stored game would read back (null: no save); `props` adds members to the storage stub (a test that plants sentinels).
+const storageStub = (saved = null, props = {}) => ({ getItem: () => saved, setItem() {}, ...props });
+const sandbox = (extra = {}) => ({ localStorage: storageStub(), tutorialDid() {}, ...extra });
 
 function newGame({ seed = 'test', lang = 'PL', day = 0, minute = 900, model = 'offline' } = {}) {
   const g = loader.run(sandbox());
@@ -45,4 +47,4 @@ function transcript(t) {
 }
 const line = (id, m) => `d${m.day} ${m.at} ${id} ${m.who}: ${m.text ?? m.pl ?? ''}`;
 
-module.exports = { newGame, transcript, sandbox };
+module.exports = { newGame, transcript, sandbox, storageStub };

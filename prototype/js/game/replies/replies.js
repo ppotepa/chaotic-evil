@@ -57,8 +57,6 @@ function slotsOf(st,npc,cls){
 const SLOT_RE=/\{(\w+)(?::(\w+))?\}/g;
 const need=tpl=>[...tpl[0].matchAll(SLOT_RE)].map(m=>m[2]?m[1]+':'+m[2]:m[1]);
 const fits=(tpl,S)=>need(tpl).every(k=>k in S);
-// Casual Polish: no diacritics, lowercase; Ania writes in the feminine.
-const woman=npc=>npc==='ania'||REPLY_BANK.PROPER.has(npc);
 function render(st,npc,tpl,S){
   const out=[0,1].map(i=>tpl[i].replace(SLOT_RE,(_,k,c)=>{const v=S[c?k+':'+c:k];return v?v[i]:''}));
   if(/^\{v\}/.test(tpl[0])&&out[0])out[0]=out[0][0].toUpperCase()+out[0].slice(1);
@@ -196,9 +194,9 @@ function stanceOf(st,npc,msg){
 const TONE_RX={};
 function toneOf(npc,text){
   const r=REPLY_BANK.reg(npc),nf=s=>plainWords(String(s||'')).toLowerCase().replace(/[^\p{L}\p{N}\s]/gu,' ').replace(/\s+/g,' ').trim();
-  const esc=w=>w.replace(/[.*+?^${}()|[\]\\]/g,m=>'\\'+m);
+  const reEsc=w=>w.replace(/[.*+?^${}()|[\]\\]/g,m=>'\\'+m);
   if(!TONE_RX[r]){
-    const mk=(tone,T)=>Object.values(T).flatMap(x=>(x[r]||[]).map(p=>[tone,new RegExp('^'+nf(p[0].replace(SLOT_RE,' ZZ ')).split(' ').map(w=>w==='zz'?'.{0,60}':esc(w)).join(' ')+'$')]));
+    const mk=(tone,T)=>Object.values(T).flatMap(x=>(x[r]||[]).map(p=>[tone,new RegExp('^'+nf(p[0].replace(SLOT_RE,' ZZ ')).split(' ').map(w=>w==='zz'?'.{0,60}':reEsc(w)).join(' ')+'$')]));
     TONE_RX[r]=[...mk('doubt',REPLY_BANK.DEFLECT),...mk('shut',REPLY_BANK.SHUT)];
   }
   const f=nf(text),hit=TONE_RX[r].find(([,re])=>re.test(f));

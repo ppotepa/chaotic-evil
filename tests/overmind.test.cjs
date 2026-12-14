@@ -2,15 +2,14 @@
 const test = require('node:test');
 const assert = require('node:assert/strict');
 const { load } = require('./helpers/load-game.cjs');
-const { sandbox } = require('./helpers/game.cjs');
+const { sandbox, storageStub } = require('./helpers/game.cjs');
 
 const campaign = load({suffix: `
   ({state,advanceTo,addMessage,STRANGERS,demoHide:v=>{DEMO_HIDE=v},rememberTopic,topicOf,freeReply,advanceOvermind,OVERMIND,STORY})
 `});
 
 function play(saved) {
-  const localStorage = { getItem: () => saved, setItem() {} };
-  return campaign.run(sandbox({localStorage}));
+  return campaign.run(sandbox({localStorage: storageStub(saved)}));
 }
 const peers = game => Array.from(game.state.events.filter(e => e.channel === 'peer'),
   e => [e.day, e.from, e.to]);

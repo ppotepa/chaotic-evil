@@ -81,7 +81,7 @@ const memOf=id=>mem[id]||(mem[id]={pried:0,closed:{},last:null});
 const num=(x,d)=>Number.isFinite(+x)&&x!==null&&x!==''?+x:d;
 
 function statusOf(state,id){
-  try{if(typeof PRESENCE!=='undefined'&&PRESENCE.status){const s=PRESENCE.status(state,id);if(['online','away','offline','invisible'].includes(s))return s}}catch{}
+  try{if(typeof PRESENCE!=='undefined'&&PRESENCE.status){const s=PRESENCE.status(state,id);if(['online','away','offline','invisible'].includes(s))return s}}catch{}   // optional: the lab also runs without the game
   const s=state&&state.contacts&&state.contacts[id]&&state.contacts[id].status;
   return ['online','away','offline'].includes(s)?s:'online';
 }
@@ -101,9 +101,9 @@ function situationFor(state,npcId,text){
 }
 function observe(state,npcId,text){
   try{
-    if(typeof POLICY_LAB==='undefined'||typeof VOCAB==='undefined'||!VOCAB.PEOPLE[npcId])return null;
+    if(typeof POLICY_LAB==='undefined'||typeof VOCAB==='undefined'||!VOCAB.PEOPLE[npcId])return null;   // optional: the lab scripts load only with ?dev
     const s=situationFor(state,npcId,text);
-    const d=POLICY_LAB.decide(s,'compare',typeof OVERMIND_WEIGHTS!=='undefined'?OVERMIND_WEIGHTS:null);
+    const d=POLICY_LAB.decide(s,'compare',typeof OVERMIND_WEIGHTS!=='undefined'?OVERMIND_WEIGHTS:null);   // optional: the lab scripts load only with ?dev
     const rec=recognise(text),r=d.rules;
     const o={at:Date.now(),day:state&&state.day,clock:state&&Number.isFinite(state.minute)?String(Math.floor(state.minute/60)%24).padStart(2,'0')+':'+String(state.minute%60).padStart(2,'0'):'',
       npc:npcId,text:String(text||'').slice(0,120),recognised:rec,situation:s,rules:r,net:d.net};
@@ -118,8 +118,8 @@ function observe(state,npcId,text){
 // Returns null when the weights do not match the lab schema. layers[0] is the input (121), layers[1..2] the hidden layers (96, 96).
 function activations(situation,weights){
   try{
-    const W=weights||(typeof OVERMIND_WEIGHTS!=='undefined'?OVERMIND_WEIGHTS:null);
-    if(!W||typeof FEATURES==='undefined'||typeof VOCAB==='undefined'||W.schema!==FEATURES.SCHEMA)return null;
+    const W=weights||(typeof OVERMIND_WEIGHTS!=='undefined'?OVERMIND_WEIGHTS:null);   // optional: the lab scripts load only with ?dev
+    if(!W||typeof FEATURES==='undefined'||typeof VOCAB==='undefined'||W.schema!==FEATURES.SCHEMA)return null;   // optional: the lab scripts load only with ?dev
     const x=FEATURES.features(FEATURES.situation(situation));
     const mv=(M,b,v)=>b.map((bi,i)=>{let a=bi;const r=M[i];for(let j=0;j<v.length;j++)a+=r[j]*v[j];return a});
     const layers=[x],pre=[];
@@ -135,7 +135,7 @@ function activations(situation,weights){
 }
 // The k strongest contributions (|weight x input|) into each node of layer l (1-based hidden layers; 'head:<name>' via headEdges).
 function topEdges(act,weights,l,k){
-  const W=weights||(typeof OVERMIND_WEIGHTS!=='undefined'?OVERMIND_WEIGHTS:null),Lw=W.layers[l-1],x=act.layers[l-1],out=[];
+  const W=weights||(typeof OVERMIND_WEIGHTS!=='undefined'?OVERMIND_WEIGHTS:null),Lw=W.layers[l-1],x=act.layers[l-1],out=[];   // optional: the lab scripts load only with ?dev
   for(let i=0;i<Lw.W.length;i++){
     const c=[];for(let j=0;j<x.length;j++){const v=Lw.W[i][j]*x[j];if(v)c.push([j,v])}
     c.sort((a,b)=>Math.abs(b[1])-Math.abs(a[1]));out.push(c.slice(0,k).map(([j,v])=>({from:j,to:i,v})));
@@ -143,7 +143,7 @@ function topEdges(act,weights,l,k){
   return out;
 }
 function headEdges(act,weights,k){
-  const W=weights||(typeof OVERMIND_WEIGHTS!=='undefined'?OVERMIND_WEIGHTS:null),h=act.layers[act.layers.length-1],out={};
+  const W=weights||(typeof OVERMIND_WEIGHTS!=='undefined'?OVERMIND_WEIGHTS:null),h=act.layers[act.layers.length-1],out={};   // optional: the lab scripts load only with ?dev
   for(const name of Object.keys(act.heads)){
     const row=W.heads[name].W[act.heads[name].argmax],c=[];
     for(let j=0;j<h.length;j++){const v=row[j]*h[j];if(v)c.push([j,v])}
@@ -154,4 +154,3 @@ function headEdges(act,weights,k){
 
 return {recognise,situationFor,observe,activations,topEdges,headEdges,log,mem};
 })();
-if(typeof module!=='undefined')module.exports=OVERMIND_BRIDGE;

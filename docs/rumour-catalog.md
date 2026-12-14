@@ -1,6 +1,6 @@
 # Rumour catalog
 
-**Status:** implemented in `prototype/js/data-catalog.js` (data) and `prototype/js/world.js` (rules), see [world-model.md](world-model.md). The earlier ladder (see [consequences.md](consequences.md#the-earlier-ladder-removed)) has been removed.
+**Status:** implemented in `prototype/js/data-catalog.js` (data) and `prototype/js/game/world/` (rules), see [world-model.md](world-model.md). The earlier ladder (see [consequences.md](consequences.md#the-earlier-ladder-removed)) has been removed.
 
 A *predicate* is a claim about what someone did or what they are like, never about who they are. The model chooses predicates from this list and dresses them in words. It cannot add one. The engine owns weights, speed, mutation and consequences.
 

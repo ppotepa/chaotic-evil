@@ -147,7 +147,7 @@ const RUDE_NONSENSE={casual:[['nie kumam, co piszesz. odezwij sie jak cos wymysl
   formal:[['Nie rozumiem, co piszesz. Wróć, gdy będziesz miał coś do powiedzenia.','I do not understand what you are writing. Come back when you have something to say.']]};
 RUDE_LINES.jacek=[['nie bede tego czytac. do jutra','i will not read this. until tomorrow']];
 function rudeReply(st,npcId,kind){
-  const casual=typeof LADDER_CASUAL!=='undefined'&&LADDER_CASUAL.has(npcId);
+  const casual=LADDER_CASUAL.has(npcId);
   const pair=kind==='nonsense'?RUDE_NONSENSE[casual?'casual':'formal'][0]:(RUDE_LINES[npcId]||RUDE_LINES.marta)[0];
   return [sayOp(st,npcId,pair,'rude')];
 }

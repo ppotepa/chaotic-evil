@@ -151,7 +151,7 @@ function peerTopic(id,key){
 function ensureStranger(id){
   const s=STRANGERS[id];
   if(!s||state.contacts[id])return !!state.contacts[id];
-  if(typeof DEMO_HIDE!=='undefined'&&DEMO_HIDE)return false;   // the demo's town has no strangers: they never enter the contact list
+  if(DEMO_HIDE)return false;   // the demo's town has no strangers: they never enter the contact list
   state.contacts[id]={...s,status:'online',params:[50,50,50,50,50,50],desc:B('nieznajomy','stranger'),stranger:true};
   state.chats[id]??=[];state.unread[id]??=0;
   return true;

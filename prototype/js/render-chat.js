@@ -12,9 +12,9 @@ function chatLocked(id){
   if(chatClosed(id))return true;
   const last=state.chats[id]&&state.chats[id].at(-1);
   if(!last||last.who!=='it'||!last.awaitingReply||last.day!==state.day)return false;
-  return !(typeof WORLD!=='undefined'&&WORLD.endedToday&&WORLD.endedToday(state,id));
+  return !WORLD.endedToday(state,id);
 }
-const nameGen=id=>(typeof NAME_FORMS!=='undefined'&&NAME_FORMS[id]&&NAME_FORMS[id].gen)||pname(id);
+const nameGen=id=>(NAME_FORMS[id]&&NAME_FORMS[id].gen)||pname(id);
 const waitLine=id=>chatClosed(id)?(pl()?pname(id)+' nie chce dziś z tobą rozmawiać.':pname(id)+" won't talk to you today."):chatLocked(id)?(pl()?'Czekam na odpowiedź '+nameGen(id)+'…':'Waiting for '+pname(id)+"'s answer…"):'';
 // Light update of the compose box: read-only while waiting, "Wyślij" primary only when there is text to send.
 function composePaint(){
@@ -24,11 +24,11 @@ function composePaint(){
   if(btn){btn.disabled=lock;btn.classList.toggle('ready',!lock&&box.value.trim().length>0)}
   if(line){const t=waitLine(id);if(line.textContent!==t)line.textContent=t}
 }
-if(typeof document!=='undefined'&&document.addEventListener)document.addEventListener('input',e=>{if(e.target.id==='chatInput'){chatCounter();chatDrafts[e.target.dataset.id||state.activeNpc]=e.target.value;composePaint()}});
+if(typeof document!=='undefined')document.addEventListener('input',e=>{if(e.target.id==='chatInput'){chatCounter();chatDrafts[e.target.dataset.id||state.activeNpc]=e.target.value;composePaint()}});   // browser API: no page in a headless game
 // The weeks before 1 Sep (data-past.js): shown under a divider before today's lines; not part of state.chats, so they never lock, never count as unanswered and never reach the model.
 const pastLines=id=>(state.past&&state.past[id])||[];
 function pastHtml(id){const p=pastLines(id);if(!p.length)return '';return `<div class="dayline pastline">${L('wcześniej','earlier')}</div>`+p.map(m=>`<div class="msg past ${m.who==='it'?'mine':''}"><strong>${esc(m.who==='it'?itName():pname(id))}</strong><time>${esc(dateAt(m.day)+' '+m.at)}</time><p>${esc(msgtext(m))}</p></div>`).join('')}
-function chatHtml(){let id=state.activeNpc;if(typeof document!=='undefined'){const live=document.querySelector('#chatInput');if(live&&live.dataset.id)chatDrafts[live.dataset.id]=live.value}let lock=chatLocked(id),draft=chatDrafts[id]||'',n=state.contacts[id],msgs=state.chats[id];return `<div class="chat-layout"><aside class="contacts"><div class="chat-head">${icon('chat')}<div><strong>${esc(profile('chat'))}</strong><span class="muted">${esc(itName())} · ${L('dostępny','online')}</span></div></div><div class="contact-group">${L('KONTAKTY','BUDDIES')} (${Object.keys(state.contacts).length})</div>${contactOrder().map(k=>`<button data-contact="${k}" class="contact ${k===id?'selected':''}"><i class="dot ${state.contacts[k].status}"></i><span class="ct"><span>${esc(pname(k))}${(state.watch||[]).includes(k)?' ★':''}</span><small>${esc(contactStatus(k))}</small>${state.contacts[k].desc?`<small>${esc(tr(state.contacts[k].desc))}</small>`:''}</span>${state.unread[k]?`<b class="unread">${state.unread[k]}</b>`:''}</button>`).join('')}<div class="contact-footer">${L('Moje kontakty','My buddies')}</div></aside><div class="conversation"><div class="convhead" data-profile="${id}" title="${L('Pokaż profil','Show profile')}"><div class="avatar">${n.initial}</div><div class="convmeta"><b>${esc(pname(id))}</b><span class="muted">${esc(pl()?n.nick:n.usNick)} · ${esc(contactStatus(id))}</span></div></div><div class="messages">${pastHtml(id)}${msgs.length?msgs.map((m,i)=>`${i===0||msgs[i-1].day!==m.day?`<div class="dayline">${dateAt(m.day??0)}</div>`:''}<div class="msg ${m.who==='it'?'mine':''}" data-msg="${i}"><strong>${esc(m.who==='it'?(typeof itName==='function'?itName():'It'):pname(id))}</strong><time>${esc(m.at)}</time>${m.offline?`<em class="offl">${L('offline','offline')}</em>`:''}<p>${esc(msgtext(m))}</p></div>`).join(''):(pastLines(id).length?'':`<div class="empty">${L('Tu jeszcze cicho. Napisz pierwszy.','Quiet here so far. Write first.')}</div>`)}</div><div class="typing${pending.has(id)?' on':''}">${typingHtml(id)}</div><div class="compose"><textarea id="chatInput" data-id="${id}"${lock?' readonly':''} class="${lock?'locked':''}" aria-label="${L('Wiadomość','Message')}" placeholder="${L('Napisz wiadomość...','Type a message...')}" maxlength="${CHAT_MAX}">${esc(draft)}</textarea><div class="waitline" id="chatWait">${esc(waitLine(id))}</div><div class="compose-actions"><span class="muted">Enter · ${L('wyślij','send')}</span><span class="charleft" id="charLeft"></span><button class="classic primary${!lock&&draft.trim()?' ready':''}" data-act="send"${lock?' disabled':''}>${L('Wyślij','Send')} »</button></div></div></div></div>`}
+function chatHtml(){let id=state.activeNpc;if(typeof document!=='undefined'){const live=document.querySelector('#chatInput');if(live&&live.dataset.id)chatDrafts[live.dataset.id]=live.value}let lock=chatLocked(id),draft=chatDrafts[id]||'',n=state.contacts[id],msgs=state.chats[id];return `<div class="chat-layout"><aside class="contacts"><div class="chat-head">${icon('chat')}<div><strong>${esc(profile('chat'))}</strong><span class="muted">${esc(itName())} · ${L('dostępny','online')}</span></div></div><div class="contact-group">${L('KONTAKTY','BUDDIES')} (${Object.keys(state.contacts).length})</div>${contactOrder().map(k=>`<button data-contact="${k}" class="contact ${k===id?'selected':''}"><i class="dot ${state.contacts[k].status}"></i><span class="ct"><span>${esc(pname(k))}${(state.watch||[]).includes(k)?' ★':''}</span><small>${esc(contactStatus(k))}</small>${state.contacts[k].desc?`<small>${esc(tr(state.contacts[k].desc))}</small>`:''}</span>${state.unread[k]?`<b class="unread">${state.unread[k]}</b>`:''}</button>`).join('')}<div class="contact-footer">${L('Moje kontakty','My buddies')}</div></aside><div class="conversation"><div class="convhead" data-profile="${id}" title="${L('Pokaż profil','Show profile')}"><div class="avatar">${n.initial}</div><div class="convmeta"><b>${esc(pname(id))}</b><span class="muted">${esc(pl()?n.nick:n.usNick)} · ${esc(contactStatus(id))}</span></div></div><div class="messages">${pastHtml(id)}${msgs.length?msgs.map((m,i)=>`${i===0||msgs[i-1].day!==m.day?`<div class="dayline">${dateAt(m.day??0)}</div>`:''}<div class="msg ${m.who==='it'?'mine':''}" data-msg="${i}"><strong>${esc(m.who==='it'?(typeof itName==='function'?itName():'It'):pname(id))}</strong><time>${esc(m.at)}</time>${m.offline?`<em class="offl">${L('offline','offline')}</em>`:''}<p>${esc(msgtext(m))}</p></div>`).join(''):(pastLines(id).length?'':`<div class="empty">${L('Tu jeszcze cicho. Napisz pierwszy.','Quiet here so far. Write first.')}</div>`)}</div><div class="typing${pending.has(id)?' on':''}">${typingHtml(id)}</div><div class="compose"><textarea id="chatInput" data-id="${id}"${lock?' readonly':''} class="${lock?'locked':''}" aria-label="${L('Wiadomość','Message')}" placeholder="${L('Napisz wiadomość...','Type a message...')}" maxlength="${CHAT_MAX}">${esc(draft)}</textarea><div class="waitline" id="chatWait">${esc(waitLine(id))}</div><div class="compose-actions"><span class="muted">Enter · ${L('wyślij','send')}</span><span class="charleft" id="charLeft"></span><button class="classic primary${!lock&&draft.trim()?' ready':''}" data-act="send"${lock?' disabled':''}>${L('Wyślij','Send')} »</button></div></div></div></div>`}   // browser API: no page in a headless game
 // A message still waiting for an answer after a reload goes back to the presence queue (saves from before presence.js had none).
 for(const [id,messages] of Object.entries(state.chats)){
   const last=messages.at(-1);
@@ -47,11 +47,11 @@ async function sendChat(o={}){
   const source='chat:'+id+':'+state.chats[id].length;
   BUS.emit(state,'player.sent',{chat:id,id:source,by:o.source||'player'},o.source||'player');
   const outgoing=TALK.add(state,{chat:id,who:'it',at:clock(),day:state.day,text:t,id:source,awaitingReply:true,source:o.source||'player'});
-  if(typeof WORLD!=='undefined'&&WORLD.playerWrote)WORLD.playerWrote(state,id);   // her follow-up for being ignored is moot now
+  WORLD.playerWrote(state,id);   // her follow-up for being ignored is moot now
   rememberTopic(topic,'it',id,'chat',source);
   soundscape.cue('send');
   save();OS.refresh('chat');tutorialDid(2);
-  if(typeof OVERMIND_BRIDGE!=='undefined')OVERMIND_BRIDGE.observe(state,id,t);
+  if(typeof OVERMIND_BRIDGE!=='undefined')OVERMIND_BRIDGE.observe(state,id,t);   // optional: the observer exists only with ?dev
   // The words are classified into claims first (PIPE.turn: model hook or the offline keyword gate). The answer is not immediate:
   // the message joins the presence queue and the person answers when they notice it (PRESENCE.pump, docs/messenger-presence.md).
   const token=sessionToken;
@@ -74,7 +74,7 @@ function toggleWatch(id){
   if(!state.contacts[id])return false;
   const w=state.watch=Array.isArray(state.watch)?state.watch:[],i=w.indexOf(id);
   if(i>=0)w.splice(i,1);else w.push(id);
-  if(typeof save==='function')save();
+  save();
   OS.refresh('chat');
   return i<0;
 }
@@ -83,7 +83,7 @@ function toggleWatch(id){
 const shownStatus={},lastNotice={};
 const noticeText=(id,st)=>pname(id)+' '+(st==='online'?L('jest teraz dostępny','is now online'):st==='away'?L('zaraz wraca','is now away'):L('jest niedostępny','went offline'));
 function presenceNotice(){
-  if(typeof document==='undefined'||!state||!state.contacts)return;
+  if(typeof document==='undefined'||!state||!state.contacts)return;   // browser API: no page in a headless game
   const open=!!$('#win-chat'),now=(state.day||0)*1440+(state.minute||0),watch=state.watch||[];
   for(const k of Object.keys(state.contacts)){
     const st=state.contacts[k].status,prev=shownStatus[k];
@@ -93,7 +93,7 @@ function presenceNotice(){
     if(!watch.includes(k)&&(state.minute||0)>=CLOCK.OPEN&&(state.minute||0)<CLOCK.OPEN+10)continue;   // the first minutes of a day: the dots change silently
     if(lastNotice[k]!==undefined&&now-lastNotice[k]<10&&now>=lastNotice[k])continue;
     lastNotice[k]=now;
-    if(typeof soundscape!=='undefined')soundscape.cue('receive');
+    soundscape.cue('receive');
     OS.notify({text:noticeText(k,st),kind:st,rank:5,who:k,state:st,name:pname(k)});
   }
 }
@@ -118,8 +118,8 @@ function presencePaint(){
 }
 // Typing in the contact list and the window titles, flashing taskbar buttons: light class/text updates, no re-render.
 function paintAttention(){
-  if(typeof document==='undefined'||!state||!state.contacts)return;
-  if(typeof LLMSettings!=='undefined')LLMSettings.tray();
+  if(typeof document==='undefined'||!state||!state.contacts)return;   // browser API: no page in a headless game
+  if(typeof LLMSettings!=='undefined')LLMSettings.tray();   // optional: the model settings are page-only
   const w=$('#win-chat');
   if(w)for(const b of w.querySelectorAll('[data-contact]')){
     const k=b.dataset.contact,small=b.querySelector('.ct small'),on=pending.has(k);

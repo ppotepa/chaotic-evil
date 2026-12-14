@@ -1,7 +1,7 @@
 'use strict';
 /* REPLY_ACTS: what a player's line does (docs/game-model.md 14b item 15). A small closed set, found from the words alone (PL and EN, folded
  * to lowercase without diacritics), or taken from the act EGO stored with its step (state.hints.lastAct.act and .about).
- *   greeting | ask_self (a question about the person) | ask_other (a question about a third person) | proposal (a proposal or an offer)
+ *   greeting | ask_self (a question about the person) | ask_other (a question about a third person) | proposal | offer (an offer of help) | answer (an answer to the person's question)
  *   | favour (a request, maybe about a third person) | boast (about himself) | comfort | news (a claim or news about someone) | accusation
  *   | thanks (thanks or goodbye; sub 'thanks' | 'bye') | other
  * classify(state, npcId, text, opts) -> {act, sub, about, value, via}. `about` is a third person (one of the nine) the line names, `sub` narrows

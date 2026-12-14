@@ -64,7 +64,7 @@ function takeStrike(state,w,why,day){
 }
 // After a step that may have made the outcome "zdemaskowany": the first time it is a strike. The whole town cools off (suspicion at most one step), so the week stays recoverable.
 function strikeGuard(state,w,day){
-  if(w.strike||typeof ENDING==='undefined'||!ENDING.outcome)return false;
+  if(w.strike)return false;
   const high=NPCS.filter(n=>(w.suspect[n]||0)>=5).length;
   if(!high&&!Object.values(w.exposed).some(a=>a.length))return false;
   if(ENDING.outcome(state).id!=='zdemaskowany')return false;

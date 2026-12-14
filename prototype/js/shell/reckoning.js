@@ -30,6 +30,6 @@ const RECKONING=(()=>{
     el.querySelector('[data-end="mornings"]').addEventListener('click',e=>{e.stopPropagation();MORNINGS.open()});
     b.focus({preventScroll:true});el.scrollTop=0;   // the reckoning opens at its top, not at the buttons
   }
-  ENDING.whenFinished(state=>{if(typeof document!=='undefined')show(state)});
+  ENDING.whenFinished(state=>{if(typeof document!=='undefined')show(state)});   // browser API: no page in a headless game
   return {show};
 })();

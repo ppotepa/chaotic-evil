@@ -21,4 +21,4 @@ const IRL = {
     return this.events.filter(e => e.date === d);
   }
 };
-if (typeof module !== 'undefined') module.exports = { IRL };
+if (typeof module !== 'undefined') module.exports = { IRL };   // UMD: Node tests require this file

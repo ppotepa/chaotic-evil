@@ -161,3 +161,40 @@ Stage 5 is the feature work that was stopped; it comes after the structure becau
 | A4 | Classic scripts or JavaScript modules | Keep classic scripts through stage 4, each layer under one global name (`KERNEL`, `TALK`, `OS`). Decide on modules at stage 6, when the cycle is cut and the change is mechanical. |
 | A5 | Saved games from before the change | Not kept. The demo is a week long; a new save format is simpler than a converter. |
 | A6 | The half-done coherence work (saved as a patch outside the repository) | Dropped. Its rules stay in game-model 14b and are built in stage 5. |
+
+## 6. Status
+
+All stages are built. Sections 1 to 5 are the review as it was written: the files they name (`world.js`, `hints.js`, `wcl.js`, `tutorial-settings.js`) are the files it found, and the table below says where their work lives now. The table says what each one made, where it lives and how it is checked. Folder names are under `prototype/js`; test folders are under `tests`. `npm run layers` prints every file with its layer and the counts of section 3.
+
+| Stage | What was built | Where it lives (folders, global names) | How it is checked |
+|---|---|---|---|
+| 0. Safety net | Whole "Zrób to" weeks recorded as golden transcripts (three seeds, both languages). The layer checks as counts that may only go down. | `tests/golden/weeks/`; `tests/repo/layers.json` (the layer of every file) and `layers-baseline.json` (the counts) | `npm run test:golden` replays the weeks (`UPDATE_GOLDEN=1` rewrites them); `tests/repo/layers.test.cjs`, `pages.test.cjs` |
+| 1. Queue and line | The bus with a fixed list of event kinds and a saved log. One talk service: every line has a source and a `seenAt`; the order of lines is decided in one place. | `kernel/bus.js` (`BUS`); `game/talk.js` (`TALK`); `game/talk-order.js` (`TALK_ORDER`) | `tests/kernel/bus.test.cjs`, `tests/talk/`, `tests/talk-order/`; `tests/repo/talk.test.cjs` fails on a line pushed outside `TALK` |
+| 2. The day without a page | The day is a session driven by beats: hold reasons, Czekaj, sleep, the night and the morning. The only real timer is the pulse. Settings are one table. | `kernel/session.js` (`SESSION`); `kernel/settings.js` (`SETTINGS`); `adapters/driver.js` (`PULSE`); `adapters/storage.js` (`STORAGE`); `clock.js` (`CLOCK`) and `state.js` stay at the top level in the kernel layer | `tests/kernel/session.test.cjs`, `tests/clock/`; the layer test counts page access and real time in `kernel` and `game` (both zero) |
+| 3. The shell | One OS object: windows, programs, named controls, dialogs, notices with ranks, power, capture, taskbar and tray. A page shell draws it; a recording shell has the same commands and draws nothing. | `shell/` (`OS`, with `shell/os.js` as the headless core, `page.js` as the page view, `recording.js` as the recording view); `game/notice-plan.js` (the order of notices) | `tests/shell/` (run against the recording shell); `tests/repo/shell.test.cjs`, `shell-calls.test.cjs`; `npm run test:browser` |
+| 4. EGO on the shell | EGO split into facts, offers, warnings, steps, rules, lessons, guide, texts, verdicts and a runner that acts only through shell commands and waits for bus events. The balloon is a shell service. | `game/ego/` (`HINTS`, `EGO` with `EGO.T`, `F`, `S`, `O`, `W`, `V`, `rules`, `runner`, `lessons`); `shell/balloon.js` | `tests/ego/`, `tests/hints/`; the runner's wait has a deadline of 90 beats |
+| 5. Coherent talks | The rules of game-model 14b items 9 to 17, each in its one place: reading as an event, the order and spacing of lines, follow-ups, replies by the act of the line, replies to answers, EGO's questions and verdicts, scripted forms and conditions. | `game/replies/` (`REPLY_ACTS`, `REPLIES`, `REPLY_BANK`, `REPLY_ANSWERS`, `ACQUAINT`); `game/world/followups.js`, `game/world/reply.js`; `presence.js` (`PRESENCE`, the due minute); `data-week.js` (`WEEK`, rows with `forms`, `if`, `asks`) | `tests/replies/`, `tests/presence/`, `tests/talk-order/`, `tests/ego/`; `tests/golden/coherence.test.cjs` counts 25 kinds of break and requires every one to be zero |
+| 6. Clearing | The world model split by its parts; the frame language split by job; the last glue files dissolved; dead code removed; one escaper, one name table, settings in one list. | `game/world/` (`WORLD_KIT` shared inside the folder, `WORLD` assembled in `api.js`); `game/wcl/` (`WCL_KIT`, `WCL`); `flow.js` keeps two skips | `tests/world/`, `tests/wcl/`; the counts of section 3 may only fall (see below for what is left) |
+
+### Decision A4, taken
+
+Classic scripts stay. The game must open from `file://` (docs/CONTEXT.md: the browser works offline from `file://`), and JavaScript modules do not load from `file://`. Each layer keeps its global names (`BUS`, `SESSION`, `SETTINGS`, `TALK`, `TALK_ORDER`, `OS`, `WORLD`, `EGO` and the rest); there is no single `KERNEL` object. The order of the `<script>` tags in `prototype/index.html` is the dependency order. It is guarded in three ways:
+
+- the headless loader (`tests/helpers/load-game.cjs`) concatenates the files marked `data-headless` in page order, so a file that uses a later global fails in every suite;
+- `tests/repo/pages.test.cjs` fails when the page loads a file that does not exist or has no layer, or when a file in `prototype/js` is not loaded;
+- `tests/repo/layers.test.cjs` fails when a file has no layer in `layers.json`, and when a count of section 3 goes up.
+
+### Deliberately left
+
+The counts below are the totals `npm run layers` prints now. They are baselines that may only fall.
+
+| What is left | Count or place | Why it stays |
+|---|---|---|
+| Guards for optional parts (`typeof X==='function'` or `typeof X!=='undefined'`) | 173 in all; most in `llm-settings.js`, `clock.js`, `devpanel.js`, `overmind-play.js`, `render-chat.js`, `briefcase.js` | Some parts are optional by design (the model, the dev panels, the lab bridge); the rest are a backlog |
+| Second HTML escapers | 5, in `briefcase.js`, `day-summary.js`, `devpanel.js`, `debug-panels.js`, `llm-settings.js` | Not yet moved to `esc` in `core.js` |
+| Second two-language helpers | 3, in `briefcase.js`, `debug-panels.js`, `llm-settings.js` | Not yet merged into the one helper |
+| Files over the size limit (25 KB, data files excepted) | 4: `audio.js` (57 KB of encoded sound), `overmind-play.js`, `briefcase.js`, `game/ending.js` | Kept as listed exceptions that may only shrink |
+| Files in the `apps` and `data` layers are flat | `briefcase.js`, `profile.js`, `render-*.js`, `settings-screen.js`, `llm-settings.js`, `data-*.js` sit directly in `prototype/js` | The layer is set in `layers.json`, not by a folder |
+| Questions the bot leaves unanswered | The coherence check prints `question-unanswered` per week (2 to 5 in the six weeks now) and does not fail on it | EGO offers an answer to such a question; the bot may still pass it by, and a person's question can wait a day |
+| Names of the ladder content tables | `data-ladder-content.js` and the `LADDER_*` tables; the `ladder` key on a line | The authored lines and the register table still live there |
+| Reply to a model that never answers | A reply stuck 90 minutes past its due minute holds nothing back | The real-time pump of a model that does not answer; the neutral line is sent when the model fails |

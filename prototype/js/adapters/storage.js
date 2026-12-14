@@ -4,6 +4,6 @@
  *   get(key) / set(key,value) / remove(key)   plain string values
  *   box()                                     the storage object itself, or null when the page has none (mornings keep many keys) */
 const STORAGE=(()=>{
-const box=()=>{try{return typeof localStorage!=='undefined'?localStorage:null}catch{return null}};
+const box=()=>{try{return typeof localStorage!=='undefined'?localStorage:null}catch{return null}};   // browser API: storage may be missing or blocked
 return {get:key=>localStorage.getItem(key),set:(key,value)=>localStorage.setItem(key,value),remove:key=>localStorage.removeItem(key),box};
 })();

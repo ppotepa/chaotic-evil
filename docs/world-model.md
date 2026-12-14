@@ -1,6 +1,6 @@
 # World model (the engine)
 
-**Status:** implemented in `prototype/js/data-catalog.js` and `prototype/js/world.js`, headless and tested in `tests/world/` (step T4 of [llm-roadmap.md](llm-roadmap.md)). Not wired to the UI or the network yet. The existing ladder still runs as the offline scaffold.
+**Status:** implemented in `prototype/js/data-catalog.js` and `prototype/js/game/world/`, headless and tested in `tests/world/` (step T4 of [llm-roadmap.md](llm-roadmap.md)). Not wired to the UI or the network yet. The existing ladder still runs as the offline scaffold.
 
 ## Flow of ops
 
@@ -26,7 +26,7 @@ model text -> WCL.validate(text, WORLD.buildCtx(state, task, addressed)) -> acce
 | `suspect`, `departed`, `log` | suspicion 0..10 per NPC, `{npc:{day}}`, event log (claim, spread, mutation, question, merge, life, check, reversal, defend, exposed, traced, departure, post, mail) |
 | `mem`, `moods`, `reversed`, `seen`, `compared`, `exposed`, `checked`, `marks`, `ego`, `egoDone`, `used`, `hops` | NPC capsule (240), mood from `SAY`, domains lowered by a reversal (no `LIFE` there afterwards), captures shown, captures compared, who exposed which capture, auto-check days, trust at the first stage 2, EGO queue and earned labels, per-day limit counters, per-day hops |
 
-A save written before the world model existed is reset: the loader gives a new game with a default world (`ensure`, run on load by `world.js`, idempotent).
+A save written before the world model existed is reset: the loader gives a new game with a default world (`ensure`, run on load by `game/world/base.js`, idempotent).
 
 ## Functions (all in the global `WORLD`)
 

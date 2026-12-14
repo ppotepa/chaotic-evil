@@ -3,6 +3,7 @@ const test = require('node:test');
 const assert = require('node:assert/strict');
 const { ready, GOOD } = require('./harness.cjs');
 const { seed } = require('../world/helpers.cjs');
+const { storageStub } = require('../helpers/game.cjs');
 
 const SENTINELS = ['SENTINEL_UA_9f3', 'SENTINEL_USER_Kowalski_4c1', 'SENTINEL_KEY_77b', 'SENTINEL_MAIL_a@b.example', 'SENTINEL_FILE_C:/Users/x', 'SENTINEL_NAME_Zofia'];
 
@@ -12,7 +13,7 @@ test('request bodies over a simulated season carry only WCL, day and task, and n
   const plant = (key, value) => { saved[key] = Object.getOwnPropertyDescriptor(globalThis, key); Object.defineProperty(globalThis, key, { value, configurable: true, writable: true }); };
   plant('navigator', { userAgent: SENTINELS[0], language: 'xx', platform: SENTINELS[0] });
   plant('document', { title: SENTINELS[1] + ' - game', cookie: SENTINELS[2], referrer: SENTINELS[4] });
-  plant('localStorage', { length: 1, key: () => SENTINELS[2], getItem: () => SENTINELS[5], setItem() {} });
+  plant('localStorage', storageStub(SENTINELS[5], { length: 1, key: () => SENTINELS[2] }));
   try {
     const e = await ready({ handler: (path, body) => Response.json({ ok: true, raw: body.task === 'classify' ? 'CLAIM it>adam tomek liar' : GOOD.replace('adam', (/npc:(\w+)/.exec(body.wcl) || [0, 'adam'])[1]) }) });
     const { s, W, client, apiCalls } = e;

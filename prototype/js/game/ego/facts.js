@@ -5,7 +5,7 @@ EGO.F=(()=>{
 const {BRIDGES,PITCH}=EGO.T;
 const MODES=['on','rare','off'],LOG_CAP=200,COOLDOWN=20,FINALE_DAY=7,OPEN=15*60;
   const FILES=['took_files','sold_the_firm','fired.for_cause','thief','was_let_go','keeps_others_things'];
-  const PLANT='took_files',WARY=3,WATCH=2;   // ENDING.SUSPECT_WARY; a person at WATCH already warns their circle (world.js TH.warnAt)
+  const WARY=3,WATCH=2;   // ENDING.SUSPECT_WARY; a person at WATCH already warns their circle (world.js TH.warnAt)
   const W=s=>(s&&s.world)||{};
   const nowOf=s=>(s.day||0)*1440+(s.minute||0);
   const warnedRec=(s,key)=>{const h=s&&s.hints;return h&&h.warned&&h.warned[key]||null};

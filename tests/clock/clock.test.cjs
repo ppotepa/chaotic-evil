@@ -93,7 +93,7 @@ test('Czekaj stops at the first interrupt: mail, chat, a watched contact coming 
 
 test('Idź spać runs the night offstage: events keep their own times, the next day opens at 15:00', () => {
   const g = play(small), st = g.state;
-  const out = g.CLOCK.sleep(st), authored = e => !/^(a[gsp]\d|ig\d)/.test(e.id);   // ag/as/ap: the town's own acts (overmind-play.js); ig: follow-ups of ignored talks (14a.7)
+  const out = g.CLOCK.sleep(st), authored = e => !/^(a[gsp]\d|ig\d)/.test(e.id);   // ag/as/ap: the town's own acts (game/play/); ig: follow-ups of ignored talks (14a.7)
   eq(out.filter(authored).map(e => e.id), ['b', 'a', 'c', 'd', 'e']);
   assert.equal(st.day, 1); assert.equal(st.minute, 900);
   const p = last(st, 'piotr');

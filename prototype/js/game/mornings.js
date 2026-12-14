@@ -59,4 +59,3 @@ const MORNINGS=(()=>{
   const open=()=>screen?screen(list(),restore):null;
   return {save:snap,list,restore,open,setStorage,setView};
 })();
-if(typeof module!=='undefined'&&module.exports)module.exports={MORNINGS};

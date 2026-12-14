@@ -8,7 +8,7 @@ You play It, an unreliable protagonist who treats the world as an instrument. Th
 
 ## Play the browser prototype
 
-Download [the standalone HTML](https://raw.githubusercontent.com/ppotepa/chaotic-evil/main/prototype/index.html), save it as `index.html` and open it in a browser. If you have the repository, open [prototype/index.html](prototype/index.html) directly. The [v0.4 baseline](https://raw.githubusercontent.com/ppotepa/chaotic-evil/7267278e38d7b1a7082c40c30e0d83f382059905/prototype/index.html) is available separately.
+Get the repository (clone it, or download it as a ZIP and unpack it) and open [prototype/index.html](prototype/index.html) in a browser. The page is not a single file: it loads about a hundred scripts from `prototype/js`, so keep the folder together and do not save the HTML on its own. It opens from disk (`file://`) and needs no build step.
 
 Characters speak through a language model, so **a model is required** for the real game. Recommended: Claude Code CLI or Codex CLI (installed and logged in), or an API key. A local model is a hardware requirement (a GPU and a model file) and may break immersion. Start the local server with `npm start` and pick the engine in Settings; see [docs/run-local.md](docs/run-local.md). Opened from a file without the server, the game runs on scripted text only: a fallback, not the full game. Choose PL or EN, start a game, follow or skip the tutorial, and play the week with the clock: "Czekaj" (wait) and "Idź spać" (go to sleep). All characters, story organizations, messages and telephone interactions are fictional. No real messages or calls are sent.
 
@@ -58,8 +58,10 @@ The LLM RPG prototype runs in the browser with a local server that connects the 
 Run the following command from the repository root with Node.js. The tests use built-in Node modules and simulated provider responses. A key and a running server are unnecessary.
 
 ```sh
-node --test tests/overmind.test.cjs tests/audio.test.cjs tests/dialogue.test.mjs
+npm test
 ```
+
+The browser scenarios (`npm run test:browser`) and the QA tour (`npm run qa:tour`) need Chrome or Edge. The tiers of tests and their commands are in [docs/CONTEXT.md](docs/CONTEXT.md).
 
 The earlier [season acceptance checks](docs/seasons/autumn-2006.md#acceptance) are historical; the current test plan is in [ROADMAP.md](ROADMAP.md).
 

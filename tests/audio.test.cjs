@@ -2,6 +2,7 @@
 const test = require('node:test');
 const assert = require('node:assert/strict');
 const { load } = require('./helpers/load-game.cjs');
+const { sandbox, storageStub } = require('./helpers/game.cjs');
 
 // The stamp is the shell's OS.stamp (shell/notices.js); with the animations off it only announces the word.
 const noticesSource = require('node:fs').readFileSync(require('node:path').join(__dirname, '../prototype/js/shell/notices.js'), 'utf8');
@@ -30,11 +31,10 @@ function game(saved, available = true) {
       };
     }
   }
-  const localStorage = { getItem: () => saved, setItem() {} };
-  const model = campaign.run({
-    atob, Math, localStorage, document: { hidden: false },
+  const model = campaign.run(sandbox({
+    atob, Math, localStorage: storageStub(saved), document: { hidden: false, addEventListener() {} },
     window: available ? { AudioContext: Output } : {}
-  });
+  }));
   return { ...model, live };
 }
 

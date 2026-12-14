@@ -24,13 +24,12 @@ function whoOf(state,id){
 // Places: home.pc (online), home.away (away), bed (offline from 23:00), work or out (offline, back online later today on a weekday
 // or at the weekend), home (anything else, and whenever presence is unknown). Energy: by the hour, lower on a shift week or when down.
 function nowOf(state,id,mood){
-  const P=typeof PRESENCE!=='undefined'?PRESENCE:null,min=state.minute,day=state.day;
+  const P=PRESENCE,min=state.minute,day=state.day;
   const wd=civil(day).wd,weekend=wd===0||wd===6;
   let e=min<19*60?2:min<22*60+30?1:0;
   if(P&&P.ROUTINE?.[id]?.shift&&!weekend&&Math.floor(day/7)%2===0)e--;
   if(mood==='down')e--;
   const energy=['low','mid','high'][Math.max(0,Math.min(2,e))];
-  if(!P||typeof P.routine!=='function'||typeof P.status!=='function')return {at:'home',energy};
   const seed=ensure(state).seed,r=m=>P.routine(id,day,m,seed),rs=r(min);
   let a=min,b=min;
   while(a>FRAME_OPEN&&r(a-1)===rs)a--;
@@ -43,7 +42,7 @@ function nowOf(state,id,mood){
     until=Math.min(FRAME_END,h&&P.held?.(state,id)?h.until-day*1440:since+20);
     if(until<=min)until=Math.min(FRAME_END,min+5);
   }
-  const later=typeof P.backAt==='function'&&P.backAt(state,id)!=null;
+  const later=P.backAt(state,id)!=null;
   const at=s==='online'?'home.pc':s==='away'?'home.away':min>=23*60?'bed':later?(weekend?'out':'work'):'home';
   return {at,since:hhmmOf(since),until:hhmmOf(until),energy};
 }

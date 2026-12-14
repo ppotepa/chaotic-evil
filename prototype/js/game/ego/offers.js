@@ -107,7 +107,7 @@ const {trust,W}=EGO.F;
       'Elektrobud invited Marek for an interview. Nothing reached them yet. Someone from work has to hear it.',{who:'tomek'}));
     return out;
   }
-  function clock(s){
+  function clockLine(s){
     const out=[],m=marek(s),left=Math.max(0,FINALE_DAY-s.day);
     const state=m.gone?['Marek wyjechał.','Marek left town.']:m.fell?['Marek leży.','Marek is down.']:m.shaking?['Marek się chwieje.','Marek is wavering.']:['Marek jeszcze stoi.','Marek is still standing.'];
     if(s.day===0&&!heardLine(s))out.push(H('zegar:goal','zegar','Masz tydzień. Do piątkowego zebrania Marek ma upaść, bo musimy mieć rację, i to publicznie. Czekaj na niego.',
@@ -176,5 +176,5 @@ const {trust,W}=EGO.F;
     const [pl,en]=bank[ix.find(i=>!used.has(bank[i][0]))??ix[0]];
     return H('ocena:'+id+':'+w.n,'zegar',pl,en,{who:id,judge:id,noAct:true});
   }
-return {reading,openings,answers,clock,praise,adviceLine,judge};
+return {reading,openings,answers,clock:clockLine,praise,adviceLine,judge};
 })();

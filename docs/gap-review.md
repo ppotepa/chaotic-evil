@@ -2,6 +2,8 @@
 
 State on 2026-12-13. A full audit of the prototype's code against the model of record ([game-model.md](game-model.md)). The plan that follows from it is in [../ROADMAP.md](../ROADMAP.md).
 
+The file names in the evidence columns are those of the day of the audit (for example `world.js`, `hints.js`, `tutorial-settings.js`, `episode.js`, `ladder.js`). The code has since been split into layers; [CONTEXT.md](CONTEXT.md) has the present map and [architecture-review.md](architecture-review.md) its Status says where each file's work went.
+
 **The owner's brief for this review:**
 - the game must be completable;
 - we build only Chapter 1 now, and it may last about a week of game time, so missing ticks are gaps too;

@@ -11,7 +11,7 @@ const ProfileWin=(()=>{
   // Public layer: what the town shows.
   function publicData(s,id){
     const c=s.contacts[id];if(!c)return null;
-    const person=typeof PEOPLE!=='undefined'?PEOPLE[id]:null;
+    const person=PEOPLE[id];
     const theirs=(s.chats?.[id]||[]).filter(m=>m.who!=='it');
     const last=theirs.at(-1);
     return {id,initial:c.initial,nick:{pl:c.nick,en:c.usNick},role:person?.role||null,status:c.status,statusText:c.desc||null,
@@ -122,16 +122,16 @@ const ProfileWin=(()=>{
   function pick(kind,id){
     closeMenu();
     if(kind==='profile')open(id);
-    else if(kind==='briefcase'){if(typeof Briefcase!=='undefined'&&Briefcase.open)Briefcase.open(id);else open(id,'archive')}
-    else if(kind==='watch'){if(typeof toggleWatch==='function')toggleWatch(id)}
-    else if(kind==='capture'){state.activeNpc=id;OS.open('chat');if(typeof capture==='function')capture()}
+    else if(kind==='briefcase'){Briefcase.open(id)}
+    else if(kind==='watch'){toggleWatch(id)}
+    else if(kind==='capture'){state.activeNpc=id;OS.open('chat');capture()}
   }
   const legendLines=(s,id)=>archiveData(s,id).legend.map(x=>legendSentence(id,x));
   return {publicData,archiveData,legendLines,open,use,render,html,menu,closeMenu,pick,get target(){return target},get tab(){return tab},setTab(t){tab=t}};
 })();
-if(typeof PIXELS!=='undefined'&&!PIXELS.profile)PIXELS.profile=PIXELS.chat;
+if(!PIXELS.profile)PIXELS.profile=PIXELS.chat;
 // The profile window is a program of the shell (shell/programs.js): it draws ProfileWin.html and is not offered on the desktop.
-if(typeof document!=='undefined'&&document.addEventListener){
+if(typeof document!=='undefined'){   // browser only: a headless game has no page to listen on
   document.addEventListener('click',e=>{
     const c=e.target.closest('[data-cmenu]');
     if(c){pick(c.dataset.cmenu,c.dataset.id);return}
