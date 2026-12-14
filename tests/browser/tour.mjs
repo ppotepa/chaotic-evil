@@ -194,7 +194,7 @@ async function deadControls({ js, shot }) {
   for (let i = 0; i < 3; i++) { await js(`document.querySelector('#daySummary [data-ds="ok"]')?.click();document.querySelector('#nextDayBtn').click()`); await sleep(250); }
   for (let i = 0; i < 40 && !await js(`!!document.querySelector('#daySummary')`); i++) await sleep(100);
   await js(`document.querySelector('#daySummary [data-ds="ok"]')?.click()`); await sleep(300);
-  await js(`window.clockMinute=()=>{};window.presenceLoop=()=>{};HINTS.setMode(state,'off');document.querySelector('#egoHint')?.classList.add('hidden')`);
+  await js(`PULSE.stop();HINTS.setMode(state,'off');document.querySelector('#egoHint')?.classList.add('hidden')`);
   const day = await js('state.day'); if (day < 3) warn(`10: the probe state is day ${day}, not mid-week`);
   const SNAP = `(()=>{const h=s=>{let x=5381;for(let i=0;i<s.length;i++)x=((x<<5)+x+s.charCodeAt(i))|0;return x};
     return [document.querySelectorAll('.win').length,h(document.body.innerHTML),h(JSON.stringify(state)),location.href].join('|')})()`;

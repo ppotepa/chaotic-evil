@@ -1,14 +1,15 @@
 {
  "totals": {
-  "page": 69,
-  "time": 8,
-  "guards": 325,
+  "page": 68,
+  "time": 2,
+  "guards": 322,
   "reassign": 4,
   "escaper": 8,
   "twoLang": 3,
   "big": 7
  },
  "files": {
+  "adapters/driver.js": {},
   "audio.js": {
    "big": 1
   },
@@ -78,6 +79,7 @@
    "big": 1
   },
   "kernel/bus.js": {},
+  "kernel/session.js": {},
   "launcher.js": {
    "guards": 2
   },
@@ -109,12 +111,9 @@
    "guards": 1
   },
   "pipeline.js": {
-   "page": 1,
-   "time": 1,
-   "guards": 6
+   "guards": 4
   },
   "presence.js": {
-   "time": 1,
    "guards": 4
   },
   "profile.js": {
@@ -137,12 +136,11 @@
    "guards": 2
   },
   "state.js": {
-   "page": 3,
-   "time": 2
+   "page": 3
   },
   "story-flow.js": {},
   "tutorial-settings.js": {
-   "guards": 19
+   "guards": 18
   },
   "tutorial.js": {
    "guards": 6
@@ -163,7 +161,6 @@
   },
   "world.js": {
    "page": 2,
-   "time": 2,
    "guards": 21,
    "big": 1
   }

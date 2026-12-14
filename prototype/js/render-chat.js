@@ -61,12 +61,8 @@ async function sendChat(o={}){
   if(outgoing.awaitingReply)save();
   return 'sent';
 }
-// The answer of a queued message, once the person has typed it (PRESENCE.pump -> hooks.reply).
-async function presenceReply(id,e,result,opts){
-  const token=sessionToken;
-  await PIPE.turn(state,'reply',id,e.text,{...opts,answer:result});
-  if(token!==sessionToken)return;
-  for(const m of state.chats[id])delete m.awaitingReply;
+// The answer of a queued message is in the chat (SESSION.reply wrote it): what the player sees and hears.
+function replyShown(id){
   soundscape.cue('receive');
   if(state.activeNpc===id&&activeWin==='chat')TALK.seen(state,id);
   save();renderApp('chat');refreshIcons();PIPE.showEgo();
@@ -199,11 +195,4 @@ function paintAttention(){
     if(t&&typeof winTitle==='function'){const s=winTitle(k);if(t.textContent!==s)t.textContent=s}
   }
   for(const b of document.querySelectorAll('.taskbtn'))b.classList.toggle('flash',typeof needsAttention==='function'&&needsAttention(b.dataset.task));
-}
-// Once a second (main.js): statuses from the routines, then the queued messages in real time.
-function presenceLoop(){
-  if(!state.started||!$('#overlay').classList.contains('hidden')||clockHeld())return;
-  PRESENCE.tick(state);
-  PRESENCE.pump(state,Date.now(),{typing:(id,on)=>{on?pending.add(id):pending.delete(id)},reply:presenceReply});
-  presencePaint();
 }

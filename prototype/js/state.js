@@ -25,7 +25,17 @@ function save(){
 }
 const pl=()=>state.region==='PL', L=(a,b)=>pl()?a:b, tr=p=>p?.[pl()?0:1]??'', name=id=>state.contacts[id]?L(state.contacts[id].name,state.contacts[id].en):tr(ORGS[id])||id;
 const clock=()=>`${String(Math.floor(state.minute/60)%24).padStart(2,'0')}:${String(state.minute%60).padStart(2,'0')}`;
-const worldDay=()=>new Date(BASE+DAY*state.day),year=()=>2006,dateAt=d=>{const t=new Date(BASE+DAY*(d??state.day));return pl()?t.toLocaleDateString('pl-PL',{timeZone:'UTC'}):t.getUTCDate()+' '+['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'][t.getUTCMonth()]+' '+t.getUTCFullYear()},date=()=>dateAt(state.day);
+// civil(day): the calendar date of a game day (day 0 = Fri 1 Sep 2006) by plain arithmetic, so no part of the game needs a clock or a Date.
+// Returns {y, m (1-12), d, wd (0 = Sunday ... 6 = Saturday), iso}.
+const civil=day=>{
+  const n=Math.floor(BASE/DAY)+day,z=n+719468,era=Math.floor(z/146097),doe=z-era*146097;
+  const yoe=Math.floor((doe-Math.floor(doe/1460)+Math.floor(doe/36524)-Math.floor(doe/146096))/365);
+  const doy=doe-(365*yoe+Math.floor(yoe/4)-Math.floor(yoe/100)),mp=Math.floor((5*doy+2)/153);
+  const d=doy-Math.floor((153*mp+2)/5)+1,m=mp<10?mp+3:mp-9,y=yoe+era*400+(m<=2?1:0);
+  const p2=v=>String(v).padStart(2,'0');
+  return {y,m,d,wd:((n+4)%7+7)%7,iso:y+'-'+p2(m)+'-'+p2(d)};
+};
+const year=()=>2006,dateAt=d=>{const t=civil(d??state.day);return pl()?t.d+'.'+String(t.m).padStart(2,'0')+'.'+t.y:t.d+' '+['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'][t.m-1]+' '+t.y},date=()=>dateAt(state.day);
 const era=()=>({id:'classic',year:2006,chat:B('Gadu-Gadu','AIM'),mail:B('Poczta','Mail'),web:B('Internet','Internet'),market:B('Allegro','eBay'),portal:B('Onet','Yahoo!'),phone:'keypad',features:['forum','market','institutions']});
 const profile=k=>tr(era()[k]);const msgtext=m=>m.text??L(m.pl,m.us);
 const contactStatus=id=>({online:L('Dostępny','Available'),away:L('Zaraz wracam','Away'),offline:L('Niedostępny','Offline')}[state.contacts[id].status]);

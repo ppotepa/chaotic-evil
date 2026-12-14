@@ -26,7 +26,7 @@ const ACTIVE_MIN=20;   // someone who wrote in the last 20 game minutes is onlin
 let speed=1;           // tests and the dev panel can speed the real-time part up
 
 const hash=s=>{let h=2166136261;for(let i=0;i<s.length;i++)h=Math.imul(h^s.charCodeAt(i),16777619);return (h>>>0)/4294967296};
-const weekday=day=>new Date(BASE+DAY*day).getUTCDay();   // 0 Sunday … 6 Saturday
+const weekday=day=>civil(day).wd;   // 0 Sunday … 6 Saturday
 const minuteOf=at=>{const m=/^(\d\d):(\d\d)$/.exec(String(at||''));return m?+m[1]*60+ +m[2]:null};
 function slots(id,day){
   const r=ROUTINE[id];if(!r)return [[0,'online']];

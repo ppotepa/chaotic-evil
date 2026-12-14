@@ -1017,4 +1017,5 @@ const HINTS=(typeof globalThis!=="undefined"&&globalThis.HINTS)||(()=>{   // a h
   return {KINDS,MODES,COOLDOWN,LOG_CAP,next,line,mark,show,flush,perform,tomorrow,lessonLine,mode,setMode,stuck,acted,formOf,history,unseen,markSeen,toggleLog,closeLog,
     guideOn,guideHolds,guideTarget,guideSync,guideStart,guideEnd,guideHint,tally,LESSONS,guideSteps:()=>GUIDE};
 })();
+SESSION.holdWhen('guide',s=>HINTS.guideHolds(s));   // the clock waits for the player's act in a guided step
 if(typeof module!=='undefined'&&module.exports)module.exports={HINTS};

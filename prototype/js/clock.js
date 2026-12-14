@@ -4,9 +4,9 @@
    runs to 1500 (01:00 of the next night). Everything that happens is an event in state.queue (saved), delivered by the minute
    tick when due. "Czekaj" (wait) and "Idź spać" (sleep) run the same ticks fast, so waiting gives the same world as stepping.
    No randomness here: the order of delivery is (absolute minute, order of scheduling).
-   Globals used at call time: WEEK and ENDING (optional), PRESENCE, PIPE, WORLD, addMessage, addMail, dayClose, B. */
+   Globals used at call time: WEEK and ENDING (optional), PRESENCE, PIPE, WORLD, addMessage, addMail, advanceOvermind, B. */
 const CLOCK=(()=>{
-const MIN_MS=3000;              // one game minute in real time
+const MIN_MS=3000;              // the pace of play: one game minute is 3 s; session.js turns it into beats (3 beats a minute)
 const OPEN=15*60, END=25*60;    // the live window: 15:00 to 01:00 of the next night
 const DAY_MIN=1440;
 const HOLD_MIN=60;              // a status set by an event outlasts the routine this long
@@ -222,35 +222,51 @@ function wait(st,maxMinutes=120){
 // sleep(state): ends the day. The rest of the window and the night run offstage (events keep their own times), then the day-close
 // work (the world's day tick, Overmind relays), then the next day opens at 15:00. Sleeping through the finale ends the week.
 // The day work can be replaced (the async path awaits the model director): sleep(st, st=>PIPE.applyDay(st)).
-function night(st){
+// The night in two steps, so a caller can stop between them (session.js plays the shutdown screen there).
+// closeDay: the rest of the window runs offstage to 01:00; the finale may fall in it. Returns {out, done}; done = the week is over.
+function closeDay(st){
   offstage=true;
   BUS.emit(st,'day.closing',{day:st.day},'clock');
-  try{const r=nightRun(st);BUS.emit(st,'night.ran',{day:st.day,done:r.done},'clock');return r}finally{offstage=false}
+  try{
+    const out=[];
+    while(st.minute<END&&!st.over){
+      st.minute++;
+      BUS.emit(st,'minute.ticked',{},'clock');
+      out.push(...deliverDue(st));
+      if(st.minute%60===0)hour(st);
+      if(finaleDue(st))finale(st);
+    }
+    if(st.over)BUS.emit(st,'night.ran',{day:st.day,done:true},'clock');
+    return {out,done:!!st.over};
+  }finally{offstage=false}
 }
-function nightRun(st){
-  const out=[];
-  while(st.minute<END&&!st.over){
-    st.minute++;
-    BUS.emit(st,'minute.ticked',{},'clock');
+// overnight: the next day opens (its week rows are loaded), the night's events arrive, the minutes run on to 15:00. Returns {out}.
+function overnight(st){
+  offstage=true;
+  try{
+    const out=[];
+    st.day++;st.minute=END-DAY_MIN;
+    loadDay(st,st.day);
     out.push(...deliverDue(st));
-    if(st.minute%60===0)hour(st);
-    if(finaleDue(st))finale(st);
-  }
-  if(st.over)return {out,done:true};
-  st.day++;st.minute=END-DAY_MIN;
-  loadDay(st,st.day);
-  out.push(...deliverDue(st));
-  while(st.minute<OPEN){
-    st.minute++;
-    BUS.emit(st,'minute.ticked',{},'clock');
-    out.push(...deliverDue(st));
-    if(st.minute%60===0)hour(st);
-  }
-  return {out,done:false};
+    while(st.minute<OPEN){
+      st.minute++;
+      BUS.emit(st,'minute.ticked',{},'clock');
+      out.push(...deliverDue(st));
+      if(st.minute%60===0)hour(st);
+    }
+    BUS.emit(st,'night.ran',{day:st.day,done:false},'clock');
+    return {out};
+  }finally{offstage=false}
+}
+function night(st){
+  const a=closeDay(st);
+  if(a.done)return a;
+  return {out:[...a.out,...overnight(st).out],done:false};
 }
 function dayWork(st){if(typeof PIPE!=='undefined')PIPE.applyDay(st)}
+// The morning: the town's day close (Overmind relays), the buddy list, the finale when it is due, then morning.reached.
 function morning(st){
-  if(typeof dayClose==='function')dayClose();
+  if(typeof advanceOvermind==='function')advanceOvermind();
   if(typeof PRESENCE!=='undefined')PRESENCE.tick(st);
   if(finaleDue(st))finale(st);
   BUS.emit(st,'morning.reached',{day:st.day},'clock');
@@ -327,7 +343,7 @@ function sleepDay(st){
   if(!api.modelOn())return sleep(st);
   return sleepAsync(st,s=>Promise.resolve().then(()=>PIPE.dayAsync(s)).catch(()=>dayWork(s)));
 }
-const api={modelOn,sleepDay,answerMail,replyAt,orgReplyAt,MIN_MS,OPEN,END,schedule,tick,wait,sleep,sleepAsync,loadDay,start,deliverDue,minuteOfAt,hhmm,finaleAt,finaleDue};
+const api={modelOn,sleepDay,closeDay,overnight,dayWork,morning,answerMail,replyAt,orgReplyAt,MIN_MS,OPEN,END,schedule,tick,wait,sleep,sleepAsync,loadDay,start,deliverDue,minuteOfAt,hhmm,finaleAt,finaleDue};
 return api;
 })();
 if(typeof module!=='undefined'&&module.exports)module.exports=CLOCK;

@@ -1,6 +1,6 @@
 // Loads the headless game files exactly as prototype/index.html lists them:
 // every <script src="js/..." data-headless> in page order, concatenated.
-// Files after the first UI binding are not headless-safe and are skipped.
+// Files without the data-headless tag (the page shell, the real-time driver) are skipped.
 const { readFileSync } = require('node:fs');
 const { join } = require('node:path');
 const { Script } = require('node:vm');

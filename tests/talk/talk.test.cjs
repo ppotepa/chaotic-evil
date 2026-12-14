@@ -82,7 +82,7 @@ test('one exchange emits player.sent, line.added, reply.queued, reply.typing, re
   g.BUS.on('*', e => { if (want.includes(e.kind)) got.push(e.kind + ':' + (e.data.chat || '') + ':' + (e.source || '')); });
   g.PRESENCE.hold(s, 'adam', 'online', 60);
   await g.HINTS.perform(s, { id: 'say-test', act: { type: 'say', npc: 'adam', pl: 'czesc, co slychac?', en: 'hi, how are you?' } });
-  // the real-time loop of the page (render-chat.js presenceLoop), driven by a fake clock: the reply is written as presenceReply does
+  // the presence pump that SESSION.beat calls once a beat, driven here by a fake clock: the reply is written as SESSION.reply does
   const replies = [];
   const hooks = { typing() {}, reply: (id, e, result, opts) => { replies.push(g.PIPE.turn(s, 'reply', id, e.text, { ...opts, answer: result })); } };
   for (let ms = 0, answered = []; !answered.length && ms < 120000; ms += 500) {

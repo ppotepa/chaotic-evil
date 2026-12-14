@@ -283,11 +283,10 @@ const anyDeparted=(st=state)=>Object.keys(WORLD.ensure(st).departed).length>0;
 function epilogue(st=state){return apply(st,OFFLINE.epilogue(st),{task:'director',org:'club'})}
 // The queue of EGO labels earned since the last call (clears it).
 function drainEgo(st=state){return WORLD.ensure(st).ego.splice(0)}
-// UI side: shows the queued labels one after another (the legacy single slot first). No-op outside a page.
+// The labels earned so far, announced as one notice for the page to stamp one after another (story-flow.js listens). Returns the labels.
 function showEgo(first,st=state){
-  const labels=[first,...drainEgo(st)].filter(Boolean);
-  if(typeof document==='undefined'||typeof ego!=='function')return labels;
-  [...new Set(labels)].forEach((l,i)=>setTimeout(()=>ego(l),i*1900));
+  const labels=[...new Set([first,...drainEgo(st)].filter(Boolean))];
+  if(labels.length)BUS.emit(st,'notice.raised',{kind:'ego',labels},'pipeline');
   return labels;
 }
 

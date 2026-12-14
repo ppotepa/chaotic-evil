@@ -30,8 +30,8 @@ async function play(seed, lang) {
       }
     }
     if (!did) {
-      if (s.minute >= 25 * 60 - 1) g.CLOCK.sleep(s);
-      else { const r = g.CLOCK.wait(s, 60); if (r.interrupt && r.interrupt.kind === 'window') g.CLOCK.sleep(s); }
+      if (s.minute >= 25 * 60 - 1) g.SESSION.sleep(s);
+      else { const r = g.SESSION.wait(s, 60); if (r.interrupt && r.interrupt.kind === 'window') g.SESSION.sleep(s); }
     }
   }
   return dump(t, seed, lang, taken);

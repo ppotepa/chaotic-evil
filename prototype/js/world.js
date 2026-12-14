@@ -756,7 +756,7 @@ function whoOf(state,id){
 // or at the weekend), home (anything else, and whenever presence is unknown). Energy: by the hour, lower on a shift week or when down.
 function nowOf(state,id,mood){
   const P=typeof PRESENCE!=='undefined'?PRESENCE:null,min=state.minute,day=state.day;
-  const wd=new Date(BASE+DAY*day).getUTCDay(),weekend=wd===0||wd===6;
+  const wd=civil(day).wd,weekend=wd===0||wd===6;
   let e=min<19*60?2:min<22*60+30?1:0;
   if(P&&P.ROUTINE?.[id]?.shift&&!weekend&&Math.floor(day/7)%2===0)e--;
   if(mood==='down')e--;
@@ -1192,8 +1192,8 @@ function legendView(state,npc){
 }
 // buildView(state, npcId|null, task) -> the WCL view (docs/wcl.md). Knowledge boundary: an NPC sees its own beliefs and its neighbours'.
 function buildView(state,npcId,task){
-  const w=ensure(state),kind=typeof task==='string'?task:task&&task.kind,t=new Date(BASE+DAY*state.day);
-  const view={day:state.day,date:t.toISOString().slice(0,10),weekday:WDAY[t.getUTCDay()],time:clockOf(state),lang:state.region==='PL'?'pl':'en'};
+  const w=ensure(state),kind=typeof task==='string'?task:task&&task.kind,t=civil(state.day);
+  const view={day:state.day,date:t.iso,weekday:WDAY[t.wd],time:clockOf(state),lang:state.region==='PL'?'pl':'en'};
   const hold=b=>({holder:b.holder,subject:b.subject,predicate:b.pred,conf:b.c,via:b.via.slice(),ev:b.ev});
   if(kind==='director'||!npcId){
     view.beliefs=w.beliefs.filter(b=>b.subject!=='it').map(hold);

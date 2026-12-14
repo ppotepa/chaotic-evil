@@ -6,9 +6,10 @@
 //   t.advance(60); t.say('adam', 'hej'); t.transcript(t);
 //
 // newGame returns { g, s, w, advance, say, transcript }:
-//   g  the game's globals (state getter, BUS, TALK, WORLD, CLOCK, PIPE, PRESENCE, HINTS, ENDING, ...)
+//   g  the game's globals (state getter, BUS, TALK, WORLD, CLOCK, SESSION, PIPE, PRESENCE, HINTS, ENDING, ...)
 //   s  the live state (re-read through g.state; newGame does not replace it)
-//   advance(minutes)  moves the game clock minute by minute through CLOCK.wait (delivers due lines and mail)
+//   advance(minutes)  runs the game's beats until that many game minutes passed (SESSION.advance: delivers due lines and mail, and
+//                     lets the people answer); stops at the window end, the finale or a hold; returns the totals
 //   say(npc, text)    the player's line, through the same path as the chat window's send, offline
 //   transcript(t)     every chat line, in order, as readable text (see tests/golden/weeks.test.cjs for the full dump)
 // Options: seed, lang ('PL'|'EN'), day, minute, model ('offline' = no model hook, the default;
@@ -17,7 +18,7 @@
 const { load } = require('./load-game.cjs');
 
 const loader = load({ suffix: `refreshAll=save; renderApp=refreshIcons=()=>{};
-  ({get state(){return state}, initial, BUS, TALK, WORLD, WCL, ENDING, HINTS, CLOCK, PIPE, PRESENCE, LLMHOOK, OFFLINE, PEOPLE, save, makeSnipArchive, storeSnip})` });
+  ({get state(){return state}, initial, BUS, TALK, WORLD, WCL, ENDING, HINTS, CLOCK, SESSION, PIPE, PRESENCE, LLMHOOK, OFFLINE, PEOPLE, save, makeSnipArchive, storeSnip})` });
 
 function newGame({ seed = 'test', lang = 'PL', day = 0, minute = 900, model = 'offline' } = {}) {
   const g = loader.run({ localStorage: { getItem: () => null, setItem() {} }, tutorialDid() {} });
@@ -28,7 +29,7 @@ function newGame({ seed = 'test', lang = 'PL', day = 0, minute = 900, model = 'o
   s.day = day; s.minute = minute;
   if (model && model !== 'offline') Object.assign(g.LLMHOOK, model);
   const t = { g, s, w: s.world };
-  t.advance = minutes => { let r; for (let left = minutes; left > 0 && !s.over; left -= 20) r = g.CLOCK.wait(s, Math.min(20, left)); return r; };
+  t.advance = minutes => g.SESSION.advance(s, { minutes });
   t.say = (npc, text) => g.PIPE.turn(s, 'classify', npc, text, { offline: true, channel: 'chat' });
   t.transcript = transcript;
   return t;

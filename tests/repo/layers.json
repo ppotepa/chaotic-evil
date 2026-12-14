@@ -1,6 +1,7 @@
 {
  "_doc": "Target layer of every file in prototype/js (docs/architecture-review.md section 2). Layers: kernel, game, shell, apps, adapters, data, dev.",
  "layers": {
+  "adapters/driver.js": "adapters",
   "audio.js": "adapters",
   "boot.js": "shell",
   "briefcase.js": "apps",
@@ -25,6 +26,7 @@
   "game/talk.js": "game",
   "hints.js": "game",
   "kernel/bus.js": "kernel",
+  "kernel/session.js": "kernel",
   "launcher.js": "shell",
   "llm-client.js": "adapters",
   "llm-settings.js": "apps",
