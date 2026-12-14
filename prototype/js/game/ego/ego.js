@@ -14,7 +14,7 @@
    on the beats of play (the page does it once; a headless run never does).
    HINTS.tomorrow(state) -> {pl, en} | null (String() of it = the player's language): one line for the day summary, without the "Jutro:" prefix;
      null until Marek's opener has arrived. HINTS.mode / setMode: 'on' | 'rare' | 'off'.
-   The guided first evening (state.hints.guide={on,step}): EGO's balloon leads six steps; guideHolds(state) tells the clock to wait (the session's
+   The guided first evening (state.hints.guide={on,step}): EGO's balloon leads seven steps; guideHolds(state) tells the clock to wait (the session's
    'guide' hold); guideTarget(state) is the control {name,arg} the shell lights; guideSync / guideEnd / guideStart move it. Lessons
    (state.hints.lessons[key]=day) and HINTS.lessonLine(state)->{today,tomorrow} for the diary.
    Globals read when present: WORLD, PRESENCE, PEOPLE, NAME_FORMS, CATALOG_DATA. */
@@ -28,6 +28,8 @@ const HINTS=globalThis.HINTS||(()=>{   // a host (a test sandbox) may bring its 
   let pulse=0,hideAt=0,lastShown=null,shownHint=null,queued=false,restAt=-1e9,userAt=-1e9,seenTouch=0,auto=null,dismissed={id:'',at:-1e9};
   const autoBeats=()=>Math.max(1,API.autopilotBeats|0);
   const autopilot=s=>!!(s&&s.settings&&s.settings.autopilot);
+  // The autopilot reads before it acts: its pause grows with the length of the text of the person's unseen lines (one more beat per 40 characters).
+  const readBeats=(s,hint)=>{const to=hint&&(hint.who||(hint.act&&(hint.act.npc||hint.act.to)));return to?Math.min(12,Math.ceil(F.unseenFrom(s,to).reduce((n,m)=>n+String(m.text??m.pl??'').length,0)/40)):0};
   // A card or the diary stands in the middle of the screen (the goal card, the day's summary).
   const modal=()=>OS.dialog.isOpen('card')||OS.dialog.isOpen('diary');
 
@@ -48,7 +50,7 @@ const HINTS=globalThis.HINTS||(()=>{   // a host (a test sandbox) may bring its 
   function render(s,hint){
     OS.balloon.show(hint);
     hideAt=hint.guide?Infinity:pulse+(hint.lesson?20:12);lastShown=hint.id;
-    if(autopilot(s)&&hint.act&&hint.act.type)auto={at:pulse+autoBeats(),s,hint,id:hint.id,touched:OS.input.touched};   // Autopilot EGO: after a pause, unless the player touches the game meanwhile
+    if(autopilot(s)&&hint.act&&hint.act.type)auto={at:pulse+autoBeats()+readBeats(s,hint),s,hint,id:hint.id,touched:OS.input.touched};   // Autopilot EGO: after a pause, unless the player touches the game meanwhile
   }
   const openChatId=s=>OS.isOpen('chat')&&!OS.isMinimized('chat')?s.activeNpc||null:null;
   // show(state): pick the next hint for the open chat, record it, draw it. Returns the hint (or null).
@@ -97,6 +99,7 @@ const HINTS=globalThis.HINTS||(()=>{   // a host (a test sandbox) may bring its 
       if(OS.dialog.onOverlay())return;
       if(OS.balloon.shown()&&(!G.guideOn(s)||(G.guideHint(s)||{}).id===lastShown))return;
       if(G.guideOn(s)){const gh=G.guideHint(s);if(gh&&gh.id===dismissed.id&&pulse-dismissed.at<30)return}
+      if(run.busy())return;   // a step is under way (it may be waiting for line.seen): no new offer meanwhile
       const h=show(s);
       if(!h)autoRest(s);
     }catch(e){/* never throw from the beat */}
@@ -106,6 +109,7 @@ const HINTS=globalThis.HINTS||(()=>{   // a host (a test sandbox) may bring its 
     getState=get||getState;
     if(started)return;
     started=true;
+    run.drive(true);
     SESSION.onBeat((st,n)=>{pulse=n;loop()});
     OS.highlight.follow(()=>{const s=cur();if(!s||!s.started)return null;G.guideSync(s);return G.guideTarget(s)});
   }
@@ -118,6 +122,21 @@ const HINTS=globalThis.HINTS||(()=>{   // a host (a test sandbox) may bring its 
   }
   const closeLog=()=>OS.balloon.history.close();
   function toggleLog(s){if(OS.dialog.isOpen('egoLog')){closeLog();return null}return s?openLog(s):null}
+
+  // ---- what the player saw changes what EGO offers
+  // line.seen: a "read" offer for that chat is done, the balloon goes and the next offer comes at once (the rules run again).
+  BUS.on('line.seen',(e,st)=>{
+    const c=e.data.chat;
+    if(c&&shownHint&&/^czytaj:/.test(shownHint.id)&&shownHint.who===c&&OS.balloon.shown()){OS.balloon.hide();shownHint=null;const h=st&&st.hints;if(h)delete h.last}
+  });
+  // A lesson's app opened by the player's own hand takes the lesson too: it stays on offer until taken or the day ends.
+  BUS.on('window.visible',(e,st)=>{
+    const h=st&&st.hints;if(!h||!st.started)return;
+    for(const L of EGO.lessons.LESSONS){
+      if(L.day!==st.day||(h.lessons&&h.lessons[L.key]!==undefined))continue;
+      try{const x=L.make(st);if(x.step&&x.step.app===e.data.app)(h.lessons??={})[L.key]=st.day}catch(err){}
+    }
+  });
 
   // ---- what the balloon's buttons say (control.activated)
   OS.control('ego.do',()=>{const s=cur();if(s&&shownHint)doIt(s,shownHint,false)});

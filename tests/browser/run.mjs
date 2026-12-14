@@ -158,6 +158,8 @@ const scenarios = {
     await js(`PRESENCE.speed=4;OS.open('chat');state.activeNpc='adam';OS.refresh('chat')`); await waitFor('window.visible', 'd.app==="chat"');
     // Marek's opener (d0_adam_hi, 15:01) lands first; a line typed before it would not lock the box
     await settle(`(state.chats.adam||[]).some(m=>m.week==='d0_adam_hi')`, 'line.added', 'd.chat==="adam"&&d.who==="npc"', 20000).catch(() => { throw new Error('the opener never came'); });
+    // the opener is on screen in the open messenger: it is seen after the dwell (two beats), by no other call
+    await settle(`state.chats.adam.find(m=>m.week==='d0_adam_hi').seenAt!==null`, 'line.seen', 'd.chat==="adam"', 8000).catch(() => { throw new Error('the opener was never seen in the open chat'); });
     await js(`$('#chatInput').value='hej, co slychac?';$('#chatInput').dispatchEvent(new Event('input',{bubbles:true}))`);
     if (!await js(`$('#win-chat [data-act="send"]').classList.contains('ready')`)) throw new Error('Send is not highlighted with text');
     await js(`document.querySelector('[data-contact="adam"]').click()`);
@@ -172,6 +174,31 @@ const scenarios = {
     await settle(`!chatLocked('adam')`, 'line.added', 'd.chat==="adam"&&d.who==="npc"', 60000).catch(() => {});
     if (await js(`chatLocked('adam')`)) throw new Error('the reply did not release the lock');
     if (await js(`$('#chatInput').readOnly||$('#chatWait').textContent!==''`)) throw new Error('the box stayed locked after the reply');
+  },
+  // A message arrives while the messenger is closed (docs/game-model.md 14b items 11, 14): EGO offers "read", "Zrób to" opens that chat and lights the new
+  // lines, and the next offer (a line to send) comes only after line.seen.
+  async readFirst({ js, start, shot, waitFor, settle, step }) {
+    await start('PL');
+    await js(`state.ui={booting:false};state.day=1;state.minute=17*60;state.hints={shown:{}};state.settings={autopilot:false};document.querySelector('#egoHint')?.remove();
+      for(const l of Object.values(state.chats))for(const m of l)if(m.seenAt===null)m.seenAt={day:0,minute:0};OS.close('chat')`);
+    await js(`TALK.add(state,{chat:'ania',who:'npc',at:'17:00',day:1,pair:['hej, masz chwilę?','hey, got a minute?'],source:'agenda'});HINTS.show(state,{chatId:null})`);
+    await waitFor('hint.offered', 'd.id.startsWith("czytaj:ania")');
+    const txt = await js(`document.querySelector('#egoHint')?.innerText||''`);
+    if (!/Ania/.test(txt) || !/Przeczytaj/.test(txt) || !/Zrób to/.test(txt)) throw new Error('the read offer: ' + txt);
+    if (await js(`state.chats.ania.at(-1).seenAt!==null`)) throw new Error('the line was seen while the messenger was closed');
+    await shot('read-first-offer-PL');
+    await js(`document.querySelector('#egoHint .ego-hint-do').click()`);
+    await waitFor('window.visible', 'd.app==="chat"&&d.what==="ania"');
+    await waitFor('highlight.done', 'd.name==="chat.new"', 8000);   // the new lines are lit
+    // the line is seen after the dwell, which may end before or after the highlight finished: ask the log, not the order of events
+    await settle(`BUS.log(state,{kind:'line.seen'}).some(e=>e.data.chat==='ania')`, 'line.seen', 'd.chat==="ania"', 15000);
+    // the next offer comes after line.seen: every offer before it is a "read", at least one comes after it
+    await settle(`(()=>{const r=BUS.log(state,{kind:'hint.offered'}).find(e=>/^czytaj:ania/.test(e.data.id)),s=BUS.log(state,{kind:'line.seen'}).find(e=>e.data.chat==='ania'&&e.seq>r.seq);return !!s&&BUS.log(state,{kind:'hint.offered'}).some(e=>e.seq>s.seq)})()`, 'hint.offered', null, 20000);
+    const order = await js(`(()=>{const r=BUS.log(state,{kind:'hint.offered'}).find(e=>/^czytaj:ania/.test(e.data.id)),s=BUS.log(state,{kind:'line.seen'}).find(e=>e.data.chat==='ania'&&e.seq>r.seq);return {seen:s.seq,early:BUS.log(state,{kind:'hint.offered'}).filter(e=>e.seq<s.seq&&!/^czytaj:/.test(e.data.id)).map(e=>e.data.id),taken:BUS.log(state,{kind:'hint.taken'}).some(e=>/^czytaj:ania/.test(e.data.id))}})()`);
+    if (order.early.length) throw new Error('a step was offered before line.seen: ' + JSON.stringify(order));
+    if (!order.taken) throw new Error('"Zrób to" did not finish the reading: ' + JSON.stringify(order));
+    await shot('read-first-next-PL');
+    return 'read offered, chat opened and lit, next offer after line.seen';
   },
   // The real night: "Idź spać" without QUICK_BOOT, a frame every ~120 ms through the shutdown, the CRT and the boot.
   async crtLive({ js, start, shot, waitFor, settle, step }) {
@@ -192,7 +219,7 @@ const scenarios = {
     await js(`(()=>{const f=document.querySelector('.frame');f.classList.remove('crt-off','crt-on');f.style.animationDelay='';f.style.animationPlayState=''})()`);
     return 'frames in tests/browser/out/crt-*';
   },
-  // The guided first evening (director-review 4, 5): EGO's balloon leads six steps, the target is lit, the clock waits for each act of the player.
+  // The guided first evening (director-review 4, 5): EGO's balloon leads seven steps, the target is lit, the clock waits for each act of the player.
   async guidedEvening({ js, mouse, shot, errors, waitFor, step, settle, offered }) {
     const text = () => js(`document.querySelector('#egoHint')?.innerText||''`);
     const lit = () => js(`(()=>{const l=document.querySelector('#tutorialLayer');return l&&!l.classList.contains('hidden')})()`);
@@ -219,10 +246,16 @@ const scenarios = {
     if (await js('state.chats.adam.some(m=>m.who==="it")')) throw new Error('answered by itself');
     await js(`document.querySelector('#egoHint .ego-hint-do').click()`);
     await settle(`state.chats.adam.some(m=>m.who==='it')`, 'line.added', 'd.chat==="adam"&&d.who==="it"');
-    // 3. Czekaj until the line about the files
+    // 3. Czekaj until the line about the files arrives; the messenger is away, so the line is delivered but not seen
     await offered('guide:wait');
     await shot('guide-3-wait-PL');
+    await js(`OS.minimize('chat')`);
     for (let i = 0; i < 40 && !await js(`state.chats.adam.some(m=>/^w0_\\d+_adam$/.test(m.week||''))`); i++) { await js(`document.querySelector('#waitBtn').click()`); }   // Czekaj moves the clock at once
+    // 3b. read it: the guide says so, "Zrób to" opens the chat, the line is seen after the dwell, and only then the capture step comes
+    await offered('guide:read');
+    if (await js(`state.chats.adam.some(m=>/^w0_\\d+_adam$/.test(m.week||'')&&m.seenAt!==null)`)) throw new Error('the line was seen while the messenger was away');
+    await held('the read step');
+    await js(`document.querySelector('#egoHint .ego-hint-do').click()`); await waitFor('line.seen', 'd.chat==="adam"', 15000);
     // 4. capture the whole window by clicking it
     await offered('guide:capture');
     await held('the capture step'); await shot('guide-4-capture-PL');
@@ -252,7 +285,7 @@ const scenarios = {
     await js(`document.dispatchEvent(new KeyboardEvent('keydown',{key:'Escape'}))`);
     if (!await js(`document.querySelector('#egoHint').classList.contains('hidden')`)) throw new Error('Esc did not close the balloon');
     if (errors.length) throw new Error('page errors: ' + errors.join('; '));
-    return 'six guided steps, the clock held on the answer, the capture and the card';
+    return 'seven guided steps, the clock held on the answer and the reading, the capture and the card';
   },
   // "Pomiń" ends the guided evening at once; the balloon's tail points at the EGO icon.
   async guideSkip({ js, shot, waitFor, step, settle, offered }) {
@@ -273,7 +306,9 @@ const scenarios = {
   // PrtSc tray button, drag over the first message, click a window, Print Screen and Escape.
   async capture({ js, mouse, key, shot, start, waitFor, settle }) {
     await start('PL');
-    await js(`addMessage('adam',B('hej','hey'));addMessage('adam',B('jestes?','you there?'));OS.open('chat');OS.refresh('chat')`); await waitFor('window.visible', 'd.app==="chat"'); await settle(OPENER, 'line.added', 'd.chat==="adam"&&d.who==="npc"', 20000);
+    // Marek's opener first: lines written by hand just before it would put it behind the spacing between a person's lines
+    await js(`OS.open('chat');OS.refresh('chat')`); await waitFor('window.visible', 'd.app==="chat"'); await settle(OPENER, 'line.added', 'd.chat==="adam"&&d.who==="npc"', 20000);
+    await js(`addMessage('adam',B('hej','hey'));addMessage('adam',B('jestes?','you there?'));OS.refresh('chat')`);
     const btn = await js(`(()=>{let b=$('#traySnap').getBoundingClientRect();return [b.left+b.width/2,b.top+b.height/2]})()`);
     await mouse('mousePressed', ...btn); await mouse('mouseReleased', ...btn); await waitFor('capture.started');
     if (!await js(`!!document.querySelector('.snip-layer')`)) throw new Error('snip layer did not open');
@@ -414,6 +449,7 @@ const scenarios = {
   async egoDoIt({ js, start, shot, waitFor, settle, step }) {
     await start('PL');
     await js(`state.ui={booting:false};state.day=1;state.minute=20*60;state.hints={shown:{}};state.settings={autopilot:false};document.querySelector('#egoHint')?.remove();
+      for(const l of Object.values(state.chats))for(const m of l)if(m.seenAt===null)m.seenAt={day:0,minute:0};
       let h=null;for(let i=0;i<14&&!(h&&/^okazja:boast/.test(h.id));i++){state.minute=20*60+i*30;h=HINTS.show(state,{chatId:null})}window.__h=h;!!h`);
     await waitFor('hint.offered', 'd.id.startsWith("okazja:boast")');
     const hint = await js(`({id:window.__h&&window.__h.id,npc:window.__h&&window.__h.act&&window.__h.act.npc,type:window.__h&&window.__h.act&&window.__h.act.type,btn:!!document.querySelector('#egoHint .ego-hint-do'),wpisz:/Wpisz|Type it/.test(document.querySelector('#egoHint')?.innerText||''),label:document.querySelector('#egoHint .ego-hint-do')?.textContent})`);
@@ -468,6 +504,17 @@ const scenarios = {
     if (!/EGO:/.test(end.text) || !/Co z tego miało EGO/.test(end.text)) throw new Error('the reckoning lacks the last word or the EGO table: ' + end.text.slice(0, 120));
     if (!/Udało się|Przegrałeś|Nic się nie stało/.test(end.text)) throw new Error('the reckoning does not say what kind of result it is');
     if (end.id === 'zdemaskowany' && !/Co się stało|Powiedziałeś to samo/.test(end.text)) throw new Error('a lost week without its cause: ' + end.text.slice(0, 200));
+    // The reckoning opens at its top, says "Następnym razem" once, reads on its dark box, and its stamp does not cover the table.
+    const look = await js(`(()=>{const e=document.querySelector('#ending'),q=x=>e.querySelector(x),cs=q('.end-causes'),k=q('.end-kind'),t=q('.end-table');
+      const rgb=c=>(c.match(/\\d+/g)||[]).slice(0,3).map(Number),lum=c=>{const [r,g,b]=rgb(c).map(v=>{v/=255;return v<=.03928?v/12.92:Math.pow((v+.055)/1.055,2.4)});return .2126*r+.7152*g+.0722*b};
+      const cc=cs&&getComputedStyle(cs),ratio=cs?(Math.max(lum(cc.color),lum(cc.backgroundColor))+.05)/(Math.min(lum(cc.color),lum(cc.backgroundColor))+.05):null;
+      const kb=k&&k.getBoundingClientRect(),tb=t&&t.getBoundingClientRect(),er=e.getBoundingClientRect();
+      return {top:e.scrollTop,text:e.innerText,ratio,kindH:kb?kb.height:0,tableTop:tb?tb.top:0,kindBottom:kb?kb.bottom:0,kindIsOverlay:!!k&&getComputedStyle(k).position==='absolute',stampShown:getComputedStyle(document.querySelector('#ego')).display!=='none',winH:er.height}})()`);
+    if (look.top !== 0) throw new Error('the reckoning opens scrolled to ' + look.top);
+    if (/Następnym razem:\s*Następnym razem/i.test(look.text)) throw new Error('doubled "Następnym razem": ' + look.text.match(/Następnym razem:[^\n]*/)[0]);
+    if (look.ratio !== null && look.ratio < 4.5) throw new Error('the cause box is hard to read (contrast ' + look.ratio.toFixed(2) + ')');
+    if (look.stampShown) throw new Error('a stamp can still cover the reckoning');
+    if (look.kindIsOverlay || look.kindH > 80 || look.kindBottom > look.tableTop + 1) throw new Error('the stamp covers or crowds its table: ' + JSON.stringify(look));
     await shot('reckoning-' + end.id + '-PL');
     await js(`document.querySelector('[data-end="mornings"]').click()`); await waitFor('dialog.opened', 'd.id==="mornings"');
     const days = await js(`[...document.querySelectorAll('#mornings [data-morning]')].map(b=>b.dataset.morning).filter(d=>d!=='close')`);

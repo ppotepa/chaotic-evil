@@ -4,10 +4,10 @@ globalThis.EGO=globalThis.EGO||{};
  * hint in state.hints lives here too: mark, unmark, spend, the tally for the reckoning, the history behind the tray icon. No page, no timer:
  * the cooldown is in game minutes. */
 EGO.rules=(()=>{
-const {lang,ASK,DOW}=EGO.T;
+const {lang,ASK,DOW,N,g}=EGO.T;
 const {guideHint}=EGO.guide;
-const {COOLDOWN,LOG_CAP,OPEN,nowOf,trust,store,mode,explicit,heardLine,marek,formOf}=EGO.F;
-const {H,defaultAct}=EGO.S,{warnings,recovery}=EGO.W,{reading,openings,clock,praise,adviceLine}=EGO.O;
+const {COOLDOWN,LOG_CAP,OPEN,nowOf,trust,store,mode,explicit,heardLine,marek,formOf,W,chat,isSeen,unseenFrom,unseenPeople}=EGO.F;
+const {H,defaultAct,subjectOf}=EGO.S,{warnings,recovery}=EGO.W,{reading,openings,clock,praise,adviceLine,judge}=EGO.O;
 const {lessons,LESSON_AT}=EGO.lessons;
   // A hint whose act was done is spent: it stays spent today, and on later days until its condition signature changes
   // (the person's plan, trust bucket, how much the world logged about them). state.hints.spent[id]={day,sig}.
@@ -19,17 +19,51 @@ const {lessons,LESSON_AT}=EGO.lessons;
   function spend(s,hint){
     if(!s||!hint||!hint.id)return;
     const h=s.hints=store(s)||{};(h.spent??={})[hint.id]={day:s.day,sig:sigOf(s,hint.who||(hint.act&&(hint.act.to||hint.act.npc)),hint.id)};
+    if(hint.lesson)(h.lessons??={})[hint.lesson]=s.day;   // a lesson is taken when its step was done, not when it was shown
   }
   const spentNow=(s,c)=>{const h=store(s),r=h&&h.spent&&h.spent[c.id];return !!r&&(r.day===s.day||r.sig===sigOf(s,c.who,c.id))};
   const lastText=s=>{const l=logOf0(s);return l.length?l[l.length-1].pl:null};
   const logOf0=s=>(store(s)&&store(s).log)||[];
   const shownToday=(s,id)=>{const h=store(s);return !!(h&&h.shown&&h.shown[id]===s.day)};
-  function candidates(s,ctx){
-    const f=formOf(s),rec=recovery(s,f),out=[...warnings(s),...rec.filter(h=>h.kind==='ostrzezenie'),...reading(s,ctx&&ctx.chatId),...lessons(s),...praise(s,f),...openings(s),...rec.filter(h=>h.kind!=='ostrzezenie'),...clock(s)];
-    // A lesson waits behind the day's openings until the afternoon (16:00), then it goes first, so every day teaches its one thing without starving the game.
-    const rank=h=>{const k=h.kind;return k==='ostrzezenie'?0:k==='wyjscie'||k==='czytanie'||(k==='lekcja'&&(s.minute||0)>=LESSON_AT)?1:k==='okazja'?2:3};
-    return out.map((h,i)=>({h,i})).sort((a,b)=>rank(a.h)-rank(b.h)||a.i-b.i).map(x=>x.h);
+  // ---- what EGO has to say about a chat the player has not read, and about the answer to a line it sent
+  const reads=s=>unseenPeople(s).sort((a,b)=>(b===s.activeNpc)-(a===s.activeNpc)).map(id=>{
+    const [n,ne]=N(id),u=unseenFrom(s,id)[0];
+    return H('czytaj:'+id+':'+u.id,'czytanie',`${n} ${g(id,'napisał','napisała')} do ciebie. Przeczytaj, zanim cokolwiek zrobisz.`,`${ne} wrote to you. Read it before you do anything.`,{who:id,step:{type:'read',npc:id,to:id}});
+  });
+  // state.hints.wait[id] = {day, n (the chat's length after the line sent), log (the world log's length), trust}: set by the runner after a line it sent.
+  const waitOf=(s,id)=>{const h=store(s),w=h&&h.wait&&h.wait[id];return w&&w.day===s.day?w:null};
+  const replyTo=(s,id,w)=>chat(s,id).slice(w.n).find(m=>m.who==='npc'&&/^(reply|trace)/.test(m.source||'')&&isSeen(m))||null;
+  const awaiting=(s,id)=>{const w=waitOf(s,id);return !!w&&!w.judged};
+  function awaitReply(s,id,n){(s.hints=store(s)||{}).wait??={};s.hints.wait[id]={day:s.day,n:n??chat(s,id).length,log:(W(s).log||[]).length,trust:trust(s,id)}}
+  const judges=s=>{
+    const h=store(s),out=[];
+    for(const id of Object.keys(h&&h.wait||{})){const w=waitOf(s,id);if(w&&!w.judged&&replyTo(s,id,w))out.push(judge(s,id,w))}
+    return out;
+  };
+  // what was said to a person (their chat's lines of It's), as comparable text; one subject goes to one person once a day
+  const norm=x=>String(x||'').toLowerCase().replace(/[\s.,!?]+/g,' ').trim();
+  const sentTo=(s,id)=>{const o=new Set();for(const m of chat(s,id))if(m.who==='it')for(const x of [m.text,m.pl,m.us])if(x)o.add(norm(x));return o};
+  const saidOn=(s,id,subject)=>{const h=store(s);return h&&h.said&&h.said[id]&&h.said[id][subject]};
+  function noteSaid(s,id,subject){if(!id||!subject)return;const h=s.hints=store(s)||{};((h.said??={})[id]??={})[subject]=s.day}
+  // The act with a text the person has not been sent (the first of its variants that is new), or null when every variant was sent or the subject was spoken today.
+  function fresh(s,act){
+    const to=act.npc||act.to;
+    if(!to||!act.pl)return act;
+    if(act.subject&&saidOn(s,to,act.subject)===s.day)return null;
+    const used=sentTo(s,to),vs=act.alts&&act.alts.length?act.alts:[[act.pl,act.en]];
+    const v=vs.find(x=>!used.has(norm(x[0]))&&!used.has(norm(x[1])));
+    if(!v)return null;
+    const out={...act,pl:v[0],en:v[1]};delete out.alts;
+    return out;
   }
+  const targetOf=a=>a&&(a.npc||a.to);
+  function candidates(s,ctx){
+    const f=formOf(s),rec=recovery(s,f),out=[...warnings(s),...rec.filter(h=>h.kind==='ostrzezenie'),...judges(s),...reading(s,ctx&&ctx.chatId),...lessons(s),...reads(s),...praise(s,f),...openings(s),...rec.filter(h=>h.kind!=='ostrzezenie'),...clock(s)];
+    return out.map((h,i)=>({h,i})).sort((a,b)=>rank(s,a.h)-rank(s,b.h)||a.i-b.i).map(x=>x.h);
+  }
+  // (A "read" step is last among the equals: a stream of new lines must not starve the day's lesson.)
+  // A lesson waits behind the day's openings until the afternoon (16:00), then it goes first, so every day teaches its one thing without starving the game; the meeting lesson goes before everything.
+  function rank(s,h){const k=h.kind;return h.id==='lekcja:meeting'?-1:h.judge?0.5:k==='ostrzezenie'?0:k==='wyjscie'||k==='czytanie'||(k==='lekcja'&&(s.minute||0)>=LESSON_AT)?1:k==='okazja'?2:3}
   // Which voice pushes: the devil for the dark game (plant, smear, hook, capture, warnings of being caught), the angel for the mask
   // (comfort, help, an offer, trust, letting a talk go). Both are It; the angel is the mask, not a conscience.
   const ANGEL_ID=/^(okazja:(help|eve|console)|ostrzezenie:(marek|trust:)|zegar:late)/;
@@ -51,16 +85,25 @@ const {lessons,LESSON_AT}=EGO.lessons;
     if(!s||!s.started||s.over||mode(s)==='off')return null;
     if(!ctx.force){const gh=guideHint(s);if(gh)return gh}   // one guide: on the first evening EGO leads, step by step
     const h=store(s),cd=COOLDOWN*(mode(s)==='rare'?3:1);
-    if(!ctx.force&&h&&Number.isFinite(h.last)&&nowOf(s)-h.last<cd&&nowOf(s)>=h.last)return null;
+    const urgent=!ctx.force&&lessons(s).some(x=>x.id==='lekcja:meeting')&&!spentNow(s,{id:'lekcja:meeting'});
+    if(!ctx.force&&!urgent&&h&&Number.isFinite(h.last)&&nowOf(s)-h.last<cd&&nowOf(s)>=h.last)return null;
     const foc=h&&h.focus&&h.focus.day===s.day?h.focus.npc:null;   // after a done act the same person comes first (within a rank)
-    const rk=k=>k==='ostrzezenie'?0:k==='wyjscie'||k==='czytanie'?1:k==='okazja'?2:3;
-    const cs=foc?candidates(s,ctx).map((c,n)=>({c,n})).sort((a,b)=>rk(a.c.kind)-rk(b.c.kind)||((a.c.who!==foc)-(b.c.who!==foc))||a.n-b.n).map(x=>x.c):candidates(s,ctx);
+    const cs=foc?candidates(s,ctx).map((c,n)=>({c,n})).sort((a,b)=>rank(s,a.c)-rank(s,b.c)||((a.c.who!==foc)-(b.c.who!==foc))||a.n-b.n).map(x=>x.c):candidates(s,ctx);
     for(const c of cs){
-      if(shownToday(s,c.id)||spentNow(s,c)||c.pl===lastText(s))continue;
+      if((shownToday(s,c.id)&&!c.lesson)||spentNow(s,c)||c.pl===lastText(s))continue;
+      const who=c.who||targetOf(c.act);
+      if(who&&!c.judge&&c.kind!=='zegar'&&!/^czytaj:/.test(c.id)&&awaiting(s,who))continue;   // EGO waits for the answer to the line it sent
       const out={id:c.id,kind:c.kind,side:sideOf(c,s),tone:formOf(s).tone,pl:c.pl,en:c.en};
-      for(const k of ['lesson','once','button'])if(c[k])out[k]=c[k];
-      const act=defaultAct(c,s);
-      if(act&&(act.type==='say'||act.type==='send_capture')&&lockedTo(s,act.npc||act.to))continue;
+      for(const k of ['lesson','once','button','judge'])if(c[k])out[k]=c[k];
+      let act=defaultAct(c,s);
+      const to=targetOf(act);
+      if(act&&to&&awaiting(s,to)&&c.kind!=='zegar'&&(act.type==='say'||act.type==='send_capture'||act.type==='capture'))continue;
+      if(act&&(act.type==='say'||act.type==='send_capture'||act.type==='capture')&&to&&unseenFrom(s,to).length)continue;   // a talk with lines not read: the offer for that person is "read"
+      if(act&&(act.type==='say'||act.type==='send_capture')){
+        if(lockedTo(s,to))continue;
+        act=fresh(s,act);
+        if(!act)continue;
+      }
       if(act){out.act=act;if(act.pl)out.act.line=explicit(s)}
       if(c.who)out.who=c.who;
       if(c.warn)out.warn=c.warn;
@@ -90,10 +133,12 @@ const {lessons,LESSON_AT}=EGO.lessons;
     if(!s||!hint)return;
     const h=s.hints=store(s)||{};h.shown??={};
     for(const k of Object.keys(h.shown))if(h.shown[k]!==s.day)delete h.shown[k];
-    h.shown[hint.id]=s.day;h.last=nowOf(s);
+    h.shown[hint.id]=s.day;
+    if(hint.judge)delete h.last;else h.last=nowOf(s);   // the sentence on how a line landed starts no cooldown: the next move follows it at once (14b item 14)
     BUS.emit(s,'hint.offered',{id:hint.id,kind:hint.kind||null},'ego');
-    if(hint.lesson)(h.lessons??={})[hint.lesson]=s.day;
     if(hint.once)(h.once??={})[hint.once]=s.day;
+    if(hint.lesson)(h.lessonAt??={})[hint.lesson]=nowOf(s);
+    if(hint.judge&&h.wait&&h.wait[hint.judge])delete h.wait[hint.judge];   // the answer was judged: the person is free for the next offer
     tally(s).shown++;
     if(hint.warn)(h.warned??={})[hint.warn.key]={day:s.day,val:hint.warn.val};
     if(hint.pl||hint.en||hint.kind){   // the history behind the tray icon
@@ -124,7 +169,7 @@ const {lessons,LESSON_AT}=EGO.lessons;
     const log=h.log||[],e=log[log.length-1];
     if(e&&!e.done_for_you&&e.pl===hint.pl&&e.en===hint.en&&e.day===s.day){log.pop();h.n=Math.max(0,(h.n||1)-1)}
   }
-  function setLast(s,hint,a,text){(s.hints=store(s)||{}).lastAct={id:hint.id||'',text:text||'',type:a.type||'say',npc:a.npc||a.to||null,day:s.day,minute:s.minute||0}}
+  function setLast(s,hint,a,text){(s.hints=store(s)||{}).lastAct={id:hint.id||'',text:text||'',type:a.type||'say',npc:a.npc||a.to||null,act:a.says||null,about:a.about||null,day:s.day,minute:s.minute||0}}
   // The hint's own entry in the history gets done_for_you (a hint never shown gets one of its own).
   function flagDone(s,hint,auto){
     if(!hint.pl&&!hint.en)return;
@@ -149,5 +194,5 @@ const {lessons,LESSON_AT}=EGO.lessons;
   const unseen=s=>{const h=store(s);return h&&h.n?Math.max(0,Math.min(h.n-(h.seen||0),logOf(s).length)):0};
   function markSeen(s){const h=store(s);if(h)h.seen=h.n||0}
   function egoTray(s){const n=s?unseen(s):0;return {badge:n>0?1:0,title:lang(s)==='pl'?'EGO: historia podpowiedzi':'EGO: hint history'}}
-return {sigOf,spend,spentNow,shownToday,candidates,sideOf,lockedTo,next,line,entryOf,mark,unmark,said,tomorrow,tomorrowLine,tally,harms,setLast,flagDone,history,unseen,markSeen,egoTray,hhmm};
+return {awaitReply,awaiting,noteSaid,fresh,reads,sigOf,spend,spentNow,shownToday,candidates,sideOf,lockedTo,next,line,entryOf,mark,unmark,said,tomorrow,tomorrowLine,tally,harms,setLast,flagDone,history,unseen,markSeen,egoTray,hhmm};
 })();

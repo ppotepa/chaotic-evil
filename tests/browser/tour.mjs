@@ -99,21 +99,23 @@ async function tour(spec, { js, shot, errors, waitFor, settle }) {
   await js(`PRESENCE.speed=${spec.read ? 1 : 20}`);   // reading speed runs at the real pace of the game
   if (spec.read) { const ms = words(await js(`document.querySelector('#goalCard').innerText`)) / WPM * 60000; stats.readMs += ms; await reading(ms); }
   const tGo = Date.now();
+  if (auto) await js(`HINTS.autopilotBeats=1;(state.settings=state.settings||{}).autopilot=true`);   // a new game starts with fresh settings; set before the guide's first balloon so the autopilot takes the guided steps too
   await js(`document.querySelector('#goalCard button')?.click()`); await waitFor('dialog.closed', 'd.id==="goalCard"');
-  if (auto) await js(`HINTS.autopilotBeats=1;(state.settings=state.settings||{}).autopilot=true`);   // a new game starts with fresh settings
-  await js(`HINTS.guideEnd(state,true)`);   // the tour plays on without the guided evening (tests/browser/run.mjs guidedEvening covers it)
+  // the guided evening is played too: its seven steps (open, answer Marek, wait, read, capture, card, evening) are hints like any other, taken with Zrób to or by the autopilot
 
   const T0 = Date.now(); const seenOv = new Set(), overlaps = []; let last = '', lastMin = '', stuck = 0, idle = 0, loop = 0, midDone = false;
   while (Date.now() - T0 < BUDGET) {
     loop++;
     const s = await js(`(()=>{const q=x=>document.querySelector(x),h=q('#egoHint'),hv=!!h&&!h.classList.contains('hidden'),wb=q('#waitBtn'),u=state.ui||{};
       const vis=e=>{const b=e.getBoundingClientRect(),c=getComputedStyle(e);return b.width>0&&c.visibility!=='hidden'&&c.opacity!=='0'},tc=q('#tutorialLayer');
-      return {hi:!!(state.chats.adam||[]).some(m=>m.week==='d0_adam_hi'),toasts:[...document.querySelectorAll('#presenceToasts .ptoast')].filter(vis).length,
+      return {ge:HINTS.guideOn(state)&&(HINTS.guideHint(state)||{}).id==='guide:evening',hi:!!(state.chats.adam||[]).some(m=>m.week==='d0_adam_hi'),toasts:[...document.querySelectorAll('#presenceToasts .ptoast')].filter(vis).length,
       balloons:(hv?1:0)+(tc&&!tc.classList.contains('hidden')&&q('#tutorialCard')&&vis(q('#tutorialCard'))?1:0),stamps:document.querySelectorAll('#ego.pop').length,
       day:state.day,min:state.minute,end:!!q('#ending'),ds:!!q('#daySummary'),boot:!!u.booting,hold:!!u.hold,hv,htxt:hv?(q('#egoHint .ego-hint-text')?.innerText||''):'',
       hdo:hv&&!!q('#egoHint .ego-hint-do'),hwork:hv&&h.classList.contains('working'),wbOpen:!!wb&&!wb.disabled&&!wb.classList.contains('locked')}})()`).catch(() => null);
     if (!s) { await sleep(200); continue; }
     stats.days = Math.max(stats.days, s.day);
+    // the guide's last step only waits for the evening; the tour has seen the six steps before it and plays the evening itself (tests/browser/run.mjs guidedEvening covers the whole guide)
+    if (s.ge) { await js('HINTS.guideEnd(state,true)'); continue; }
     if (s.hi && stats.hiAt == null) stats.hiAt = Date.now() - tGo;
     if (s.toasts > 2) warn(`9: ${mode} ${s.toasts} notices at once (day ${s.day})`);
     if (s.balloons > 1) warn(`9: ${mode} ${s.balloons} balloons at once (day ${s.day})`);
@@ -132,6 +134,7 @@ async function tour(spec, { js, shot, errors, waitFor, settle }) {
       let ov = await ovq(); if (ov.length) { await sleep(450); ov = await ovq(); }   // ignore the 0.25 s slide of the notices
       if (ov.length) { const k = ov[0] + s.day; if (!seenOv.has(k)) { seenOv.add(k); overlaps.push(`day ${s.day} "${ov[0]}"`); } }
     }
+    if (process.env.TOUR_DEBUG && loop % 6 === 0 && s.day === 0) console.log(mode, 'probe', s.day, hm(s.min), JSON.stringify(await js(`(()=>{const u=Object.entries(state.chats).map(([k,l])=>[k,TALK.unseen(state,k).filter(m=>m.who===\'npc\').length]).filter(x=>x[1]);const n=HINTS.next(state,{force:true});return {cand:EGO.rules.candidates(state,{}).map(c=>c.id).slice(0,12),nx:(HINTS.next(state,{})||{}).id,last:state.hints&&state.hints.last,now:state.day*1440+state.minute,shown:Object.keys((state.hints&&state.hints.shown)||{}).length,adam:state.chats.adam.map(m=>[m.week,m.at,m.seenAt&&m.seenAt.minute]).slice(-3),heard:EGO.F.heardLine(state),unseen:u,view:state.activeNpc,win:activeWin,next:n&&n.id,hold:!!(state.ui||{}).hold,guide:HINTS.guideOn(state),cool:state.hints&&state.hints.last}})()`).catch(e => String(e))));
     if (loop % 8 === 0) {
       const t = await js(`document.body.innerText`);
       const m = BAD_TEXT.exec(t);
@@ -156,6 +159,8 @@ async function tour(spec, { js, shot, errors, waitFor, settle }) {
     // act: click "Zrób to" (A), else wait
     let acted = false;
     if (!auto && s.hv && s.hdo && !s.hwork) {
+      // the player reads before pressing: a line that arrived is read after a few beats of play, and the guide's "wait a moment" step ends when Marek's line is read
+      if (await js('HINTS.guideOn(state)')) await settle(`TALK.pending(state)===0&&!/:alt$/.test((HINTS.guideHint(state)||{}).id||'')`, 'line.seen', null, 8000).catch(() => {});
       await js(`document.querySelector('#egoHint .ego-hint-do')?.click()`);
       for (let i = 0; i < 40; i++) {
         await sleep(100);
@@ -167,7 +172,7 @@ async function tour(spec, { js, shot, errors, waitFor, settle }) {
       if (stats.acts === 2) { await js(`state.activeNpc=Object.keys(state.chats).find(k=>state.chats[k].length)||state.activeNpc;OS.open('chat');OS.refresh('chat')`); await waitFor('window.visible', 'd.app==="chat"'); await snap('3-chat-act'); await js(`document.querySelector('#win-chat')?.remove()`); }
     } else if (s.wbOpen) {
       idle++;
-      if (auto ? idle >= 25 : (!s.hv || idle >= 3)) {   /* B: the autopilot acts and waits by itself; the tour only unsticks it */ await js(`document.querySelector('#waitBtn').click()`); idle = 0; acted = true; await sleep(auto ? 150 : 1300); }   /* a player lets a hint come after each Czekaj (the balloon ticks once a second) */
+      if (auto ? idle >= (s.hv ? 90 : 25) : (!s.hv ? idle >= 30 : idle >= (s.hdo ? 3 : 40))) {   /* B: the autopilot acts and waits by itself; the tour only unsticks it */ await js(`document.querySelector('#waitBtn').click()`); idle = 0; acted = true; await sleep(auto ? 150 : 1300); }   /* a player lets a hint come after each Czekaj (the balloon ticks once a second) */
       else await sleep(120);
     } else await sleep(120);
     if (acted) {
@@ -182,6 +187,7 @@ async function tour(spec, { js, shot, errors, waitFor, settle }) {
     // autopilot has no clicks of its own: show the most active chat
     await js(`state.activeNpc=Object.keys(state.chats).sort((a,b)=>state.chats[b].length-state.chats[a].length)[0]||state.activeNpc;OS.open('chat');OS.refresh('chat')`);
   }
+  if (process.env.TOUR_DEBUG) for (const e of await js('(state.hints.log||[]).map(e=>[e.day,e.minute,e.kind,e.pl.slice(0,60),!!e.done_for_you,e.act&&e.act.type])')) console.log(mode, 'log', JSON.stringify(e));
   const fin = await js(`(()=>{const e=document.querySelector('#ending');return {end:!!e,id:state.ending&&(state.ending.id||state.ending.ending||state.ending.type||state.ending)||null,day:state.day,
     laughs:[...(e?.querySelectorAll('p')||[])].filter(p=>/Śmieją się ze mnie|They laugh at me/.test(p.innerText)).map(p=>p.innerText.replace(/^[^:]*:\\s*/,'').split(/,\\s*/)),
     rows:[...(e?.querySelectorAll('tbody tr')||[])].map(r=>[...r.cells].map(c=>c.innerText.trim()))}})()`);
@@ -193,12 +199,39 @@ async function tour(spec, { js, shot, errors, waitFor, settle }) {
   if (!auto) for (const [k, d] of Object.entries(LESSONS)) if (les[k] !== d) warn(`2: ${mode} lesson "${k}" ${les[k] === undefined ? 'was never opened' : 'was opened on day ' + les[k]}, expected day ${d}`);
   if (spec.read && (stats.hiAt == null || stats.hiAt > 20000)) warn(`1: ${mode} Marek's first message came ${stats.hiAt == null ? 'never' : (stats.hiAt / 1000).toFixed(1) + ' s'} after the goal card (limit 20 s)`);
   if (spec.read) { stats.minutes = (Date.now() - T0 + 0) / 60000; if (stats.minutes > 40) warn(`12: ${mode} the week took ${stats.minutes.toFixed(1)} min at reading speed (limit 40)`); }
+  // 13: the transcript reads like a talk (docs/game-model.md 14b items 9 and 17): no greeting inside an open talk, a person's lines
+  // at least 8 game minutes apart unless the second is the reply, and no two people saying the same words on one day.
+  if (spec.main) {
+    const tr = await js(`(()=>{const out=[];for(const [id,list] of Object.entries(state.chats))for(const m of list){const t=typeof msgtext==='function'?msgtext(m):(m.text||m.pl||'');
+      let x=Number.isFinite(m.min)?m.min:null;if(x==null){const r=/^(\\d\\d):(\\d\\d)$/.exec(m.at||'');if(r){x=+r[1]*60+ +r[2];if(x<600)x+=1440}}
+      out.push({id,who:m.who,day:m.day,at:m.at,t:String(t),src:m.source||'',abs:x==null?null:(m.day||0)*1440+x})}return out})()`);
+    const GREET = /^(czesc|cześć|hej|hejka|witaj|dzien dobry|dzień dobry|hey|hi|hello)\b/i, REPLY = /^reply\./;
+    const norm = t => t.toLowerCase().replace(/[^\p{L}\p{N} ]/gu, '').replace(/\s+/g, ' ').trim();
+    const byChat = {}; for (const m of tr) (byChat[m.id] ||= []).push(m);
+    for (const [id, list] of Object.entries(byChat)) {
+      let it = false, npc = false, day = null, prev = null;
+      for (const m of list) {
+        if (m.day !== day) { day = m.day; it = false; npc = false; prev = null }
+        if (m.who === 'npc') {
+          if (it && npc && GREET.test(m.t.trim())) warn(`13: ${mode} a greeting inside an open talk, ${id} day ${m.day} ${m.at}: "${m.t.slice(0, 50)}"`);
+          if (prev && prev.abs != null && m.abs != null && m.abs - prev.abs < 8 && !REPLY.test(m.src)) warn(`13: ${mode} two lines of ${id} ${m.abs - prev.abs} min apart (day ${m.day} ${m.at}), the second is not a reply (${m.src})`);
+          npc = true; prev = m;
+        } else if (m.who === 'it') it = true;
+      }
+    }
+    const said = new Map();
+    for (const m of tr) if (m.who === 'npc' && !REPLY.test(m.src) && m.src !== 'followup' && m.t.trim().length > 8) {
+      const k = m.day + '|' + norm(m.t), o = said.get(k);
+      if (o && o !== m.id) warn(`13: ${mode} ${o} and ${m.id} say the same words on day ${m.day}: "${m.t.slice(0, 50)}"`);
+      said.set(k, m.id);
+    }
+  }
   await snap('7-reckoning');
   for (const nm of fin.laughs.flat().filter(x => x && x !== 'nikt' && x !== 'nobody'))
     if (fin.rows.some(r => r[0] === nm && /ufa mi|trusts me/.test(r[2]))) warn(`${mode}: reckoning contradiction: ${nm} laughs yet "trusts me"`);
   if (overlaps.length) warn(`${mode}: notices overlap the EGO hint ${overlaps.length}x, first ${overlaps[0]}`);
   // A spent hint may come back when its situation changed, a few times a week; a loop (the old bug) shows as 5 and more.
-  for (const [t, n] of Object.entries(stats.hint)) if (n > 4 && !/^(Nic tu po nas|Nothing for us here)/.test(t)) warn(`${mode}: hint shown ${n} times: "${t.slice(0, 70)}"`);
+  for (const [t, n] of Object.entries(stats.hint)) if (n > 4 && !/^(Nic tu po nas|Nothing for us here)/.test(t) && !/(napisał|napisała) do ciebie\. Przeczytaj|wrote to you\. Read it/.test(t)) warn(`${mode}: hint shown ${n} times: "${t.slice(0, 70)}"`);
   for (const e of new Set(errors)) warn(`${mode}: ${e}`);
   if (!shots['3-chat-act']) await shot(`${mode}-3-chat-act`);
   const autoActs = await js(`(state.hints&&state.hints.log||[]).filter(e=>e.done_for_you).length`);

@@ -14,8 +14,11 @@ function game({ region = 'PL', seed = 'hints-test', day = 0, minute = 900 } = {}
   const s = g.state; s.started = true; s.region = region;
   g.WORLD.ensure(s).seed = seed; g.CLOCK.start(s);
   s.day = day; s.minute = minute;
+  readAll(s);
   return { g, s, w: s.world };
 }
+// The player has read what the week delivered so far (EGO offers "read" for a chat with lines not seen; these tests are about the next offer).
+const readAll = s => { for (const list of Object.values(s.chats)) for (const m of list) if (m.seenAt === null) m.seenAt = { day: s.day, minute: s.minute }; };
 const marekLine = s => s.chats.adam.push({ who: 'npc', at: '19:45', day: 0, pl: 'mam jeszcze troche plikow z firmy', us: 'i still have some files', week: 'w0_1945_adam' });
 const capture = (g, s) => g.storeSnip(g.makeSnipArchive({ id: 'cap_test', npc: 'adam', messages: s.chats.adam.slice(-1) }));
 const itSays = (s, to, text, day = s.day) => s.chats[to].push({ who: 'it', at: '16:00', day, text });
@@ -64,6 +67,7 @@ test('ostrzezenie: a person watching It, and the spam limit before the alarm', (
 
 test('czytanie and wyjscie: the open talk is read through the plan', () => {
   const { g, s, w } = game({ day: 2, minute: 17 * 60 });
+  marekLine(s);
   s.chats.adam.push({ who: 'npc', at: '16:50', day: 2, pl: 'nie wiem', us: 'dunno' });
   itSays(s, 'adam', 'hej');
   const h = g.HINTS.next(s, { chatId: 'adam' });
@@ -182,7 +186,9 @@ function firstTimer(seed, region) {
     const h = g.HINTS.next(s, { chatId });
     if (h) {
       g.HINTS.mark(s, h); kinds.add(h.kind);
-      if (h.id === 'okazja:capture') g.storeSnip(g.makeSnipArchive({ id: 'cap_' + s.day + '_' + s.minute, npc: 'adam', messages: s.chats.adam.slice(-2) }));
+      if (h.lesson && h.act && h.act.type === 'open') (s.hints.lessons ??= {})[h.lesson] = s.day;   // the lesson's visit is made
+      if (h.act && h.act.type === 'read') { readAll(s); delete s.hints.last; continue; }   // reading takes no time; the next offer comes at once, as after a step EGO ran
+      else if (h.id === 'okazja:capture') g.storeSnip(g.makeSnipArchive({ id: 'cap_' + s.day + '_' + s.minute, npc: 'adam', messages: s.chats.adam.slice(-2) }));
       else if (h.act && h.act.pl) { send(h.act.to, h.act[lang]); chatId = h.act.to; }
       else if (h.kind === 'okazja' && h.who) {
         const t = /^okazja:(plant|remind)/.test(h.id) ? OWN.files : /^okazja:(help|console|eve)/.test(h.id) ? OWN.warm : OWN.hello;
@@ -202,7 +208,7 @@ test('demo: a first-time player guided only by the hints finishes the week with 
     const r = firstTimer(seed, region);
     assert.equal(r.s.over, true, seed + ' reached the finale');
     assert.ok(!['cien', 'zdemaskowany'].includes(r.outcome), seed + ' ' + region + ': ' + r.outcome);
-    assert.ok(r.fall !== null && r.fall <= 6, 'Marek fell within the week: ' + r.fall);
+    assert.ok(r.fall !== null && r.fall <= 6, seed + ' Marek fell within the week: ' + r.fall);
     assert.ok(r.kinds.size >= 4, [...r.kinds].join(' '));
   }
 });
@@ -222,7 +228,7 @@ test('side: every hint is the devil (the dark game) or the angel (the mask)', ()
   c.s.chats.adam.push({ who: 'npc', at: '15:40', day: 4, pl: 'potrzebuje roboty', us: 'i need work', week: 'w4_1540_adam' });
   const help = c.g.HINTS.next(c.s, {}); assert.equal(help.id, 'okazja:help'); assert.equal(help.side, 'angel');
   // letting a talk go is angel
-  const d = game({ day: 2, minute: 17 * 60 });
+  const d = game({ day: 2, minute: 17 * 60 }); marekLine(d.s);
   d.s.chats.adam.push({ who: 'npc', at: '16:50', day: 2, pl: 'nie wiem', us: 'dunno' }); itSays(d.s, 'adam', 'hej');
   d.w.ended.adam = 2;
   const out = d.g.HINTS.next(d.s, { chatId: 'adam' }); assert.equal(out.id, 'wyjscie:now:adam'); assert.equal(out.side, 'angel');
@@ -278,6 +284,7 @@ test('act: wait moves the clock, a capture and a sent capture use the player\'s 
   marekLine(s);
   const m0 = s.minute; assert.equal(await g.HINTS.perform(s, { id: 'x', pl: 'p', en: 'e', act: { type: 'wait' } }), true);
   assert.ok(s.minute > m0, 'Czekaj ran');
+  readAll(s);
   const h = g.HINTS.next(s, {}); assert.equal(h.id, 'okazja:capture'); assert.equal(h.act.type, 'capture');
   const a0 = s.archives.length;
   assert.equal(await g.HINTS.perform(s, h), true);

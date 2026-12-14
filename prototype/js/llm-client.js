@@ -46,7 +46,6 @@
     let session = 0, calls = 0, fallbacks = 0, lastError = null;
     let failures = 0, coolUntil = 0, busy = 0;
     const controllers = new Set();
-    let lastKey = { classify: null, reply: null };
     let directorDay = -1, directorFlight = false;
 
     const secureContext = () => {
@@ -142,7 +141,6 @@
     }
 
     function resetContext() {
-      lastKey = { classify: null, reply: null };
       directorDay = -1;
       directorFlight = false;
     }
@@ -155,13 +153,16 @@
       resetContext();
     }
 
-    function fail(code) {
+    // A reply that did not come is {failed: code}, never a bare null: the pipeline then sends the person's neutral line (reply.fallback) and
+    // announces model.failed. null stays for "the model was not asked" (off, gated) and for classify and director, which fall back silently.
+    const failure = (task, code) => (task === 'reply' ? { ops: null, failed: code || 'error' } : null);
+    function fail(code, task) {
       lastError = code;
       fallbacks++;
       if (++failures >= failLimit) { coolUntil = now() + cooldownMs; failures = 0; lastError = 'cooldown'; }
-      return null;
+      return failure(task, code);
     }
-    function skip(code) { if (code) lastError = code; fallbacks++; return null; }
+    function skip(code, task) { if (code) lastError = code; fallbacks++; return failure(task, code); }
 
     /** Shared pipeline for the three tasks. `view`/`ctx` are built from the live state. */
     // Dataset labels (ruin/lib/dataset.mjs): for every recorded call the browser reports what WCL.validate accepted and rejected and,
@@ -185,15 +186,16 @@
     const trace = [];   // last model calls, for the dev panel (devpanel.js); nothing here reaches the player
     async function run(task, state, npc, opts) {
       if (!enabled || !available) return null;
-      if (cooling()) return skip('cooldown');
+      const early = code => { trace.push({ task, npc, day: state && state.day, wcl: null, raw: null, accepted: [], rejected: [], error: code, started: now(), ms: 0 }); if (trace.length > 40) trace.shift(); return skip(code, task); };
+      if (cooling()) return early('cooldown');
       const W = getWORLD(), C = getWCL();
-      if (!W || !C || !state) return skip('unavailable');
+      if (!W || !C || !state) return early('unavailable');
       let wcl;
       try {
         const view = W.buildView(state, task === 'director' ? null : npc, task);
         if (task === 'reply' && opts && opts.channel === 'mail' && view.chan) view.chan = { ...view.chan, channel: 'mail' };
         wcl = C.encode(view, task === 'director' ? 'director' : { kind: task, npc });
-      } catch { return skip('encode'); }
+      } catch { return early('encode'); }
       const token = session;
       const day = state.day;
       const t = { task, npc, day, wcl, raw: null, accepted: [], rejected: [], error: null, started: now() };
@@ -204,18 +206,18 @@
           body: JSON.stringify({ task, wcl, day })
         }, token, timeoutMs);
         if (r.stale) { t.error = 'stale'; return null; }  // late reply of an old session: discarded silently
-        if (r.error) { t.error = r.error; return fail(r.error); }
+        if (r.error) { t.error = r.error; return fail(r.error, task); }
         const raw = r.body && r.body.ok === true && typeof r.body.raw === 'string' ? r.body.raw : null;
-        if (!raw) { t.error = 'bad_response'; return fail('bad_response'); }
+        if (!raw) { t.error = 'bad_response'; return fail('bad_response', task); }
         t.raw = raw;
         t.callId = typeof r.body.callId === 'string' ? r.body.callId : null;
         if (token !== session) return null;
         let result;
         try { result = C.validate(raw, W.buildCtx(state, task, task === 'director' ? null : npc)); }
-        catch { t.error = 'validate_threw'; return fail('bad_response'); }
+        catch { t.error = 'validate_threw'; return fail('bad_response', task); }
         if (result) { t.accepted = (result.accepted || []).map(o => o.kind); t.rejected = (result.rejected || []).map(x => ({ raw: x.raw, reason: x.reason })); }
         if (token !== session) { t.error = 'stale'; return null; }
-        if (!result || !result.accepted || !result.accepted.length) { t.error = 'no_valid_ops'; verdict(t, null); return fail('no_valid_ops'); }
+        if (!result || !result.accepted || !result.accepted.length) { t.error = 'no_valid_ops'; verdict(t, null); return fail('no_valid_ops', task); }
         failures = 0; lastError = null;
         if (t.callId) pendingVerdicts.set(t.callId, t);
         return { ops: result.accepted, callId: t.callId };
@@ -233,7 +235,6 @@
       }
       return '';
     }
-    const keyOf = (state, npc, text) => `${state && state.day}|${npc}|${text}`;
 
     /** True when the message might hold a claim about a person: a known name or a claim-like word. */
     function mayClaim(state, npc, text) {
@@ -253,18 +254,13 @@
       const W = getWORLD();
       if (W && W.endedToday && W.endedToday(state, npc)) return null;   // the person ended the talk today: no call
       const opts = rest.find(x => x && typeof x === 'object' && !Array.isArray(x));
-      const key = keyOf(state, npc, messageText(rest)) + (opts && opts.channel === 'mail' ? '|mail' : '');
-      if (lastKey.reply === key) return skip();          // budget: one reply per player message
-      lastKey.reply = key;
+      // No budget on a repeated line: the same words from the player still go to the model (docs/game-model.md 14b item 15).
       return run('reply', state, npc, opts);
     }
     async function classify(state, npc, ...rest) {
       if (!enabled || !available) return null;
       const text = messageText(rest);
       if (!mayClaim(state, npc, text)) return null;      // gate: no call, not a failure
-      const key = keyOf(state, npc, text);
-      if (lastKey.classify === key) return skip();       // budget: one classify per player message
-      lastKey.classify = key;
       return run('classify', state, npc);
     }
     /** Once per in-game day, for the landing day only. Earlier or equal days, or an overlapping call, fall back. */

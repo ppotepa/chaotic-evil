@@ -1,0 +1,101 @@
+'use strict';
+/* REPLY_ACTS: what a player's line does (docs/game-model.md 14b item 15). A small closed set, found from the words alone (PL and EN, folded
+ * to lowercase without diacritics), or taken from the act EGO stored with its step (state.hints.lastAct.act and .about).
+ *   greeting | ask_self (a question about the person) | ask_other (a question about a third person) | proposal (a proposal or an offer)
+ *   | favour (a request, maybe about a third person) | boast (about himself) | comfort | news (a claim or news about someone) | accusation
+ *   | thanks (thanks or goodbye; sub 'thanks' | 'bye') | other
+ * classify(state, npcId, text, opts) -> {act, sub, about, value, via}. `about` is a third person (one of the nine) the line names, `sub` narrows
+ * ask_self (how, work, hobby, home, age, name) and thanks, `value` is the subject of a boast. Pure: no page, no clock, no chance. */
+const REPLY_ACTS=(()=>{
+const ACTS=['greeting','ask_self','ask_other','proposal','favour','boast','comfort','news','accusation','thanks','other'];
+const norm=t=>plainWords(String(t||'')).replace(/[’']/g,'').replace(/[^\p{L}\p{N}\s?!]/gu,' ').replace(/\s+/g,' ').trim();
+const words=f=>f.replace(/[?!]/g,' ').split(' ').filter(Boolean);
+
+const GREET=/^(?:czesc|hej|hejka|hejo|siema|siemka|elo|witam|witaj|dzien dobry|dobry wieczor|hi|hello|hey|yo|howdy|good evening|good morning|hiya)\b/;
+const THANKS=/\b(?:dzieki|dziekuje|dziekuje ci|dziekujemy|thx|thanks|thank you|thank u)\b/;
+const BYE=/\b(?:pa pa|papa|pa|do jutra|do zobaczenia|do uslyszenia|na razie|narazie|dobranoc|nara|musze leciec|lece juz|zmykam|bye|goodbye|good night|see you|see ya|cya|talk later|gtg|got to go|gotta go|pogadamy pozniej|pogadamy jutro|take care)\b/;
+const COMFORT=/\b(?:przykro mi|wspolczuj\w*|trzymaj sie|nie przejmuj sie|dasz (?:sobie )?rade|bedzie dobrze|wszystko sie ulozy|jestem z toba|jestem przy tobie|rozumiem cie|nie martw sie|glowa do gory|trzymam kciuki|sorry to hear|(?:i am|im) sorry|hang in there|(?:it will|it ll|itll|its going to) be (?:ok|okay|fine|alright)|(?:i am|im) here for you|dont worry|chin up|you can do it|fingers crossed)\b/;
+const ACCUSE=/\b(?:oklamal(?:es|as)|klamiesz|okradl(?:es|as)|ukradl(?:es|as)|oszukal(?:es|as)|zawiodl(?:es|as)|to twoja wina|przez ciebie|zdradzil(?:es|as)|doniosl(?:es|as)|wiem co zrobil(?:es|as)|you lied|youre lying|you stole|you cheated|your fault|you betrayed|you let me down|i know what you did|you snitched|you are lying)\b/;
+const FAVOUR=/\b(?:czy mozesz|mozesz|moglbys|moglabys|pomozesz|pomoz|pozyczysz|pozycz|podrzucisz|zrobisz|zalatwisz|powiesz|opowiesz|opowiedz|przekazesz|przekaz|prosze|potrzebuje|daj mi|przyslij|wyslij|pokaz|can you|could you|would you|will you|help me|i need|please|lend me|give me|do me a favou?r|tell|ask)\b/;
+const PROPOSE=/\b(?:chodz|chodzmy|chcesz|chcialbys|chcialabys|moze (?:byc|bysmy|pojdziemy|zrobimy|spotkamy|wpadniesz|sie spotkamy|pogadamy|pomozemy)|co powiesz na|co ty na|wpadnij|wpadnijmy|zapraszam|proponuje|mam (?:propozycje|oferte|pomysl|dla ciebie|cos dla ciebie)|moge ci (?:pomoc|zalatwic|dac|pozyczyc)|moge (?:pomoc|pomoc ci)|pomoge ci|pomoge wam|mozemy|spotkajmy|umowmy sie|zrobmy|pojdzmy|idziemy|pogadajmy|lets|let us|want to|wanna|how about|shall we|we could|we should|i can help|i can lend|i can get|i offer|i propose|come over|join me|why dont we|musimy|trzeba by)\b/;
+const HEARD=/\b(?:slyszal\w*|podobno|ponoc|wiesz ze|dowiedzial\w*|mowia ze|ludzie mowia|widzial\w* (?:ze|jak)|heard|apparently|supposedly|people say|i found out|word is|you know that|i saw)\b/;
+const QWORD=/^(?:co|jak|czy|gdzie|kiedy|dlaczego|czemu|kto|kogo|komu|ile|jaki|jaka|jakie|ktory|ktora|skad|dokad|po co|what|how|where|when|why|who|whom|which|do you|are you|did you|have you|can you tell|is it|was it|will you|would you)\b/;
+const BOAST=/\b(?:najlepsz\w*|mistrz\w*|wygral\w*|zalozyl\w*|zbudowal\w*|zrobil(?:em|am) (?:sam|sama)|pracowal(?:em|am) (?:w|u|dla|z|przy)|studiowal(?:em|am)|mial(?:em|am) (?:firme|sklep|zespol|studio)|jestem (?:swietny|bardzo dobry|dobry w|ekspertem|specjalista|szefem|wlascicielem|znany)|i am (?:the best|an expert|a pro|great at|really good at)|ive (?:won|built|founded)|i (?:won|built|founded|own|run|started)|i worked (?:at|for|with)|i used to (?:work|run|play)|nikt nie jest lepszy)\b/;
+const BOAST_START=/^(?:ja |jestem |mam |mialem |mialam |bylem |bylam |zrobilem |zrobilam |wygralem |wygralam |znam |umiem |potrafie |i am |i have |ive |i was |i can |i know |i once )/;
+const ABOUT=[
+  [/\b(?:jak sie masz|jak leci|co slychac|co u ciebie|co tam|jak tam|jak sie czujesz|how are you|how are things|how is it going|hows it going|whats up|how you doing|how have you been)\b/,'how'],
+  [/\b(?:gdzie pracujesz|czym sie zajmujesz|co robisz zawodowo|jaka praca|jak w pracy|jak praca|z czego zyjesz|czym sie zajmujesz|where do you work|what do you do|how is work|hows work|what is your job|your job)\b/,'work'],
+  [/\b(?:hobby|co lubisz|czym sie interesujesz|co robisz w wolnym|w wolnym czasie|pasja|pasje|what do you like|free time|interests|what are you into)\b/,'hobby'],
+  [/\b(?:gdzie mieszkasz|skad jestes|where do you live|where are you from)\b/,'home'],
+  [/\b(?:ile masz lat|w jakim wieku|jestes starszy|how old are you|your age)\b/,'age'],
+  [/\b(?:jak masz na imie|jak sie nazywasz|kim jestes|kto tam|what is your name|whats your name|who are you|whos this)\b/,'name']
+];
+
+// The act EGO attached to its step: state.hints.lastAct = {act, about, text, day, ...}, written by EGO.rules.setLast.
+function egoAct(st,lineText){
+  const x=st.hints&&st.hints.lastAct;
+  if(!x||typeof x!=='object'||(x.day!=null&&x.day!==st.day))return null;
+  if(x.text&&lineText&&String(x.text).trim()!==String(lineText).trim())return null;
+  if(typeof x.act==='string'&&ACTS.includes(x.act))return {act:x.act,about:typeof x.about==='string'?x.about:null,via:'ego'};
+  return null;
+}
+// The line of the player that the reply answers: the one `opts.source` names, else the last one of the player.
+function lineOf(st,npcId,opts){
+  const list=(st.chats&&st.chats[npcId])||[];
+  const byId=opts&&opts.source&&list.find(m=>m.id===opts.source);
+  return byId||[...list].reverse().find(m=>m.who==='it')||null;
+}
+const thirdOf=(st,npcId,text)=>{
+  const n=OFFLINE.namesIn(st,text);
+  return n.filter(id=>id!==npcId&&id!=='it');
+};
+
+function classify(st,npcId,text,opts={}){
+  const raw=String(text||''),f=norm(raw),q=/\?/.test(raw);
+  const named=thirdOf(st,npcId,raw),about=named[0]||null;
+  const out=(act,x)=>({act,sub:null,about:act==='favour'||act==='news'||act==='ask_other'?about:null,value:null,via:'text',...(x||{})});
+  if(!f)return out('other');
+  const ws=words(f);
+  // EGO's own act wins when the line is the one EGO sent.
+  const line=lineOf(st,npcId,opts);
+  if(line&&line.source==='ego'){
+    const e=egoAct(st,line.text);
+    if(e)return out(e.act,{about:e.about&&e.about!==npcId?e.about:(e.act==='favour'||e.act==='ask_other'||e.act==='news'?about:null),via:'ego',...(e.act==='boast'?{value:boastValue(raw)}:{}),...(e.act==='thanks'?{sub:BYE.test(f)?'bye':'thanks'}:{})});
+  }
+  // thanks and goodbye: a short line, or one that starts with the words
+  if((THANKS.test(f)||BYE.test(f))&&ws.length<=8&&!q)return out('thanks',{sub:BYE.test(f)&&!THANKS.test(f)?'bye':THANKS.test(f)&&!BYE.test(f)?'thanks':/^(?:dzieki|dziekuje|thx|thanks|thank)/.test(f)?'thanks':'bye'});
+  // a greeting alone, or a greeting plus "how are you" (the rest of the line is classified when it says more)
+  const g=GREET.exec(f);
+  let body=f;
+  if(g){
+    body=f.slice(g[0].length).trim();
+    if(!body)return out('greeting');
+    if(words(body).length<=2&&!QWORD.test(body)&&!FAVOUR.test(body))return out('greeting');
+  }
+  const claims=(opts.claims||[]).map(c=>c&&c.data).filter(Boolean);
+  const claimOnMe=claims.some(d=>d.subject===npcId&&d.to===npcId);
+  if(ACCUSE.test(body)||(claimOnMe&&/\b(?:ty|ciebie|cie|tobie|you|your)\b/.test(body)))return out('accusation');
+  if(COMFORT.test(body)||WORLD.CONSOLE_RE.test(body))return out('comfort');
+  // a request: "can you", "please", "tell X what you think" (a third person named makes it a favour about them)
+  if((FAVOUR.test(body)||(named.length&&/\b(?:powiedz|spytaj|zapytaj|napisz)\b/.test(body)))&&!(q&&QWORD.test(body)&&!/\b(?:mozesz|czy mozesz|can you|could you|would you|will you)\b/.test(body)&&!named.length)){
+    return out('favour');
+  }
+  if(PROPOSE.test(body))return out('proposal');
+  if(named.length&&(HEARD.test(body)||claims.some(d=>d.subject!==npcId)||DRIVER.words.some(([,re])=>re.test(body))))return out('news');
+  const asking=q||QWORD.test(body);
+  if(asking){
+    if(named.length)return out('ask_other');
+    for(const [re,sub] of ABOUT)if(re.test(body))return out('ask_self',{sub});
+    return out('ask_self',{sub:'other'});
+  }
+  let boast=null;
+  try{boast=WORLD.readBoast(raw)}catch{boast=[]}
+  if((boast&&boast.length)||BOAST.test(body)||(BOAST_START.test(body)&&ws.length>=4))return out('boast',{value:boast&&boast[0]?boast[0].value:boastValue(raw)});
+  if(ABOUT[0][0].test(body))return out('ask_self',{sub:'how'});
+  return out('other');
+}
+// The subject of a boast when WORLD.readBoast found no slot: nothing (the reply then uses a variant without it).
+function boastValue(){return null}
+
+return {ACTS,classify,egoAct,lineOf,norm};
+})();

@@ -7,7 +7,6 @@ function clockNews(delivered,quiet){
   const last=chat.at(-1);
   if(!quiet&&last&&(state.activeNpc!==last.from||activeWin!=='chat'))OS.notify({text:name(last.from)+': '+msgtext(state.chats[last.from].at(-1)),kind:'info',rank:2,who:last.from});
   else if(!quiet&&mail)mailNotice(delivered.find(e=>e.kind==='mail'&&e.shown));
-  if(last&&state.activeNpc===last.from&&activeWin==='chat')TALK.seen(state,last.from);
   if(delivered.length){for(const k of ['chat','mail','web'])OS.refresh(k);OS.refresh('icons')}
 }
 // Why the clock stands still is one list, SESSION.held(state) (kernel/session.js): every dialog holds under its id (shell/dialogs.js), the

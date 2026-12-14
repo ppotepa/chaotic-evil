@@ -142,6 +142,7 @@ OS.dialog=(()=>{
   const stamps=[];
   OS.stamp=label=>{stamps.push(label);if(stamps.length>4)stamps.shift()};
   OS.stamp.pending=()=>stamps.slice();
+  OS.stamp.clear=()=>{stamps.length=0};
 }
 
 // ---- EGO's balloon and the one highlight, in memory (the same members as shell/balloon.js)
@@ -175,14 +176,9 @@ OS.dialog=(()=>{
 // ---- the controls whose work is the page's (the time buttons, the compose form of the mail): a recording answers them with the game's own steps
 OS.control('time-wait',()=>{SESSION.wait(state,120)});
 OS.control('nextday',()=>{SESSION.sleep(state)});
-OS.control('newmail',()=>{});
-// Two answers keep the shape the golden weeks (tests/golden) were recorded in, before the bot went through these controls. A letter is filed and
-// classified (PIPE.sendMail) without the page's extras: its scheduled answer (CLOCK.answerMail), the sound, the selection. A line of the chat goes
-// through sendChat as on the page, except that the person's follow-up for being ignored is not cancelled (WORLD.playerWrote): the page cancels it,
-// and one moot follow-up fewer shows in the world log counts. Dropping both overrides makes a recording behave as the page; the golden weeks must
-// then be regenerated.
-OS.control('mail.send',d=>{PIPE.sendMail(state,{toId:String(OS.input.value('mail.to')),subject:String(OS.input.value('mail.subject')),body:String(OS.input.value('mail.body')),attachmentId:OS.input.value('mail.attachment')||null})});
-OS.control('send',()=>{const keep=WORLD.playerWrote;WORLD.playerWrote=()=>{};try{sendChat({source:OS.input.actor()})}finally{WORLD.playerWrote=keep}});
+OS.control('newmail',()=>{});   // the compose form of the mail is a page; the fields exist as soon as the window does
+// The letter (mail.send) and the line of the chat (send) are the page's own controls (shell/programs.js): a recording sends them exactly as the page does,
+// with the scheduled answer to a letter and the follow-up cancelled by WORLD.playerWrote.
 
 // ---- the record
 const record=OS.record=[];

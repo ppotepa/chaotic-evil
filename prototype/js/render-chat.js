@@ -64,7 +64,6 @@ async function sendChat(o={}){
 // The answer of a queued message is in the chat (SESSION.reply wrote it): what the player sees and hears.
 function replyShown(id){
   soundscape.cue('receive');
-  if(state.activeNpc===id&&activeWin==='chat')TALK.seen(state,id);
   save();OS.refresh('chat');OS.refresh('icons');PIPE.showEgo();
   if(state.activeNpc!==id||activeWin!=='chat')OS.notify({text:pname(id)+': '+msgtext(state.chats[id].at(-1)),rank:1,who:id});
 }

@@ -24,8 +24,13 @@ function setMode(s,m){if(!s||!MODES.includes(m))return mode(s);(s.hints=store(s)
 
 /* ---------------------------------------------------------------- what the state says */
   const chat=(s,id)=>(s.chats&&s.chats[id])||[];
-  const weekMsg=(s,id,prefix)=>chat(s,id).findIndex(m=>typeof m.week==='string'&&m.week.startsWith(prefix));
-  const weekMail=(s,prefix)=>(s.mail||[]).some(m=>typeof m.week==='string'&&m.week.startsWith(prefix));
+  // What Artur knows is what he saw (docs/game-model.md 14b item 11): every premise that looks at a delivered line or letter goes through seen*.
+  const isSeen=m=>TALK.isSeen(m);
+  const seenChat=(s,id)=>chat(s,id).filter(isSeen);
+  const unseenFrom=(s,id)=>chat(s,id).filter(m=>m.who==='npc'&&m.source!=='past'&&!isSeen(m));
+  const unseenPeople=s=>Object.keys(s.chats||{}).filter(id=>s.contacts&&s.contacts[id]&&unseenFrom(s,id).length);
+  const weekMsg=(s,id,prefix)=>chat(s,id).findIndex(m=>isSeen(m)&&typeof m.week==='string'&&m.week.startsWith(prefix));
+  const weekMail=(s,prefix)=>(s.mail||[]).some(m=>TALK.mailSeen(m)&&typeof m.week==='string'&&m.week.startsWith(prefix));
   const itAfter=(s,id,i)=>i>=0&&chat(s,id).slice(i+1).some(m=>m.who==='it');
   const today=(s,m)=>(m.day??-1)===s.day;
   function acted(s,day){
@@ -37,8 +42,8 @@ function setMode(s,m){if(!s||!MODES.includes(m))return mode(s);(s.hints=store(s)
   const stuck=s=>s.day>=2&&!acted(s,s.day-1)&&!acted(s,s.day);
   const explicit=s=>s.day<=1||stuck(s);
   const captured=s=>(s.archives||[]).some(a=>a&&(a.npc==='adam'||(Array.isArray(a.owners)&&a.owners.includes('adam'))));
-  const heardLine=s=>chat(s,'adam').some(m=>typeof m.week==='string'&&/^w0_\d+_adam$/.test(m.week));   // Marek's line about the firm's files (the day 0 evening event)
-  const marekHi=s=>chat(s,'adam').some(m=>m.who==='npc'&&(m.week==='d0_adam_hi'||(m.day===0&&typeof m.week==='string'&&/^[wd]0_/.test(m.week))));   // Marek's first message (d0_adam_hi)
+  const heardLine=s=>seenChat(s,'adam').some(m=>typeof m.week==='string'&&/^w0_\d+_adam$/.test(m.week));   // Marek's line about the firm's files (the day 0 evening event)
+  const marekHi=s=>seenChat(s,'adam').some(m=>m.who==='npc'&&(m.week==='d0_adam_hi'||(m.day===0&&typeof m.week==='string'&&/^[wd]0_/.test(m.week))));   // Marek's first message (d0_adam_hi)
   function marek(s){
     const w=W(s),d=(w.domains&&w.domains.adam)||{},v=Object.values(d);
     const fell=gone(s,'adam')||v.filter(x=>x>=2).length>=2;
@@ -83,7 +88,7 @@ function setMode(s,m){if(!s||!MODES.includes(m))return mode(s);(s.hints=store(s)
     const L=ledger(s),lang=s.region==='PL'?0:1,imp=id=>WORLD.impressionable?WORLD.impressionable(s,id):false;
     const c=[];
     ['adam',...club()].forEach((id,i)=>{
-      if(gone(s,id)||susp(s,id)>=WATCH||!PITCH[id]||!(s.contacts&&s.contacts[id]))return;
+      if(gone(s,id)||susp(s,id)>=WATCH||!PITCH[id]||!(s.contacts&&s.contacts[id])||unseenFrom(s,id).length)return;   // a chat with lines not read offers 'read', and the next person is pitched meanwhile
       if(L.some(e=>e.to===id&&e.from==='it'&&e.day===s.day))return;   // one boast a person a day is plenty
       const p=PITCH[id].find(x=>{const vals=liveValues(s,id,x.slot);return vals.every(v=>same(x.slot,v,x.v[lang]))&&!L.some(e=>e.to===id&&e.slot===x.slot)});
       if(p)c.push({id,p,i,on:online(s,id),imp:imp(id)});
@@ -103,11 +108,13 @@ function setMode(s,m){if(!s||!MODES.includes(m))return mode(s);(s.hints=store(s)
     return null;
   }
   // A follower who believes a boast and a circle mate who has not heard that slot: let the follower tell it (third-party endorsement).
+  // An exchange about It with that person: a line of It's, then an answer of theirs that was seen (the boast was heard and answered).
+  const exchanged=(s,id)=>{const c=chat(s,id),i=c.findIndex(m=>m.who==='it');return i>=0&&c.slice(i+1).some(m=>m.who==='npc'&&m.source!=='past'&&isSeen(m)&&/^reply/.test(m.source||''))};
   function endorser(s){
     const L=ledger(s);
     for(const e of L){
-      if(e.from!=='it'||e.take!=='impressed'||gone(s,e.to)||trust(s,e.to)<60||susp(s,e.to)>=WATCH)continue;
-      const b=club().concat('adam').filter(n=>n!==e.to&&!gone(s,n)&&mates(e.to,n)&&!L.some(x=>x.to===n&&x.slot===e.slot)).sort()[0];
+      if(e.from!=='it'||e.take!=='impressed'||gone(s,e.to)||unseenFrom(s,e.to).length||trust(s,e.to)<60||susp(s,e.to)>=WATCH||!exchanged(s,e.to))continue;
+      const b=club().concat('adam').filter(n=>n!==e.to&&!gone(s,n)&&mates(e.to,n)&&ACQUAINT.knows(s,e.to,n)&&!L.some(x=>x.to===n&&x.slot===e.slot)).sort()[0];
       if(b&&!/\d/.test(e.value))return {e,b};
     }
     return null;
@@ -119,7 +126,7 @@ function setMode(s,m){if(!s||!MODES.includes(m))return mode(s);(s.hints=store(s)
     const lst=listeners(s),room=lst.subject!=='adam'||lst.n<Math.min(PLANT_MAX,TH().spamListeners-1);
     const c=[];
     BRIDGES.forEach((b,i)=>{
-      if(gone(s,b.id)||susp(s,b.id)>=WATCH||(skip&&skip.has(b.id)))return;
+      if(gone(s,b.id)||susp(s,b.id)>=WATCH||(skip&&skip.has(b.id))||unseenFrom(s,b.id).length)return;
       const bel=belief(s,b.id),told=toldOn(s,b.id),inWin=lst.subject==='adam'&&lst.who.includes(b.id);
       if(!bel&&!told.includes(s.day)&&(room||inWin))c.push({b,i,fresh:true});
       else if(bel&&bel.c<60&&!told.includes(s.day)&&(room||inWin))c.push({b,i,fresh:false});
@@ -157,6 +164,6 @@ function setMode(s,m){if(!s||!MODES.includes(m))return mode(s);(s.hints=store(s)
     return {tone,strong:Math.abs(l-v)>=2||(tone!=='even'&&Math.max(l,v)>=3),lose,win};
   }
 return {MODES,LOG_CAP,COOLDOWN,FINALE_DAY,OPEN,FILES,WARY,WATCH,PLANT_MAX,W,nowOf,warnedRec,warnOk,TH,susp,trust,gone,club,statusOf,online,store,mode,setMode,
-  chat,weekMsg,weekMail,itAfter,today,acted,stuck,explicit,captured,heardLine,marekHi,marek,belief,toldOn,listeners,clash,
+  chat,isSeen,seenChat,unseenFrom,unseenPeople,weekMsg,weekMail,itAfter,today,acted,stuck,explicit,captured,heardLine,marekHi,marek,belief,toldOn,exchanged,listeners,clash,
   mates,ledger,same,EXCL,liveValues,pitch,legendClash,endorser,bridge,formOf};
 })();

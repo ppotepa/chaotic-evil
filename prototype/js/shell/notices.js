@@ -15,7 +15,7 @@ globalThis.OS=globalThis.OS||{};
  * notice.dismissed {text,rank,who}.
  *
  *   OS.stamp(label)   one stamp at a time, never while a dialog is open, and it waits while two notices are up; at most 4 queued.
- *   OS.stamp.pending() */
+ *   OS.stamp.pending(), OS.stamp.clear() */
 BUS.declare(['notice.shown','notice.dismissed'],{log:false});
 (()=>{
 const AT_ONCE=2,TOAST_MAX=3,DEFAULT_MS=4500,FIRST_MS=60,RETRY_MS=400;
@@ -121,5 +121,7 @@ function stampPlace(el,b,reduced){
   el.style.zoom=s;el.style.left=cx/s+'px';el.style.top=cy/s+'px';
 }
 stamp.pending=()=>stamps.slice();
+// The reckoning clears the air: the queue is dropped and a stamp on screen is taken down.
+stamp.clear=()=>{stamps.length=0;clearTimeout(fxTimer);busy=false;const el=document.querySelector('#ego');if(el)el.classList.remove('pop','finale-fx')};
 OS.stamp=stamp;
 })();

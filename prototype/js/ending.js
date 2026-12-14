@@ -258,9 +258,11 @@ const ENDING=(()=>{
     return rows;
   }
 
+  // The tip may already begin with the label ("Następnym razem powiedz..."): print it once.
+  const tipText=t=>t.replace(/^(Następnym razem|Next time),?\s*/i,'');
   const esc=s=>String(s).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'})[c]);
   function show(state){
-    OS.balloon.hide();OS.notify.clear();   // the inner voice goes quiet at the reckoning
+    OS.balloon.hide();OS.notify.clear();OS.stamp.clear();   // the inner voice goes quiet at the reckoning
     if(typeof document==='undefined')return;
     const o=state.ending||outcome(state),tx=TEXT[o.id]||TEXT.cien;
     const lp=x=>L(x.pl,x.en);
@@ -280,10 +282,10 @@ const ENDING=(()=>{
     const el=document.createElement('section');
     el.className='end-win';el.id='ending';el.setAttribute('role','dialog');el.setAttribute('aria-label',L('Rozrachunek','Reckoning'));
     el.innerHTML=`<div class="end-title">${esc(L('Rozrachunek','Reckoning'))} · ${esc(itName())}</div><div class="end-body">`+
-      `<h2>${esc(L(tx.t[0],tx.t[1]))}</h2>`+(o.kind||KIND[o.id]?`<p class="end-kind end-${esc((o.kind||KIND[o.id]).k)}">${esc(L((o.kind||KIND[o.id]).pl,(o.kind||KIND[o.id]).en))}</p>`:'')+`<p class="end-text">${esc(L(tx.p[0],tx.p[1]))}</p>`+
+      `<h2>${esc(L(tx.t[0],tx.t[1]))}</h2>`+(o.kind||KIND[o.id]?`<p class="end-kind endk-${esc((o.kind||KIND[o.id]).k)}">${esc(L((o.kind||KIND[o.id]).pl,(o.kind||KIND[o.id]).en))}</p>`:'')+`<p class="end-text">${esc(L(tx.p[0],tx.p[1]))}</p>`+
       `<ul class="end-why">${o.why.map(x=>`<li>${esc(lp(x))}</li>`).join('')}</ul>`+
       (o.legend?`<div class="end-legend"><b>${esc(L('Legenda','The legend'))}</b><ul>${o.legend.lines.map(x=>`<li>${esc(lp(x))}</li>`).join('')}</ul></div>`:'')+
-      (o.causes&&o.causes.length?`<div class="end-causes"><b>${esc(L('Co się stało','What happened'))}</b><ul>${o.causes.map(x=>`<li>${esc(lp(x))}</li>`).join('')}</ul><p class="end-tip">${esc(L('Następnym razem: ','Next time: ')+lp(o.causes[0].tip))}</p></div>`:'')+
+      (o.causes&&o.causes.length?`<div class="end-causes"><b>${esc(L('Co się stało','What happened'))}</b><ul>${o.causes.map(x=>`<li>${esc(lp(x))}</li>`).join('')}</ul><p class="end-tip">${esc(L('Następnym razem: ','Next time: ')+tipText(lp(o.causes[0].tip)))}</p></div>`:'')+
       `<table class="end-table"><thead><tr><th></th><th>${esc(L('Co było naprawdę','What really happened'))}</th><th>${esc(L('Co myślisz','What you think'))}</th></tr></thead><tbody>${rows}</tbody></table>`+
       sides+
       `<ul class="end-traces">${o.traces.map(x=>`<li>${esc(lp(x))}</li>`).join('')}</ul>`+
@@ -294,7 +296,7 @@ const ENDING=(()=>{
     b.addEventListener('click',e=>{e.stopPropagation();OS.dialog.close('ending');if(typeof launcher==='function')launcher()});
     el.querySelector('[data-end="again"]').addEventListener('click',e=>{e.stopPropagation();OS.dialog.close('ending');if(typeof newGame==='function'){state.started=false;newGame()}});
     el.querySelector('[data-end="mornings"]').addEventListener('click',e=>{e.stopPropagation();if(typeof MORNINGS!=='undefined')MORNINGS.open()});
-    b.focus();
+    b.focus({preventScroll:true});el.scrollTop=0;   // the reckoning opens at its top, not at the buttons
   }
 
   function finish(state){

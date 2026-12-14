@@ -3,7 +3,7 @@
  * It produces exactly the operations a model would produce (WCL ops, docs/wcl.md) from the game's own rules and authored content, so the season
  * always completes without a model. A model plugs in through LLMHOOK; when a hook is unset or returns null the offline driver answers.
  * Every op, from either source, goes validate -> WORLD.applyOps (pipeline.js). Headless: no DOM at load time.
- * Globals used at call time: state, WORLD, WCL, DRIVER, PIPE, STORY, PEOPLE, NAME_FORMS, LADDER_*, TOWN, B, plainWords, freeReply, topicOf. */
+ * Globals used at call time: state, WORLD, WCL, DRIVER, PIPE, STORY, PEOPLE, NAME_FORMS, LADDER_*, TOWN, B, plainWords, specificReply, topicOf, REPLIES, REPLY_ACTS, REPLY_BANK. */
 
 // Hooks for a model client. Each, when set, is  async (...args) => null | { ops: [acceptedOp, ...] }  where the ops come out of WCL.validate against
 // WORLD.buildCtx(state, task, addressed). null means "use the offline driver". Arguments:
@@ -41,6 +41,12 @@ function subjectIn(st,text){
   const idx=nameIndex(st);
   for(const word of fold(text).split(' ')){const id=idx[word.replace(/[.']+$/,'')];if(id)return id}
   return null;
+}
+// Every person of the nine a line names (by any form of the name), in the order of the words, without repeats.
+function namesIn(st,text){
+  const idx=nameIndex(st),out=[];
+  for(const word of fold(text).split(' ')){const id=idx[word.replace(/[.']+$/,'')];if(id&&!out.includes(id))out.push(id)}
+  return out;
 }
 // Fallback predicate for a capture mailed without an accusation in the words: the claim of the story episode about that person.
 function claimFor(st,subject){
@@ -139,33 +145,35 @@ function rudeReply(st,npcId,kind){
 }
 
 /* ------------------------------------------------------------------ reply */
-// Short lines per stance and outcome (the offline voice of @PLAN). [pl, en]; casual, no diacritics in Polish.
+// One last-resort deflection (the closing lines are REPLY_BANK.BYE). The rest of the offline voice is REPLY_BANK (game/replies/bank.js).
 const BANK={
   deflect:[['moze pogadamy o czyms innym','maybe let’s talk about something else'],['nie wiem do czego zmierzasz','not sure where you’re going with this'],['hmm, nie teraz','hmm, not now']],
-  shut:[['nie mam ochoty o tym gadac','don’t feel like talking about it'],['daj spokoj','leave it'],['nie.','no.']],
-  part:[['dobra, cos ci powiem','ok, i’ll tell you something'],['brzmi ciekawie, mow dalej','sounds interesting, go on']],
-  yes:[['dobra, wchodze w to','ok, i’m in'],['brzmi dobrze, zgoda','sounds good, deal']],
-  bye:{busy:['musze leciec, pogadamy innym razem','got to go, talk another time'],bored:['dobra, ja juz koncze. nara','ok, i’m done for now. bye'],
-    offended:['wiesz co, nie chce mi sie tego sluchac. nara','you know what, i don’t want to hear this. bye']}
 };
-const WANT_PL={work:'praca','help with the club':'pomoc w klubie','respect for his work':'szacunek dla jego pracy','a place for her photos':'miejsce na jej zdjecia',
-  'parts and odd jobs':'czesci i fuchy','clean accounts':'czyste rachunki','a quiet shift':'spokojna zmiana','a booked hall':'zarezerwowana sala','a calm forum':'spokojne forum'};
 const doneToday=(st,npc,type)=>WORLD.ensure(st).log.some(e=>e.type===type&&e.npc===npc&&e.day===st.day);
-// planned(state, npc, text, opts) -> the reply ops the engine's plan asks for: a goodbye and END, a concession (GIVE a fact, AGREE),
-// a deflection, or the scripted line (freeReply) when the person is open.
+// planned(state, npc, text, opts) -> the reply ops the engine's plan asks for. The plan decides the outcome (bye, agree, give a part, deflect,
+// shut, or an open answer); what the player's line does (REPLY_ACTS) decides the words: an agreement answers only a proposal or a request, a
+// boast is never agreed with, a question gets the person's own data. Every line is chosen by REPLIES and is not repeated within a day.
+const NO_GIVE=new Set(['greeting','thanks','accusation']);
 function planned(st,npcId,text,opts){
-  const plan=WORLD.planOf(st,npcId),n=(st.chats?.[npcId]||[]).length,pick=a=>a[n%a.length],li=lang(st);
+  const plan=WORLD.planOf(st,npcId),li=lang(st);
   if(plan.exit==='now'||(plan.stance==='shut'&&plan.exit==='soon')){
     const reason=plan.stance==='shut'?'offended':plan.steps<=0?'bored':'busy';
-    return [sayOp(st,npcId,BANK.bye[reason]),{kind:'END',data:{npc:npcId,reason}}];
+    return [sayOp(st,npcId,REPLY_BANK.BYE[REPLY_BANK.reg(npcId)][reason]),{kind:'END',data:{npc:npcId,reason}}];
   }
-  const want=[WANT_PL[plan.want]||plan.want,plan.want];
-  if(plan.concede==='yes'&&!doneToday(st,npcId,'agree'))
-    return [sayOp(st,npcId,pick(BANK.yes)),{kind:'AGREE',data:{npc:npcId,what:['rozwazy propozycje: '+want[0],'will consider the offer: '+want[1]][li]}}];
-  if(plan.concede!=='none'&&!doneToday(st,npcId,'give'))
-    return [sayOp(st,npcId,pick(BANK.part)),{kind:'GIVE',data:{npc:npcId,item:'fact',what:['teraz liczy sie: '+want[0],'what matters now: '+want[1]][li]}}];
-  if(plan.stance==='shut'||plan.stance==='deflect')return [sayOp(st,npcId,pick(BANK[plan.stance]))];
-  return [sayOp(st,npcId,freeReply(npcId,text,opts.topic))];
+  const cls=REPLIES.act(st,npcId,text,opts),W=REPLY_BANK.WANT[npcId]||{acc:plan.want,en:plan.want};
+  const want=[W.acc,W.en];
+  const say=o=>sayOp(st,npcId,REPLIES.line(st,npcId,cls,o)||BANK.deflect[0]);
+  if(plan.concede==='yes'&&(cls.act==='proposal'||cls.act==='favour')&&!doneToday(st,npcId,'agree'))
+    return [say('yes'),{kind:'AGREE',data:{npc:npcId,what:['rozwazy propozycje: '+want[0],'will consider the offer: '+want[1]][li]}}];
+  if(plan.concede!=='none'&&!NO_GIVE.has(cls.act)&&!doneToday(st,npcId,'give'))
+    return [say('part'),{kind:'GIVE',data:{npc:npcId,item:'fact',what:['teraz liczy sie: '+want[0],'what matters now: '+want[1]][li]}}];
+  if(plan.stance==='shut'||plan.stance==='deflect')return [say(plan.stance)];
+  // an open answer: the scripted keyword answers that are specific come first (peer topics, the name, games, files, dues, the drive, the forum, photos)
+  if(!['greeting','thanks','comfort','accusation'].includes(cls.act)){
+    const sp=specificReply(npcId,text,opts.topic);
+    if(sp&&!REPLIES.saidToday(st,npcId,sp))return [sayOp(st,npcId,sp)];
+  }
+  return [say('open')];
 }
 // reply(state, npcId, text, opts) -> accepted ops: [SAY (+ MEM / IMG / SUSPECT)].
 // The words are the existing scripted ones (freeReply and the Overmind relays); a cropped capture the NPC owns gets the authored "busted" line.
@@ -267,5 +275,5 @@ function epilogue(st){
   });
   return ops;
 }
-return {rude,rudeReply,classify,boastOps,reply,director,epilogue,spreadOps,traceOps,sayOp,subjectIn,claimFor,BANK,planned};
+return {rude,rudeReply,classify,boastOps,reply,director,epilogue,spreadOps,traceOps,sayOp,subjectIn,namesIn,claimFor,BANK,planned};
 })();

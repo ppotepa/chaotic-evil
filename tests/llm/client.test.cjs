@@ -53,11 +53,14 @@ for (const [name, response] of [
   ['all lines rejected: excluded content', ok('SAY adam "Tomek jest gejem" mood:calm')],
   ['all lines rejected: stage skip', ok('LIFE adam work:3')]
 ]) {
-  test('fallback null on ' + name, async () => {
+  test('a failed reply is {failed} (the person sends a neutral line): ' + name, async () => {
     const { client, s } = await ready({ handler: response });
-    assert.equal(await client.reply(s, 'adam', 'hej'), null);
+    const r = await client.reply(s, 'adam', 'hej');
+    assert.equal(r.ops, null);
+    assert.equal(typeof r.failed, 'string');
+    assert.equal(await client.classify(s, 'adam', 'Tomek ukradł pliki'), null, 'classify and director fall back silently with null');
     const st = client.status();
-    assert.equal(st.fallbacks, 1);
+    assert.equal(st.fallbacks, 2);
     assert.ok(st.lastError);
     if (/^all lines/.test(name)) assert.equal(st.lastError, 'no_valid_ops');
   });
@@ -65,7 +68,7 @@ for (const [name, response] of [
 
 test('network error and timeout fall back; timeout uses the injected clock', async () => {
   const net = await ready({ handler: () => { throw new TypeError('fetch failed'); } });
-  assert.equal(await net.client.reply(net.s, 'adam', 'a'), null);
+  assert.deepEqual(await net.client.reply(net.s, 'adam', 'a'), { ops: null, failed: 'network' });
   assert.equal(net.client.status().lastError, 'network');
 
   const hang = await ready({ handler: (p, b, init) => new Promise((_, rej) => init.signal.addEventListener('abort', () => rej(new DOMException('x', 'AbortError')))) });
@@ -73,7 +76,7 @@ test('network error and timeout fall back; timeout uses the injected clock', asy
   await tick();
   assert.equal(hang.client.busy, true);
   hang.advance(30000);
-  assert.equal(await pending, null);
+  assert.deepEqual(await pending, { ops: null, failed: 'timeout' });
   assert.equal(hang.client.status().lastError, 'timeout');
   assert.equal(hang.client.busy, false);
 });
@@ -104,11 +107,11 @@ test('a late reply for an old session is discarded, and disable mid-request canc
 test('three consecutive failures start a 5 minute cooldown, then calls resume', async () => {
   let fail = true;
   const e = await ready({ handler: () => fail ? Response.json({ error: 'x' }, { status: 503 }) : Response.json({ ok: true, raw: GOOD }) });
-  for (let i = 0; i < 3; i++) assert.equal(await e.client.reply(e.s, 'adam', 'm' + i), null);
+  for (let i = 0; i < 3; i++) assert.equal((await e.client.reply(e.s, 'adam', 'm' + i)).failed, i < 2 ? 'http_503' : 'http_503');
   assert.equal(e.apiCalls().length, 3);
   assert.equal(e.client.status().cooling, true);
   assert.equal(e.client.status().lastError, 'cooldown');
-  assert.equal(await e.client.reply(e.s, 'adam', 'm3'), null);
+  assert.equal((await e.client.reply(e.s, 'adam', 'm3')).failed, 'cooldown', 'cooling is a failure of the model, not silence');
   assert.equal(e.apiCalls().length, 3, 'no request while cooling');
   fail = false;
   e.advance(5 * 60 * 1000 + 1);
@@ -140,7 +143,7 @@ test('director: once per landing day, not once per skipped day', async () => {
   assert.equal(apiCalls().length, 3);
 });
 
-test('classify gate: no claim-like text and no name means no call; budget is one classify and one reply per message', async () => {
+test('classify gate: no claim-like text and no name means no call; a repeated line is not skipped any more', async () => {
   const { client, s, apiCalls } = await ready();
   assert.equal(await client.classify(s, 'adam', 'hej, jak się masz?'), null);
   assert.equal(await client.classify(s, 'adam', 'ok'), null);
@@ -149,9 +152,11 @@ test('classify gate: no claim-like text and no name means no call; budget is one
   await client.classify(s, 'adam', 'Tomek ukradł pliki');
   await client.classify(s, 'adam', 'Tomek ukradł pliki');
   await client.classify(s, 'adam', 'a Marta to nie wiem');   // a known name passes the gate
-  assert.equal(apiCalls().filter(c => c.body.task === 'classify').length, 2);
-  await client.reply(s, 'adam', 'hej'); await client.reply(s, 'adam', 'hej');
-  assert.equal(apiCalls().filter(c => c.body.task === 'reply').length, 1);
+  assert.equal(apiCalls().filter(c => c.body.task === 'classify').length, 3, 'the same line twice is two calls');
+  // (the classify answers above were not valid classify ops: three failures cool the client, so the reply check has a client of its own)
+  const r = await ready();
+  assert.ok(await r.client.reply(r.s, 'adam', 'hej')); assert.ok(await r.client.reply(r.s, 'adam', 'hej'));
+  assert.equal(r.apiCalls().filter(c => c.body.task === 'reply').length, 2, 'a repeated line still goes to the model (docs/game-model.md 14b item 15)');
 });
 
 test('file:// and non-http origins never fetch, not even health', async () => {

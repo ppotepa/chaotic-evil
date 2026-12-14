@@ -35,7 +35,7 @@ function schedule(st,ev){
   const kind=KINDS.includes(ev.kind)?ev.kind:'chat';
   const seq=st.clockSeq++;
   const e={id:ev.id||('q'+ev.day+'_'+minute+'_'+seq),day:ev.day,minute,kind,from:ev.from,to:ev.to||'it',seq};
-  for(const k of ['pl','en','subject_pl','subject_en','status','motive','if','channel','stop'])if(ev[k]!==undefined)e[k]=ev[k];
+  for(const k of ['pl','en','subject_pl','subject_en','status','motive','if','channel','stop','forms'])if(ev[k]!==undefined)e[k]=ev[k];
   if(st.queue.some(x=>x.id===e.id))return null;
   const t=abs(e.day,e.minute);
   let i=st.queue.length;
@@ -87,7 +87,8 @@ function deliver(st,e,label){
   if(e.kind==='chat'){
     if(toIt&&typeof ensureStranger==='function'&&!st.contacts[e.from])ensureStranger(e.from);
     if(toIt&&st.chats[e.from]&&st.contacts[e.from]){
-      addMessage(e.from,pair(e,'pl','en'),'npc',at,{day:label,min:rec.minute,week:e.id,...(offstage?{offline:true}:{})},sourceOf(e));
+      const f=TALK_ORDER.form(st,e);
+      addMessage(e.from,B(f.pl??f.en??'',f.en??f.pl??''),'npc',at,{day:label,min:rec.minute,week:e.id,...(offstage?{offline:true}:{})},sourceOf(e));
       setStatus(st,e.from,'online',20);   // someone who just wrote is at the computer (presence.js ACTIVE_MIN)
       rec.shown=true;
     }
@@ -113,29 +114,23 @@ function deliver(st,e,label){
   return rec;
 }
 // Delivers every queued event due at or before the current minute.
-// A reply comes before anything else (docs/game-model.md 14b.9): a line for a person falls due while It's message to them still waits
-// for the answer, or within REPLY_GAP game minutes after the answer, and is delayed until after it (in its own order). A line more than
-// HOLD_MAX minutes overdue is delivered anyway. Statuses, mails and posts are not lines. The night offstage is not held.
-const REPLY_GAP=3,HOLD_MAX=90;
-function replyHold(st,e,t){
-  if(offstage||e.kind!=='chat'||(e.to||'it')!=='it'||!e.from)return false;
-  const msgs=st.chats&&st.chats[e.from];if(!msgs||!msgs.length||t-abs(e.day,e.minute)>HOLD_MAX)return false;
-  if(st.presence&&st.presence.queue&&st.presence.queue[e.from])return true;
-  let i=msgs.length-1;while(i>=0&&msgs[i].who!=='it')i--;
-  if(i<0)return false;
-  if(msgs[i].awaitingReply&&msgs[i].day===st.day)return true;
-  const r=msgs.slice(i+1).find(m=>m.who!=='it'&&!m.week);
-  return !!r&&Number.isFinite(r.min)&&t-abs(r.day??st.day,r.min)<REPLY_GAP;
-}
-// A follow-up for an ignored message is skipped once the player has written to that person.
-const moot=(st,e)=>/^ig/.test(e.id||'')&&e.kind==='chat'&&typeof WORLD!=='undefined'&&!!WORLD.wroteSince&&WORLD.wroteSince(st,e.from);
+// Delivery order is TALK_ORDER's (game/talk-order.js): a reply comes first, spacing between a person's lines, nothing while the player
+// types to that person, a follow-up for being ignored is dropped once the player wrote. A held line keeps the queue order and is stamped
+// with the time it appears; it is announced once as line.held. Statuses, mails and posts are not lines.
+const isLine=e=>e.kind==='chat'&&(e.to||'it')==='it'&&!!e.from;
 function deliverDue(st,label=st.day){
   ensure(st);
-  const out=[],t=now(st),keep=[];
+  const out=[],t=now(st),keep=[],behind=new Set();
   while(st.queue.length&&abs(st.queue[0].day,st.queue[0].minute)<=t){
     const e=st.queue.shift();
-    if(moot(st,e))continue;
-    if(replyHold(st,e,t)){e.held=true;keep.push(e)}else out.push(deliver(st,e,label));
+    let v=true;
+    if(isLine(e)){
+      v=TALK_ORDER.mayDeliver(st,{id:e.id,from:e.from,source:sourceOf(e),channel:'clock',offstage,due:abs(e.day,e.minute)});
+      if(v==='moot')continue;
+      if(v===true&&behind.has(e.from))v='order';
+    }
+    if(v===true)out.push(deliver(st,e,label));
+    else{e.held=true;TALK_ORDER.note(st,e,e.id,v);behind.add(e.from);keep.push(e)}
   }
   if(keep.length)st.queue.unshift(...keep);
   return out;

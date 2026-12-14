@@ -10,14 +10,23 @@ globalThis.EGO=globalThis.EGO||{};
  *   capture      OS.open('chat') -> OS.capture({window:'chat'})                capture.done -> OS.open('archive',{pick:'first'})  window.visible
  *   send_capture OS.open('mail') -> OS.activate('newmail') -> OS.input.type('mail.to'|'mail.subject'|'mail.attachment'|'mail.body')
  *                                                                              input.done each -> OS.input.activate('mail.send')   mail.sent
+ *   read         OS.open('chat') -> OS.highlight('chat.new')                    line.seen {chat}  (the dwell of TALK: two pulses on the chat)
  *   wait, sleep  OS.activate('time-wait'|'nextday')                            control.activated {name}
  *   open         OS.open(app,{who,tab,page,pick})                              window.visible {app}
  * An event that does not come (the shell was replaced, a model never answered) ends the wait after expect.BEATS pulses or at session.reset. */
 EGO.runner=(()=>{
 const {pname,form,L2,lang,who2}=EGO.T;
-const {store}=EGO.F;
+const {store,unseenFrom}=EGO.F;
 const R=EGO.rules;
-let busy=false,lastWaiting=false;
+const chat=(s,id)=>(s.chats&&s.chats[id])||[];
+let busy=false,lastWaiting=false,driven=false,lastAt=null;
+// A driver that calls SESSION.beat (the page) lets the pulses of a dwell pass by itself. With none (a headless run) the runner lets them pass:
+// a window that stands open on lines not seen yet gets its DWELL pulses before the step goes on, as a player's eyes would take them.
+const drive=on=>{driven=!!on};
+function settle(s){
+  if(driven)return;
+  for(let i=0;i<TALK.DWELL+1&&TALK.pending(s);i++)SESSION.beat(s);
+}
 
 // expect(kind,pred): the next event of that kind whose data pass pred. It is taken BEFORE the command that makes the event, because the
 // shell may answer at once. done = a promise of the data; seen() = the event if it has come; cancel() lets go.
@@ -52,11 +61,27 @@ function openChatFor(s,id){
   if(id&&s.activeNpc!==id&&s.contacts&&s.contacts[id])s.activeNpc=id;
   return command('window.visible',d=>d.app==='chat',()=>OS.open('chat',{who:id}));
 }
+// Opens the chat and lets its lines be read: true when none of the person's lines is left unseen. On the page it waits for line.seen (the dwell
+// runs on the page's own beats), headless the runner lets the pulses pass.
+async function reads(s,npc){
+  await openChatFor(s,npc);
+  const todo=unseenFrom(s,npc);   // the lines to read; a line that arrives meanwhile is for the next offer
+  if(todo.length){
+    await light('win',{arg:'chat',ms:600});await light('chat.new',{ms:900});
+    for(let i=0;i<4&&todo.some(m=>m.seenAt===null);i++){
+      const e=expect('line.seen',d=>d.chat===npc);
+      settle(s);
+      if(todo.some(m=>m.seenAt===null)&&driven)await e.done;
+      e.cancel();
+    }
+  }
+  return !todo.some(m=>m.seenAt===null);
+}
 const light=(name,o)=>OS.highlight(name,o);
 
 // Types the line and sends it. true = sent; null = the person has not answered yet (nothing was sent).
 async function says(s,npc,text){
-  await openChatFor(s,npc);
+  if(!await reads(s,npc)||unseenFrom(s,npc).length)return false;   // never a line into a talk with lines the player has not read
   await light('win',{arg:'chat',ms:900});await light('chat.box',{ms:350});
   if(!await command('input.done',d=>d.control==='chat.box',()=>OS.input.type('chat.box',text)))return false;
   await light('send',{ms:450});
@@ -65,6 +90,7 @@ async function says(s,npc,text){
   if(!line.seen()){line.cancel();queued.cancel();
     notice(L2(s,form(npc,'nom')+' jeszcze nie odpisał'+(/a$/.test(pname(npc,false))?'a':'')+'. Poczekaj.',pname(npc,true)+' has not answered yet. Wait.'));
     return null}
+  {const m=line.seen(),c=chat(s,npc);lastAt=m?c.findIndex(x=>x.id===m.data.id)+1:c.length}   // where the answer will stand: after the line just sent
   await queued.done;
   return true;
 }
@@ -94,8 +120,9 @@ async function opens(s,a){
   await command('window.visible',d=>d.app===app,()=>OS.open(app,{who:a.who,tab:a.tab,page:a.page,pick:a.pick}));
   await light(a.ring?a.ring.name:'win',a.ring?{arg:a.ring.arg,ms:900}:{arg:app,ms:900});
 }
-async function time(name){
+async function time(s,name){
   await command('control.activated',d=>d.name===name,()=>OS.activate(name,{}));
+  settle(s);
   return true;
 }
 
@@ -117,8 +144,9 @@ async function perform(s,hint,o={}){
       if(cap)did=await sendsCapture(s,npc,text,cap);
       else if(text)await say();   // no capture yet: say the line in the chat
     }
-    else if(a.type==='wait')did=await time('time-wait');
-    else if(a.type==='sleep')did=await time('nextday');
+    else if(a.type==='read'&&ok)did=await reads(s,npc);
+    else if(a.type==='wait')did=await time(s,'time-wait');
+    else if(a.type==='sleep')did=await time(s,'nextday');
     else if(a.type==='open'){await opens(s,a);did=true}
     if(waiting){   // the person has not answered: the act is not spent; the autopilot lets time pass instead
       lastWaiting=true;
@@ -128,15 +156,17 @@ async function perform(s,hint,o={}){
       R.flagDone(s,hint,o.auto);R.spend(s,hint);BUS.emit(s,'hint.taken',{id:hint.id,type:a.type,auto:!!o.auto},'ego');
       {const t=R.tally(s);t.done++;if(R.harms(hint,a))t.harm++}
       const h=s.hints=store(s)||{};delete h.last;   // the next hint comes at once, preferably for the same person
-      if(ok&&a.type==='say')h.focus={npc,day:s.day};
+      if(ok&&a.type==='say'){h.focus={npc,day:s.day};R.awaitReply(s,npc,lastAt);R.noteSaid(s,npc,a.subject)}   // EGO waits for the answer to this line
+      else if(ok&&a.type==='send_capture')R.noteSaid(s,npc,a.subject);
       if(ok){const n=who2(s,npc,'gen');
         notice(a.type==='capture'?L2(s,'Zrobione: zrzut rozmowy z '+form(npc,'ins'),'Done: capture of the chat with '+pname(npc,true)):
           a.type==='send_capture'?L2(s,'Zrobione: zrzut poszedł do '+n,'Done: the capture went to '+pname(npc,true)):
+          a.type==='read'?L2(s,'Przeczytane: '+form(npc,'nom'),'Read: '+pname(npc,true)):
           L2(s,'Zrobione: wiadomość do '+n,'Done: message to '+pname(npc,true)))}
     }
     return did;
   }catch(e){if(globalThis.EGO_DEBUG)console.error(e);return false}
   finally{busy=false}
 }
-return {perform,expect,command,busy:()=>busy,waited:()=>lastWaiting,BEATS};
+return {perform,drive,settle,expect,command,busy:()=>busy,waited:()=>lastWaiting,BEATS};
 })();

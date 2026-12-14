@@ -3,7 +3,7 @@ globalThis.EGO=globalThis.EGO||{};
  * and returns the hints it would make now. Pure and deterministic; it never mutates the state. */
 EGO.W=(()=>{
 const {pname,form,N,g,pick,SLOT_PL,SLOT_EN}=EGO.T;
-const {W,warnOk,TH,susp,trust,gone,club,store,WARY,WATCH,weekMsg,itAfter,today,marek,belief,listeners,clash,same,legendClash,bridge}=EGO.F;
+const {W,warnOk,TH,heardLine,susp,trust,gone,club,store,WARY,WATCH,weekMsg,itAfter,today,marek,belief,listeners,clash,same,legendClash,bridge}=EGO.F;
 const {H}=EGO.S;
   const onceDone=(s,key)=>{const h=store(s);return !!(h&&h.once&&h.once[key]!==undefined)};
   // The winning odds, when the ending module can say (ENDING.outlook(state) -> {state:'ok'|'no_win'|'lost'}); EGO tells the truth about them, once per state.
@@ -64,7 +64,7 @@ const {H}=EGO.S;
     }
     if(susp(s,'adam')>=WATCH){if(warnOk(s,'suspect:adam',susp(s,'adam')))out.push(H('ostrzezenie:suspect:adam','ostrzezenie','Marek zaczyna łączyć fakty. Bądź dla niego miły: to nic nie kosztuje. Ani słowa o plikach.',
       'Marek is starting to connect the dots. Be kind to him: it costs nothing. Not a word about the files.',{who:'adam',warn:{key:'suspect:adam',val:susp(s,'adam')}}))}
-    else if((trust(s,'adam')<60&&marek(s).shaking||trust(s,'adam')<58&&marek(s).fell)&&warnOk(s,'marek',100-trust(s,'adam')))out.push(H('ostrzezenie:marek','ostrzezenie',
+    else if(heardLine(s)&&(trust(s,'adam')<60&&marek(s).shaking||trust(s,'adam')<58&&marek(s).fell)&&warnOk(s,'marek',100-trust(s,'adam')))out.push(H('ostrzezenie:marek','ostrzezenie',
       'Marek się od ciebie odsuwa. Napisz do niego, zanim przygarnie go ktoś inny. Dobre słowo nic nie kosztuje, a zostanie nam dłużny.','Marek is drifting away from you. Write to him before someone else takes him in. A kind word costs nothing, and he will owe us.',{who:'adam',warn:{key:'marek',val:100-trust(s,'adam')}}));
     return out;
   }

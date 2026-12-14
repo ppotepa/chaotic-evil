@@ -10,17 +10,16 @@ const impl={
     draw:()=>chatHtml(),status:()=>L('Połączono','Connected'),scrollEnd:'.messages',keepDraft:true,
     what:()=>state.activeNpc,
     badge:()=>({unread:Object.values(state.unread||{}).reduce((a,b)=>a+(b||0),0),typing:pending.has(state.activeNpc)?name(state.activeNpc)+' '+L('pisze…','is typing…'):null}),
-    onOpen:()=>readContact(state.activeNpc),
     afterOpen:()=>tutorialDid(0),
-    onReveal:()=>{readContact(state.activeNpc);OS.refresh('chat')},
+    onReveal:()=>OS.refresh('chat'),
     controls:{
       send:()=>sendChat({source:OS.input.actor()}),   // who presses: 'player', or 'ego' when the runner does
       'chat.box':()=>focusField('chat.box'),
       contact:(d,el)=>{
         const box=OS.input.field('chat.box');
-        if(box&&d.contact===state.activeNpc){readContact(d.contact);if(el)el.querySelector('.unread')?.remove();return}
+        if(box&&d.contact===state.activeNpc){if(el)el.querySelector('.unread')?.remove();return}
         if(box)chatDrafts[state.activeNpc]=box.value;
-        state.activeNpc=d.contact;readContact(d.contact);OS.refresh('chat');OS.refresh('icons');tutorialDid(1);
+        state.activeNpc=d.contact;OS.refresh('chat');OS.refresh('icons');tutorialDid(1);
       }
     }
   },

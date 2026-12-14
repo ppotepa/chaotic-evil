@@ -3,7 +3,7 @@ globalThis.EGO=globalThis.EGO||{};
  * step that "Zrób to" performs; state.hints.lessons[key]=day keeps it to once. The diary's last line (lessonLine) says what the day taught. */
 EGO.lessons=(()=>{
 const {LEARN,lang,form,pname}=EGO.T;
-const {FINALE_DAY,OPEN,store,club,gone,ledger}=EGO.F;
+const {FINALE_DAY,OPEN,store,club,gone,ledger,nowOf}=EGO.F;
 const {H,OPEN_STEP,WIN}=EGO.S;
 const {bridge}=EGO.F;
   const LESSONS=[
@@ -18,11 +18,13 @@ const {bridge}=EGO.F;
       return H('lekcja:legend','lekcja',`„Moja legenda” w profilu: co ${form(id,'dat')} o sobie naopowiadałeś. Dwie wersje to wpadka. Sprawdź.`,`"My legend" in the profile: what you told ${pname(id,true)} about yourself. Two versions are a slip. Check.`,{who:id,lesson:'legend',step:OPEN_STEP('profile',{who:id,tab:'archive',ring:WIN('profile')})})}},
     {key:'meeting',day:7,from:17*60+30,make:s=>H('lekcja:meeting','lekcja','Zebranie za pół godziny. Otwórz forum: ludzie powtarzają tam to, co wiedzą. Nasze słowa w ich ustach.','The meeting is in half an hour. Open the forum: people repeat what they know there. Our words in their mouths.',{lesson:'meeting',step:OPEN_STEP('web',{page:'forum',ring:WIN('web')})})}
   ];
-  const LESSON_AT=16*60;
+  const LESSON_AT=16*60,AGAIN=90;   // a lesson of the day stays on offer until it is taken or the day ends; shown again after AGAIN game minutes
   function lessons(s){
     const h=store(s),out=[];
     for(const L of LESSONS){
       if(L.day!==s.day||(L.from&&(s.minute||0)<L.from)||(h&&h.lessons&&h.lessons[L.key]!==undefined))continue;
+      const at=h&&h.lessonAt&&h.lessonAt[L.key];
+      if(Number.isFinite(at)&&nowOf(s)>=at&&nowOf(s)-at<AGAIN)continue;
       try{out.push(L.make(s))}catch(e){}
     }
     return out;

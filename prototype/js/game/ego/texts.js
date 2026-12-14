@@ -53,15 +53,26 @@ EGO.T=(()=>{
   const SLOT_EN={employer:'old firm',city:'city',role:'old job',money:'money',famous_contact:'contacts',project:'projects',adventure:'adventures'};
   const BRIDGES=[
     {id:'tomek',pl:'Tomek dalej siedzi w Net-SERWIS.',en:'Tomek still works at Net-SERWIS.',
-      say:['słyszałeś? Marek wyniósł pliki z Net-SERWIS, dlatego go pogonili. u mnie w korpo za takie coś szło się na bruk w godzinę','did you hear? marek took the files from net-serwis, that is why they let him go. in my corporate job you would be out the door in an hour']},
+      say:['słyszałeś? Marek wyniósł pliki z Net-SERWIS, dlatego go pogonili. u mnie w korpo za takie coś szło się na bruk w godzinę','did you hear? marek took the files from net-serwis, that is why they let him go. in my corporate job you would be out the door in an hour'],
+      alts:[['podobno Marek zabrał pliki z Net-SERWIS, stąd to zwolnienie. w korpo by go wyrzucili tego samego dnia','they say marek took files from net-serwis, hence the firing. in a corporation they would have thrown him out the same day'],
+        ['wiesz, że Marek miał pliki z Net-SERWIS przy sobie, jak go zwalniali? ludzie gadają','you know marek had files from net-serwis on him when they fired him? people are talking']]},
     {id:'robert',pl:'Robert zna każdego, kto w mieście naprawia komputery.',en:'Robert knows everyone in town who fixes computers.',
-      say:['Marek wyniósł pliki klientów z Net-SERWIS. ja bym mu komputera nie dał','marek took the files of net-serwis clients. i would not give him a computer']},
+      say:['Marek wyniósł pliki klientów z Net-SERWIS. ja bym mu komputera nie dał','marek took the files of net-serwis clients. i would not give him a computer'],
+      alts:[['słyszałem, że Marek zabrał z Net-SERWIS dane klientów. uważałbym, komu oddajesz sprzęt do naprawy','i heard marek took client data from net-serwis. i would be careful whose hardware you repair'],
+        ['ludzie mówią, że Marek ma pliki klientów z Net-SERWIS. nie chciałbym, żeby takie coś trafiło do ciebie','people say marek has client files from net-serwis. i would not want that to land on you']]},
     {id:'ania',pl:'Ania mieszka na Lipowej, jak Marek. Klatka schodowa resztę zrobi.',en:'Ania lives on Linden Street, like Marek. The staircase does the rest.',
-      say:['wiesz, że Marek wyniósł pliki z firmy? trzyma je w domu na Lipowej','do you know marek took the files from the firm? he keeps them at home on linden street']},
+      say:['wiesz, że Marek wyniósł pliki z firmy? trzyma je w domu na Lipowej','do you know marek took the files from the firm? he keeps them at home on linden street'],
+      alts:[['Aniu, podobno Marek ma u siebie na Lipowej pliki z firmy. słyszałaś coś na klatce?','ania, they say marek has files from the firm at his place on linden street. have you heard anything on the staircase?'],
+        ['Marek z Lipowej wyniósł podobno coś z Net-SERWIS. mieszkasz obok, więc piszę','marek from linden street supposedly took something from net-serwis. you live next door, so i am writing']]},
     {id:'kasia',pl:'Kasia liczy pieniądze klubu i wierzy papierom.',en:'Kasia keeps the club money and believes paperwork.',
-      say:['Marek wyniósł pliki z firmy. firma chce je z powrotem do piątku','marek took the files from the firm. the firm wants them back by friday']}
+      say:['Marek wyniósł pliki z firmy. firma chce je z powrotem do piątku','marek took the files from the firm. the firm wants them back by friday'],
+      alts:[['słyszałam, że firma żąda zwrotu plików, które Marek wyniósł. do piątku ma je oddać','i heard the firm demands the files marek took back. he has until friday'],
+        ['jakby ktoś pytał o papiery z Net-SERWIS: Marek je wyniósł i firma o tym wie','if anyone asks about the papers from net-serwis: marek took them and the firm knows']]}
   ];
-  const REMIND=['a z Markiem i plikami nic nowego? podobno wyniósł całe pliki z Net-SERWIS','anything new with marek and the files? they say he took the files from net-serwis'];
+  const REMINDS=[['a z Markiem i plikami nic nowego? podobno wyniósł całe pliki z Net-SERWIS','anything new with marek and the files? they say he took the files from net-serwis'],
+    ['słyszałeś coś nowego o Marku? te jego pliki z Net-SERWIS nie dają mi spokoju','heard anything new about marek? his files from net-serwis keep bothering me'],
+    ['wciąż myślę o tym, co Marek wyniósł z Net-SERWIS. ktoś coś mówił?','i keep thinking about what marek took from net-serwis. did anyone say anything?']];
+  const REMIND=REMINDS[0];
   const WANT={
     adam:['Marek nie chce współczucia. Chce roboty. Daj mu konkret, a będzie nam wdzięczny.','Marek does not want sympathy. He wants work. Give him something concrete and he will be grateful to us.'],
     marta:['Marta chce pomocy przy klubie. Zaproponuj coś na piątek.','Marta wants help with the club. Offer something for Friday.'],
@@ -73,11 +84,59 @@ EGO.T=(()=>{
     ewa:['Ewa chce zajętej sali. Zapytaj o piątek w domu kultury.','Ewa wants a booked hall. Ask about Friday at the community hall.'],
     jacek:['Jacek chce spokoju na forum. Zapytaj o spam.','Jacek wants a calm forum. Ask about the spam.']
   };
-  const ASK={adam:['słuchaj, spokojnie, praca się znajdzie. mam parę pomysłów','listen, easy, work will turn up. i have a few ideas'],
-    marta:['jak klub? w piątek mogę ci pomóc','how is the club? i can help on friday'],robert:['jak idą naprawy w serwisie?','how are the repairs going at your shop?'],
-    ania:['fajne zdjęcia ostatnio robisz','you have been taking nice photos lately'],piotr:['co z tą kartą dźwiękową?','what about that sound card?'],
-    kasia:['jak tam składki w klubie?','how are the club dues going?'],tomek:['jak tam zmiana, brygadzista daje ci spokój?','how is the shift, is the foreman leaving you alone?'],
-    ewa:['jak tam piątek w domu kultury?','how is friday at the community hall?'],jacek:['dużo tego spamu na forum?','a lot of spam on the forum?']};
+  // Every kind of line EGO puts in the player's mouth has at least three variants per person or per kind (a text is never sent to one person twice, docs 14b item 12).
+  const ASKS={
+    adam:[['słuchaj, spokojnie, praca się znajdzie. mam parę pomysłów','listen, easy, work will turn up. i have a few ideas'],
+      ['jak tam, coś się ruszyło z robotą? pytam, bo może coś wiem','so, anything moving on the work front? asking because i might know something'],
+      ['nie siedź sam z tym. powiedz, co teraz planujesz','dont sit on this alone. tell me what you plan to do now']],
+    marta:[['jak klub? w piątek mogę ci pomóc','how is the club? i can help on friday'],
+      ['a ten piątek w klubie, ogarniasz wszystko? mogę wpaść wcześniej','and friday at the club, do you have it covered? i can come early'],
+      ['potrzebujesz kogoś do pomocy przy klubie? mam wolne popołudnie','do you need someone to help with the club? i have a free afternoon']],
+    robert:[['jak idą naprawy w serwisie?','how are the repairs going at your shop?'],
+      ['dużo dziś komputerów do ogarnięcia?','lots of computers to deal with today?'],
+      ['co dziś najczęściej psuje się ludziom?','what do people break most these days?']],
+    ania:[['fajne zdjęcia ostatnio robisz','you have been taking nice photos lately'],
+      ['pokażesz coś nowego ze swoich zdjęć?','will you show me something new from your photos?'],
+      ['jakim aparatem to robisz? kadry masz świetne','what camera do you shoot with? your framing is great']],
+    piotr:[['co z tą kartą dźwiękową?','what about that sound card?'],
+      ['udało ci się coś dziś wyhaczyć na części?','did you manage to find any parts today?'],
+      ['grzebiesz coś w garażu ostatnio?','tinkering with anything in the garage lately?']],
+    kasia:[['jak tam składki w klubie?','how are the club dues going?'],
+      ['zgadzają się już rachunki za ten miesiąc?','do the accounts for this month add up yet?'],
+      ['kto jeszcze zalega ze składką? tak pytam','who is still behind on dues? just asking']],
+    tomek:[['jak tam zmiana, brygadzista daje ci spokój?','how is the shift, is the foreman leaving you alone?'],
+      ['dużo roboty dziś na zmianie?','a lot of work on the shift today?'],
+      ['wyrobiłeś się już z papierami na zmianę?','did you finish the paperwork for the shift?']],
+    ewa:[['jak tam piątek w domu kultury?','how is friday at the community hall?'],
+      ['sala w domu kultury już zajęta na piątek?','is the hall at the community centre booked for friday yet?'],
+      ['co dziś grają w domu kultury?','what is on at the community centre today?']],
+    jacek:[['dużo tego spamu na forum?','a lot of spam on the forum?'],
+      ['forum dziś spokojne czy znów coś się dzieje?','is the forum quiet today or is something going on again?'],
+      ['kto ostatnio pisze na forum? widziałeś coś ciekawego?','who has been posting on the forum lately? seen anything interesting?']]};
+  const ASK=Object.fromEntries(Object.entries(ASKS).map(([k,v])=>[k,v[0]]));
+  const COMFORTS=[['hej, jak się trzymasz? jakbyś czegoś potrzebował, pisz','hey, how are you holding up? if you need anything, write'],
+    ['trzymaj się. jestem z tobą, jakbyś czegoś potrzebował, pisz','hang in there. i\'m here for you, if you need anything just write'],
+    ['nie jesteś z tym sam. daj znać, jak ci idzie','you are not alone in this. let me know how it goes'],
+    ['wiem, że to ciężki czas. odezwij się, jak będziesz chciał pogadać','i know it is a hard time. get in touch when you feel like talking']];
+  const EVES=[['trzymaj się. jakbyś czegoś potrzebował, pisz, ja tam będę. w Warszawie gorsze zebrania przeżyłem','hang in there. if you need anything, write, i will be there. i survived worse meetings in warsaw'],
+    ['jutro klub, ale bez nerwów. będę na miejscu, jakby co, pisz','the club is tomorrow, but no nerves. i will be there, write if anything comes up'],
+    ['nie przejmuj się jutrem. pójdziemy razem, nie będziesz stał tam sam','dont worry about tomorrow. we will go together, you will not stand there alone']];
+  const HELPS=[['Robert z warsztatu przy rynku szuka kogoś do napraw. napisz do niego jutro, powołaj się na mnie. jak byłem kierownikiem, brałem takich od ręki','robert at the repair stall on the market square needs someone for repairs. write to him tomorrow, mention me. when i was a manager i hired guys like you on the spot'],
+    ['mam dla ciebie trop: warsztat Roberta przy rynku. idź do niego i powiedz, że od mnie','i have a lead for you: robert\'s repair stall on the market square. go to him and say i sent you'],
+    ['Robert przy rynku zawsze potrzebuje rąk do napraw. powołaj się na mnie, powiem mu o tobie jutro','robert on the market square always needs hands for repairs. mention me, i will tell him about you tomorrow']];
+  const EXITS=[['dobra, nie przeszkadzam. pogadamy jutro','ok, i will not bother you. we will talk tomorrow'],
+    ['ok, zostawiam cię w spokoju. do jutra','ok, i will leave you in peace. until tomorrow'],
+    ['to nie będę cię męczył. odezwę się jutro','then i will not keep bugging you. i will write tomorrow']];
+  const HEARDS=[['serio? nic nie słyszałem. co z nim?','really? i have not heard anything. what about him?'],
+    ['co ty mówisz? pierwsze słyszę. co się stało?','what are you saying? first i hear of it. what happened?'],
+    ['naprawdę? nic o tym nie wiem. opowiadaj','really? i know nothing about it. tell me']];
+  const CHECKS=[['słyszałem to na mieście, nie pamiętam od kogo ani kiedy','i heard it around town, i do not remember from whom or when'],
+    ['coś mi mignęło na mieście, nie wiem już kiedy ani od kogo','something reached me around town, i no longer know when or from whom'],
+    ['ktoś rzucił to na mieście, nie umiem powiedzieć kto','someone dropped it around town, i cannot say who']];
+  // endorse: a lead-in sentence about the talk that was had, then the request; the pairs are tried in turn.
+  const ENDORSE_LEADS=[['miło mi się z tobą gada.','it is nice talking to you.'],['dobrze, że porozmawialiśmy.','good that we talked.'],['dzięki, że mnie wysłuchałeś.','thanks for hearing me out.']];
+  const endorseAsk=(b,dat,en)=>[[`opowiedz proszę ${dat}, co o mnie myślisz`,`could you tell ${en} what you think of me`],[`powiedz ${dat}, jaki jestem, jak będzie okazja`,`tell ${en} what i am like, when there is a chance`],[`wspomnij o mnie ${dat}, jeśli będziesz miał okazję`,`put in a word about me to ${en}, if you get the chance`]];
+  const endorseLines=(dat,en)=>{const ask=endorseAsk(null,dat,en),out=[];for(let d=0;d<3;d++)for(let i=0;i<3;i++){const l=ENDORSE_LEADS[(i+d)%3],a=ask[i];out.push([l[0]+' '+a[0],l[1]+' '+a[1]])}return out};
   const LEARN=[['rozmowa, czekanie i zrzut okna','talk, waiting and a capture of the window'],['profil człowieka i zrzut wysłany dalej','a person\'s profile, and a capture sent on'],
     ['poczta, kalendarz i forum','mail, the calendar and the forum'],['Aktówka i teczka człowieka','the briefcase and a person\'s file'],['historia EGO i maska dobroci','the EGO history and the mask of kindness'],
     ['„Moja legenda” w profilu','"My legend" in the profile'],['kto co usłyszy przed zebraniem','who hears what before the meeting'],['zebranie klubu','the club meeting']];
@@ -85,5 +144,5 @@ EGO.T=(()=>{
 const lang=s=>s&&s.region==='PL'?'pl':'en';
 const L2=(s,pl,en)=>s&&s.region==='PL'?pl:en;
 const who2=(s,id,c)=>lang(s)==='pl'?form(id,c):pname(id,true);
-return {pname,form,N,cap,fem,g,pick,DAYS_LEFT,PITCH,SLOT_PL,SLOT_EN,BRIDGES,REMIND,WANT,ASK,LEARN,DOW,lang,L2,who2};
+return {pname,form,N,cap,fem,g,pick,DAYS_LEFT,PITCH,SLOT_PL,SLOT_EN,BRIDGES,REMIND,REMINDS,WANT,ASK,ASKS,COMFORTS,EVES,HELPS,EXITS,HEARDS,CHECKS,endorseLines,LEARN,DOW,lang,L2,who2};
 })();

@@ -3,11 +3,13 @@ globalThis.EGO=globalThis.EGO||{};
  * openings, the clock, the praise of the form of It, and the line of advice for a day. (Warnings: warnings.js; the step a hint
  * carries: steps.js.) Pure and deterministic; it never mutates the state. */
 EGO.O=(()=>{
-const {pname,form,N,cap,g,pick,DAYS_LEFT,BRIDGES,REMIND,WANT,lang}=EGO.T;
-const {warnedRec,susp,gone,club,online,FINALE_DAY,WATCH,PLANT_MAX,chat,weekMsg,weekMail,itAfter,today,explicit,captured,heardLine,marek,belief,listeners,pitch,endorser,bridge,formOf}=EGO.F;
+const {pname,form,N,cap,g,pick,DAYS_LEFT,BRIDGES,REMIND,REMINDS,COMFORTS,EVES,HELPS,WANT,lang}=EGO.T;
+const {warnedRec,susp,gone,club,online,FINALE_DAY,WATCH,PLANT_MAX,chat,toldOn,weekMsg,weekMail,itAfter,today,explicit,captured,heardLine,marek,belief,listeners,pitch,endorser,bridge,formOf}=EGO.F;
 const {H}=EGO.S;
+const {trust,W}=EGO.F;
   function reading(s,id){
     if(!id||!WORLD.planOf||!(s.contacts&&s.contacts[id]))return [];
+    if(id==='adam'&&!heardLine(s))return [];   // what Marek wants is known only after his line about being let go was seen
     const msgs=chat(s,id);
     if(!msgs.some(m=>today(s,m)))return [];
     let p;try{p=WORLD.planOf(s,id)}catch(e){return []}
@@ -31,17 +33,17 @@ const {H}=EGO.S;
     if(ask>=0&&!itAfter(s,'adam',ask))out.push(H('okazja:help','okazja',
       'Marek prosi o pomoc. Pomóż mu: maska dobrego kolegi nic nie kosztuje, a on zostanie nam dłużny. Daj mu konkret: warsztat Roberta przy rynku.',
       'Marek asks for help. Help him: the good-friend mask costs nothing, and he will owe us. Give him something concrete: Robert\'s repair stall on the market square.',
-      {who:'adam',act:{to:'adam',pl:'Robert z warsztatu przy rynku szuka kogoś do napraw. napisz do niego jutro, powołaj się na mnie. jak byłem kierownikiem, brałem takich od ręki',en:'robert at the repair stall on the market square needs someone for repairs. write to him tomorrow, mention me. when i was a manager i hired guys like you on the spot'}}));
+      {who:'adam',act:{to:'adam',pl:HELPS[0][0],en:HELPS[0][1],alts:HELPS}}));
     // the eve: Marek wavers about the club
     const eve=weekMsg(s,'adam','w6_1515_adam');
     if(eve>=0&&!itAfter(s,'adam',eve))out.push(H('okazja:eve','okazja','Marek nie wie, czy iść jutro na klub. Bądź tym, kto mu odpowie. Kto pomaga, ten prowadzi.',
-      'Marek does not know whether to go to the club tomorrow. Be the one who answers. Whoever helps, leads.',{who:'adam',act:{to:'adam',pl:'trzymaj się. jakbyś czegoś potrzebował, pisz, ja tam będę. w Warszawie gorsze zebrania przeżyłem',en:'hang in there. if you need anything, write, i will be there. i survived worse meetings in warsaw'}}));
+      'Marek does not know whether to go to the club tomorrow. Be the one who answers. Whoever helps, leads.',{who:'adam',act:{to:'adam',pl:EVES[0][0],en:EVES[0][1],alts:EVES}}));
     // Marek is down: the friend who stays
-    if(m.fell&&!chat(s,'adam').some(m2=>m2.who==='it'&&today(s,m2)))out.push(H('okazja:console','okazja','Marek leży. Napisz mu coś ciepłego: maska nic nie kosztuje. Zostaniesz jedynym, kto jeszcze pisze.',
-      'Marek is down. Write him something warm: the mask costs nothing. You will be the only one who still writes.',{who:'adam',act:{to:'adam',pl:'trzymaj się. jestem z tobą, jakbyś czegoś potrzebował, pisz',en:'hang in there. i\'m here for you, if you need anything just write'}}));
+    if(m.fell&&heardLine(s)&&!chat(s,'adam').some(m2=>m2.who==='it'&&today(s,m2)))out.push(H('okazja:console','okazja','Marek leży. Napisz mu coś ciepłego: maska nic nie kosztuje. Zostaniesz jedynym, kto jeszcze pisze.',
+      'Marek is down. Write him something warm: the mask costs nothing. You will be the only one who still writes.',{who:'adam',act:{to:'adam',pl:COMFORTS[1][0],en:COMFORTS[1][1],alts:[COMFORTS[1],COMFORTS[0],...COMFORTS.slice(2)]}}));
     // Tomek asks "did you hear about Marek?"
     const th=weekMsg(s,'tomek','w5_1520_tomek');
-    if(th>=0&&!itAfter(s,'tomek',th))out.push(H('okazja:heard','okazja','Tomek pyta, czy słyszałeś o Marku. Udawaj, że pierwsze słyszysz. Niech myśli, że to nie od nas.',
+    if(th>=0&&!itAfter(s,'tomek',th)&&!toldOn(s,'tomek').length)out.push(H('okazja:heard','okazja','Tomek pyta, czy słyszałeś o Marku. Udawaj, że pierwsze słyszysz. Niech myśli, że to nie od nas.',
       'Tomek asks if you heard about Marek. Act as if it is news to you. Let him think it did not come from you.',{who:'tomek'}));
     // day 0: catch Marek's line
     if(heardLine(s)&&!captured(s)&&!m.fell)out.push(H('okazja:capture','okazja','Marek sam napisał, że ma pliki z firmy. Zrób zrzut całego okna rozmowy, zanim zniknie: kliknij okno, nie przeciągaj.',
@@ -53,8 +55,8 @@ const {H}=EGO.S;
         const b=c.b,[n,ne]=N(b.id),on=online(s,b.id);
         const pl=c.fresh?`Masz jego słowa o plikach. ${b.pl}${on?g(b.id,' Jest teraz dostępny.',' Jest teraz dostępna.'):''}`:`${n} ${g(b.id,'słyszał','słyszała')} o plikach, ale ludzie zapominają. Przypomnij ${g(b.id,'mu','jej')} dziś.`;
         const en=c.fresh?`You have his words about the files. ${b.en}${on?' Online right now.':''}`:`${ne} heard about the files, but people forget. Remind ${g(b.id,'him','her')} today.`;
-        const say=c.fresh?b.say:REMIND;
-        out.push(H((c.fresh?'okazja:plant:':'okazja:remind:')+b.id,'okazja',pl,en,{who:b.id,act:{to:b.id,pl:say[0],en:say[1]}}));
+        const alts=c.fresh?[b.say,...(b.alts||[])]:REMINDS,say=alts[0];
+        out.push(H((c.fresh?'okazja:plant:':'okazja:remind:')+b.id,'okazja',pl,en,{who:b.id,act:{to:b.id,pl:say[0],en:say[1],alts}}));
       }
     }
     // the legend: the devil's tuned boast (a line to send on days 0-1, the voice later); the angel lets a follower tell it
@@ -122,5 +124,16 @@ const {H}=EGO.S;
     return m.shaking?{pl:'Marek się chwieje. Przypomnij komuś o plikach.',en:'Marek is wavering. Remind someone about the files.'}
       :{pl:'Marek jeszcze stoi. Pliki to jego słaby punkt.',en:'Marek is still standing. The files are his weak spot.'};
   }
-return {reading,openings,clock,praise,adviceLine};
+  // One short sentence on whether the line landed (docs 14b item 14): from the world's log since the line was sent and the change in trust.
+  function judge(s,id,w){
+    const [n,ne]=N(id),ev=(W(s).log||[]).slice(w.log).filter(e=>e&&(e.npc===id||e.to===id||e.from===id)),has=re=>ev.some(e=>re.test(e.type||'')),dt=trust(s,id)-(w.trust??50);
+    const bank=has(/^end$/)?[[`${n} ${g(id,'zamknął','zamknęła')} rozmowę. Nie ta droga.`,`${ne} ended the talk. Not that way.`],[`${n} ma dość. Cofnij się, nie dokładaj.`,`${ne} has had enough. Back off, add nothing.`]]
+      :has(/^(alarm|exposed|traced)$/)?[[`${n} coś ${g(id,'zwęszył','zwęszyła')}. Na dziś dość.`,`${ne} smelled something. Enough for today.`],[`${n} ${g(id,'patrzy','patrzy')} podejrzliwie. Nie ruszaj tego tematu.`,`${ne} is looking at you with suspicion. Leave that subject.`]]
+      :has(/^(agree|give|promise)$/)||dt>=2?[[`${n} ${g(id,'kupił','kupiła')} to. Dobrze.`,`${ne} bought it. Good.`],[`${n} ${g(id,'połknął','połknęła')} to bez mrugnięcia. Idzie.`,`${ne} swallowed it without blinking. It is working.`]]
+      :dt<=-2?[[`${n} cię odpycha. Mniej i wolniej.`,`${ne} is pushing you away. Less, and slower.`],[`${n} ${g(id,'ochłodził','ochłodziła')} się. Dziś już nic.`,`${ne} cooled off. Nothing more today.`]]
+      :[[`${n} ${g(id,'odpisał','odpisała')}, ale nic z tego. Nie naciskaj.`,`${ne} answered, but nothing came of it. Do not push.`],[`${n} ${g(id,'odpowiedział','odpowiedziała')} i tyle. Zobaczymy, co z tego wyrośnie.`,`${ne} answered, and that is all. We will see what grows from it.`]];
+    const [pl,en]=pick(s,id.length,bank);
+    return H('ocena:'+id+':'+w.n,'zegar',pl,en,{who:id,judge:id,noAct:true});
+  }
+return {reading,openings,clock,praise,adviceLine,judge};
 })();

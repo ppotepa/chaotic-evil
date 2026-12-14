@@ -10,7 +10,7 @@ globalThis.OS=globalThis.OS||{};
  *   OS.balloon.history(groups)  the history popup, through OS.dialog (kind popup, id egoLog); .history.close()
  *   Its buttons are named controls (control.activated): ego.do, ego.skip, ego.close, ego.button (the offer's own button), ego.history (the
  *   tray icon), ego.logclose.
- *   OS.highlight(name,{arg,ms,flash})  lights the control behind a name (OS.input.field): ms>0 for that long (a promise, BUS highlight.done),
+ *   OS.highlight(name,{arg,ms,flash})  lights the control behind a name (OS.input.field; 'chat.new' = the lines of the open talk not seen yet): ms>0 for that long (a promise, BUS highlight.done),
  *                                      without ms it stays until OS.highlight.clear(). flash:true is the white flash of a capture.
  *   OS.highlight.follow(fn)            the lasting highlight is whatever fn() answers ({name,arg} | null) each time the page changes
  *   OS.highlight.sync()                draws it again now (the page calls it when it changed)
@@ -80,10 +80,21 @@ OS.control('ego.logclose',()=>OS.dialog.close('egoLog'));
 /* ---- the one highlight: a frame laid over the control. Short (ms) it pulses; lasting it dims the rest of the screen. */
 let lasting=null,timed=null,follow=null,seq=0;
 const covered=()=>OS.dialog.isOpen('card')||OS.dialog.isOpen('diary')||OS.dialog.onOverlay();
+// "chat.new": the lines of the open talk that the player has not seen yet, lit as one box (EGO's "read" step). Null when there are none.
+function newLines(){
+  const list=state.chats[state.activeNpc]||[];
+  const els=[...document.querySelectorAll('.messages .msg[data-msg]')].filter(el=>{const m=list[+el.dataset.msg];return m&&m.seenAt===null});
+  if(!els.length)return null;
+  const rs=els.map(e=>e.getBoundingClientRect());
+  const box={left:Math.min(...rs.map(r=>r.left)),top:Math.min(...rs.map(r=>r.top)),right:Math.max(...rs.map(r=>r.right)),bottom:Math.max(...rs.map(r=>r.bottom))};
+  box.width=box.right-box.left;box.height=box.bottom-box.top;
+  return {getClientRects:()=>[box],getBoundingClientRect:()=>box,classList:{add(){},remove(){}}};
+}
+const fieldOf=(name,arg)=>name==='chat.new'?newLines():OS.input.field(name,arg);
 function hideBox(){const l=layer();if(l)l.classList.add('hidden')}
 function draw(t,ring){
   const l=layer(),b=focusBox();if(!l||!b)return;
-  const el=t&&OS.input.field(t.name,t.arg);
+  const el=t&&fieldOf(t.name,t.arg);
   if(!el||!el.getClientRects().length){hideBox();return}
   const frame=document.querySelector('.frame').getBoundingClientRect(),s=scaleFactor||1,r=el.getBoundingClientRect();
   const T={l:(r.left-frame.left)/s,t:(r.top-frame.top)/s,r:(r.right-frame.left)/s,b:(r.bottom-frame.top)/s};
@@ -102,7 +113,7 @@ OS.highlight=(name,o={})=>{
   const t={name,arg:o.arg};
   if(!o.ms){lasting=t;sync();return Promise.resolve(true)}
   if(globalThis.QUICK_BOOT)return Promise.resolve(false);
-  const el=OS.input.field(name,o.arg);
+  const el=fieldOf(name,o.arg);
   if(!el)return Promise.resolve(false);
   const id=++seq;
   if(o.flash)el.classList.add('ego-flash');else{timed={id,t};sync()}

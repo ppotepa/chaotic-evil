@@ -6,7 +6,7 @@ const assert = require('node:assert/strict');
 const { load } = require('../helpers/load-game.cjs');
 const { sandbox } = require('../helpers/game.cjs');
 
-const loader = load({ suffix: `({get state(){return state}, WORLD, WCL, PIPE, HINTS, CLOCK, ENDING, ProfileWin, OVERMIND_PLAY, LLMHOOK})` });
+const loader = load({ suffix: `({TALK, get state(){return state}, WORLD, WCL, PIPE, HINTS, CLOCK, ENDING, ProfileWin, OVERMIND_PLAY, LLMHOOK})` });
 const J = x => JSON.parse(JSON.stringify(x));
 
 function game({ region = 'PL', day = 1, minute = 20 * 60, seed = 'legend-test' } = {}) {
@@ -244,6 +244,9 @@ test('EGO: the devil suggests a tuned boast (a line on days 0-1), warns on two v
   const c = game({ day: 3, minute: 17 * 60 });
   c.s.chats.jacek.push({ who: 'it', at: '16:00', day: 3, text: 'hej' });
   say(c.g, c.s, 'ania', 'pracowałem w Warszawie');
+  // the angel needs the boast to have been said in the chat and answered, and the answer read (docs/game-model.md 14b items 11 and 13)
+  c.g.TALK.add(c.s, { chat: 'ania', who: 'it', at: '16:30', day: 3, text: 'pracowałem w Warszawie', source: 'player' });
+  c.g.TALK.add(c.s, { chat: 'ania', who: 'npc', at: '16:31', day: 3, text: 'o, ciekawe', source: 'reply.bank' }).seenAt = { day: 3, minute: 16 * 60 + 40 };
   let e = null;
   for (let i = 0; i < 20 && !e; i++) { const x = c.g.HINTS.next(c.s, {}); if (!x) { c.s.minute += 20; continue; } if (/^okazja:endorse:/.test(x.id)) e = x; else { c.g.HINTS.mark(c.s, x); c.s.minute += 20; } }
   assert.ok(e, 'an endorsement is suggested'); assert.match(e.id, /^okazja:endorse:ania\+/); assert.equal(e.side, 'angel');

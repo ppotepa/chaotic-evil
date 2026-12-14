@@ -114,7 +114,8 @@ function startAnswer(st,id,e,job){
   const hook=typeof LLMHOOK!=='undefined'&&typeof LLMHOOK.reply==='function'?LLMHOOK.reply:null;
   const opts={topic:e.topic,channel:'chat',source:e.source,claims:e.claims,presence:{late:lateMinutes(st,e),unread:e.n}};
   job.opts=opts;
-  job.answer=hook?Promise.resolve().then(()=>hook(st,id,e.text,opts)).catch(()=>null):Promise.resolve(null);
+  // A hook that throws is a failed model (PIPE.turn then sends the neutral line); no hook at all is the offline bank.
+  job.answer=hook?Promise.resolve().then(()=>hook(st,id,e.text,opts)).catch(()=>({failed:'error'})):Promise.resolve(null);
   job.answer.then(r=>{job.ready=true;job.result=r});
 }
 const lateMinutes=(st,e)=>(st.day-e.since.day)*1440+(st.minute-e.since.minute);

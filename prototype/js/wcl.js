@@ -39,8 +39,8 @@
   const GIVE_KINDS = ['fact', 'file'];
   // Over budget, encode drops whole lines, least important first: kinds in this order; within a kind the last line
   // first, except @LAST, which loses its oldest lines and keeps the newest LIM.keepLast. Never dropped:
-  // @WCL @D @TASK @NPC @LIFE @IMG @MEM @OPEN @GAP @PLAN @TOWN. @IGNORED goes after @BEL and @CAP and before @LAST; @CAP before @NEWS and @LEGEND.
-  const DROP_ORDER = ['@NEWS', '@LEGEND', '@THREAD', '@BEL2', '@KNOWS', '@CAP', '@BEL', '@IGNORED', '@LAST', '@CHAN', '@NOW', '@WHO'];
+  // @WCL @D @TASK @NPC @LIFE @IMG @MEM @OPEN @GAP @PLAN @TOWN. @IGNORED goes after @BEL and @CAP and before @LAST; @CAP before @NEWS and @LEGEND; @PEOPLE goes after @CAP and before @BEL.
+  const DROP_ORDER = ['@NEWS', '@LEGEND', '@THREAD', '@BEL2', '@KNOWS', '@CAP', '@PEOPLE', '@BEL', '@IGNORED', '@LAST', '@CHAN', '@NOW', '@WHO'];
   // The legend (docs/game-model.md 8.3a): the slots of It's past a BOAST fills, its sizes, and a listener's take in @LEGEND.
   const BOAST_SLOTS = ['employer', 'city', 'role', 'money', 'famous_contact', 'project', 'adventure'];
   const BOAST_SIZES = ['small', 'big', 'absurd', 'humble'];
@@ -218,6 +218,16 @@
     }
     return line;
   }
+  // @PEOPLE: the first names of the people the NPC knows and how (coworker, club, neighbour, family, forum, shop, parish, friend), and, when It asks
+  // for a favour or a word about one of them, `about:"Name: one fact"`. Names are the game's own first names; they count as input for the model.
+  function peopleLine(id, p) {
+    const nm = (x) => String(x == null ? '' : x).replace(/[^\p{L}-]/gu, '').slice(0, 24);
+    const how = (x) => String(x || 'friend').replace(/[^a-z]/g, '').slice(0, 12) || 'friend';
+    const list = (p.list || []).filter((x) => nm(x.name)).map((x) => `${nm(x.name)}:${how(x.how)}`);
+    let line = `@PEOPLE ${id} ${list.join(' ')}`;
+    if (p.about && nm(p.about.name) && p.about.fact) line += ` about:${encStr(`${nm(p.about.name)}: ${p.about.fact}`, 90)}`;
+    return line;
+  }
   // Drops lines by DROP_ORDER until the text (lines + newlines) fits `budget`.
   function fit(L, budget) {
     let size = L.reduce((n, l) => n + l.length + 1, 0);
@@ -239,7 +249,7 @@
   }
 
   /* encode(view, task, {budget}) -> string. See docs/wcl.md "Reference implementation" for the view shape.
-   * Order: @WCL @D @TASK @NPC @LIFE @KNOWS @WHO @NOW @BEL @BEL2 @IMG @CAP @THREAD @MEM @CHAN @NEWS @LEGEND @IGNORED @OPEN @GAP @PLAN @LAST @TOWN.
+   * Order: @WCL @D @TASK @NPC @LIFE @KNOWS @WHO @NOW @PEOPLE @BEL @BEL2 @IMG @CAP @THREAD @MEM @CHAN @NEWS @LEGEND @IGNORED @OPEN @GAP @PLAN @LAST @TOWN.
    * The frame records (@WHO @NOW @CHAN @OPEN @GAP) appear when the view carries them (buildView: reply only). */
   function encode(view, task, opts) {
     need(view && typeof view === 'object', 'view must be an object');
@@ -277,6 +287,7 @@
         L.push(`@NOW ${id} at:${encId(n.at || 'home', 'now.at')}` + (n.since ? ` since:${encTime(n.since, 'now.since')}` : '') +
           (n.until ? ` until:${encTime(n.until, 'now.until')}` : '') + ` energy:${n.energy}`);
       }
+      if (v.people && (v.people.list || []).length) L.push(peopleLine(id, v.people));
     }
     L.push(...byLine((v.beliefs || []).map((b) => {
       const via = (b.via || []).length ? ` via:${list(b.via, 'via').replace(/,/g, '<')}` : '';

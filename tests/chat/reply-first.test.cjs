@@ -7,7 +7,7 @@ const { sandbox } = require('../helpers/game.cjs');
 
 // A plain way to get the real offline reply without the page: the same call presenceReply makes.
 function setup() {
-  const g = load({ suffix: `({state, initial, WORLD, CLOCK, PRESENCE, PIPE, OS, sendChat, chatLocked})` })
+  const g = load({ suffix: `({state, initial, WORLD, CLOCK, PRESENCE, PIPE, OS, TALK_ORDER, sendChat, chatLocked})` })
     .run(sandbox());
   const s = g.initial(); g.state.started = true; Object.assign(g.state, s); g.WORLD.ensure(g.state);
   const st = g.state; st.day = 1; st.minute = 15 * 60 + 30;
@@ -75,7 +75,7 @@ test('any scheduled line for that person waits for the reply and a few minutes a
   assert.equal(st.chats.ania.slice(mine + 1).length, 0, 'nothing from her before the reply');
   assert.equal(st.events.some(e => e.id === 'wk_s'), true, 'a status event is not held');
   await answer(g, st, 'ania');
-  while (st.minute < t + 12) g.CLOCK.tick(st);
+  while (st.minute < t + 6 + 2 * g.TALK_ORDER.SPACING + 2) g.CLOCK.tick(st);   // each of her lines comes SPACING game minutes after the one before
   const after = st.chats.ania.slice(mine + 1).map(m => m.week || 'reply');
   assert.deepEqual([...after], ['reply', 'wk_a', 'wk_b']);
 });

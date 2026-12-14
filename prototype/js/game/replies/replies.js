@@ -1,0 +1,136 @@
+'use strict';
+/* REPLIES: the offline voice picks a line for what the player's line does (docs/game-model.md 14b item 15).
+ * act(state, npc, text, opts) -> {act, sub, about, value, via}      (REPLY_ACTS: the classifier, or the act EGO stored with its step)
+ * line(state, npc, cls, outcome) -> [pl, en] | null                  outcome: open | yes | part | deflect | shut (what the plan decides)
+ * neutral(state, npc) -> [pl, en]                                    the line of a person whose model gave nothing: it agrees to nothing
+ * The variant is chosen by the line and the person (a hash, never a roll); a text the person already sent today is never chosen again. Pure. */
+const REPLIES=(()=>{
+const lang=st=>st.region==='PL'?0:1;
+const hash=s=>{let h=2166136261;for(let i=0;i<s.length;i++)h=Math.imul(h^s.charCodeAt(i),16777619);return h>>>0};
+const low=s=>{s=String(s||'').trim();return s&&!/^[A-ZŁŚŻŹĆŃÓĄĘ]{2}/.test(s)?s[0].toLowerCase()+s.slice(1):s};
+const strip=s=>String(s||'').replace(/[.!?]+$/,'');
+const lat=n=>(n%10>=2&&n%10<=4&&!(n%100>=12&&n%100<=14))?'lata':'lat';
+
+// Every slot a line may use, as [pl, en]; a slot with no value is simply absent and the lines that need it are skipped.
+function slotsOf(st,npc,cls){
+  const S={},P=PEOPLE_PROFILE[npc],W=REPLY_BANK.WANT[npc];
+  if(W){S.want=[W.acc,W.en];S.wacc=[W.acc,W.en];S.wloc=[W.loc,W.en];S.want_nom=[W.nom,W.en]}
+  if(P){
+    const w=REPLY_BANK.WORK_OWN[npc]||P.work;
+    S.work=[strip(low(w[0])),strip(low(w[1]))];
+    S.home=[P.home[0],P.home[1]];
+    S.age=[String(P.age),String(P.age)];S.lat=[lat(P.age),''];
+    S.about=[P.about[0],P.about[1]];
+    if(P.interests[0])S.hobby=[low(P.interests[0][0]),low(P.interests[0][1])];
+    if(P.interests[1])S.hobby2=[low(P.interests[1][0]),low(P.interests[1][1])];
+  }
+  if(cls.value)S.v=[cls.value,cls.value];
+  const x=cls.about;
+  if(x&&PEOPLE[x]){
+    const F=NAME_FORMS[x]||{};
+    for(const c of ['nom','gen','dat','acc','ins','loc'])S['x:'+c]=[F[c]||PEOPLE[x].name,PEOPLE[x].en];
+    S.x=S['x:nom'];
+    const fact=ACQUAINT.knows(st,npc,x)?ACQUAINT.fact(st,x):'';
+    if(fact)S.fact=[fact,ACQUAINT.fact({...st,region:'US'},x)];
+  }
+  return S;
+}
+const SLOT_RE=/\{(\w+)(?::(\w+))?\}/g;
+const need=tpl=>[...tpl[0].matchAll(SLOT_RE)].map(m=>m[2]?m[1]+':'+m[2]:m[1]);
+const fits=(tpl,S)=>need(tpl).every(k=>k in S);
+// Casual Polish: no diacritics, lowercase; Ania writes in the feminine.
+const woman=npc=>npc==='ania'||REPLY_BANK.PROPER.has(npc);
+function render(st,npc,tpl,S){
+  const out=[0,1].map(i=>tpl[i].replace(SLOT_RE,(_,k,c)=>{const v=S[c?k+':'+c:k];return v?v[i]:''}));
+  if(!REPLY_BANK.PROPER.has(npc)){
+    let pl=out[0];
+    if(npc==='ania')pl=pl.replace(/([aeiouy])lem\b/g,'$1lam').replace(/lbym\b/g,'labym');
+    out[0]=plainWords(pl);
+  }
+  return out;
+}
+// The texts this person already sent today (PL and EN), folded.
+// everyone=true: the texts of all people today (no two people send the same words in one day, docs/game-model.md 14b item 17).
+function usedToday(st,npc,everyone){
+  const fold=t=>plainWords(String(t||'')).replace(/\s+/g,' ').trim();
+  const used=new Set();
+  for(const id of everyone?Object.keys(st.chats||{}):[npc])for(const m of (st.chats&&st.chats[id])||[]){
+    if(m.who==='it'||m.day!==st.day)continue;
+    for(const t of [m.pl,m.us,m.text])if(t)used.add(fold(t));
+  }
+  return {has:p=>used.has(fold(p[0]))||used.has(fold(p[1]))};
+}
+// The first entry of the pools ([kind, list]), from a start fixed by the line and the person, that fits the slots and was not said today.
+// The pair it returns carries .kind, the pool it came from ("open:boast", "yes:favour.about", "part:Q", "neutral" ...).
+// First a text nobody sent today, then (when the pools ran out) one this person did not send today.
+function pick(st,npc,pools,S,key){
+  for(const everyone of [true,false]){
+    const used=usedToday(st,npc,everyone);
+    for(const [kind,pool] of pools){
+      const list=pool.filter(t=>fits(t,S));
+      if(!list.length)continue;
+      const start=hash(npc+'|'+st.day+'|'+key)%list.length;
+      for(let i=0;i<list.length;i++){
+        const out=render(st,npc,list[(start+i)%list.length],S);
+        if(!used.has(out))return Object.assign(out,{kind});
+      }
+    }
+  }
+  return null;
+}
+const own=(table,npc)=>table[REPLY_BANK.reg(npc)];
+
+function openPools(st,npc,cls,S){
+  const O=REPLY_BANK.OPEN,r=REPLY_BANK.reg(npc),other=r==='c'?'p':'c',g=k=>O[k]?O[k][r]:null,go=k=>O[k]?O[k][other]:null;
+  const known=cls.about&&ACQUAINT.knows(st,npc,cls.about);
+  let keys=[];
+  switch(cls.act){
+    case 'greeting':keys=['greeting'];break;
+    case 'ask_self':keys=[...(cls.sub&&O['ask_self.'+cls.sub]?['ask_self.'+cls.sub]:[]),'ask_self'];break;
+    case 'ask_other':keys=cls.about?(known?['ask_other']:['ask_other.unknown']):['ask_self'];break;
+    case 'favour':keys=cls.about?(known?['favour.about']:['ask_other.unknown','favour.about']):['favour'];break;
+    case 'boast':keys=cls.value?['boast.value','boast']:['boast'];break;
+    case 'thanks':keys=['thanks.'+(cls.sub==='bye'?'bye':'thanks')];break;
+    case 'news':keys=['news'];break;
+    default:keys=[O[cls.act]?cls.act:'other'];
+  }
+  const mk=f=>k=>f(k)?['open:'+k,f(k)]:null;
+  const pools=keys.map(mk(g)).filter(Boolean);
+  // the same act in the other register, then the plain "other" answers: only when the person has run out of their own
+  pools.push(...keys.map(mk(go)).filter(Boolean),mk(g)('other'));
+  return pools;
+}
+const outcomePools=(name,table,npc,cls)=>{
+  const gr=REPLY_BANK.GROUP[cls.act]||'S',r=REPLY_BANK.reg(npc);
+  return [gr,...['Q','P','S'].filter(k=>k!==gr)].map(k=>[name+':'+k,table[k][r]]);
+};
+function line(st,npc,cls,outcome){
+  const S=slotsOf(st,npc,cls),key=cls.act+'|'+(cls.sub||'')+'|'+(cls.about||'')+'|'+(st.chats&&st.chats[npc]?st.chats[npc].length:0);
+  if(outcome==='yes'){
+    const T=REPLY_BANK.YES,r=REPLY_BANK.reg(npc);
+    const k=cls.act==='favour'?(cls.about?['favour.about','favour']:['favour']):['proposal'];
+    const pools=k.map(x=>['yes:'+x,T[x][r]]);
+    return pick(st,npc,pools,S,key);
+  }
+  // A line that the person's own data or the named person answers is answered, whatever the plan gives away with it (the GIVE op carries the fact).
+  const answered=(cls.act==='ask_self'&&['how','work','hobby','home','age'].includes(cls.sub))||(cls.about&&['ask_other','favour','news'].includes(cls.act));
+  if(outcome==='part'&&!answered){
+    if(REPLY_BANK.GROUP[cls.act]!=='S')return pick(st,npc,outcomePools('part',REPLY_BANK.PART,npc,cls),S,key);
+    // greeting-like and statement-like lines: a reaction to what the line did, then the person's own want
+    const r=REPLY_BANK.reg(npc),R=REPLY_BANK.REACT[REPLY_BANK.REACT[cls.act]?cls.act:'other'][r],tails=REPLY_BANK.PART.S[r];
+    const joined=tails.flatMap(t=>R.map(re=>[re[0]+' '+t[0],re[1]+' '+t[1]]));
+    return pick(st,npc,[['part:react',joined],...outcomePools('part',REPLY_BANK.PART,npc,cls).slice(1)],S,key);
+  }
+  if(outcome==='deflect')return pick(st,npc,outcomePools('deflect',REPLY_BANK.DEFLECT,npc,cls),S,key);
+  if(outcome==='shut')return pick(st,npc,outcomePools('shut',REPLY_BANK.SHUT,npc,cls),S,key);
+  return pick(st,npc,openPools(st,npc,cls,S),S,key);
+}
+// A text the person has already sent today: for the keyword answers, which are chosen without the pools.
+const saidToday=(st,npc,pair)=>usedToday(st,npc).has(pair);
+function neutral(st,npc){
+  const S={},pool=[['neutral',own(REPLY_BANK.NEUTRAL,npc)]];
+  return pick(st,npc,pool,S,'neutral|'+(st.modelFails||0))||Object.assign(render(st,npc,own(REPLY_BANK.NEUTRAL,npc)[0],S),{kind:'neutral'});
+}
+const act=(st,npc,text,opts)=>REPLY_ACTS.classify(st,npc,text,opts||{});
+return {act,line,neutral,saidToday,slotsOf};
+})();

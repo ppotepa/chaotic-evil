@@ -50,7 +50,7 @@ test('a line written by hand is not a line that passed through TALK.add', () => 
   assert.throws(() => g.TALK.add(s, { chat: 'adam', at: '15:02', text: 'x', source: 'stray' }), /unknown source/);
 });
 
-test('add files the one record, counts it unread and emits line.added; seen stamps it and zeroes the count', () => {
+test('add files the one record, counts it unread and emits line.added; the line is seen by the dwell, not by a call', () => {
   const { g, s } = newGame();
   const events = [];
   g.BUS.on('line.added', e => events.push(['added', e.data.chat, e.source]));
@@ -62,17 +62,67 @@ test('add files the one record, counts it unread and emits line.added; seen stam
   assert.equal(g.TALK.unseen(s, 'ania').length, 1);
   assert.equal(g.TALK.unseen(s, 'ania')[0], m);
   assert.equal(g.TALK.last(s, 'ania'), m);
+  assert.equal(g.TALK.unseen(s, 'ania').length, 1);
+  s.day = 0; s.minute = 910;
+  // the player sends a line in that chat: it is read at once
   const mine = g.TALK.add(s, { chat: 'ania', who: 'it', at: '15:06', text: 'czesc', source: 'player' });
   assert.ok(mine.seenAt, "the player's own line is seen when it is written");
-  assert.equal(s.unread.ania, 1, "the player's line is not unread");
-  assert.equal(g.TALK.last(s, 'ania', 'npc'), m);
-  s.day = 0; s.minute = 910;
-  assert.equal(g.TALK.seen(s, 'ania'), 1);
   assert.deepEqual(JSON.parse(JSON.stringify(m.seenAt)), { day: 0, minute: 910 });
   assert.equal(s.unread.ania, 0);
   assert.equal(g.TALK.unseen(s, 'ania').length, 0);
-  assert.equal(g.TALK.seen(s, 'ania'), 0, 'nothing left to see: no second event');
+  assert.equal(g.TALK.last(s, 'ania', 'npc'), m);
   assert.deepEqual(events, [['added', 'ania', 'agenda'], ['added', 'ania', 'player'], ['seen', 'ania', 1]]);
+});
+
+test('seen is an event: a chat visible in a focused window for two pulses; a script that opens the window gets no shortcut', () => {
+  const { g, s } = newGame();
+  const seen = [];
+  g.BUS.on('line.seen', e => seen.push(e.data.chat + ':' + e.data.n));
+  const m = g.TALK.add(s, { chat: 'ania', who: 'npc', at: '15:05', day: 0, pair: ['hej', 'hey'], source: 'agenda' });
+  s.activeNpc = 'ania';
+  g.OS.open('chat');
+  assert.equal(m.seenAt, null, 'opening the window is not seeing');
+  g.SESSION.beat(s);
+  assert.equal(m.seenAt, null, 'one pulse is not enough');
+  g.SESSION.beat(s); g.SESSION.beat(s);
+  assert.ok(m.seenAt, 'the dwell of two pulses');
+  assert.equal(s.unread.ania, 0);
+  assert.deepEqual(seen, ['ania:1']);
+  // a line that arrives while the chat is on screen gets its own dwell; another window in front stops the count
+  const n = g.TALK.add(s, { chat: 'ania', who: 'npc', at: '15:06', day: 0, pair: ['a jeszcze', 'and also'], source: 'agenda' });
+  g.OS.open('mail');
+  for (let i = 0; i < 5; i++) g.SESSION.beat(s);
+  assert.equal(n.seenAt, null, 'the mail window is in front: the chat is not on screen');
+  g.OS.focus('chat');
+  for (let i = 0; i < 4; i++) g.SESSION.beat(s);
+  assert.ok(n.seenAt);
+  // a minimized or closed window shows nothing
+  const o = g.TALK.add(s, { chat: 'ania', who: 'npc', at: '15:07', day: 0, pair: ['trzecia', 'third'], source: 'agenda' });
+  g.OS.minimize('chat');
+  for (let i = 0; i < 5; i++) g.SESSION.beat(s);
+  assert.equal(o.seenAt, null);
+  g.OS.restore('chat');
+  for (let i = 0; i < 4; i++) g.SESSION.beat(s);
+  assert.ok(o.seenAt);
+});
+
+test('a letter is seen when it is the open letter for the dwell; a line with no seenAt key (an old save) counts as seen', () => {
+  const { g, s } = newGame();
+  s.mail.unshift({ id: 'mx', fromId: 'ania', from: 'Ania', subjectPL: 'a', subjectUS: 'a', pl: 'b', us: 'b', day: 0, read: false, folder: 'inbox' });
+  g.BUS.emit(s, 'mail.received', { id: 'mx', from: 'ania' }, 'test');
+  assert.equal(s.mail[0].seenAt, null);
+  assert.equal(g.TALK.mailSeen(s.mail[0]), false);
+  g.OS.open('mail', {});
+  for (let i = 0; i < 4; i++) g.SESSION.beat(s);
+  assert.equal(g.TALK.mailSeen(s.mail[0]), false, 'the open letter is another one (none selected)');
+  g.OS.activate('mail', { mail: 'mx' });
+  g.SESSION.beat(s);
+  assert.equal(g.TALK.mailSeen(s.mail[0]), false);
+  g.SESSION.beat(s); g.SESSION.beat(s);
+  assert.equal(g.TALK.mailSeen(s.mail[0]), true, 'the open letter for the dwell');
+  assert.equal(s.mail[0].read, true);
+  s.chats.ania.push({ who: 'npc', at: '15:00', day: 0, text: 'old save' });
+  assert.equal(g.TALK.isSeen(s.chats.ania.at(-1)), true);
 });
 
 test('one exchange emits player.sent, line.added, reply.queued, reply.typing, reply.delivered, line.added', async () => {

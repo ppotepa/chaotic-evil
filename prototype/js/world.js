@@ -567,14 +567,17 @@ function ignoredStep(state,w,day){
     if(!e.followed){
       e.followed=true;
       if(typeof CLOCK!=='undefined'&&CLOCK.schedule){
-        const casual=D.CASUAL.includes(npc),at=16*60+Math.floor(roll(state,day,npc,'follow')*60);
+        const at=16*60+Math.floor(roll(state,day,npc,'follow')*60);
         CLOCK.schedule(state,{id:'ig'+day+'_'+npc,day,minute:at,kind:'chat',from:npc,to:'it',
-          pl:casual?'halo? zyjesz?':'Halo? Odezwij się, gdy znajdziesz chwilę.',en:casual?'hey, still there?':'Hello? Get back to me when you have a moment.',
+          pl:(FOLLOW[npc]||FOLLOW.adam)[0],en:(FOLLOW[npc]||FOLLOW.adam)[1],
           motive:npc+' wrote and It did not answer'});
       }
     }
   }
 }
+// A person's follow-up for being ignored, in their own words (no two people send the same words in a day, docs/game-model.md 14b item 17); the casual five type without diacritics.
+const FOLLOW={adam:['halo? zyjesz?','hey, still there?'],robert:['no i cisza. wszystko ok?','and silence. everything ok?'],piotr:['halo, ktos w domu?','hello, anybody home?'],tomek:['jestes tam w ogole?','are you even there?'],jacek:['odpiszesz kiedys?','will you ever write back?'],
+  marta:['Halo? Odezwij się, gdy znajdziesz chwilę.','Hello? Get back to me when you have a moment.'],ania:['Czy coś się stało? Odpisz, jak będziesz mógł.','Did something happen? Write back when you can.'],kasia:['Czy mogę liczyć na odpowiedź?','May I count on a reply?'],ewa:['Proszę o odpowiedź, gdy będzie to możliwe.','Please reply when you are able to.']};
 // The player wrote to `id`: that person's follow-up for being ignored is dropped and the unanswered record is closed (settled).
 function playerWrote(state,id){
   const w=ensure(state);
@@ -802,8 +805,24 @@ function frameOf(state,id,mood){
     if(lastAbs!=null)f.gap=Math.max(1,Math.round((nowAbs-lastAbs)/60));else delete f.gap;
   }
   const ig=ignoredView(state,id,msgs);if(ig&&(ig.days>0||ig.settled))f.ignored=ig;
+  const pe=peopleOf(state,id,itLast);if(pe)f.people=pe;
   if(!f.who)delete f.who;
   return f;
+}
+// @PEOPLE (docs/game-model.md 14b item 16): who this person knows and how; for a favour or a question about a third person, one fact about them.
+function peopleOf(state,id,itLast){
+  if(!NPCS.includes(id))return null;
+  const list=ACQUAINT.of(state,id).map(x=>({name:x.name,how:x.how}));
+  if(!list.length)return null;
+  const out={list};
+  if(itLast){
+    const c=REPLY_ACTS.classify(state,id,textOf(state,itLast),{source:itLast.id});
+    if((c.act==='favour'||c.act==='ask_other')&&c.about&&ACQUAINT.knows(state,id,c.about)){
+      const fact=ACQUAINT.fact(state,c.about);
+      if(fact)out.about={name:ACQUAINT.nameOf(c.about,state),fact};
+    }
+  }
+  return out;
 }
 /* The plan of a reply (@PLAN, docs/dialogue-review.md 3.1 and 3.3, docs/game-model.md 7.3). The engine decides how the person meets It;
    the model only voices it. Pure and deterministic: everything comes from the state and one seeded draw per exchange. */
@@ -1266,10 +1285,7 @@ function buildCtx(state,task,addressed){
 const pairOk=(p,max)=>Array.isArray(p)&&p.length===2&&p.every(t=>typeof t==='string'&&t.trim()&&Array.from(t).length<=max&&!(typeof WCL!=='undefined'&&WCL.excludedContent(t,null)));
 // Who wrote a line the engine files: an authored one with a tag is a trace; the pipeline names the others (reply.bank, reply.model, reply.fallback).
 function pushSay(state,npc,text,mood,day,pair,tag,sayAs){
-  if(pair)TALK.add(state,{chat:npc,at:clockOf(state),day,pair,source:tag?'trace':sayAs||'reply.bank',...(tag?{ladder:tag}:{})});
-  else TALK.add(state,{chat:npc,at:clockOf(state),day,text,llm:true,source:sayAs||'reply.model'});
-  setContactStatus(state,npc,'online','line');
-  if(mood){ensure(state).moods[npc]={mood,day}}
+  TALK_ORDER.say(state,{npc,text,mood,day,pair,tag,sayAs});   // the one place that decides when it appears (game/talk-order.js)
 }
 const dispName=(state,id)=>{const c=state.contacts?.[id];if(c)return state.region==='PL'?c.name:c.en;const s=SIDE_BY[id];return s?s.name[state.region==='PL'?0:1]:id};
 function checkText(text,max){

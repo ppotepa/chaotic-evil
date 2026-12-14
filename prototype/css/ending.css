@@ -9,14 +9,15 @@
 .end-demo{margin:10px 0 0;text-align:center;font-size:11px;color:#8d999d}
 
 .end-kind{margin:2px 0 8px;font-weight:bold;font-size:14px}
-.end-win .end-kind.end-win{color:#2f6b2f}
-.end-win .end-kind.end-loss{color:#9b2c2c}
-.end-win .end-kind.end-nothing{color:#555}
-.end-causes{margin:10px 0;padding:6px 8px;border:1px solid #b9a5a5;background:#f6eeee}
+.end-win .end-kind.endk-win{color:#8fd18f}
+.end-win .end-kind.endk-loss{color:#ff9a9a}
+.end-win .end-kind.endk-nothing{color:#c4c4c4}
+.end-win .end-causes{margin:10px 0;padding:6px 8px;border:1px solid #8a5a60;background:#3b2429;color:#f4e4e4}
 .end-causes ul{margin:4px 0 4px 18px;padding:0}
-.end-tip{margin:4px 0 0;font-style:italic}
+.end-win .end-tip{margin:4px 0 0;font-style:italic;color:#ffd9a0}
 .end-ego{margin:12px 0;padding:8px;border:1px solid #333;background:#16181a;color:#cfe6d0}
 .end-last{margin:0 0 8px;font-family:Consolas,monospace}
 .end-egotable{width:100%;color:inherit}
 .end-egotable caption{text-align:left;font-weight:bold;padding-bottom:4px}
 .end-actions button{margin:0 3px}
+

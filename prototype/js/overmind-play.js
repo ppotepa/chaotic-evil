@@ -37,7 +37,7 @@ const live=st=>st.minute>=OPEN&&st.minute<=END;
 function book(st){
   const w=W().ensure(st);
   const a=(w.agenda&&typeof w.agenda==='object')?w.agenda:(w.agenda={});
-  a.writes??={};a.per??={};a.asked??={};a.news??={};a.status??={};a.pool??=[];a.verified??={};a.bragged??={};a.reach??=null;a.pressAt??=-1e9;
+  a.writes??={};a.per??={};a.asked??={};a.news??={};a.status??={};a.pool??=[];a.verified??={};a.bragged??={};a.reach??=null;a.pressAt??=-1e9;a.said??={day:-1,texts:[]};
   return a;
 }
 const dayKey=(st,id)=>st.day+':'+id;
@@ -114,22 +114,74 @@ const OWN_NEWS={
   ewa:[['w domu kultury malują korytarz, ale sala 2 zostaje dla klubu','they are painting the hall corridor, but room 2 stays the club\'s'],['zapisałam klub w kalendarzu sali do grudnia','put the club in the hall calendar until December']],
   jacek:[['zrobiłem na forum dział z ogłoszeniami, zajrzyj','made a classifieds section on the forum, take a look'],['wyrzuciłem dziś trzech spamerów z forum','kicked three spammers off the forum today']]
 };
+/* A person's register: Marta, Kasia and Ewa write correct Polish with a capital; the others write casually, without diacritics. */
+const PROPER=['marta','kasia','ewa'];
+const FOLD={ą:'a',ć:'c',ę:'e',ł:'l',ń:'n',ó:'o',ś:'s',ź:'z',ż:'z',Ą:'A',Ć:'C',Ę:'E',Ł:'L',Ń:'N',Ó:'O',Ś:'S',Ź:'Z',Ż:'Z'};
+const fold=t=>t.replace(/[ąćęłńóśźżĄĆĘŁŃÓŚŹŻ]/g,c=>FOLD[c]);
+const reg=(id,p)=>PROPER.includes(id)?[p[0].charAt(0).toUpperCase()+p[0].slice(1),p[1]]:[fold(p[0]),p[1]];
+// Who the player knows: Marek from the first message, anyone else once a line was exchanged (a person who never wrote to It is not named).
+const knows=(st,id)=>id==='adam'||((st.chats&&st.chats[id])||[]).length>0;
+// What was said today (any person): no two people send the same words in one day. Saved in the agenda book.
+function usedToday(st){const a=book(st);return a.said&&a.said.day===st.day?a.said.texts:[]}
+function remember(st,a,pl){if(!a.said||a.said.day!==st.day)a.said={day:st.day,texts:[]};a.said.texts.push(pl)}
+// The variant for this person that nobody used today (the start is seeded by person and day; the memory decides).
+function pick(st,id,kind,pool){
+  const fold=t=>plainWords(String(t||'')).replace(/[^\p{L}\p{N}\s]/gu,' ').replace(/\s+/g,' ').trim();   // the same words in another register or case are the same words
+  const used=usedToday(st).map(fold),start=Math.floor(draw(st,id,'v:'+kind)*pool.length);
+  for(let k=0;k<pool.length;k++){const c=reg(id,pool[(start+k)%pool.length]);if(!used.includes(fold(c[0])))return c}
+  return reg(id,pool[start]);
+}
+const POOL_HELP=[
+  ['nie wiem, co robić. wszystko mi się sypie. znajdziesz chwilę?','I don\'t know what to do. everything is falling apart. got a minute?'],
+  ['mam ciężki dzień i nie mam z kim pogadać. masz chwilę?','rough day and nobody to talk to. got a minute?'],
+  ['wszystko jakoś się posypało, nie ogarniam. możemy pogadać?','everything somehow fell apart and I can\'t cope. can we talk?'],
+  ['potrzebuję kogoś, kto mnie wysłucha. jesteś tam?','I need someone who will listen. are you there?'],
+  ['kiepsko jest u mnie ostatnio. pogadasz ze mną?','things have been bad on my end lately. will you talk to me?']];
+const POOL_HELP_ADAM=[
+  ['nie wiem już, co ludzie o mnie mówią, ale wszystko mi się sypie. możemy pogadać?','I don\'t even know what people say about me any more, but everything is falling apart. can we talk?'],
+  ['nikt nie oddzwania, nie mam roboty, a teraz jeszcze to. masz chwilę?','nobody calls back, no job, and now this too. got a minute?'],
+  ['ostatnio wszystko mi się wali. pogadamy?','everything keeps collapsing lately. shall we talk?']];
+const POOL_CONFRONT=[
+  ['słuchaj, różne rzeczy słyszę o tym, co opowiadasz ludziom. o co ci chodzi?','listen, I keep hearing about the things you tell people. what are you up to?'],
+  ['ludzie powtarzają mi twoje historie. co ty właściwie robisz?','people keep repeating your stories to me. what exactly are you doing?'],
+  ['coś mi tu nie gra w tym, co ostatnio gadasz. wyjaśnisz?','something does not add up in what you have been saying lately. will you explain?'],
+  ['wiesz, że wszystko się rozchodzi? po co to robisz?','you know everything gets around, right? why are you doing this?']];
+const confrontAbout=sub=>[
+  [`powiedz mi wprost: to ty mówiłeś ludziom o ${form(sub,'loc')}?`,`tell me straight: was it you telling people about ${nameOf(sub)[1]}?`],
+  [`czy to prawda, że rozpowiadałeś coś o ${form(sub,'loc')}? pytam wprost`,`is it true you were spreading something about ${nameOf(sub)[1]}? I am asking straight`],
+  [`ktoś mi powiedział, że to od ciebie wiadomo coś o ${form(sub,'loc')}. zgadza się?`,`someone told me what is known about ${nameOf(sub)[1]} comes from you. is that right?`]];
+const questionAbout=(sub,from)=>{
+  const f=from?[form(from,'nom'),nameOf(from)[1]]:null,fem=from&&FEMALE.includes(from)?'a':'';
+  const sp=form(sub,'loc'),se=nameOf(sub)[1];
+  const out=[
+    [`słyszałeś o ${sp}? ludzie coś gadają i nie wiem, co o tym myśleć`,`did you hear about ${se}? people are saying something and I don't know what to make of it`],
+    [`co właściwie wiesz o ${sp}? różne rzeczy do mnie dochodzą`,`what do you actually know about ${se}? I keep hearing different things`],
+    [`wiesz coś o ${sp}? chcę sprawdzić, zanim w to uwierzę`,`do you know anything about ${se}? I want to check before I believe it`]];
+  if(f)out.unshift([`słyszałeś o ${sp}? ${f[0]} mi coś mówił${fem} i nie wiem, co o tym myśleć`,`did you hear about ${se}? ${f[1]} told me something and I don't know what to make of it`],
+    [`${f[0]} wspomniał${fem} coś o ${sp}. wiesz, o co chodzi?`,`${f[1]} mentioned something about ${se}. do you know what it is about?`]);
+  return out;
+};
+const POOL_SMALL=[
+  ['co tam u ciebie? ja dziś bez sił','how are you doing? I\'m wiped out today'],
+  ['co za tydzień, co? jeszcze tylko do piątku','what a week, huh? just until Friday'],
+  ['nudzi mi się. gadamy?','I\'m bored. chat?'],
+  ['jak ci mija wieczór? u mnie nic ciekawego','how is your evening going? nothing much here'],
+  ['długi dzień za mną. a ty co robisz?','long day behind me. what are you up to?'],
+  ['wpadłem tylko zapytać, jak się trzymasz','just dropped in to ask how you are holding up'],
+  ['cisza dzisiaj, aż dziwnie. u ciebie też?','so quiet today it is odd. same on your side?']];
 function line(kind,st,id,x){
   switch(kind){
-    case 'help':return id==='adam'
-      ?['nie wiem już, co ludzie o mnie mówią, ale wszystko mi się sypie. możemy pogadać?','I don\'t even know what people say about me any more, but everything is falling apart. can we talk?']
-      :['nie wiem, co robić. wszystko mi się sypie. znajdziesz chwilę?','I don\'t know what to do. everything is falling apart. got a minute?'];
-    case 'confront':return x&&x.subject
-      ?[`powiedz mi wprost: to ty mówiłeś ludziom o ${form(x.subject,'loc')}?`,`tell me straight: was it you telling people about ${nameOf(x.subject)[1]}?`]
-      :['słuchaj, różne rzeczy słyszę o tym, co opowiadasz ludziom. o co ci chodzi?','listen, I keep hearing about the things you tell people. what are you up to?'];
-    case 'question':return [`słyszałeś o ${form(x.subject,'loc')}? ${form(x.from,'nom')} mi coś mówił${FEMALE.includes(x.from)?'a':''} i nie wiem, co o tym myśleć`,
-      `did you hear about ${nameOf(x.subject)[1]}? ${nameOf(x.from)[1]} told me something and I don't know what to make of it`];
+    case 'help':return pick(st,id,'help',id==='adam'?POOL_HELP_ADAM:POOL_HELP);
+    case 'confront':return pick(st,id,'confront',x&&x.subject&&knows(st,x.subject)?confrontAbout(x.subject):POOL_CONFRONT);
+    case 'question':return pick(st,id,'question',questionAbout(x.subject,knows(st,x.from)?x.from:null));
     case 'news':return x&&x.departed
-      ?[`wiesz, że ${form(x.subject,'nom')} wyjechał${FEMALE.includes(x.subject)?'a':''}? tak po prostu`,`did you know ${nameOf(x.subject)[1]} left town? just like that`]
-      :x&&x.domain?[`słyszałeś o ${form(x.subject,'loc')}? coś się u ${g(x.subject,'niego','niej')} dzieje ${DOMAIN_WORD[x.domain][0]}`,`heard about ${nameOf(x.subject)[1]}? something is going on with ${g(x.subject,'him','her')} ${DOMAIN_WORD[x.domain][1]}`]
-      :x.own;
+      ?pick(st,id,'gone',[[`wiesz, że ${form(x.subject,'nom')} wyjechał${FEMALE.includes(x.subject)?'a':''}? tak po prostu`,`did you know ${nameOf(x.subject)[1]} left town? just like that`],
+        [`${form(x.subject,'nom')} podobno wyjechał${FEMALE.includes(x.subject)?'a':''} z miasta. słyszałeś?`,`apparently ${nameOf(x.subject)[1]} left town. did you hear?`]])
+      :x&&x.domain?pick(st,id,'life',[[`słyszałeś o ${form(x.subject,'loc')}? coś się u ${g(x.subject,'niego','niej')} dzieje ${DOMAIN_WORD[x.domain][0]}`,`heard about ${nameOf(x.subject)[1]}? something is going on with ${g(x.subject,'him','her')} ${DOMAIN_WORD[x.domain][1]}`],
+        [`u ${g(x.subject,'niego','niej')} ${DOMAIN_WORD[x.domain][0]} chyba coś nie tak. wiesz coś o ${form(x.subject,'loc')}?`,`something seems off with ${g(x.subject,'him','her')} ${DOMAIN_WORD[x.domain][1]}. do you know anything about ${nameOf(x.subject)[1]}?`]])
+      :reg(id,x.own);
     case 'proof':{const t=W().legendLine(x.entry,'proof');return [t.pl,t.en]}
-    case 'small':return [['co tam u ciebie? ja dziś bez sił','how are you doing? I\'m wiped out today'],['co za tydzień, co? jeszcze tylko do piątku','what a week, huh? just until Friday'],['nudzi mi się. gadamy?','I\'m bored. chat?']][x.i%3];
+    case 'small':return pick(st,id,'small',POOL_SMALL);
   }
   return ['hej','hey'];
 }
@@ -220,12 +272,12 @@ function writeKind(st,a,id,s,t){
   }
   const doubt=(Array.isArray(w.legend)?w.legend:[]).find(e=>e.to===id&&e.from==='it'&&e.take==='doubtful'&&!a.asked[id+'|proof|'+e.id]);
   if(doubt&&!a.asked[id+'|proof|'+day])return {kind:'proof',entry:doubt,motive:`${id} doubts what It claimed about its past (${doubt.slot}: ${doubt.value}) and asks for proof`};
-  const heard=passable(st,id).find(b=>b.via&&b.via.length&&b.via[0]!=='it'&&npcs().includes(b.subject)&&!a.asked[id+'|q|'+b.subject]);
+  const heard=passable(st,id).find(b=>b.via&&b.via.length&&b.via[0]!=='it'&&npcs().includes(b.subject)&&knows(st,b.subject)&&!a.asked[id+'|q|'+b.subject]);
   if(heard&&t>=40)return {kind:'question',subject:heard.subject,from:heard.via[0],motive:`heard about ${heard.subject} from ${heard.via[0]}; wants It's take`};
   if(t>=65&&!a.news[dayKey(st,id)]){
-    const gone=Object.keys(w.departed).filter(n=>n!==id&&w.departed[n]&&w.departed[n].day>=day-1).sort()[0];
+    const gone=Object.keys(w.departed).filter(n=>n!==id&&w.departed[n]&&w.departed[n].day>=day-1&&knows(st,n)).sort()[0];
     if(gone)return {kind:'news',subject:gone,departed:true,motive:`${id} trusts It and tells it ${gone} left town`};
-    const life=[...w.log].reverse().find(e=>e.type==='life'&&e.npc!==id&&e.day>=day-1&&e.stage>=2&&!a.asked[id+'|n|'+e.npc+'|'+e.domain]);
+    const life=[...w.log].reverse().find(e=>e.type==='life'&&e.npc!==id&&knows(st,e.npc)&&e.day>=day-1&&e.stage>=2&&!a.asked[id+'|n|'+e.npc+'|'+e.domain]);
     if(life)return {kind:'news',subject:life.npc,domain:life.domain,motive:`${id} trusts It and brings news about ${life.npc}`};
     const own=OWN_NEWS[id];
     if(own){const i=a.news[id+':n']||0;if(i<own.length)return {kind:'news',own:own[i],i,motive:`${id} trusts It and shares their own news`}}
@@ -237,6 +289,7 @@ function writeIt(st,a,id,wr){
   const day=st.day;
   if((a.writes[day]||0)>=WRITE_DAY)return null;
   const [pl,en]=line(wr.kind,st,id,wr);
+  remember(st,a,pl);
   const at=Math.min(st.minute+3+Math.floor(draw(st,id,'write-at')*10),END-1);
   const evId='ag'+day+'_'+st.minute+'_'+id;
   const e=typeof CLOCK!=='undefined'?CLOCK.schedule(st,{id:evId,day,minute:at,kind:'chat',from:id,to:'it',pl,en,motive:wr.motive}):null;

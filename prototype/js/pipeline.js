@@ -9,6 +9,8 @@
  * The day: PIPE.applyDay(state) (sync, offline) or PIPE.dayAsync(state) (awaits LLMHOOK.director). */
 const PIPE=(()=>{
 const NPCS=CATALOG_DATA.NPC_IDS;
+// A model that was asked and gave no usable reply: the tray's model icon and the dev panel listen (data: {chat, task, code}).
+BUS.declare('model.failed');
 const isThen=v=>v&&typeof v.then==='function';
 const seq=(v,fn)=>isThen(v)?v.then(fn):fn(v);
 
@@ -197,23 +199,33 @@ function turn(st,task,npcId,text,opts={}){
   const hook=!opts.offline&&('answer' in opts?()=>opts.answer:LLMHOOK[task]),lang=st.region==='PL'?0:1;
   const offline=()=>task==='classify'?OFFLINE.classify(st,npcId,text,opts):OFFLINE.reply(st,npcId,text,opts);
   const OUT=['AGREE','GIVE','PROMISE','END'];
-  // Who wrote the reply: the model, the canned bank, or the bank standing in for a model that gave nothing (reply.fallback).
+  // Who wrote the reply: the model (reply.model) or the canned bank (reply.bank). A model that failed never lets the bank speak: the person sends
+  // a short neutral line that agrees to nothing (reply.fallback), the failure is counted and announced (model.failed).
   const modelOn=!opts.offline&&!!LLMHOOK.reply;
+  const failReply=code=>{
+    st.modelFails=(st.modelFails||0)+1;
+    BUS.emit(st,'model.failed',{chat:npcId,task,code,n:st.modelFails},'pipeline');
+    const ops=[OFFLINE.sayOp(st,npcId,REPLIES.neutral(st,npcId))];
+    const res=apply(st,ops,{task,addressed:npcId,sayAs:'reply.fallback'});
+    return {ops,applied:res.applied,dropped:res.dropped,via:'fallback',failed:code};
+  };
   const done=(ops,via)=>{
-    const sayAs=via==='model'?'reply.model':modelOn?'reply.fallback':'reply.bank';
     ops=[...ops.filter(o=>!OUT.includes(o.kind)),...ops.filter(o=>OUT.includes(o.kind))];   // the line first, then what it settles
-    let res=apply(st,ops,{task,addressed:npcId,sayAs});
-    // A reply must always say something: when the model's ops carry no line, the scripted one is added.
+    let res=apply(st,ops,{task,addressed:npcId,sayAs:via==='model'?'reply.model':'reply.bank'});
     // It always inflates its past (game-model 8.3a): when the model read no boast, the offline reader's BOAST ops still count.
     if(task==='classify'&&via==='model'&&!res.applied.some(a=>a.op==='BOAST')){const extra=OFFLINE.boastOps(st,npcId,text);if(extra.length){const r2=apply(st,extra,{task,addressed:npcId});res={applied:[...res.applied,...r2.applied],dropped:[...res.dropped,...r2.dropped]};ops=[...ops,...extra]}}
-    if(task==='reply'&&via==='model'&&!res.applied.some(a=>a.op==='SAY')){const extra=offline().filter(o=>o.kind==='SAY');const r2=apply(st,extra,{task,addressed:npcId,sayAs:'reply.fallback'});res={applied:[...res.applied,...r2.applied],dropped:[...res.dropped,...r2.dropped]};ops=[...ops,...extra]}
+    // A model answer with no line that was applied is a failed answer: no canned line follows a model line, the neutral one stands in.
+    if(task==='reply'&&via==='model'&&!res.applied.some(a=>a.op==='SAY')){const f=failReply('no_line');return {...f,ops:[...ops,...f.ops],applied:[...res.applied,...f.applied],dropped:[...res.dropped,...f.dropped]}}
     return {ops,applied:res.applied,dropped:res.dropped,via};
   };
   if(typeof hook==='function'){
     let p;
-    try{p=Promise.resolve(hook(st,npcId,text,opts))}catch{p=Promise.resolve(null)}
-    return p.catch(()=>null).then(r=>{
-      if(!(r&&Array.isArray(r.ops)))return done(offline(),'offline');
+    try{p=Promise.resolve(hook(st,npcId,text,opts))}catch{p=Promise.resolve({failed:'error'})}
+    return p.catch(()=>({failed:'error'})).then(r=>{
+      // null: the model was not asked (off, gated): the bank answers. A failure of the model, a bad return or a throw: the neutral line.
+      if(r==null)return done(offline(),'offline');
+      const ok=Array.isArray(r.ops);
+      if(!ok){return task==='reply'&&modelOn?failReply(typeof r.failed==='string'?r.failed:'bad_return'):done(offline(),'offline')}
       const out=done(r.ops.filter(o=>o&&typeof o.kind==='string'),'model');
       report(r.callId,out);
       return out;
