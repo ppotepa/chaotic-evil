@@ -5,7 +5,8 @@ globalThis.EGO=globalThis.EGO||{};
  * invitation or plea of the list PLEAS. Lines of the past never; a person's reply only with a question mark, never the neutral fallback.
  * A letter in the inbox that expects an answer (a question mark, the same announcements, or a week row with `asks`) is a matter of kind 'mail':
  * unread (not opened), open (opened), done (a sent letter to its sender came after it), lapsed (same deadline as a chat matter). News, bills
- * and notices are not matters. The act opens the mail on that letter. What the player promised is not kept anywhere, so it is not listed.
+ * and notices are not matters. The act opens the mail on that letter.
+ * What It promised (WORLD.pledgesOf, game/world/pledges.js) is a matter of kind 'promise': open (before its due, not kept), done (kept), lapsed (past due).
  * EGO.matters.list(s) -> [{id, who, day, minute, pl, en, kind, state, until, act}]   state: open | unread | done | done_for_you | lapsed
  * (unread lines of one person are one row: the newest, with `more` = the person's other unread lines)
  * EGO.matters.view(s, lang) -> [{id, who, name, time, text, state, more, can, left}]        the list shaped for the history popup
@@ -69,9 +70,19 @@ function letters(s,now,withAct){
   }
   return out;
 }
+// The pledges of It: rows of kind 'promise', the deadline is the pledge's due.
+function promises(s,now,withAct){
+  let l=[];try{l=WORLD.pledgesOf(s)}catch(e){}
+  return l.filter(p=>p&&p.to).map(p=>{
+    const st=p.state==='kept'?'done':now>p.due?'lapsed':'open',at=(p.day||0)*DAY+(p.minute||0);
+    const o={id:'m:pledge:'+p.id,who:p.to,day:p.day||0,minute:p.minute||0,pl:p.pl||p.en||'',en:p.en||p.pl||'',kind:'promise',state:st,until:p.due,at,dl:p.due};
+    if(withAct&&st==='open')o.act={type:'open',app:'chat',who:p.to};
+    return o;
+  });
+}
 function build(s,withAct){
   if(!s||!s.chats)return [];
-  const now=nowOf(s),out=letters(s,now,withAct);
+  const now=nowOf(s),out=[...letters(s,now,withAct),...promises(s,now,withAct)];
   let offers=null;
   for(const who of Object.keys(s.chats).sort()){
     if(!(s.contacts&&s.contacts[who]))continue;

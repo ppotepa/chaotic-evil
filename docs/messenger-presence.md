@@ -43,6 +43,7 @@ Rules for every status:
 - A person's profile shows the usual hours at the computer, for weekdays and for the weekend ("zwykle przy komputerze: …"), without the daily jitter.
 - EGO's line "Teraz dostępni" may name any of the nine people.
 - One person, Jacek the forum moderator, is a night owl: online only from 22:00, every day.
+- The weekend has its own shapes: Ewa is there in the afternoon (15:00 to 18:30, and half an hour around 22:00), Robert only from 19:00, Tomek comes and goes (15:00 to 16:30, then 20:00 to 23:00).
 
 ## People talk to each other in real time
 Inside a turn, people exchange messages without It: a rumour moves while It watches the clock. It sees only traces of these talks:

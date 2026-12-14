@@ -366,14 +366,14 @@ Status after the commit of 2026-12-14: 14 fixed, 3 partly fixed (4, 17, 20), 3 o
 1. EGO offers an answer only to a line with a question mark; in the golden week 26 of 53 lines of people get no answer. Fixed: every seen line that asks, announces or pleads is a matter on EGO's list, with a step.
 2. Only a person's last line counts; an earlier one is lost. Fixed: each line is its own matter; unread lines of one person show as the newest with a count.
 3. A question asked in reply to It's line is tracked nowhere. Fixed: a question in a person's reply is a matter.
-4. Nobody holds It to its promises. Partly fixed: the list exists, but what It promised is kept nowhere, so nobody holds It to it (planned: promises as matters).
+4. Nobody holds It to its promises. Partly fixed: what It promises (to come, to put in a word, to let someone know, to arrange something) is recorded and stands on EGO's list until its day passes; no person reminds It yet, and only "let you know" is ever marked kept.
 5. Mail is outside EGO. Fixed: a letter that asks for an answer is a matter (unread, open, done, lapsed).
 6. The history has no button and no states; an unused hint is erased. Fixed: the history has a list with five states, and a hint behind a matter is not erased.
 7. The tray icon shows 0 or 1. Fixed: the tray icon counts open and unread matters.
 8. The side of a hint shows only as a title colour; the player's own typing is never read before sending. Fixed: the side comes from the tactic table, and the two figures read the typed draft.
 9. The reckoning counts only EGO's steps. Fixed: the player's own devil lines are counted in the reckoning.
 10. A routine is only online/away/offline and the player never sees hours. Fixed: the profile prints the usual hours for weekdays and weekend.
-11. At the weekend six of nine people are online from 15:00. Open: only Jacek changed (a night owl); at the weekend most routines are still online from 15:00.
+11. At the weekend six of nine people are online from 15:00. Fixed: Jacek is a night owl, and the weekend has three more shapes (Ewa in the afternoon, Robert from the evening, Tomek comes and goes).
 12. Scripted lines arrive at hours the routine says the person is away. Fixed: weekly rows and follow-ups lie inside their author's online hours (a test checks it).
 13. An action costs no game time (eight boasts in one game minute). Open: an action still costs no game time (in the ideas inbox).
 14. "Czekaj" jumps over a reply in progress; the reply then gets the wrong hour and a scripted line overtakes it. Fixed: a skip stops at the minute a reply is due and waits for its words.
@@ -474,7 +474,7 @@ Add new ideas at the top with a date. Move them into a wave when agreed.
 1. Docs first: change the model of record or the detail doc, then the prototype, then tests. Fixed: every seen line that asks, announces or pleads is a matter on EGO's list, with a step.
 2. Use CodeGraph before reading files and RTK for shell output. Fixed: each line is its own matter; unread lines of one person show as the newest with a count.
 3. Run `npm test` and `npm run test:browser` before any commit. Fixed: a question in a person's reply is a matter.
-4. Agents never commit, stash or push in the shared tree; the coordinator stages named paths. Partly fixed: the list exists, but what It promised is kept nowhere, so nobody holds It to it (planned: promises as matters).
+4. Agents never commit, stash or push in the shared tree; the coordinator stages named paths.
 5. No real provider calls in tests; live runs only with the owner's consent. Fixed: a letter that asks for an answer is a matter (unread, open, done, lapsed).
 6. Never read or print keys (`.env`, `online/.dev.vars`). Fixed: the history has a list with five states, and a hint behind a matter is not erased.
 7. Push only when the owner asks. Fixed: the tray icon counts open and unread matters.

@@ -98,12 +98,12 @@ async function session(fn, url = page) {
 
 
 // Starts the local server with the stub provider on a free port; returns {url, stop}.
-async function startServer(stubText) {
+async function startServer(stubText, delayMs = 0) {
   const port = 9900 + (nextPort++ % 90);
   const logDir = mkdtempSync(join(tmpdir(), 'ce-logs-'));
   const child = spawn(process.execPath, [join(root, 'ruin/server.mjs')], {
     cwd: root, stdio: 'ignore',
-    env: { ...process.env, RUIN_LLM: LIVE || 'stub', RUIN_STUB_TEXT: stubText, RUIN_PORT: String(port), RUIN_NO_OPEN: '1', RUIN_DEV: '1', RUIN_DATASET_DIR: join(logDir, 'dataset'), RUIN_LOG: logDir, TOKENHARBOR_API_KEY: '' }
+    env: { ...process.env, RUIN_LLM: LIVE || 'stub', RUIN_STUB_TEXT: stubText, RUIN_STUB_DELAY_MS: String(delayMs), RUIN_PORT: String(port), RUIN_NO_OPEN: '1', RUIN_DEV: '1', RUIN_DATASET_DIR: join(logDir, 'dataset'), RUIN_LOG: logDir, TOKENHARBOR_API_KEY: '' }
   });
   const url = `http://127.0.0.1:${port}/`;
   for (let i = 0; i < 50; i++) { try { if ((await fetch(url + 'api/health')).ok) break; } catch {} await sleep(150); }
@@ -349,6 +349,32 @@ const scenarios = {
     if (LIVE) { if (last.who !== 'npc' || llm.calls < 1 || llm.lastError) throw new Error('live reply failed: ' + JSON.stringify({ last, llm })); return `live ${LIVE}: "${last.text}" (calls ${llm.calls}, fallbacks ${llm.fallbacks}, dataset ${rows.length} lines)`; }
     if (last.who !== 'npc' || last.text !== MODEL_LINE) throw new Error('reply not from the model: ' + JSON.stringify(last) + ' ' + JSON.stringify(await js('LLM.status()')));
     return `reply: ${last.text} · dataset ${rows.length} lines`;
+  },
+  // With the model on, "Czekaj" stops at the due minute of a reply in progress, the button says "czekam…", the line keeps its due minute.
+  async skipWait({ js, shot, start, type, press, waitFor, settle, step }) {
+    await start('PL');
+    await settle(`LLM.status().enabled===true`, 'line.added', null, 6000).catch(() => {});
+    const st = await js('LLM.status()'); if (!st.available || !st.enabled) throw new Error('model not on: ' + JSON.stringify(st));
+    await js(`state.activeNpc='adam';OS.open('chat');OS.refresh('chat')`); await waitFor('window.visible', 'd.app==="chat"'); await settle(OPENER, 'line.added', 'd.chat==="adam"&&d.who==="npc"', 20000);
+    await js(`document.querySelector('#chatInput').focus()`);
+    await type('hej, co tam u ciebie?'); await press('Enter', 'Enter', 13);
+    await waitFor('player.sent', 'd.chat==="adam"');
+    const sentAt = await js(`state.chats.adam.length`);
+    const due = await js(`PRESENCE.ensure(state).queue.adam&&PRESENCE.ensure(state).queue.adam.due`);
+    if (!Number.isFinite(due)) throw new Error('no due minute in the queue: ' + due);
+    await js(`document.querySelector('#waitBtn').click()`);
+    await settle(`document.querySelector('#waitBtn').textContent.trim()==='czekam…'||SESSION.held(state).includes('reply')`, 'notice.raised', null, 6000).catch(() => { throw new Error('button never showed czekam…: ' + 'held=') });
+    const mid = await js(`({label:document.querySelector('#waitBtn').textContent.trim(),held:SESSION.held(state)})`);
+    await shot('skip-wait');
+    if (mid.label !== 'czekam…' || !mid.held.includes('reply')) throw new Error('mid-wait: ' + JSON.stringify(mid));
+    await settle(`state.chats.adam.length>${sentAt}&&state.chats.adam.at(-1).who==='npc'`, 'reply.delivered', 'd.chat==="adam"', 15000);
+    const r = await js(`(()=>{const c=state.chats.adam,m=c.at(-1);return {stamp:m.day*1440+m.min,day:m.day,min:m.min,now:state.day*1440+state.minute,label:document.querySelector('#waitBtn').textContent.trim(),held:SESSION.held(state),between:c.slice(${sentAt}-1,-1).filter(x=>x.who==='npc').length,text:msgtext(m)}})()`);
+    await shot('skip-after');
+    if (r.stamp !== due) throw new Error('stamp ' + r.stamp + ' != due ' + due + ' ' + JSON.stringify(r));
+    if (r.between) throw new Error('a scripted line stands between: ' + JSON.stringify(r));
+    if (!/^CZEKAJ/.test(r.label)) throw new Error('label not back: ' + JSON.stringify(r));
+    if (r.now - due > 2) throw new Error('clock ran past due: ' + JSON.stringify(r));
+    return `due ${due}, stamp ${r.stamp}, now ${r.now}, mid label "${mid.label}", after "${r.label}"`;
   },
   // Settings: one form with a label|control grid, sections in order, no paths, preferences saved.
   async settings({ js, shot, start, waitFor, settle, step }) {
@@ -855,7 +881,7 @@ let failed = 0;
 async function runOne(name, fn) {
   const t = Date.now();
   try {
-    const server = ['chatModel', 'devPanel'].includes(name) ? await startServer(`SAY adam "${MODEL_LINE}"`) : null;
+    const server = ['chatModel', 'devPanel', 'skipWait'].includes(name) ? await startServer(`SAY adam "${MODEL_LINE}"`, name === 'skipWait' ? 2000 : 0) : null;
     let note;
     try { note = await session(async ctx => { const r = await fn({ ...ctx, server }); if (ctx.errors.length) throw new Error('console: ' + ctx.errors.join(' | ')); return r; }, server ? server.url + (name === 'devPanel' ? '?dev' : '') : page); }
     finally { server?.stop(); }

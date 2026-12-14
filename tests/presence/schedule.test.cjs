@@ -11,7 +11,7 @@ const m = (h, mi = 0) => h * 60 + mi;
 
 test('ranges: Ewa, Tomek in a shift week, Jacek', () => {
   assert.equal(JSON.stringify(S.ranges('ewa', 'wd')), JSON.stringify([{ from: m(21), to: m(22, 30) }]));
-  assert.equal(JSON.stringify(S.ranges('ewa', 'we')), JSON.stringify([{ from: m(15), to: m(20) }]));
+  assert.equal(JSON.stringify(S.ranges('ewa', 'we')), JSON.stringify([{ from: m(15), to: m(18, 30) }, { from: m(22), to: m(22, 30) }]));
   assert.equal(JSON.stringify(S.ranges('tomek', 'shift')), JSON.stringify([{ from: m(22, 15), to: m(23, 15) }]));
   assert.equal(JSON.stringify(S.ranges('tomek', 'wd')), JSON.stringify([{ from: m(15), to: m(20, 30) }]));
   for (const k of ['wd', 'we', 'shift']) assert.equal(JSON.stringify(S.ranges('jacek', k)), JSON.stringify([{ from: m(22), to: 1500 }]));
@@ -27,9 +27,9 @@ test('kindOf follows the weekend and the shift weeks', () => {
 });
 
 test('line in both languages', () => {
-  const l = S.line('ewa', { day: 3 }); assert.equal(l.pl, 'w tygodniu 21:00–22:30 · weekend 15:00–20:00'); assert.equal(l.en, 'weekdays 21:00–22:30 · weekend 15:00–20:00');
-  assert.equal(S.line('tomek', { day: 3 }).en, 'weekdays 22:15–23:15 · weekend all evening');
-  assert.equal(S.line('tomek', { day: 10 }).pl, 'w tygodniu 15:00–20:30 · weekend cały wieczór');
+  const l = S.line('ewa', { day: 3 }); assert.equal(l.pl, 'w tygodniu 21:00–22:30 · weekend 15:00–18:30, 22:00–22:30'); assert.equal(l.en, 'weekdays 21:00–22:30 · weekend 15:00–18:30, 22:00–22:30');
+  assert.equal(S.line('tomek', { day: 3 }).en, 'weekdays 22:15–23:15 · weekend 15:00–16:30, 20:00–23:00');
+  assert.equal(S.line('tomek', { day: 10 }).pl, 'w tygodniu 15:00–20:30 · weekend 15:00–16:30, 20:00–23:00');
   assert.equal(S.line('jacek', { day: 3 }).en, 'weekdays 22:00–01:00 · weekend 22:00–01:00');
   assert.equal(JSON.stringify(S.today('ewa', { day: 3 })), JSON.stringify([{ from: m(21), to: m(22, 30) }]));
 });

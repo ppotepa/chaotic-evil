@@ -472,7 +472,7 @@ A **matter** is something a person left with It that is still It's move: a seen 
 3. For now a matter counts as done when It writes to that person after the line. Telling whether the line really answers it needs a classifier reading (planned in [wcl.md](wcl.md)).
 4. A letter in the inbox that asks for an answer (a question mark, "daj znać", a weekly row with a question) is a matter too: unread until it is opened, done when a letter to its sender goes out, lapsed after the same deadline as a chat line.
 
-**Built:** the list with its five states, mail on it, the count on the tray icon, a step for each matter. **Planned:** promises of the player as matters (what It promised to do is kept nowhere yet), and settling a matter by a real answer, read by a classifier (`ANSWERS` in [wcl.md](wcl.md)).
+**Built:** the list with its five states, mail on it, the count on the tray icon, a step for each matter. Promises of the player (to come, to put in a word, to let someone know, to arrange something) are matters of the kind `promise`, open until the end of the next day (the meeting, for a promise to come). **Planned:** a person reminding It of a promise, marking a promise kept by what It then does, and settling a matter by a real answer, read by a classifier (`ANSWERS` in [wcl.md](wcl.md)).
 
 ### 7.9 Lines with a deadline [new, 2026-12-14]
 

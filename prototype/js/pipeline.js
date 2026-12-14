@@ -190,6 +190,8 @@ function turn(st,task,npcId,text,opts={}){
   // opts.answer: the hook's answer fetched earlier (PRESENCE asks the model when the person notices the message); null means offline.
   // A person who ended the talk (END) does not answer again today.
   // Rudeness first (an insult or nonsense): never a claim, never answered by the model; the person closes the talk with one line and trust drops.
+  // Every line of the player (by hand or by EGO) is classified here: what it promises is noted (game/world/pledges.js).
+  if(task==='classify'&&NPCS.includes(npcId))WORLD.notePledge(st,npcId,text);
   if((task==='classify'||task==='reply')&&NPCS.includes(npcId)){
     const kind=OFFLINE.rude(st,npcId,text);
     if(kind){

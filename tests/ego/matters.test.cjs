@@ -101,10 +101,10 @@ test('a gone person\'s matters lapse; the week row\'s until reaches the line', (
   line(s, 'piotr', 'wpadnij do garazu');
   g.WORLD.ensure(s).departed = { piotr: { day: 1 } };
   assert.equal(of(g, s, 'piotr')[0].state, 'lapsed');
-  const t = newGame({ day: 1, minute: 15 * 60 + 40 });
+  const t = newGame({ day: 1, minute: 19 * 60 + 5 });
   t.g.CLOCK.loadDay(t.s, 1);
   t.advance(10);
-  const r = t.s.chats.robert.find(m => m.week === 'w1_1545_robert');
+  const r = t.s.chats.robert.find(m => m.week === 'w1_1910_robert');
   assert.ok(r, 'robert wrote');
   assert.equal(r.until, 2 * 1440);
 });
@@ -147,4 +147,18 @@ test('unread lines of one person are one row: the newest, with `more` counting t
   const a = of(g, s, 'ania'); assert.equal(a.length, 1); assert.equal(a[0].pl, 'halo?'); assert.equal(a[0].more, 2);
   assert.equal(of(g, s, 'tomek')[0].more, 0);
   assert.equal(g.EGO.matters.view(s, 'pl').find(x => x.who === 'ania').more, 2);
+});
+
+test('what It promised is a matter of kind promise: open before its due, lapsed after', () => {
+  const { g, s } = game();
+  g.WORLD.notePledge(s, 'marta', 'jak coś usłyszę, dam znać');
+  let r = of(g, s, 'marta').find(x => x.kind === 'promise');
+  assert.equal(r.state, 'open'); assert.equal(r.pl, 'jak coś usłyszę, dam znać'); assert.equal(r.until, 2 * 1440 + 60);
+  same(r.act, { type: 'open', app: 'chat', who: 'marta' });
+  assert.ok(r.id.startsWith('m:pledge:'));
+  const before = g.EGO.matters.openCount(s);
+  s.day = 2; s.minute = 2 * 60;
+  r = of(g, s, 'marta').find(x => x.kind === 'promise');
+  assert.equal(r.state, 'lapsed'); assert.equal(r.act, undefined);
+  assert.equal(g.EGO.matters.openCount(s), before - 1);
 });

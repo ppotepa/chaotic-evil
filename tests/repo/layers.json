@@ -57,6 +57,7 @@
   "game/world/domains.js": "game",
   "game/world/lines.js": "game",
   "game/world/followups.js": "game",
+  "game/world/pledges.js": "game",
   "game/world/night.js": "game",
   "game/world/image.js": "game",
   "game/world/reply.js": "game",

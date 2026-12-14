@@ -9,13 +9,16 @@ const M=(h,m=0)=>h*60+m;
 const ROUTINE={
   adam:  {wd:[[0,'online'],[M(20,30),'away'],[M(20,50),'online'],[M(23,30),'offline']], we:[[0,'online'],[M(21),'away'],[M(21,30),'online']]},
   marta: {wd:[[0,'away'],[M(19),'online'],[M(21,30),'away'],[M(22),'online'],[M(23),'offline']], we:[[0,'online'],[M(21),'offline']]},
-  robert:{wd:[[0,'away'],[M(20),'online']], we:[[0,'online']]},
+  // Robert minds the stall on Saturdays and Sundays: offline in the daytime, online from 19:00 to the end.
+  robert:{wd:[[0,'away'],[M(20),'online']], we:[[0,'offline'],[M(19),'online']]},
   ania:  {wd:[[0,'online'],[M(20,30),'away'],[M(21,30),'online'],[M(23,45),'offline']], we:[[0,'offline'],[M(22),'online']]},
   piotr: {wd:[[0,'online'],[M(22,30),'offline']], we:[[0,'away'],[M(20),'online']]},
   kasia: {wd:[[0,'away'],[M(19,30),'online'],[M(21),'away'],[M(22),'online'],[M(23),'offline']], we:[[0,'away'],[M(20,30),'online'],[M(22,30),'offline']]},
   // Tomek works shifts at the plant: evening-shift weeks (shift) he is off the computer until 22:15; night-shift weeks he is online only until 20:30.
-  tomek: {shift:[[0,'offline'],[M(22,15),'online'],[M(23,15),'offline']], wd:[[0,'online'],[M(20,30),'offline']], we:[[0,'online']]},
-  ewa:   {wd:[[0,'offline'],[M(21),'online'],[M(22,30),'offline']], we:[[0,'online'],[M(20),'offline']]},
+  // At weekends Tomek comes and goes: a short look at the computer, a break between shifts' chores, then the evening.
+  tomek: {shift:[[0,'offline'],[M(22,15),'online'],[M(23,15),'offline']], wd:[[0,'online'],[M(20,30),'offline']], we:[[0,'online'],[M(16,30),'away'],[M(20),'online'],[M(23),'offline']]},
+  // Ewa has a family: on weekend afternoons she is online until 18:30, then the house takes her evening, back for half an hour at 22:00.
+  ewa:   {wd:[[0,'offline'],[M(21),'online'],[M(22,30),'offline']], we:[[0,'online'],[M(18,30),'away'],[M(22),'online'],[M(22,30),'offline']]},
   // Jacek is the forum's moderator and a night owl: online only from 22:00, every day of every week.
   jacek: {wd:[[0,'offline'],[M(22),'online']], we:[[0,'offline'],[M(22),'online']], shift:[[0,'offline'],[M(22),'online']]}
 };

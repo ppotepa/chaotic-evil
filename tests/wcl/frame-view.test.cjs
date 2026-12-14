@@ -20,11 +20,11 @@ const enc = (g, s, id, task = 'reply') => g.WCL.encode(g.WORLD.buildView(s, id, 
 
 // Dialogue review case 2: Robert wrote on day 0, writes again on day 1 from a week event; It misreads him.
 function robertCase(withWeekId = true) {
-  const { g, s, W } = game(1, M(15, 47));
-  const ev = g.WEEK.events.find((e) => e.id === 'w1_1545_robert');
+  const { g, s, W } = game(1, M(19, 12));
+  const ev = g.WEEK.events.find((e) => e.id === 'w1_1910_robert');
   s.chats.robert.push({ who: 'npc', at: '19:41', day: 0, pl: 'wymienilem wiatrak w radeonie, w koncu cicho :D', us: 'swapped the fan on my Radeon, finally quiet :D' });
-  s.chats.robert.push(Object.assign({ who: 'npc', at: ev.at, day: 1, pl: ev.pl, us: ev.en }, withWeekId ? { min: M(15, 45), week: ev.id } : {}));
-  s.chats.robert.push({ who: 'it', at: '15:46', day: 1, text: 'hey thats great' });
+  s.chats.robert.push(Object.assign({ who: 'npc', at: ev.at, day: 1, pl: ev.pl, us: ev.en }, withWeekId ? { min: M(19, 10), week: ev.id } : {}));
+  s.chats.robert.push({ who: 'it', at: '19:11', day: 1, text: 'hey thats great' });
   return { g, s, W, ev };
 }
 
@@ -33,9 +33,9 @@ test('@OPEN: an NPC opener from a week event carries its motive (by message id, 
     const { g, s, ev } = robertCase(withId);
     s.region = 'EN';
     const text = enc(g, s, 'robert');
-    assert.equal(rec(text, '@OPEN'), `@OPEN by:robert why:"${ev.motive}" day:1 15:45`, String(withId));
-    assert.equal(rec(text, '@GAP'), '@GAP 20');
-    assert.match(text, /@LAST <robert d0 19:41 "swapped the fan[^\n]*\n@LAST <robert d1 15:45 "[^\n]*\n@LAST >it d1 15:46 "hey thats great"\n$/);
+    assert.equal(rec(text, '@OPEN'), `@OPEN by:robert why:"${ev.motive}" day:1 19:10`, String(withId));
+    assert.equal(rec(text, '@GAP'), '@GAP 23');
+    assert.match(text, /@LAST <robert d0 19:41 "swapped the fan[^\n]*\n@LAST <robert d1 19:10 "[^\n]*\n@LAST >it d1 19:11 "hey thats great"\n$/);
   }
 });
 
