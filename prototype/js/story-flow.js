@@ -26,6 +26,6 @@ function freeReply(id,t,topic){
   const n=state.contacts[id];
   const question=plainWords(t).replace(/[’']/g,'').replace(/[!?,.\s]+/g,' ').trim();
   if(!question.replace(greetingRe,'')&&greetingRe.test(question))return B('Hej! Co u Ciebie?','Hey! How are you?');
-  let generic=n.params[5]<50?[B('nie mam teraz za duzo czasu','don’t have much time right now'),B('moze innym razem','maybe another time'),B('nie wiem, nie bylem przy tym','i don’t know, wasn’t there')]:[B('hmm, musze sie zastanowic','hmm, need to think about that'),B('dobra, odezwe sie wieczorem :)','alright, talk later tonight :)'),B('no jasne. a co u ciebie?','sure. how are things with you?'),B('nie jestem pewien, sprawdze to pozniej','not sure, will check later')];
+  let generic=n.params[5]<50?[B('nie mam teraz za duzo czasu','don’t have much time right now'),B('moze innym razem','maybe another time'),B('nie wiem, mnie przy tym nie bylo','i don’t know, I wasn’t there')]:[B('hmm, musze sie zastanowic','hmm, need to think about that'),B('dobra, odezwe sie wieczorem :)','alright, talk later tonight :)'),B('no jasne. a co u ciebie?','sure. how are things with you?'),B('nie mam pewnosci, sprawdze to pozniej','not sure, will check later')];
   return generic[state.chats[id].length%generic.length];
 }

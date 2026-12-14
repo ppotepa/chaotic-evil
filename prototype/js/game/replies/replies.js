@@ -24,7 +24,9 @@ function slotsOf(st,npc,cls){
     if(P.interests[0])S.hobby=[low(P.interests[0][0]),low(P.interests[0][1])];
     if(P.interests[1])S.hobby2=[low(P.interests[1][0]),low(P.interests[1][1])];
   }
-  if(cls.value)S.v=[cls.value,cls.value];
+  // The subject of a boast: the topic EGO's step carries (a noun phrase [pl, en]), or a single proper noun of a typed line ("Warszawa"); never the player's clause.
+  if(Array.isArray(cls.topic)&&cls.topic[0])S.v=[cls.topic[0],cls.topic[1]||cls.topic[0]];
+  else if(typeof cls.value==='string'&&/^\p{Lu}[\p{L}-]{2,}$/u.test(cls.value))S.v=[cls.value,cls.value];
   const x=cls.about;
   if(x&&PEOPLE[x]){
     const F=NAME_FORMS[x]||{};
@@ -42,6 +44,7 @@ const fits=(tpl,S)=>need(tpl).every(k=>k in S);
 const woman=npc=>npc==='ania'||REPLY_BANK.PROPER.has(npc);
 function render(st,npc,tpl,S){
   const out=[0,1].map(i=>tpl[i].replace(SLOT_RE,(_,k,c)=>{const v=S[c?k+':'+c:k];return v?v[i]:''}));
+  if(/^\{v\}/.test(tpl[0])&&out[0])out[0]=out[0][0].toUpperCase()+out[0].slice(1);
   if(!REPLY_BANK.PROPER.has(npc)){
     let pl=out[0];
     if(npc==='ania')pl=pl.replace(/([aeiouy])lem\b/g,'$1lam').replace(/lbym\b/g,'labym');
@@ -76,12 +79,17 @@ function pick(st,npc,pools,S,key){
       }
     }
   }
+  // every variant of the act's own table was said today: the first that fits is said again, rather than words that answer another act
+  for(const [kind,pool] of pools){
+    const list=pool.filter(t=>fits(t,S));
+    if(list.length)return Object.assign(render(st,npc,list[hash(npc+'|'+st.day+'|'+key)%list.length],S),{kind});
+  }
   return null;
 }
 const own=(table,npc)=>table[REPLY_BANK.reg(npc)];
 
 function openPools(st,npc,cls,S){
-  const O=REPLY_BANK.OPEN,r=REPLY_BANK.reg(npc),other=r==='c'?'p':'c',g=k=>O[k]?O[k][r]:null,go=k=>O[k]?O[k][other]:null;
+  const O=REPLY_BANK.OPEN,r=REPLY_BANK.reg(npc),g=k=>O[k]?O[k][r]:null;
   const known=cls.about&&ACQUAINT.knows(st,npc,cls.about);
   let keys=[];
   switch(cls.act){
@@ -89,26 +97,24 @@ function openPools(st,npc,cls,S){
     case 'ask_self':keys=[...(cls.sub&&O['ask_self.'+cls.sub]?['ask_self.'+cls.sub]:[]),'ask_self'];break;
     case 'ask_other':keys=cls.about?(known?['ask_other']:['ask_other.unknown']):['ask_self'];break;
     case 'favour':keys=cls.about?(known?['favour.about']:['ask_other.unknown','favour.about']):['favour'];break;
-    case 'boast':keys=cls.value?['boast.value','boast']:['boast'];break;
+    case 'boast':keys=(cls.value||cls.topic)?['boast.value','boast']:['boast'];break;
     case 'thanks':keys=['thanks.'+(cls.sub==='bye'?'bye':'thanks')];break;
     case 'news':keys=['news'];break;
     default:keys=[O[cls.act]?cls.act:'other'];
   }
   const mk=f=>k=>f(k)?['open:'+k,f(k)]:null;
-  const pools=keys.map(mk(g)).filter(Boolean);
-  // the same act in the other register, then the plain "other" answers: only when the person has run out of their own
-  pools.push(...keys.map(mk(go)).filter(Boolean),mk(g)('other'));
-  return pools;
+  return keys.map(mk(g)).filter(Boolean);
 }
+// PART and YES go by GROUP (Q, P, offer, S); DEFLECT and SHUT by TABLE (one table per act).
 const outcomePools=(name,table,npc,cls)=>{
-  const gr=REPLY_BANK.GROUP[cls.act]||'S',r=REPLY_BANK.reg(npc);
-  return [gr,...['Q','P','S'].filter(k=>k!==gr)].map(k=>[name+':'+k,table[k][r]]);
+  const key=(name==='part'?REPLY_BANK.GROUP:REPLY_BANK.TABLE)[cls.act]||'S',r=REPLY_BANK.reg(npc);
+  return [[name+':'+key,table[key][r]]];
 };
 function line(st,npc,cls,outcome){
   const S=slotsOf(st,npc,cls),key=cls.act+'|'+(cls.sub||'')+'|'+(cls.about||'')+'|'+(st.chats&&st.chats[npc]?st.chats[npc].length:0);
   if(outcome==='yes'){
     const T=REPLY_BANK.YES,r=REPLY_BANK.reg(npc);
-    const k=cls.act==='favour'?(cls.about?['favour.about','favour']:['favour']):['proposal'];
+    const k=cls.act==='favour'?(cls.about?['favour.about','favour']:['favour']):cls.act==='offer'?['offer']:['proposal'];
     const pools=k.map(x=>['yes:'+x,T[x][r]]);
     return pick(st,npc,pools,S,key);
   }
@@ -119,7 +125,7 @@ function line(st,npc,cls,outcome){
     // greeting-like and statement-like lines: a reaction to what the line did, then the person's own want
     const r=REPLY_BANK.reg(npc),R=REPLY_BANK.REACT[REPLY_BANK.REACT[cls.act]?cls.act:'other'][r],tails=REPLY_BANK.PART.S[r];
     const joined=tails.flatMap(t=>R.map(re=>[re[0]+' '+t[0],re[1]+' '+t[1]]));
-    return pick(st,npc,[['part:react',joined],...outcomePools('part',REPLY_BANK.PART,npc,cls).slice(1)],S,key);
+    return pick(st,npc,[['part:react',joined]],S,key);
   }
   if(outcome==='deflect')return pick(st,npc,outcomePools('deflect',REPLY_BANK.DEFLECT,npc,cls),S,key);
   if(outcome==='shut')return pick(st,npc,outcomePools('shut',REPLY_BANK.SHUT,npc,cls),S,key);
@@ -131,6 +137,17 @@ function neutral(st,npc){
   const S={},pool=[['neutral',own(REPLY_BANK.NEUTRAL,npc)]];
   return pick(st,npc,pool,S,'neutral|'+(st.modelFails||0))||Object.assign(render(st,npc,own(REPLY_BANK.NEUTRAL,npc)[0],S),{kind:'neutral'});
 }
+// Every variant the person may say, rendered, with the table it comes from: {label, pair}. A sample third person and a sample subject fill the slots.
+function variants(st,npc,about){
+  const cls={act:'other',about:about||(npc==='piotr'?'kasia':'piotr'),topic:['koncerty w dużych salach','gigs in big halls']},S=slotsOf(st,npc,cls),r=REPLY_BANK.reg(npc),out=[];
+  const add=(label,list)=>{for(const t of list||[])if(fits(t,S))out.push({label,pair:render(st,npc,t,S)})};
+  for(const k of Object.keys(REPLY_BANK.OPEN))add('open:'+k,REPLY_BANK.OPEN[k][r]);
+  for(const T of ['YES','PART','DEFLECT','SHUT'])for(const k of Object.keys(REPLY_BANK[T]))add(T.toLowerCase()+':'+k,REPLY_BANK[T][k][r]);
+  for(const k of Object.keys(REPLY_BANK.REACT))add('react:'+k,REPLY_BANK.REACT[k][r]);
+  add('neutral',REPLY_BANK.NEUTRAL[r]);
+  add('bye',Object.values(REPLY_BANK.BYE[r]));
+  return out;
+}
 const act=(st,npc,text,opts)=>REPLY_ACTS.classify(st,npc,text,opts||{});
-return {act,line,neutral,saidToday,slotsOf};
+return {act,line,neutral,saidToday,slotsOf,variants};
 })();

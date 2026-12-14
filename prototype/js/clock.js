@@ -21,6 +21,7 @@ function minuteOfAt(at){
   return (h===0?DAY_MIN:h*60)+mm;
 }
 const week=()=>typeof WEEK!=='undefined'&&WEEK?WEEK:null;
+const presence=()=>typeof PRESENCE!=='undefined'?PRESENCE:null;   // the messenger's presence, when it is loaded
 function finaleAt(){const f=week()?.finale;return {day:f?.day??7,minute:f?.minute??18*60}}
 
 function ensure(st){
@@ -35,7 +36,7 @@ function schedule(st,ev){
   const kind=KINDS.includes(ev.kind)?ev.kind:'chat';
   const seq=st.clockSeq++;
   const e={id:ev.id||('q'+ev.day+'_'+minute+'_'+seq),day:ev.day,minute,kind,from:ev.from,to:ev.to||'it',seq};
-  for(const k of ['pl','en','subject_pl','subject_en','status','motive','if','channel','stop','forms'])if(ev[k]!==undefined)e[k]=ev[k];
+  for(const k of ['pl','en','subject_pl','subject_en','status','motive','if','cond','channel','stop','forms'])if(ev[k]!==undefined)e[k]=ev[k];
   if(st.queue.some(x=>x.id===e.id))return null;
   const t=abs(e.day,e.minute);
   let i=st.queue.length;
@@ -58,7 +59,7 @@ function loadDay(st,day=st.day){
   st.weekLoaded.push(day);
   const w=week();if(!w||!Array.isArray(w.events))return 0;
   let n=0;
-  for(const ev of w.events)if(ev&&ev.day===day&&passes(st,ev)&&schedule(st,{...ev,if:undefined}))n++;
+  for(const ev of w.events)if(ev&&ev.day===day&&passes(st,ev)&&schedule(st,{...ev,if:undefined,cond:typeof ev.if==='string'&&ev.kind==='chat'?ev.if:undefined}))n++;
   return n;
 }
 // A new game: the clock at day 0, 15:00, and the first day's events.
@@ -74,7 +75,7 @@ const anon={fromId:null,from:'',fromB:B('Anonim','Anonymous')};
 const pair=(e,a,b)=>B(e[a]??e[b]??'',e[b]??e[a]??'');
 function setStatus(st,id,s,minutes=HOLD_MIN){
   if(!st.contacts[id]||!s)return;
-  if(typeof PRESENCE!=='undefined'&&PRESENCE.hold)PRESENCE.hold(st,id,s,minutes);
+  presence()?.hold?.(st,id,s,minutes);
   WORLD.setContactStatus(st,id,s==='invisible'?'offline':s,'event');
 }
 // Who made a queued line: the week's script, the town's agenda (overmind-play.js: ag, ap, as ids) or a follow-up for being ignored (world.js: ig).
@@ -118,15 +119,28 @@ function deliver(st,e,label){
 // types to that person, a follow-up for being ignored is dropped once the player wrote. A held line keeps the queue order and is stamped
 // with the time it appears; it is announced once as line.held. Statuses, mails and posts are not lines.
 const isLine=e=>e.kind==='chat'&&(e.to||'it')==='it'&&!!e.from;
+// The answers to It's lines whose due game minute has come (presence.js dueNow), first, so that a person's other lines wait behind them
+// (TALK_ORDER 'reply'). Each is reported as a delivered chat line, so a wait stops on it. Stamped with the due minute: the clock runs minute by minute.
+function deliverReplies(st,label){
+  const P=presence();
+  if(!P||!P.dueNow)return [];
+  const t=now(st),at=hhmm(t%DAY_MIN);
+  const ids=P.dueNow(st,(id,e,opts)=>{
+    PIPE.turn(st,'reply',id,e.text,{...opts,offline:true});
+    for(const m of st.chats[id]||[])delete m.awaitingReply;
+  },{force:offstage});
+  return ids.map(id=>({id:'reply_'+id+'_'+t,kind:'chat',from:id,to:'it',day:label,minute:t-abs(label,0),at,stop:false,shown:true,reply:true}));
+}
 function deliverDue(st,label=st.day){
   ensure(st);
-  const out=[],t=now(st),keep=[],behind=new Set();
+  const out=deliverReplies(st,label),t=now(st),keep=[],behind=new Set();
   while(st.queue.length&&abs(st.queue[0].day,st.queue[0].minute)<=t){
     const e=st.queue.shift();
     let v=true;
     if(isLine(e)){
       v=TALK_ORDER.mayDeliver(st,{id:e.id,from:e.from,source:sourceOf(e),channel:'clock',offstage,due:abs(e.day,e.minute)});
       if(v==='moot')continue;
+      if(e.cond&&!passes(st,{if:e.cond}))continue;   // a row that took something for granted which no longer holds when it is due is dropped
       if(v===true&&behind.has(e.from))v='order';
     }
     if(v===true)out.push(deliver(st,e,label));
@@ -140,7 +154,7 @@ function deliverDue(st,label=st.day){
 function finaleDue(st){const f=finaleAt();return st.day>f.day||(st.day===f.day&&st.minute>=f.minute)}
 function finale(st){
   if(st.over)return;
-  if(typeof PRESENCE!=='undefined')PRESENCE.tick(st);   // the buddy list as at 18:00, also when the finale is slept through
+  presence()?.tick(st);   // the buddy list as at 18:00, also when the finale is slept through
   if(typeof ENDING!=='undefined'&&ENDING&&typeof ENDING.finish==='function')ENDING.finish(st);
   if(!st.over){st.over=true;st.ending??=null}
   if(!st.events.some(e=>e.type==='finale'))st.events.push({type:'finale',day:st.day,at:hhmm(st.minute)});
@@ -164,7 +178,7 @@ function tick(st){
   st.minute++;
   BUS.emit(st,'minute.ticked',{},'clock');
   const out=deliverDue(st);
-  if(typeof PRESENCE!=='undefined')PRESENCE.tick(st);
+  presence()?.tick(st);
   if(st.minute%60===0)hour(st);
   if(finaleDue(st))finale(st);
   return out;
@@ -172,9 +186,9 @@ function tick(st){
 // What stops a wait. `before` is the snapshot taken at its start.
 function snapshot(st){
   const w=typeof WORLD!=='undefined'?WORLD.ensure(st):null;
-  const reach=id=>typeof PRESENCE!=='undefined'?PRESENCE.status(st,id):st.contacts[id]?.status;
+  const reach=id=>presence()?presence().status(st,id):st.contacts[id]?.status;
   const watch={};for(const id of st.watch||[])if(st.contacts[id])watch[id]=reach(id)==='online';
-  const waiting={};for(const id of Object.keys(typeof PRESENCE!=='undefined'?PRESENCE.ensure(st).queue:{})){const s=reach(id);waiting[id]=s==='online'||s==='invisible'}
+  const waiting={};for(const id of Object.keys(presence()?presence().ensure(st).queue:{})){const s=reach(id);waiting[id]=s==='online'||s==='invisible'}
   return {watch,waiting,log:w?w.log.length:0,reach};
 }
 function interruptOf(st,delivered,snap){
@@ -184,7 +198,7 @@ function interruptOf(st,delivered,snap){
   }
   if(st.over)return {kind:'finale',at:hhmm(st.minute)};
   for(const id of Object.keys(snap.watch)){const on=snap.reach(id)==='online';if(on&&!snap.watch[id])return {kind:'online',from:id,at:hhmm(st.minute)};snap.watch[id]=on}
-  for(const id of Object.keys(typeof PRESENCE!=='undefined'?PRESENCE.ensure(st).queue:{})){
+  for(const id of Object.keys(presence()?presence().ensure(st).queue:{})){
     const s=snap.reach(id),r=s==='online'||s==='invisible';
     if(r&&!snap.waiting[id])return {kind:'reply',from:id,at:hhmm(st.minute)};
     snap.waiting[id]=r;
@@ -262,7 +276,7 @@ function dayWork(st){if(typeof PIPE!=='undefined')PIPE.applyDay(st)}
 // The morning: the town's day close (Overmind relays), the buddy list, the finale when it is due, then morning.reached.
 function morning(st){
   if(typeof advanceOvermind==='function')advanceOvermind();
-  if(typeof PRESENCE!=='undefined')PRESENCE.tick(st);
+  presence()?.tick(st);
   if(finaleDue(st))finale(st);
   BUS.emit(st,'morning.reached',{day:st.day},'clock');
 }
@@ -294,7 +308,7 @@ const isPerson=(st,id)=>!!st.contacts[id];
 // hours (PRESENCE.routine) the answer waits for the next time they are online within 36 hours, else the next morning at 9:00.
 function replyAt(st,id,from=now(st),n=0){
   const t0=from+30+Math.floor(unit(seedOf(st)+':mail:'+id+':'+Math.floor(from/DAY_MIN)+':'+n)*151);
-  if(typeof PRESENCE==='undefined'||!PRESENCE.routine)return t0;
+  if(!presence()||!PRESENCE.routine)return t0;
   const w=seedOf(st);
   for(let t=t0;t<t0+36*60;t+=5)if(PRESENCE.routine(id,Math.floor(t/DAY_MIN),t%DAY_MIN,w)==='online')return t;
   const d=Math.floor(t0/DAY_MIN);

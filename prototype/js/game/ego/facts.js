@@ -76,6 +76,36 @@ function setMode(s,m){if(!s||!MODES.includes(m))return mode(s);(s.hints=store(s)
     return null;
   }
 
+/* ---------------------------------------------------------------- a question left hanging (docs/game-model.md 14b item 11, 17) */
+  // The kind of a question: a row's own `asks` field (smalltalk | invite | opinion | marek | check | talk), else a small reading of the line.
+  const ASK_KINDS=['smalltalk','invite','opinion','marek','check','talk','other'];
+  const fold=t=>String(t||'').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g,'').replace(/ł/g,'l').replace(/[’']/g,'');
+  function askKind(id,m){
+    if(m&&ASK_KINDS.includes(m.asks))return m.asks;
+    const f=fold(m&&[m.pl,m.us,m.text].filter(Boolean).join(' | '));
+    const has=re=>re.test(f);
+    if(has(/skad (?:ta |to |ten )?(?:data|wiesz|masz|to)|od kogo (?:to )?(?:slyszal|wiesz|masz)|wyjasnic|kiedy to slyszal|where did you (?:hear|get)|explain (?:that|the date)/))return 'check';
+    if(id!=='adam'&&has(/\bmark(?:u|a|iem|owi)\b|\bmarek\b|\bmarc(?:u|iem)\b|slyszal\w* o nim|co u niego|about marek|heard about marek/))return 'marek';
+    if(has(/wpadniesz|przyjdziesz|przyjdz\b|masz ochote|chcesz (?:isc|wpasc|przyjsc|wpadac)|pamietasz o \d|zapraszam|bedziesz (?:tam|w)|come by|are you coming|will you come|want to (?:come|join)/))return 'invite';
+    if(has(/biore\?|brac\?|co o tym (?:myslisz|sadzisz)|co sadzisz|jak (?:ci sie|myslisz)|czy warto|co radzisz|prawda to\?|what do you think|should i\b|worth it/))return 'opinion';
+    if(has(/co tam|co u ciebie|jak (?:tam|leci|sie masz|minal)|co slychac|u ciebie (?:spokojnie|ok|dobrze)|a ty co robisz|co robisz|how are you|how is it going|what are you up to|whats up/))return 'smalltalk';
+    if(has(/pogadamy|masz chwile|jestes tam|zyjesz|odpiszesz|mozna liczyc na odpowiedz|moge liczyc na odpowiedz|czy cos sie stalo|\bhalo\b|odpisz|mozemy pogadac|moge cos (?:ci )?(?:napisac|powiedziec)|you there|are you alive|will you answer|can we talk|got a minute/))return 'talk';
+    return 'other';
+  }
+  // The question the player has not answered: the last line of the person that was seen, no line of the player after it, from today or yesterday,
+  // not a line of the offline voice (a reply asks back, and a talk of questions would never end). Returns {m, kind} or null.
+  function asked(s,id){
+    if(!(s.contacts&&s.contacts[id])||gone(s,id))return null;
+    const c=chat(s,id);let i=c.length-1;
+    for(;i>=0;i--){const m=c[i];if(m.who==='it')return null;if(m.who==='npc'&&m.source!=='past'&&isSeen(m))break}
+    if(i<0)return null;
+    const m=c[i];
+    if((m.day??-9)<s.day-1||/^reply/.test(m.source||''))return null;
+    const raw=[m.pl,m.us,m.text].filter(Boolean).join(' ');
+    if(!m.asks&&!/\?/.test(raw))return null;
+    return {m,kind:askKind(id,m)};
+  }
+
 /* ---------------------------------------------------------------- the legend (game-model 8.3a): It always inflates its past */
   const mates=(a,b)=>{const G=WORLD.GRAPH||{};if((G[a]||[]).includes(b))return true;
     const C=CATALOG_DATA.DOMAIN_CIRCLE||{};return Object.values(C).some(c=>c.circle.includes(a)&&c.circle.includes(b))};
@@ -165,5 +195,5 @@ function setMode(s,m){if(!s||!MODES.includes(m))return mode(s);(s.hints=store(s)
   }
 return {MODES,LOG_CAP,COOLDOWN,FINALE_DAY,OPEN,FILES,WARY,WATCH,PLANT_MAX,W,nowOf,warnedRec,warnOk,TH,susp,trust,gone,club,statusOf,online,store,mode,setMode,
   chat,isSeen,seenChat,unseenFrom,unseenPeople,weekMsg,weekMail,itAfter,today,acted,stuck,explicit,captured,heardLine,marekHi,marek,belief,toldOn,exchanged,listeners,clash,
-  mates,ledger,same,EXCL,liveValues,pitch,legendClash,endorser,bridge,formOf};
+  mates,ledger,same,EXCL,liveValues,pitch,legendClash,endorser,bridge,formOf,asked,askKind,ASK_KINDS};
 })();

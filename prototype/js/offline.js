@@ -163,7 +163,7 @@ function planned(st,npcId,text,opts){
   const cls=REPLIES.act(st,npcId,text,opts),W=REPLY_BANK.WANT[npcId]||{acc:plan.want,en:plan.want};
   const want=[W.acc,W.en];
   const say=o=>sayOp(st,npcId,REPLIES.line(st,npcId,cls,o)||BANK.deflect[0]);
-  if(plan.concede==='yes'&&(cls.act==='proposal'||cls.act==='favour')&&!doneToday(st,npcId,'agree'))
+  if(plan.concede==='yes'&&(cls.act==='proposal'||cls.act==='favour'||cls.act==='offer')&&!doneToday(st,npcId,'agree'))
     return [say('yes'),{kind:'AGREE',data:{npc:npcId,what:['rozwazy propozycje: '+want[0],'will consider the offer: '+want[1]][li]}}];
   if(plan.concede!=='none'&&!NO_GIVE.has(cls.act)&&!doneToday(st,npcId,'give'))
     return [say('part'),{kind:'GIVE',data:{npc:npcId,item:'fact',what:['teraz liczy sie: '+want[0],'what matters now: '+want[1]][li]}}];

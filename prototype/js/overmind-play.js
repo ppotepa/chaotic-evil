@@ -37,7 +37,7 @@ const live=st=>st.minute>=OPEN&&st.minute<=END;
 function book(st){
   const w=W().ensure(st);
   const a=(w.agenda&&typeof w.agenda==='object')?w.agenda:(w.agenda={});
-  a.writes??={};a.per??={};a.asked??={};a.news??={};a.status??={};a.pool??=[];a.verified??={};a.bragged??={};a.reach??=null;a.pressAt??=-1e9;a.said??={day:-1,texts:[]};
+  a.writes??={};a.per??={};a.asked??={};a.news??={};a.status??={};a.pool??=[];a.verified??={};a.bragged??={};a.reach??=null;a.pressAt??=-1e9;a.said??={day:-1,texts:[]};a.mine??={};a.asks??={};
   return a;
 }
 const dayKey=(st,id)=>st.day+':'+id;
@@ -125,11 +125,15 @@ const knows=(st,id)=>id==='adam'||((st.chats&&st.chats[id])||[]).length>0;
 function usedToday(st){const a=book(st);return a.said&&a.said.day===st.day?a.said.texts:[]}
 function remember(st,a,pl){if(!a.said||a.said.day!==st.day)a.said={day:st.day,texts:[]};a.said.texts.push(pl)}
 // The variant for this person that nobody used today (the start is seeded by person and day; the memory decides).
+// The same words in another register or case are the same words.
+const foldWords=t=>plainWords(String(t||'')).replace(/[^\p{L}\p{N}\s]/gu,' ').replace(/\s+/g,' ').trim();
+// What this person already wrote to It in the week (a.mine[id], folded): a person never repeats an agenda text.
+const wrote=(a,id,pl)=>((a.mine&&a.mine[id])||[]).includes(foldWords(pl));
 function pick(st,id,kind,pool){
-  const fold=t=>plainWords(String(t||'')).replace(/[^\p{L}\p{N}\s]/gu,' ').replace(/\s+/g,' ').trim();   // the same words in another register or case are the same words
-  const used=usedToday(st).map(fold),start=Math.floor(draw(st,id,'v:'+kind)*pool.length);
-  for(let k=0;k<pool.length;k++){const c=reg(id,pool[(start+k)%pool.length]);if(!used.includes(fold(c[0])))return c}
-  return reg(id,pool[start]);
+  const a=book(st),used=usedToday(st).map(foldWords),start=Math.floor(draw(st,id,'v:'+kind)*pool.length);
+  for(let k=0;k<pool.length;k++){const c=reg(id,pool[(start+k)%pool.length]);if(!used.includes(foldWords(c[0]))&&!wrote(a,id,c[0]))return c}
+  for(let k=0;k<pool.length;k++){const c=reg(id,pool[(start+k)%pool.length]);if(!wrote(a,id,c[0]))return c}   // another person used it today; this one never did
+  return null;   // every variant was used by this person already: nothing more to say in these words
 }
 const POOL_HELP=[
   ['nie wiem, co robić. wszystko mi się sypie. znajdziesz chwilę?','I don\'t know what to do. everything is falling apart. got a minute?'],
@@ -140,7 +144,10 @@ const POOL_HELP=[
 const POOL_HELP_ADAM=[
   ['nie wiem już, co ludzie o mnie mówią, ale wszystko mi się sypie. możemy pogadać?','I don\'t even know what people say about me any more, but everything is falling apart. can we talk?'],
   ['nikt nie oddzwania, nie mam roboty, a teraz jeszcze to. masz chwilę?','nobody calls back, no job, and now this too. got a minute?'],
-  ['ostatnio wszystko mi się wali. pogadamy?','everything keeps collapsing lately. shall we talk?']];
+  ['ostatnio wszystko mi się wali. pogadamy?','everything keeps collapsing lately. shall we talk?'],
+  ['od kilku dni nic mi nie wychodzi. możemy pogadać?','nothing has worked for me for days. can we talk?'],
+  ['nie mam do kogo zadzwonić, więc piszę do ciebie. masz minutę?','nobody to call, so I am writing to you. got a minute?'],
+  ['jakoś nie daję rady sam z tym wszystkim. porozmawiasz ze mną?','I am not coping with all of this alone. will you talk to me?']];
 const POOL_CONFRONT=[
   ['słuchaj, różne rzeczy słyszę o tym, co opowiadasz ludziom. o co ci chodzi?','listen, I keep hearing about the things you tell people. what are you up to?'],
   ['ludzie powtarzają mi twoje historie. co ty właściwie robisz?','people keep repeating your stories to me. what exactly are you doing?'],
@@ -162,6 +169,7 @@ const questionAbout=(sub,from)=>{
   return out;
 };
 const POOL_SMALL=[
+  // the short visit is spoken in the person's gender (see smallPool)
   ['co tam u ciebie? ja dziś bez sił','how are you doing? I\'m wiped out today'],
   ['co za tydzień, co? jeszcze tylko do piątku','what a week, huh? just until Friday'],
   ['nudzi mi się. gadamy?','I\'m bored. chat?'],
@@ -181,7 +189,7 @@ function line(kind,st,id,x){
         [`u ${g(x.subject,'niego','niej')} ${DOMAIN_WORD[x.domain][0]} chyba coś nie tak. wiesz coś o ${form(x.subject,'loc')}?`,`something seems off with ${g(x.subject,'him','her')} ${DOMAIN_WORD[x.domain][1]}. do you know anything about ${nameOf(x.subject)[1]}?`]])
       :reg(id,x.own);
     case 'proof':{const t=W().legendLine(x.entry,'proof');return [t.pl,t.en]}
-    case 'small':return pick(st,id,'small',POOL_SMALL);
+    case 'small':return pick(st,id,'small',POOL_SMALL.map(p=>[FEMALE.includes(id)?p[0].replace('wpadłem','wpadłam'):p[0],p[1]]));
   }
   return ['hej','hey'];
 }
@@ -285,10 +293,37 @@ function writeKind(st,a,id,s,t){
   if(t>=70&&!a.asked[id+'|small|'+day]&&!a.asked[id+'|small|'+(day-1)])return {kind:'small',i:(a.asked[id+'|small:n']||0),motive:`${id} likes It and wants to chat`};
   return null;
 }
+/* What a person may ask It again. Every question line (ending in ?) is kept in a.asks[id] {evId, day, topic}. A person who owes It nothing writes
+   when no earlier question of theirs is unanswered and unseen; the same question unanswered is asked once more, after two days, in other words that refer to
+   the first ("pytałam już, ale ..."), and never a third time. gate returns {block} or {reask}. */
+const owes=(st,id)=>!!(st.presence&&st.presence.queue&&st.presence.queue[id]);
+function topicOf(wr){return wr.kind==='help'||wr.kind==='small'||wr.kind==='proof'?wr.kind:wr.subject?'about:'+wr.subject:null}
+function gate(st,a,id,wr){
+  const chat=st.chats?.[id]||[],lastIt=(()=>{for(let i=chat.length-1;i>=0;i--)if(chat[i].who==='it')return i;return -1})();
+  const open=(a.asks[id]||[]).map(e=>{const i=chat.findIndex(m=>m.week===e.evId);return {e,i,seen:i>=0&&chat[i].seenAt!==null,answered:i>=0&&i<lastIt}}).filter(x=>!x.answered);
+  if(open.some(x=>!x.seen))return {block:true};   // an earlier question of theirs is unanswered and unseen: wait
+  const topic=topicOf(wr);
+  const same=topic?open.filter(x=>x.e.topic===topic):[];
+  if(same.length>=2)return {block:true};
+  if(same.length===1)return st.day-same[0].e.day>=2?{reask:true}:{block:true};
+  return {};
+}
+const REASK=(id,pl,en)=>{
+  const low=s=>s.charAt(0).toLowerCase()+s.slice(1),pre=g(id,'pytałem','pytałam')+' już, ale zapytam jeszcze raz: ';
+  return PROPER.includes(id)?[pre.charAt(0).toUpperCase()+pre.slice(1)+low(pl),'I asked already, but once more: '+low(en)]:[fold(pre)+pl,'asked already, but once more: '+en];
+};
 function writeIt(st,a,id,wr){
   const day=st.day;
   if((a.writes[day]||0)>=WRITE_DAY)return null;
-  const [pl,en]=line(wr.kind,st,id,wr);
+  if(owes(st,id))return null;   // the person owes It nothing before they have been answered: no new line while It waits for theirs
+  const gt=gate(st,a,id,wr);
+  if(gt.block)return null;
+  const l=line(wr.kind,st,id,wr);
+  if(!l)return null;
+  let [pl,en]=l;
+  if(gt.reask)[pl,en]=REASK(id,pl,en);
+  if(wrote(a,id,pl))return null;
+  (a.mine[id]??=[]).push(foldWords(pl));
   remember(st,a,pl);
   const at=Math.min(st.minute+3+Math.floor(draw(st,id,'write-at')*10),END-1);
   const evId='ag'+day+'_'+st.minute+'_'+id;
@@ -296,6 +331,7 @@ function writeIt(st,a,id,wr){
   if(!e)return null;
   a.writes[day]=(a.writes[day]||0)+1;
   a.per[dayKey(st,id)]=(a.per[dayKey(st,id)]||0)+1;
+  if(/\?\s*$/.test(pl))(a.asks[id]??=[]).push({evId,day,topic:topicOf(wr)||wr.kind});
   if(wr.kind==='help'||wr.kind==='confront')a.asked[id+'|'+wr.kind+'|'+day]=1;
   if(wr.kind==='question')a.asked[id+'|q|'+wr.subject]=1;
   if(wr.kind==='proof'){a.asked[id+'|proof|'+wr.entry.id]=1;a.asked[id+'|proof|'+day]=1}
@@ -415,7 +451,7 @@ function hour(st,h){
   }
   return done;
 }
-const api={hour,candidates,reachCount,voice,line,POOL,RATE,PER_HOUR,WRITE_HOUR,WRITE_DAY,QUIET};
+const api={hour,candidates,reachCount,voice,line,gate,REASK,POOL,RATE,PER_HOUR,WRITE_HOUR,WRITE_DAY,QUIET};
 BUS.on('hour.struck',(e,st)=>hour(st,e.data.hour));
 return api;
 })();

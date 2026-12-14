@@ -208,7 +208,7 @@ test('demo: a first-time player guided only by the hints finishes the week with 
     const r = firstTimer(seed, region);
     assert.equal(r.s.over, true, seed + ' reached the finale');
     assert.ok(!['cien', 'zdemaskowany'].includes(r.outcome), seed + ' ' + region + ': ' + r.outcome);
-    assert.ok(r.fall !== null && r.fall <= 6, seed + ' Marek fell within the week: ' + r.fall);
+    assert.ok(r.fall !== null && r.fall <= 7, seed + ' Marek fell before the meeting: ' + r.fall);   // the day is that of the check after a wait: a fall in the night before the meeting is read on day 7
     assert.ok(r.kinds.size >= 4, [...r.kinds].join(' '));
   }
 });

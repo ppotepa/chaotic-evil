@@ -565,19 +565,65 @@ function ignoredStep(state,w,day){
     if(days<1)continue;
     if(e.snub<SNUB_MAX&&/\?/.test(text)){e.snub++;imgDelta(state,npc,'closeness',-2,day);imgDelta(state,npc,'trust',-1,day);note(w,'snub',{day,npc,days})}
     if(!e.followed){
-      e.followed=true;
-      if(typeof CLOCK!=='undefined'&&CLOCK.schedule){
-        const at=16*60+Math.floor(roll(state,day,npc,'follow')*60);
-        CLOCK.schedule(state,{id:'ig'+day+'_'+npc,day,minute:at,kind:'chat',from:npc,to:'it',
-          pl:(FOLLOW[npc]||FOLLOW.adam)[0],en:(FOLLOW[npc]||FOLLOW.adam)[1],
-          motive:npc+' wrote and It did not answer'});
+      const at=typeof CLOCK!=='undefined'&&CLOCK.schedule?followAt(state,w,npc,msgs,day,CLOCK.finaleAt().day):null;
+      if(at!=null){
+        const sent=(w.follows[npc]??=[]),v=FOLLOW[npc]||FOLLOW.adam,txt=v[Math.min(sent.length,v.length-1)];
+        const ev=CLOCK.schedule(state,{id:'ig'+day+'_'+npc,day,minute:at,kind:'chat',from:npc,to:'it',pl:txt[0],en:txt[1],motive:npc+' wrote and It did not answer'});
+        if(ev){e.followed=true;sent.push(day)}
       }
     }
   }
 }
-// A person's follow-up for being ignored, in their own words (no two people send the same words in a day, docs/game-model.md 14b item 17); the casual five type without diacritics.
-const FOLLOW={adam:['halo? zyjesz?','hey, still there?'],robert:['no i cisza. wszystko ok?','and silence. everything ok?'],piotr:['halo, ktos w domu?','hello, anybody home?'],tomek:['jestes tam w ogole?','are you even there?'],jacek:['odpiszesz kiedys?','will you ever write back?'],
-  marta:['Halo? Odezwij się, gdy znajdziesz chwilę.','Hello? Get back to me when you have a moment.'],ania:['Czy coś się stało? Odpisz, jak będziesz mógł.','Did something happen? Write back when you can.'],kasia:['Czy mogę liczyć na odpowiedź?','May I count on a reply?'],ewa:['Proszę o odpowiedź, gdy będzie to możliwe.','Please reply when you are able to.']};
+/* The rules of a follow-up for being ignored (docs/game-model.md 14b item 9): never while the person owes the player a reply; only when the person's last
+   line was seen and asked something or announced something that expects an answer; at least FOLLOW_AWAKE awake game minutes (the player's window 15:00-01:00)
+   after it was seen; at most one a day and FOLLOW_WEEK a week per person; never on the day of the meeting after 16:00. followAt returns the minute of the
+   day it may arrive, or null. */
+const FOLLOW_AWAKE=90,FOLLOW_WEEK=2,FOLLOW_FROM=15*60,FOLLOW_TO=25*60;
+const awakeBetween=(a,b)=>{let n=0;for(let d=Math.floor(a/1440)-1;d<=Math.floor(b/1440);d++)n+=Math.max(0,Math.min(b,d*1440+FOLLOW_TO)-Math.max(a,d*1440+FOLLOW_FROM));return n};
+const foldText=s=>String(s||'').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g,'').replace(/ł/g,'l');
+const ANNOUNCES=/\b(daj znac|dasz znac|dac znac|odezwij|odpisz|napisz|odpowiedz|zadzwon|wpadnij|zerknij|pogadamy|moge (?:ci )?cos|let me know|write back|get back|reply|call me|drop by|can i tell)/;
+// A line expects an answer when it asks (a question mark) or announces something that asks for one (daj znac, odpisz, wpadnij, pogadamy ...).
+function expectsAnswer(text){const x=foldText(text);return /\?/.test(x)||ANNOUNCES.test(x)}
+// The follow-up's own conditions on the chat as it is (also asked when the line is due: a line that came meanwhile, a trace of the day, ends the reason).
+function followFits(state,npc,msgs){
+  if(state.presence&&state.presence.queue&&state.presence.queue[npc])return null;   // the person owes the player a reply
+  const last=msgs[msgs.length-1];
+  if(!last||last.who==='it'||last.seenAt===null)return null;   // the last line was not seen (an old save has no seenAt: it counts as seen)
+  if(!expectsAnswer(textOf(state,last)||''))return null;
+  return last;
+}
+// Is the follow-up of `npc` still fitting now (the last line in the chat is seen, expects an answer, 90 awake minutes have passed)?
+function followupFits(state,npc){
+  const last=followFits(state,npc,state.chats?.[npc]||[]);
+  if(!last)return false;
+  const seen=last.seenAt&&Number.isFinite(last.seenAt.day)?last.seenAt.day*1440+last.seenAt.minute:msgAbs(state,last);
+  return seen==null||awakeBetween(seen,state.day*1440+state.minute)>=FOLLOW_AWAKE;
+}
+function followAt(state,w,npc,msgs,day,fin){
+  const last=followFits(state,npc,msgs);
+  if(!last)return null;
+  const sent=(w.follows??={})[npc]||[];
+  if(sent.length>=FOLLOW_WEEK||sent.includes(day))return null;
+  const seen=last.seenAt&&Number.isFinite(last.seenAt.day)?last.seenAt.day*1440+last.seenAt.minute:msgAbs(state,last);
+  if(seen==null)return null;
+  const base=day*1440+16*60+Math.floor(roll(state,day,npc,'follow')*60);
+  let t=base;while(t<day*1440+FOLLOW_TO-1&&awakeBetween(seen,t)<FOLLOW_AWAKE)t++;
+  if(awakeBetween(seen,t)<FOLLOW_AWAKE)return null;
+  const m=t-day*1440;
+  if(day>=fin&&m>16*60)return null;
+  return m;
+}
+// A person's follow-ups for being ignored, in their own words (no two people send the same words in a day, docs/game-model.md 14b item 17; one person never sends one text twice);
+// the casual five type without diacritics, Marta, Kasia and Ewa write correct Polish.
+const FOLLOW={adam:[['halo? zyjesz?','hey, still there?'],['nie naciskam, ale daj znac, jak bedziesz mial chwile','not pushing, but let me know when you have a minute']],
+  robert:[['no i cisza. wszystko ok?','and silence. everything ok?'],['robert tu. daj znac, jak zajrzysz','robert here. let me know when you look in']],
+  piotr:[['halo, ktos w domu?','hello, anybody home?'],['dalej cisza? odezwij sie kiedys','still quiet? say something sometime']],
+  tomek:[['jestes tam w ogole?','are you even there?'],['zniknales czy tylko zajety? daj znac','vanished or just busy? let me know']],
+  jacek:[['odpiszesz kiedys?','will you ever write back?'],['sprawdzam jeszcze raz, czy dostales moja wiadomosc','checking once more that you got my message']],
+  marta:[['Halo? Odezwij się, gdy znajdziesz chwilę.','Hello? Get back to me when you have a moment.'],['Wracam jeszcze do mojej wiadomości. Odpisz, gdy będziesz mógł.','Coming back to my message. Write when you can.']],
+  ania:[['czy cos sie stalo? odpisz, jak bedziesz mogl','did something happen? write back when you can'],['ania znowu, krotko: odezwij sie, prosze','ania again, briefly: please say something']],
+  kasia:[['Czy mogę liczyć na odpowiedź?','May I count on a reply?'],['Piszę jeszcze raz, bo wiadomość mogła ci umknąć. Daj znać, proszę.','Writing once more, as the message may have slipped past you. Let me know, please.']],
+  ewa:[['Proszę o odpowiedź, gdy będzie to możliwe.','Please reply when you are able to.'],['Ponawiam swoją wiadomość. Odpowiedz, gdy znajdziesz chwilę.','Repeating my message. Answer when you find a moment.']]};
 // The player wrote to `id`: that person's follow-up for being ignored is dropped and the unanswered record is closed (settled).
 function playerWrote(state,id){
   const w=ensure(state);
@@ -1408,7 +1454,7 @@ const api={TH,CATALOG,GRAPH,NPCS,SIDE_IDS,DOMAIN_LIST,DOMAIN_FINAL,DEFENCES,
   registerCapture,frameOf,egoStyles,holdsOn,holdStamp,detect,compare,showCapture,expose,canDetect,imgDelta,
   createBelief,addBelief,holds,claimConf,hopConf,claim,spread,trace,threads,mutationChance,
   lifeCheck,advanceDomain,reverse,defend,pressure,ruined,depart,dayTick,catchUp,autoSpread,hopCheck,CONSOLE_RE,
-  setContactStatus,playerWrote,wroteSince,egoStyles,earnEgo,portrait,buildView,buildCtx,applyOps,deriveMood,planOf,lineFeatures,cleanMem,endedToday,NEEDS,PLAN,STANDING,circleMates,warnOne,agendaMotive,
+  setContactStatus,playerWrote,wroteSince,expectsAnswer,followupFits,egoStyles,earnEgo,portrait,buildView,buildCtx,applyOps,deriveMood,planOf,lineFeatures,cleanMem,endedToday,NEEDS,PLAN,STANDING,circleMates,warnOne,agendaMotive,
   cause,takeStrike,strikeGuard,rudeAct,LEG,EAR,readBoast,boast,legendPass,legendCompare,legendView,legendLine,legendAbout,inflate,sameValue,impressionable,holdsBoasts};
 // A v4 save that state.js has just loaded becomes v5 here.
 if(typeof state!=='undefined'&&state&&typeof state==='object')migrate(state);

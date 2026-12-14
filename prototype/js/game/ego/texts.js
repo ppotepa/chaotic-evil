@@ -49,6 +49,19 @@ EGO.T=(()=>{
       {slot:'city',v:['Warszawa','Warsaw'],hint:['Jacek lubi muzykę. Wspomnij kluby muzyczne w Warszawie.','Jacek likes music. Mention the music clubs in Warsaw.'],
         act:['w Warszawie bywałem w klubach muzycznych','in warsaw i went to the music clubs']}]
   };
+  // The subject of each boast as a noun phrase in the nominative, PL and EN: a reply may take it up ("koncerty w dużych salach?"), never the player's clause.
+  const TOPIC={
+    adam:{famous_contact:['znajomy dyrektor w dużej firmie','a director at a big firm'],city:['Warszawa','Warsaw']},
+    ania:{project:['okładki płyt','record covers'],city:['Warszawa','Warsaw']},
+    marta:{famous_contact:['organizatorzy festiwali','the festival organisers'],city:['duże imprezy w Warszawie','big parties in Warsaw']},
+    robert:{adventure:['turnieje LAN','LAN tournaments'],city:['konwenty graczy w Warszawie','gamers conventions in Warsaw']},
+    piotr:{famous_contact:['hurtownia części','a parts wholesaler'],city:['stoisko na giełdzie w Warszawie','a stall at the swap meet in Warsaw']},
+    kasia:{adventure:['Alpy','the Alps'],city:['mieszkanie przy parku w Warszawie','a flat by the park in Warsaw']},
+    tomek:{adventure:['rajdy samochodowe','car rallies'],city:['mecze w Warszawie','matches in Warsaw']},
+    ewa:{adventure:['koncerty w dużych salach','gigs in big halls'],city:['teatr w Warszawie','theatre in Warsaw']},
+    jacek:{adventure:['zespół i trasa po kraju','a band and a tour of the country'],city:['kluby muzyczne w Warszawie','music clubs in Warsaw']}
+  };
+  for(const id of Object.keys(PITCH))for(const p of PITCH[id])p.topic=TOPIC[id][p.slot];
   const SLOT_PL={employer:'o swojej firmie',city:'o swoim mieście',role:'o swoim stanowisku',money:'o swoich zarobkach',famous_contact:'o swoich znajomościach',project:'o swoich projektach',adventure:'o swoich przygodach'};
   const SLOT_EN={employer:'old firm',city:'city',role:'old job',money:'money',famous_contact:'contacts',project:'projects',adventure:'adventures'};
   const BRIDGES=[
@@ -66,7 +79,7 @@ EGO.T=(()=>{
         ['Marek z Lipowej wyniósł podobno coś z Net-SERWIS. mieszkasz obok, więc piszę','marek from linden street supposedly took something from net-serwis. you live next door, so i am writing']]},
     {id:'kasia',pl:'Kasia liczy pieniądze klubu i wierzy papierom.',en:'Kasia keeps the club money and believes paperwork.',
       say:['Marek wyniósł pliki z firmy. firma chce je z powrotem do piątku','marek took the files from the firm. the firm wants them back by friday'],
-      alts:[['słyszałam, że firma żąda zwrotu plików, które Marek wyniósł. do piątku ma je oddać','i heard the firm demands the files marek took back. he has until friday'],
+      alts:[['słyszałem, że firma żąda zwrotu plików, które Marek wyniósł. do piątku ma je oddać','i heard the firm demands the files marek took back. he has until friday'],
         ['jakby ktoś pytał o papiery z Net-SERWIS: Marek je wyniósł i firma o tym wie','if anyone asks about the papers from net-serwis: marek took them and the firm knows']]}
   ];
   const REMINDS=[['a z Markiem i plikami nic nowego? podobno wyniósł całe pliki z Net-SERWIS','anything new with marek and the files? they say he took the files from net-serwis'],
@@ -144,5 +157,5 @@ EGO.T=(()=>{
 const lang=s=>s&&s.region==='PL'?'pl':'en';
 const L2=(s,pl,en)=>s&&s.region==='PL'?pl:en;
 const who2=(s,id,c)=>lang(s)==='pl'?form(id,c):pname(id,true);
-return {pname,form,N,cap,fem,g,pick,DAYS_LEFT,PITCH,SLOT_PL,SLOT_EN,BRIDGES,REMIND,REMINDS,WANT,ASK,ASKS,COMFORTS,EVES,HELPS,EXITS,HEARDS,CHECKS,endorseLines,LEARN,DOW,lang,L2,who2};
+return {pname,form,N,cap,fem,g,pick,DAYS_LEFT,PITCH,TOPIC,SLOT_PL,SLOT_EN,BRIDGES,REMIND,REMINDS,WANT,ASK,ASKS,COMFORTS,EVES,HELPS,EXITS,HEARDS,CHECKS,endorseLines,LEARN,DOW,lang,L2,who2};
 })();

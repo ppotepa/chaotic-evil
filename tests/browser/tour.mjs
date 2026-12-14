@@ -162,18 +162,22 @@ async function tour(spec, { js, shot, errors, waitFor, settle }) {
       // the player reads before pressing: a line that arrived is read after a few beats of play, and the guide's "wait a moment" step ends when Marek's line is read
       if (await js('HINTS.guideOn(state)')) await settle(`TALK.pending(state)===0&&!/:alt$/.test((HINTS.guideHint(state)||{}).id||'')`, 'line.seen', null, 8000).catch(() => {});
       await js(`document.querySelector('#egoHint .ego-hint-do')?.click()`);
-      for (let i = 0; i < 40; i++) {
-        await sleep(100);
+      // the step ends when the balloon goes (balloon.hidden: the step was done or the person has not answered yet); a balloon that stays idle did nothing
+      for (let i = 0; i < 8; i++) {
+        if (await waitFor('balloon.hidden', null, 1500).then(() => true, () => false)) break;
         const st = await js(`(()=>{const h=document.querySelector('#egoHint');return !h||h.classList.contains('hidden')||h.querySelector('.ego-hint-text')?.innerText!==${JSON.stringify(s.htxt)}?'gone':h.classList.contains('working')?'working':'idle'})()`);
-        if (st === 'gone') break;
-        if (st === 'idle' && i > 8) break;
+        if (st !== 'working') break;
       }
       stats.acts++; acted = true;
       if (stats.acts === 2) { await js(`state.activeNpc=Object.keys(state.chats).find(k=>state.chats[k].length)||state.activeNpc;OS.open('chat');OS.refresh('chat')`); await waitFor('window.visible', 'd.app==="chat"'); await snap('3-chat-act'); await js(`document.querySelector('#win-chat')?.remove()`); }
     } else if (s.wbOpen) {
-      idle++;
-      if (auto ? idle >= (s.hv ? 90 : 25) : (!s.hv ? idle >= 30 : idle >= (s.hdo ? 3 : 40))) {   /* B: the autopilot acts and waits by itself; the tour only unsticks it */ await js(`document.querySelector('#waitBtn').click()`); idle = 0; acted = true; await sleep(auto ? 150 : 1300); }   /* a player lets a hint come after each Czekaj (the balloon ticks once a second) */
-      else await sleep(120);
+      // Nothing to do: let the next offer come (the balloon ticks once a second and the cooldown is in game minutes), else press Czekaj. The autopilot acts and rests by itself;
+      // the tour only unsticks it after the longest pause it can make (a read of twelve beats).
+      const came = await waitFor(s.hv ? 'balloon.hidden' : 'balloon.shown', null, s.hv ? (auto ? 15000 : s.hdo ? 1500 : 900) : (auto ? 4000 : 2500)).then(() => true, () => false);
+      if (!came) {
+        await js(`document.querySelector('#waitBtn').click()`); acted = true;
+        if (!auto) await waitFor('balloon.shown', null, 1500).catch(() => {});   // a player lets a hint come after each Czekaj
+      }
     } else await sleep(120);
     if (acted) {
       const sig = s.day + ':' + (await js('state.minute'));
@@ -284,13 +288,15 @@ async function deadControls({ js, shot, waitFor, settle }) {
 }
 
 const ONLY = (process.env.TOUR_ONLY || '').split(',').filter(Boolean);   // e.g. TOUR_ONLY=R,D
+// A and B (and the dead controls, D) are the tour. The second seeds (A2, B2) and the run at reading speed (R) only with TOUR_FULL=1 (or named in TOUR_ONLY); TOUR_READ=0 drops R from a full tour.
+const FULL = process.env.TOUR_FULL === '1';
 const SPECS = [
-  { id: 'A', lang: 'PL', main: true }, { id: 'A2', lang: 'PL', seed: 'seed-1' },
-  { id: 'B', lang: 'US', auto: true, main: true }, { id: 'B2', lang: 'US', auto: true, seed: 'demo-3' },
-  ...(process.env.TOUR_READ === '0' ? [] : [{ id: 'R', lang: 'PL', seed: 'demo-3', read: true }]),
+  { id: 'A', lang: 'PL', main: true }, { id: 'A2', lang: 'PL', seed: 'seed-1', extra: true },
+  { id: 'B', lang: 'US', auto: true, main: true }, { id: 'B2', lang: 'US', auto: true, seed: 'demo-3', extra: true },
+  ...(process.env.TOUR_READ === '0' ? [] : [{ id: 'R', lang: 'PL', seed: 'demo-3', read: true, extra: true }]),
 ];
 const t0 = Date.now();
-const jobs = [...SPECS.filter(s => !ONLY.length || ONLY.includes(s.id)).map(spec => session(async ctx => {
+const jobs = [...SPECS.filter(s => ONLY.length ? ONLY.includes(s.id) : (!s.extra || FULL)).map(spec => session(async ctx => {
   const r = await tour(spec, ctx);
   if (spec.main) {
     const names = ['1-goal', '2-day1-diary', '3-chat-act', '4-ego-history', '5-legend', '6-calendar', '7-reckoning'];

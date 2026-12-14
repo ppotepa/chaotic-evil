@@ -88,9 +88,46 @@ function ensure(st){st.presence??={v:1,queue:{}};st.presence.queue??={};return s
 // state.presence.hold[id] = {s, until} with `until` in absolute game minutes (day*1440+minute).
 function hold(st,id,s,minutes=60){const p=ensure(st);(p.hold??={})[id]={s,until:st.day*1440+st.minute+minutes};return p.hold[id]}
 function held(st,id){const h=st.presence?.hold?.[id];return h&&st.day*1440+st.minute<h.until?h.s:null}
+/* ------------------------------------------------------------------ when the answer is due (game time)
+   Every message of It that waits for an answer has a due game minute, fixed when it is queued from the person's presence:
+     online      the time to notice it and to type (noticeSeconds + typingMs of a line of 70 characters, 3 real seconds a game minute)
+     invisible   read at once, answered 1 to 3 minutes later
+     away        15 to 45 minutes later (seeded by person, day and minute), but never later than the person's next online window plus the notice and typing
+     offline     the next time the routine has the person online (within 40 hours; a status set by an event counts) plus the notice and typing
+   Every way of moving game time delivers a reply at its due minute: the beat (the pump below answers as soon as the person has typed it, which is never later), the clock's tick,
+   "Czekaj", the day's close and the night (CLOCK.deliverDue asks dueNow). A reply is never later than the person's next online window. */
+const DAY=1440,AWAY_MIN=15,AWAY_SPAN=30,HORIZON=40*60,STEP=5;
+const absNow=st=>st.day*DAY+st.minute;
+// The status a person has at an absolute minute by routine and by what an event set (no recent talk, no suspicion): the best guess of the future.
+function statusAt(st,id,m){
+  const w=world(st);
+  if(w&&w.departed[id])return 'offline';
+  const h=st.presence&&st.presence.hold&&st.presence.hold[id];
+  if(h&&m<h.until)return h.s;
+  return routine(id,Math.floor(m/DAY),m%DAY,w&&w.seed);
+}
+// The first minute at or after `from` that the person is online (null when not within the horizon).
+function onlineFrom(st,id,from){
+  for(let m=from;m<from+HORIZON;m+=STEP)if(statusAt(st,id,m)==='online')return m;
+  return null;
+}
+function dueFor(st,id,n=1){
+  const t=absNow(st),s=status(st,id),j=hash(id+':due:'+t+':'+n);
+  const typ=Math.ceil(typingMs(id,70)/3000),notice=Math.max(1,Math.ceil(noticeSeconds(st,id,n)/3));
+  if(s==='online')return t+notice+typ;
+  if(s==='invisible')return t+1+Math.floor(j*3);
+  const back=onlineFrom(st,id,t);
+  if(s==='away'){
+    const later=t+AWAY_MIN+Math.floor(j*AWAY_SPAN);
+    return back==null?later:Math.min(later,back+notice+typ);
+  }
+  return back==null?t+HORIZON:back+notice+typ;
+}
+const dueOf=(st,id,e)=>{if(!Number.isFinite(e.due))e.due=absNow(st);return e.due};
 function enqueue(st,id,msg){
   const q=ensure(st).queue,e=q[id]||(q[id]={since:{day:st.day,minute:st.minute},n:0,claims:[]});
   e.n++;e.text=msg.text;e.topic=msg.topic;e.source=msg.source;e.claims=[...e.claims,...(msg.claims||[])].slice(-8);   // applied CLAIM items ({op,data}) of PIPE.turn('classify')
+  try{e.due=dueFor(st,id,e.n)}catch{e.due=absNow(st)+5}
   run.delete(id);   // a new message restarts the noticing / typing of this person
   BUS.emit(st,'reply.queued',{chat:id,n:e.n},'presence');
   return e;
@@ -108,10 +145,11 @@ function tick(st){
 // run[id] = {phase:'wait'|'notice'|'typing', at:ms, answer:Promise|null, ready:bool, ops:null|array, until:ms, token}
 const run=new Map();
 let token=0;
+const replyHook=()=>typeof LLMHOOK!=='undefined'&&typeof LLMHOOK.reply==='function'?LLMHOOK.reply:null;   // the model's reply hook, when one is set
 const sayLength=r=>{const s=r&&Array.isArray(r.ops)&&r.ops.find(o=>o&&o.kind==='SAY');return s&&s.data&&typeof s.data.text==='string'?s.data.text.length:40};
 function startAnswer(st,id,e,job){
   // The model is asked when the person notices the message (the hook does nothing when the model is off).
-  const hook=typeof LLMHOOK!=='undefined'&&typeof LLMHOOK.reply==='function'?LLMHOOK.reply:null;
+  const hook=replyHook();
   const opts={topic:e.topic,channel:'chat',source:e.source,claims:e.claims,presence:{late:lateMinutes(st,e),unread:e.n}};
   job.opts=opts;
   // A hook that throws is a failed model (PIPE.turn then sends the neutral line); no hook at all is the offline bank.
@@ -155,7 +193,24 @@ function pump(st,now,hooks){
   return answered;
 }
 const typing=id=>run.get(id)?.phase==='typing';
+// dueNow(state, reply, {force}): the replies whose due minute has come, in due order, by the offline voice (reply(id, entry, opts) writes the line).
+// With a model hook set the real-time pump answers instead (its answer cannot be awaited here), unless force (the night offstage).
+const stale=[];
+function dueNow(st,reply,o={}){
+  if(replyHook()&&!o.force)return [];
+  const q=ensure(st).queue,t=absNow(st),done=[];
+  const ids=Object.keys(q).filter(id=>dueOf(st,id,q[id])<=t).sort((a,b)=>q[a].due-q[b].due||(a<b?-1:1));
+  for(const id of ids){
+    const e=q[id],job=run.get(id);
+    if(job&&job.phase==='typing')stale.push(id);
+    run.delete(id);delete q[id];
+    BUS.emit(st,'reply.delivered',{chat:id},'presence');
+    reply(id,e,{topic:e.topic,channel:'chat',source:e.source,claims:e.claims,presence:{late:lateMinutes(st,e),unread:e.n}});
+    done.push(id);
+  }
+  return done;
+}
 function reset(){run.clear()}
-return {ROUTINE,routine,status,shown,backAt,noticeSeconds,typingMs,ensure,enqueue,hold,held,tick,pump,typing,reset,lateMinutes,
+return {ROUTINE,routine,status,shown,backAt,dueNow,dueFor,onlineFrom,statusAt,noticeSeconds,typingMs,ensure,enqueue,hold,held,tick,pump,typing,reset,lateMinutes,
   get speed(){return speed},set speed(v){speed=Math.max(.1,Number(v)||1)}};
 })();

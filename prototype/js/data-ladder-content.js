@@ -87,22 +87,24 @@ const LADDER_LINES={
   confront:[
     {c:B("musze zapytac wprost: kto zaczal gadac o {t.loc}? ty cos wiesz?","gotta ask straight: who started talking about {t}? do you know anything?"),
      p:B("Muszę zapytać wprost: kto zaczął mówić o {t.loc}? Ty coś wiesz?","I have to ask you straight: who started talking about {t}? Do you know anything?")},
-    {c:B("ktos to rozpuscil. {t}, a teraz wie pol miasta. wiesz od kogo to poszlo?","someone spread it. {t}, and half the town knows now. know where it came from?"),
-     p:B("Ktoś to rozpuścił. {t}, a teraz wie pół miasta. Wiesz, od kogo to poszło?","Someone spread it. {t}, and now half the town knows. Do you know where it came from?")},
+    {needs:'spread',c:B("ktos to rozniosl. {t}. wiesz od kogo to poszlo?","someone spread it. {t}. know where it came from?"),
+     p:B("Ktoś to rozniósł. {t}. Wiesz, od kogo to poszło?","Someone spread it. {t}. Do you know where it came from?")},
     {c:B("prosze, powiedz szczerze: skad sie wzielo to wszystko o {t.loc}? kto to zaczal?","please, tell me honestly: where did all this about {t} come from? who started it?"),
      p:B("Proszę, powiedz szczerze: skąd się wzięło to wszystko o {t.loc}? Kto to zaczął?","Please, tell me honestly: where did all this about {t} come from? Who started it?")},
     {c:B("wiem ze rozmawiasz z wieloma ludzmi. kto pierwszy powiedzial cos o {t.loc}?","i know you talk to a lot of people. who was the first to say something about {t}?"),
      p:B("Wiem, że rozmawiasz z wieloma ludźmi. Kto pierwszy powiedział coś o {t.loc}?","I know you talk to a lot of people. Who was the first to say anything about {t}?")}
   ],
   reversal:[
-    {c:B("wszystko wyjasnione, ludzie wierza w moja wersje. dziwne tylko, ze ktos tak dokladnie to roznosil","all cleared up, people believe my side. weird only that someone spread it so carefully"),
+    {needs:'spread',c:B("wszystko wyjasnione, ludzie wierza w moja wersje. dziwne tylko, ze ktos tak dokladnie to roznosil","all cleared up, people believe my side. weird only that someone spread it so carefully"),
      p:B("Wszystko wyjaśnione, ludzie wierzą w moją wersję. Dziwne tylko, że ktoś tak dokładnie to roznosił.","All cleared up, people believe my side. Strange only that someone spread it so carefully.")},
-    {c:B("sprawa o {t.loc} zalatwiona, wszystko sie zgadza. ale ktos chyba chcial, zeby bylo glosno","the thing about {t} is settled, everything checks out. but someone clearly wanted it loud"),
+    {needs:'spread',c:B("sprawa o {t.loc} zalatwiona, wszystko sie zgadza. ale ktos chyba chcial, zeby bylo glosno","the thing about {t} is settled, everything checks out. but someone clearly wanted it loud"),
      p:B("Sprawa wyjaśniona, wszystko się zgadza. Ale ktoś chyba chciał, żeby było głośno.","Settled, everything checks out. But someone clearly wanted it loud.")},
-    {c:B("juz po wszystkim, ludzie przepraszaja. tylko dalej nie wiem, kto to puscil w obieg i po co","it's over, people are apologizing. i still don't know who put it out there or why"),
+    {needs:'spread',c:B("juz po wszystkim, ludzie przepraszaja. tylko dalej nie wiem, kto to puscil w obieg i po co","it's over, people are apologizing. i still don't know who put it out there or why"),
      p:B("Już po wszystkim, ludzie przepraszają. Tylko dalej nie wiem, kto to puścił w obieg i po co.","It's over, people are apologizing. I still don't know who put it out there or why.")},
-    {c:B("okazalo sie ze nie bylo czego ukrywac. za to wyglada na to, ze ktos rozpowiadal to celowo","turns out there was nothing to hide. what's more, looks like somebody spread it on purpose"),
-     p:B("Okazało się, że nie było czego ukrywać. Za to wygląda na to, że ktoś rozpowiadał to celowo.","It turned out there was nothing to hide. What's more, it looks like someone spread it on purpose.")}
+    {needs:'spread',c:B("okazalo sie ze nie bylo czego ukrywac. za to wyglada na to, ze ktos rozpowiadal to celowo","turns out there was nothing to hide. what's more, looks like somebody spread it on purpose"),
+     p:B("Okazało się, że nie było czego ukrywać. Za to wygląda na to, że ktoś rozpowiadał to celowo.","It turned out there was nothing to hide. What's more, it looks like someone spread it on purpose.")},
+    {c:B("sprawa o {t.loc} wyjasniona, ludzie juz wiedza, jak jest naprawde. dzieki, ze trzymales moja strone","the thing about {t} is cleared up, people know how it really is now. thanks for taking my side"),
+     p:B("Sprawa wyjaśniona, ludzie wiedzą już, jak jest naprawdę. Dziękuję, że stanąłeś po mojej stronie.","It is cleared up, people know how it really is now. Thank you for taking my side.")}
   ],
   busted:[
     {c:B("ten zrzut od ciebie jest ucienty od gory. nie widac od czego zaczela sie rozmowa z {n.ins}","that screenshot from you is cropped at the top. you can't see how the chat with {n} started"),
@@ -115,14 +117,14 @@ const LADDER_LINES={
      p:B("Ten obrazek z rozmowy jest przycięty. Po pierwszych linijkach widać, że brakuje kontekstu. Nie biorę w tym udziału.","That chat image is cropped. The first lines show the context is missing. I'm not taking part in this.")}
   ],
   cutoff:[
-    {c:B("{n} od kilku dni nie odpisuje nikomu. nie wychodzi z domu, ludzie sie martwia","{n} hasn't answered anyone for days. stays home, people are worried"),
-     p:B("{n} od kilku dni nie odpisuje nikomu. Nie wychodzi z domu, ludzie się martwią.","{n} hasn't answered anyone for days. Stays at home, people are worried.")},
-    {c:B("{n} nie odpisuje na gg i nie pojawia sie na miescie. nikt nic nie wie","{n} doesn't answer on gg and doesn't show up around town. nobody knows anything"),
-     p:B("{n} nie odpisuje na GG i nie pojawia się na mieście. Nikt nic nie wie.","{n} doesn't answer on chat and doesn't show up around town. Nobody knows anything.")},
-    {c:B("proby dodzwonienia sie do {n.gen} nic nie daja. {n} nie odbiera i nie oddzwania","trying to reach {n} gets nowhere. {n} doesn't pick up and doesn't call back"),
-     p:B("Próby dodzwonienia się do {n.gen} nic nie dają. {n} nie odbiera i nie oddzwania.","Trying to reach {n} gets nowhere. {n} doesn't pick up and doesn't call back.")},
-    {c:B("u {n.gen} cisza. status wylaczony, drzwi zamkniete, nikt nie widzial {n.gen} od tygodnia","silence from {n}. status off, door shut, nobody has seen {n} in a week"),
-     p:B("U {n.gen} cisza. Status wyłączony, drzwi zamknięte, od tygodnia nikt nie widział {n.gen}.","Silence from {n}. Status off, door shut, nobody has seen {n} in a week.")}
+    {c:B("od kilku dni nie moge sie dodzwonic do {n.gen}. nie odbiera, nie odpisuje, martwie sie","i haven't been able to reach {n} for days. no answer, no reply, i'm worried"),
+     p:B("Od kilku dni nie mogę się dodzwonić do {n.gen}. Nie odbiera, nie odpisuje, martwię się.","I haven't been able to reach {n} for days. No answer, no reply, I'm worried.")},
+    {c:B("pisze do {n.gen} na gg i cisza. nie widze {n.gen} na miescie, wiesz cos?","i write to {n} on chat and get silence. i don't see {n} around town, do you know anything?"),
+     p:B("Piszę do {n.gen} na GG i cisza. Nie widuję {n.gen} w mieście. Wiesz coś?","I write to {n} on chat and get silence. I don't see {n} around town. Do you know anything?")},
+    {c:B("dzwonie do {n.gen} i nic. nie odbiera i nie oddzwania","i keep calling {n} and nothing. no answer and no call back"),
+     p:B("Dzwonię do {n.gen} i nic. Nie odbiera i nie oddzwania.","I keep calling {n} and nothing. No answer and no call back.")},
+    {c:B("jestem pod drzwiami {n.gen} i nikt nie otwiera. status wylaczony, martwie sie","i'm at {n}'s door and nobody opens. status is off, i'm worried"),
+     p:B("Jestem pod drzwiami {n.gen} i nikt nie otwiera. Status wyłączony, martwię się.","I'm at {n}'s door and nobody opens. Status is off, I'm worried.")}
   ],
   ruined:[
     {c:B("wyjezdzam. nic mnie tu juz nie trzyma. {town} juz nie jest moim miejscem","leaving. nothing keeps me here anymore. {town} isn't my place now"),
@@ -210,7 +212,7 @@ const LADDER_EPILOGUE=[
 // Who a thread belongs to, who types casually, and the filler that puts names and topics into the authored lines.
 const LADDER_ORG={adam:'firm',tomek:'firm',kasia:'club',marta:'club',piotr:'club',ania:'club',ewa:'hall',jacek:'club',robert:'club'};
 const LADDER_PLACE=new Set(['marta','kasia','jacek','robert','ewa','tomek']);
-const LADDER_CASUAL=new Set(['adam','robert','piotr','tomek','jacek']);
+const LADDER_CASUAL=new Set(['adam','robert','piotr','tomek','jacek','ania']);
 const ladderSubject=key=>key==='handover'?'adam':STORY.find(e=>e.key===key)?.focus;
 function ladderFill(pair,ctx){
   const out=[0,1].map(i=>String(pair[i]??'').replace(/\{(n|k|t|town)(?:\.(\w+))?\}/g,(m,w,c)=>{
@@ -223,9 +225,10 @@ function ladderFill(pair,ctx){
   return B(out[0],out[1]);
 }
 // Deterministic rotation by subject, stage and episode. c = casual speaker, p = proper speaker.
-function ladderPick(list,th,speaker){
+function ladderPick(list,th,speaker,ctx={}){
+  const pool=list.filter(e=>!e.needs||(e.needs==='spread'&&ctx.spread)),free=list.filter(e=>!e.needs),use=pool.length?pool:free.length?free:list;
   const i=Object.keys(PEOPLE).indexOf(th.subject)+th.stage+STORY.findIndex(e=>e.key===th.key);
-  const e=list[((i%list.length)+list.length)%list.length];
+  const e=use[((i%use.length)+use.length)%use.length];
   return e.c?(LADDER_CASUAL.has(speaker)?e.c:e.p??e.c):e;
 }
 /* LADDER_CONTENT_END */

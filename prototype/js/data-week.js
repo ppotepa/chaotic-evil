@@ -60,7 +60,7 @@ const _weekRows=[
 [4,'15:10','status','adam','szukam pracy, wszystko biore','looking for work, will take anything','a day of calls without result','online'],
 [4,'15:40','chat','adam','moge cos napisac? nie wiem do kogo sie zwrocic. nikt nie oddzwania, a mam jeszcze te pliki z firmy. potrzebuje pracy, zwyczajnej','can i write something? dont know who else to ask. nobody calls back and i still have those company files. i need a job, any ordinary job','he is losing and Artur is the one person who listens','',{forms:{open:{pl:'nikt nie oddzwania, a mam jeszcze te pliki z firmy. potrzebuje pracy, zwyczajnej',en:'nobody calls back and i still have those company files. i need a job, any ordinary job'}}}],
 [4,'16:15','online','kasia','wyszła z banku','left the bank','bank closes at four, office shift'],
-[4,'17:00','chat','kasia','Ludzie płacą składki, brakuje już tylko 60 zł. Dzięki za wcześniejsze przypomnienie.','people are paying, only $20 missing. thanks for the earlier nudge','treasurer close to done'],
+[4,'17:00','chat','kasia','Ludzie płacą składki, brakuje już tylko 60 zł. Dzięki za wcześniejsze przypomnienie.','people are paying, only $20 missing. thanks for the earlier nudge','treasurer close to done; she thanks for a nudge only when Artur wrote to her','',{forms:{when:'wrote_kasia',plain:{pl:'Ludzie płacą składki, brakuje już tylko 60 zł. Jeszcze kilka osób i będzie komplet.',en:'people are paying, only $20 missing. a few more and it is complete'}}}],
 [4,'18:15','mail','police','Informacja: w rejonie ul. Lipowej odnotowano kradzieże rowerów. Prosimy o oznaczanie sprzętu.','Notice: bicycle thefts were reported near Lipowa St. Please mark your equipment.','the constable posts a routine neighbourhood notice','police_bikes',{subject_pl:'Policja: komunikat',subject_en:'Police: notice'}],
 [4,'19:10','chat','piotr','mam ochote odpalic stary komputer z tej karty. wpadnij do garazu jak bedziesz mial czas','want to fire up an old computer with that card. drop by the garage when you can','he wants company for a hobby night'],
 [4,'21:40','chat','ewa','Taka cisza w domu kultury, wszyscy ucichli przed piątkiem. A ja tylko liczę krzesła.','so quiet at the hall, everyone hushed before friday. i am just counting chairs','coordinator preparing the meeting room'],
@@ -68,9 +68,9 @@ const _weekRows=[
 // ---- day 5, Wed 6 Sep: the town talks ----
 [5,'15:20','chat','tomek','slyszales o Marku? podobno cos z tymi plikami w firmie, wszyscy gadaja','did you hear about Marek? something about those files at the firm, everybody is talking','he passes on what he heard just so you know','',{if:'marek_smeared_town',forms:{about:'adam',covered:{pl:'ludzie w firmie gadaja juz o tym, co mi mowiles o Marku i tych plikach. rozeszlo sie szybko',en:'people at work are already talking about what you told me about Marek and those files. it spread fast'}}}],
 [5,'15:45','chat','piotr','Marek cos cichy ostatnio. wiesz co u niego?','Marek has been quiet lately. know how he is?','a friend notices the silence, no rumour in him','',{if:'marek_not_smeared'}],
-[5,'16:30','chat','kasia','Słyszałam od Haliny na schodach coś o Marku. Prawda to?','heard something about Marek from Halina on the stairs. is it true?','a careful treasurer checks before she believes','',{if:'marek_smeared_town',forms:{about:'adam',covered:{pl:'Halina na schodach mówiła o Marku to samo, co od ciebie słyszałam. Skąd ty to właściwie wiesz?',en:'Halina on the stairs said the same about Marek as what i heard from you. how do you actually know it?'}}}],
-[5,'17:10','chat','robert','jedna rzecz mi nie pasuje w tej historii o Marku: skad ta data z plikami? mozesz mi to wyjasnic?','one thing does not fit in that story about Marek: where does the date for the files come from? can you explain?','robert, a careful man, checks one detail of what he heard','',{if:'marek_smeared_town'}],
-[5,'17:45','chat','robert','dzwonil do mnie Marek, pytal o prace w naszym warsztacie. daj znac jak cos slyszysz','Marek called me, asked about work at our shop. let me know if you hear of anything','he is a colleague and sees Marek honestly','',{if:'marek_not_smeared'}],
+[5,'16:30','chat','kasia','Słyszałam od Haliny na schodach coś o Marku. Prawda to?','heard something about Marek from Halina on the stairs. is it true?','a careful treasurer checks before she believes: only when Halina knows the story','',{if:'halina_knows',forms:{about:'adam',covered:{pl:'Halina na schodach mówiła o Marku to samo, co od ciebie słyszałam. Skąd ty to właściwie wiesz?',en:'Halina on the stairs said the same about Marek as what i heard from you. how do you actually know it?'}}}],
+[5,'17:10','chat','robert','jedna rzecz mi nie pasuje w tej historii o Marku: skad ta data z plikami? mozesz mi to wyjasnic?','one thing does not fit in that story about Marek: where does the date for the files come from? can you explain?','robert, a careful man, checks one detail of what he heard: only when the story reached him','',{if:'robert_heard'}],
+[5,'17:45','chat','robert','dzwonil do mnie Marek, pytal o prace w naszym warsztacie. daj znac jak cos slyszysz','Marek called me, asked about work at our shop. let me know if you hear of anything','he is a colleague and sees Marek honestly: only when Artur sent Marek to the shop and Marek agreed to write','',{if:'robert_marek_called'}],
 [5,'18:30','mail','hall','Prosimy o wysłanie listy uczestników spotkania 8.09 do czwartku do godz. 16:00.','Please send the participant list for the 8 Sept meeting by Thursday 4 pm.','the hall office needs the head count','hall_list',{subject_pl:'Lista uczestników',subject_en:'Participant list'}],
 [5,'19:30','chat','ania','po kolokwium: chyba dobrze poszlo! idziemy z dziewczynami na pizze','after the midterm: i think it went ok! going for pizza with the girls','a student celebrates'],
 [5,'20:45','status','jacek','popoludniowka w tym tygodniu, wracam po polnocy','afternoon shift this week, back after midnight','his shift pattern changes every other week','away'],
@@ -92,7 +92,7 @@ const _weekRows=[
 [7,'16:10','chat','piotr','biore ze soba zasilacz z garazu, moze sie przyda. do zobaczenia','bringing a power supply from the garage, may come in handy. see you','lender of equipment arrives with things'],
 [7,'16:30','status','adam','ide na klub, chociaz nie wiem po co','going to the club, though i dont know why','a Marek beat: he decides to face the room','online'],
 [7,'16:40','mail','club','Dziś o 18:00, sala 2, dom kultury. Prosimy o punktualność.','Today at 6 pm, room 2, community hall. Please be on time.','the club reminder on the day','club_today',{subject_pl:'Spotkanie klubu: dziś 18:00',subject_en:'Club meeting: today 6 pm'}],
-[7,'17:00','chat','jacek','mam wolne, wpadne. nie zapomnij wziac pendrive z archiwum forum','im off, will be there. dont forget the flash drive with the forum archive','the moderator brings the forum archive'],
+[7,'17:00','chat','jacek','mam wolne, wpadne. wezme pendrive z archiwum forum, jakby ktos chcial','im off, will be there. i will bring the flash drive with the forum archive, in case anyone wants it','the moderator brings the forum archive'],
 [7,'17:20','online','kasia','z banku prosto do klubu','from the bank straight to the club','office shift ended at four'],
 [7,'17:35','status','tomek','wolne po zmianie. ide na spotkanie','free after shift. going to the meeting','he came after all','online'],
 [7,'17:50','chat','ewa','Otwieram salę, wchodźcie. Pani sekretarka przyniosła klucze ;)','opening the room, come in. the secretary brought the keys ;)','hall coordinator lets people in'],
@@ -111,6 +111,12 @@ const _weekBeliefs=s=>_weekGet(s&&s.world,'beliefs').filter(b=>b&&b.subject==='a
 const _weekDeparted=s=>(s&&s.world&&s.world.departed)||{};
 const _workCircle=['tomek','robert','hr_bielak','boss_elektrobud'];
 const _smearedAt=(s,holders)=>_weekBeliefs(s).some(b=>!_weekDeparted(s)[b.holder]&&(!holders||holders.includes(b.holder)));
+const _norm=x=>String(x||'').normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase();
+// Does this person hold a belief about Marek (what the world recorded: who heard what)?
+const _holds=(s,id,min=30)=>!_weekDeparted(s)[id]&&_weekGet(s&&s.world,'beliefs').some(b=>b&&b.holder===id&&b.subject==='adam'&&(+b.c||0)>=min);
+// Did Artur tell Marek to go to Robert's shop, and did Marek agree to something after that?
+const _sentToRobert=s=>_weekGet(s&&s.chats,'adam').some(m=>m&&m.who==='it'&&(m.day||0)>=3&&/robert|warsztat/.test(_norm(m.text??m.pl??m.us)))&&_weekGet(s&&s.world,'log').some(e=>e&&e.type==='agree'&&e.npc==='adam'&&e.day>=3);
+const _wrote=(s,id)=>_weekGet(s&&s.chats,id).some(m=>m&&m.who==='it');
 const _weekCap=s=>_weekGet(s,'archives').some(a=>a&&(a.npc==='adam'||(Array.isArray(a.owners)&&a.owners.includes('adam'))));
 const WEEK={
  days:8,start:{day:0,minute:900},finale:{day:7,minute:1080},
@@ -131,6 +137,10 @@ const WEEK={
   marek_smeared_town:s=>{try{return _smearedAt(s,null)}catch(e){return false}},
   marek_not_smeared_town:s=>{try{return !_smearedAt(s,null)}catch(e){return true}},
   marek_not_smeared:s=>{try{return !_smearedAt(s,_workCircle)}catch(e){return false}},
+  robert_heard:s=>{try{return _holds(s,'robert')}catch(e){return false}},
+  halina_knows:s=>{try{return _holds(s,'neighbour_halina')}catch(e){return false}},
+  robert_marek_called:s=>{try{return _smearedAt(s,_workCircle)===false&&_sentToRobert(s)}catch(e){return false}},
+  wrote_kasia:s=>{try{return _wrote(s,'kasia')}catch(e){return false}},
   marek_captured:s=>{try{return _weekCap(s)}catch(e){return false}},
   marek_not_captured:s=>{try{return !_weekCap(s)}catch(e){return false}}
  }

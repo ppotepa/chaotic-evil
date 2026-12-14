@@ -3,8 +3,8 @@ globalThis.EGO=globalThis.EGO||{};
  * openings, the clock, the praise of the form of It, and the line of advice for a day. (Warnings: warnings.js; the step a hint
  * carries: steps.js.) Pure and deterministic; it never mutates the state. */
 EGO.O=(()=>{
-const {pname,form,N,cap,g,pick,DAYS_LEFT,BRIDGES,REMIND,REMINDS,COMFORTS,EVES,HELPS,WANT,lang}=EGO.T;
-const {warnedRec,susp,gone,club,online,FINALE_DAY,WATCH,PLANT_MAX,chat,toldOn,weekMsg,weekMail,itAfter,today,explicit,captured,heardLine,marek,belief,listeners,pitch,endorser,bridge,formOf}=EGO.F;
+const {pname,form,N,cap,g,pick,DAYS_LEFT,BRIDGES,REMIND,REMINDS,COMFORTS,EVES,HELPS,WANT,ANSWERS,CHECKS,lang}=EGO.T;
+const {warnedRec,susp,gone,club,online,FINALE_DAY,WATCH,PLANT_MAX,chat,toldOn,weekMsg,weekMail,itAfter,today,explicit,captured,heardLine,marek,belief,listeners,pitch,endorser,bridge,formOf,asked}=EGO.F;
 const {H}=EGO.S;
 const {trust,W}=EGO.F;
   function reading(s,id){
@@ -23,6 +23,35 @@ const {trust,W}=EGO.F;
     else if(p.stance==='open'&&!itToday&&WANT[id])out.push(H('czytanie:open:'+id,'czytanie',`${n} jest dziś otwart${/a$/.test(n)?'a':'y'}. ${WANT[id][0].split('. ').slice(1).join('. ')||'Mów konkretnie.'}`,
       `${ne} is open today. ${WANT[id][1].split('. ').slice(1).join('. ')||'Be concrete.'}`,{who:id}));
     if(p.stance!=='shut'&&p.stance!=='deflect'&&WANT[id]&&itToday)out.push(H('czytanie:want:'+id,'czytanie',WANT[id][0],WANT[id][1],{who:id}));
+    return out;
+  }
+  // An answer to a question the person left hanging (the last seen line asks, the player has not written since): EGO offers it before it opens a new
+  // boast to anybody (rules.candidates puts it ahead of the openings). The line is by the kind of the question; `act.says` is 'answer' (steps.js).
+  // A question about Marek is answered with the story of the files when the day wants it spread (the person is the next bridge), else with nothing binding.
+  function answers(s){
+    const out=[],ids=['adam',...club()];
+    ids.forEach((id,ix)=>{
+      const q=asked(s,id);
+      if(!q)return;
+      const [n,ne]=N(id),gen=form(id,'gen'),mid=q.m.id||q.m.week||('q'+ix);
+      let kind=q.kind,say,hint,subject='answer:'+mid,side='angel';
+      if(kind==='check'){
+        if(id==='robert'&&s.day===5&&weekMsg(s,'robert','w5_1710_robert')>=0)return;   // the warning step "ostrzezenie:check:robert" answers that one
+        say=CHECKS;side='devil';
+        hint=pick(s,ix,[(n1,ne1)=>[`${n1} sprawdza twoją wersję. Krótko i mgliście: słyszałeś na mieście, nie pamiętasz od kogo.`,`${ne1} is checking your version. Short and vague: you heard it around town, you do not remember from whom.`],
+          (n1,ne1)=>[`${n1} pyta, skąd to wiesz. Nie podawaj nic, co da się sprawdzić.`,`${ne1} asks how you know. Give nothing that can be checked.`],
+          (n1,ne1,g1)=>[`Pytanie od ${g1} to egzamin. Odpowiedz mgłą i nie zmyślaj nowej daty.`,`A question from ${ne1} is an exam. Answer with fog and do not invent a new date.`]])(n,ne,gen,id);
+      }else if(kind==='marek'){
+        const c=!marek(s).fell?bridge(s,new Set(BRIDGES.map(b=>b.id).filter(x=>x!==id))):null,story=c&&c.b.id===id;   // is this person a bridge the story may go through now?
+        if(story){const alts=c.fresh?[c.b.say,...(c.b.alts||[])]:REMINDS;say=alts;subject='files';side='devil';hint=pick(s,ix,ANSWERS.marek.story)(n,ne,gen,id)}
+        else{say=ANSWERS.marek.say;side='devil';hint=pick(s,ix,ANSWERS.marek.hint)(n,ne,gen,id)}
+      }else{
+        const K=ANSWERS[kind]||ANSWERS.other;
+        say=K.say;hint=pick(s,ix,K.hint)(n,ne,gen,id);
+        side=kind==='opinion'?'devil':'angel';
+      }
+      out.push(H('okazja:answer:'+id+':'+mid,'okazja',hint[0],hint[1],{who:id,side,act:{to:id,pl:say[0][0],en:say[0][1],alts:say,subject,kind}}));
+    });
     return out;
   }
   function openings(s){
@@ -62,7 +91,7 @@ const {trust,W}=EGO.F;
     // the legend: the devil's tuned boast (a line to send on days 0-1, the voice later); the angel lets a follower tell it
     if(s.day>0||heardLine(s)){
       const pb=pitch(s);
-      if(pb){const lang=s.region==='PL'?0:1;out.push(H('okazja:boast:'+pb.id,'okazja',pb.p.hint[0],pb.p.hint[1],{who:pb.id,side:'devil',act:{to:pb.id,pl:pb.p.act[0],en:pb.p.act[1]}}))}
+      if(pb){const lang=s.region==='PL'?0:1;out.push(H('okazja:boast:'+pb.id,'okazja',pb.p.hint[0],pb.p.hint[1],{who:pb.id,side:'devil',act:{to:pb.id,pl:pb.p.act[0],en:pb.p.act[1],topic:pb.p.topic}}))}
       const en=endorser(s);
       if(en&&WORLD.legendAbout){const {e,b}=en,ab=WORLD.legendAbout(e);
         out.push(H('okazja:endorse:'+e.to+'+'+b,'okazja',`Niech ${pname(e.to,false)} opowie ${form(b,'dat')} ${ab.pl}. Z ${g(e.to,'jego','jej')} ust brzmi lepiej.`,
@@ -114,26 +143,45 @@ const {trust,W}=EGO.F;
       return {pl,en}}
     if(d===FINALE_DAY)return {pl:'Zebranie klubu o osiemnastej. Co ludzie wiedzą, to powiedzą.',en:'The club meets tonight at six. What people know, they will say.'};
     if(d===FINALE_DAY-1)return {pl:'Ostatni dzień przed zebraniem. Zdecyduj, kto co usłyszy.',en:'The last day before the meeting. Decide who hears what.'};
-    if(m.fell)return {pl:'Marek leży. Bądź tym, kto do niego pisze.',en:'Marek is down. Be the one who writes to him.'};
-    if(heardLine(s)&&!captured(s))return {pl:'Zrób zrzut słów Marka o plikach.',en:'Capture Marek\'s words about the files.'};
+    const V=(...v)=>{const [pl,en]=pick(s,d,v);return {pl,en}};   // three variants: the same line is not said two days in a row
+    if(m.fell)return V(['Marek leży. Bądź tym, kto do niego pisze.','Marek is down. Be the one who writes to him.'],['Marek jest na dnie. Pisz do niego, niech widzi, że ktoś jest.','Marek is on the floor. Write to him, let him see that someone is there.'],['Marek upadł. Zostań przy nim, zanim zrobi to ktoś inny.','Marek has fallen. Stay by him before somebody else does.']);
+    if(heardLine(s)&&!captured(s))return V(['Zrób zrzut słów Marka o plikach.','Capture Marek\'s words about the files.'],['Słowa Marka o plikach znikną z okna. Zrób zrzut, póki są.','Marek\'s words about the files will scroll away. Capture them while they are there.'],['Zrzut rozmowy z Markiem: bez niego nasze plotki to tylko gadanie.','A capture of the talk with Marek: without it our rumours are just talk.']);
     const heard=BRIDGES.filter(b=>belief(s,b.id));
-    if(heardLine(s)&&heard.length<2)return {pl:'Ktoś od jego pracy musi usłyszeć o plikach: Tomek albo Robert.',en:'Someone near his work has to hear about the files: Tomek or Robert.'};
+    if(heardLine(s)&&heard.length<2)return V(['Ktoś od jego pracy musi usłyszeć o plikach: Tomek albo Robert.','Someone near his work has to hear about the files: Tomek or Robert.'],['Pliki muszą dojść do ludzi z jego branży. Tomek, Robert, ktokolwiek.','The files have to reach people from his trade. Tomek, Robert, anybody.'],['Jeszcze nikt z jego pracy nie wie o plikach. Zacznij od Tomka albo Roberta.','Nobody from his work knows about the files yet. Start with Tomek or Robert.']);
     if(d===3)return {pl:'Elektrobud odpowie Markowi. Zobaczysz, czy plotka doszła.',en:'Elektrobud answers Marek. You will see whether the rumour got there.'};
     if(d===4)return {pl:'Marek się odezwie. Miej dla niego konkret.',en:'Marek will write. Have something concrete for him.'};
     if(d===5)return {pl:'Miasto zacznie gadać. Ktoś zapyta o szczegóły. Jedna wersja.',en:'The town starts talking. Someone will ask for details. One version.'};
-    return m.shaking?{pl:'Marek się chwieje. Przypomnij komuś o plikach.',en:'Marek is wavering. Remind someone about the files.'}
-      :{pl:'Marek jeszcze stoi. Pliki to jego słaby punkt.',en:'Marek is still standing. The files are his weak spot.'};
+    return m.shaking?V(['Marek się chwieje. Przypomnij komuś o plikach.','Marek is wavering. Remind someone about the files.'],['Marek traci grunt. Jedno przypomnienie o plikach i poleci.','Marek is losing ground. One reminder about the files and he goes.'],['Marek się chwieje, więc nie przestawaj. Pliki wciąż działają.','Marek is wavering, so do not stop. The files still work.'])
+      :V(['Marek jeszcze stoi. Pliki to jego słaby punkt.','Marek is still standing. The files are his weak spot.'],['Marek się trzyma. Pliki są tam, gdzie go zaboli.','Marek holds on. The files are where it hurts him.'],['Marek stoi, ale nie na długo, jeśli ktoś przypomni o plikach.','Marek stands, but not for long, if someone reminds them of the files.']);
   }
   // One short sentence on whether the line landed (docs 14b item 14): from the world's log since the line was sent and the change in trust.
   function judge(s,id,w){
     const [n,ne]=N(id),ev=(W(s).log||[]).slice(w.log).filter(e=>e&&(e.npc===id||e.to===id||e.from===id)),has=re=>ev.some(e=>re.test(e.type||'')),dt=trust(s,id)-(w.trust??50);
-    const bank=has(/^end$/)?[[`${n} ${g(id,'zamknął','zamknęła')} rozmowę. Nie ta droga.`,`${ne} ended the talk. Not that way.`],[`${n} ma dość. Cofnij się, nie dokładaj.`,`${ne} has had enough. Back off, add nothing.`]]
-      :has(/^(alarm|exposed|traced)$/)?[[`${n} coś ${g(id,'zwęszył','zwęszyła')}. Na dziś dość.`,`${ne} smelled something. Enough for today.`],[`${n} ${g(id,'patrzy','patrzy')} podejrzliwie. Nie ruszaj tego tematu.`,`${ne} is looking at you with suspicion. Leave that subject.`]]
-      :has(/^(agree|give|promise)$/)||dt>=2?[[`${n} ${g(id,'kupił','kupiła')} to. Dobrze.`,`${ne} bought it. Good.`],[`${n} ${g(id,'połknął','połknęła')} to bez mrugnięcia. Idzie.`,`${ne} swallowed it without blinking. It is working.`]]
-      :dt<=-2?[[`${n} cię odpycha. Mniej i wolniej.`,`${ne} is pushing you away. Less, and slower.`],[`${n} ${g(id,'ochłodził','ochłodziła')} się. Dziś już nic.`,`${ne} cooled off. Nothing more today.`]]
-      :[[`${n} ${g(id,'odpisał','odpisała')}, ale nic z tego. Nie naciskaj.`,`${ne} answered, but nothing came of it. Do not push.`],[`${n} ${g(id,'odpowiedział','odpowiedziała')} i tyle. Zobaczymy, co z tego wyrośnie.`,`${ne} answered, and that is all. We will see what grows from it.`]];
-    const [pl,en]=pick(s,id.length,bank);
+    // What landed is named (the topic of the boast, the story, the warm word); each outcome has four variants, and a text shown yesterday or twice today is not chosen again.
+    const [wh,whe]=w.what||['ta wiadomość','that message'],C=cap,ins=form(id,'ins'),gen=form(id,'gen');
+    const bank=has(/^end$/)?[[`${n} ${g(id,'zamknął','zamknęła')} rozmowę po tym: ${wh}. Nie ta droga.`,`${ne} ended the talk after this: ${whe}. Not that way.`],
+        [`${C(wh)} wystarczyło, żeby ${n} ${g(id,'skończył','skończyła')}. Cofnij się, nie dokładaj.`,`${C(whe)} was enough for ${ne} to stop. Back off, add nothing.`],
+        [`${n} ma dość. ${C(wh)} było o jedno zdanie za dużo.`,`${ne} has had enough. ${C(whe)} was one sentence too many.`],
+        [`Rozmowa z ${ins} skończona po: ${wh}. Dziś już nic.`,`The talk with ${ne} is over after: ${whe}. Nothing more today.`]]
+      :has(/^(alarm|exposed|traced)$/)?[[`${n} coś ${g(id,'zwęszył','zwęszyła')} przy: ${wh}. Na dziś dość.`,`${ne} smelled something at: ${whe}. Enough for today.`],
+        [`${C(wh)} ${n} ${g(id,'przyjął','przyjęła')} podejrzliwie. Nie ruszaj tego tematu.`,`${ne} took ${whe} with suspicion. Leave that subject.`],
+        [`Po: ${wh} ${n} patrzy na ciebie inaczej. Zostaw to.`,`After ${whe}, ${ne} looks at you differently. Leave it.`],
+        [`${n} zaczyna liczyć. ${C(wh)} zabrzmiało zbyt gładko.`,`${ne} starts counting. ${C(whe)} sounded too smooth.`]]
+      :has(/^(agree|give|promise)$/)||dt>=2?[[`${n} ${g(id,'kupił','kupiła')} to: ${wh}. Dobrze.`,`${ne} bought it: ${whe}. Good.`],
+        [`${C(wh)}: ${n} ${g(id,'połknął','połknęła')} to bez mrugnięcia. Idzie.`,`${C(whe)}: ${ne} swallowed it without blinking. It is working.`],
+        [`${n} nie ${g(id,'zawahał','zawahała')} się nad tym: ${wh}. Tak ma być.`,`${ne} did not hesitate over ${whe}. As it should be.`],
+        [`${C(wh)} zadziałało: ${n} ${g(id,'uwierzył','uwierzyła')}. Pilnuj, żeby tak zostało.`,`${C(whe)} worked: ${ne} believes it. See that it stays so.`]]
+      :dt<=-2?[[`${n} cię odpycha po: ${wh}. Mniej i wolniej.`,`${ne} is pushing you away after ${whe}. Less, and slower.`],
+        [`${n} ${g(id,'ochłodził','ochłodziła')} się. ${C(wh)} nie poszło. Dziś już nic.`,`${ne} cooled off. ${C(whe)} did not go well. Nothing more today.`],
+        [`${C(wh)}: ${n} się cofa. Daj spokój do jutra.`,`${C(whe)}: ${ne} pulls back. Leave it until tomorrow.`],
+        [`Chłód od ${gen}. Przesadziłeś z: ${wh}.`,`A chill from ${ne}. You overdid ${whe}.`]]
+      :[[`${n} ${g(id,'odpisał','odpisała')} na: ${wh}, ale nic z tego. Nie naciskaj.`,`${ne} answered ${whe}, but nothing came of it. Do not push.`],
+        [`${n} ${g(id,'odpowiedział','odpowiedziała')} i tyle. ${C(wh)} niczego nie ruszyło.`,`${ne} answered, and that is all. ${C(whe)} moved nothing.`],
+        [`Bez efektu: ${wh}. ${n} tylko ${g(id,'przyjął','przyjęła')} to do wiadomości.`,`No effect: ${whe}. ${ne} just took note.`],
+        [`${C(wh)} ${n} ${g(id,'zbył','zbyła')} jednym zdaniem. Zobaczymy, co z tego wyrośnie.`,`${ne} brushed ${whe} off in one sentence. We will see what grows from it.`]];
+    const used=new Set(((s.hints&&s.hints.log)||[]).filter(e=>e.day>=s.day-1).map(e=>e.pl)),ix=bank.map((b,i)=>i).sort((a,b)=>((a+id.length+s.day)%bank.length)-((b+id.length+s.day)%bank.length));
+    const [pl,en]=bank[ix.find(i=>!used.has(bank[i][0]))??ix[0]];
     return H('ocena:'+id+':'+w.n,'zegar',pl,en,{who:id,judge:id,noAct:true});
   }
-return {reading,openings,clock,praise,adviceLine,judge};
+return {reading,openings,answers,clock,praise,adviceLine,judge};
 })();

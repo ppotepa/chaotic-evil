@@ -50,7 +50,7 @@ const HINTS=globalThis.HINTS||(()=>{   // a host (a test sandbox) may bring its 
   function render(s,hint){
     OS.balloon.show(hint);
     hideAt=hint.guide?Infinity:pulse+(hint.lesson?20:12);lastShown=hint.id;
-    if(autopilot(s)&&hint.act&&hint.act.type)auto={at:pulse+autoBeats()+readBeats(s,hint),s,hint,id:hint.id,touched:OS.input.touched};   // Autopilot EGO: after a pause, unless the player touches the game meanwhile
+    if(autopilot(s)&&hint.act&&hint.act.type&&!(hint.act.type==='wait'&&R.pendingReply(s)))auto={at:pulse+autoBeats()+readBeats(s,hint),s,hint,id:hint.id,touched:OS.input.touched};   // Autopilot EGO: after a pause, unless the player touches the game meanwhile
   }
   const openChatId=s=>OS.isOpen('chat')&&!OS.isMinimized('chat')?s.activeNpc||null:null;
   // show(state): pick the next hint for the open chat, record it, draw it. Returns the hint (or null).
@@ -74,7 +74,7 @@ const HINTS=globalThis.HINTS||(()=>{   // a host (a test sandbox) may bring its 
   }
   // Autopilot with no fresh act: press Czekaj once per pause; after 01:00 sleep. So an autopilot week always reaches the reckoning.
   function autoRest(s){
-    if(!autopilot(s)||run.busy()||(s.ui&&s.ui.booting)||modal())return;
+    if(!autopilot(s)||run.busy()||(s.ui&&s.ui.booting)||modal()||R.pendingReply(s))return;
     if(pulse-userAt<=autoBeats()||pulse-restAt<autoBeats())return;
     restAt=pulse;
     run.perform(s,{id:'auto:rest',kind:'zegar',pl:'',en:'',act:{type:(s.minute||0)>=25*60?'sleep':'wait'}},{auto:true});

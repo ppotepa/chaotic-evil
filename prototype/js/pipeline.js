@@ -110,7 +110,8 @@ function speaker(st,who,subject,why){
 function fillLine(kind,th,from){
   const list=LADDER_LINES[kind];
   if(!list||!list.length||!state.contacts[from])return null;
-  let line=ladderFill(ladderPick(list,th,from),{n:th.subject,k:from,key:th.key});
+  const spread=WORLD.ensure(state).log.some(e=>e.type==='spread'&&e.subject===th.subject);   // a story going round is told only when the world recorded that it spread
+  let line=ladderFill(ladderPick(list,th,from,{spread}),{n:th.subject,k:from,key:th.key});
   if(LADDER_CASUAL.has(from))line=B(plainWords(line[0]),line[1]);
   return line;
 }

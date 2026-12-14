@@ -156,7 +156,7 @@ async function perform(s,hint,o={}){
       R.flagDone(s,hint,o.auto);R.spend(s,hint);BUS.emit(s,'hint.taken',{id:hint.id,type:a.type,auto:!!o.auto},'ego');
       {const t=R.tally(s);t.done++;if(R.harms(hint,a))t.harm++}
       const h=s.hints=store(s)||{};delete h.last;   // the next hint comes at once, preferably for the same person
-      if(ok&&a.type==='say'){h.focus={npc,day:s.day};R.awaitReply(s,npc,lastAt);R.noteSaid(s,npc,a.subject)}   // EGO waits for the answer to this line
+      if(ok&&a.type==='say'){h.focus={npc,day:s.day};R.awaitReply(s,npc,lastAt,R.whatOf(a));R.noteSaid(s,npc,a.subject)}   // EGO waits for the answer to this line
       else if(ok&&a.type==='send_capture')R.noteSaid(s,npc,a.subject);
       if(ok){const n=who2(s,npc,'gen');
         notice(a.type==='capture'?L2(s,'Zrobione: zrzut rozmowy z '+form(npc,'ins'),'Done: capture of the chat with '+pname(npc,true)):

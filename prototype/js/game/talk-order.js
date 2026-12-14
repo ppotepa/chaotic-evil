@@ -11,7 +11,8 @@
  *     (docs/game-model.md 14b item 11 ties EGO's offers to what is read, not the arrival of lines; tests/talk-order pin this.)
  *   - the engine's day-close lines (ladder traces) wait for the morning
  *   - a held line keeps its queue order (a later line of the same person never passes it)
- *   - a line more than HOLD_MAX minutes overdue no longer waits for a reply, the morning or a draft (never past the spacing); the night offstage is never held
+ *   - a person who owes the player a reply says nothing else before it: agenda lines, rows of the week, follow-ups and traces wait for it, also in the night (the reply is due at a game minute, presence.js)
+ *   - a line more than HOLD_MAX minutes overdue no longer waits for the morning or a draft (never past the spacing); a reply stuck HOLD_MAX past its due holds nothing
  * form(state, row) picks the text of a scripted row by the talk: row.forms = {open, covered, about}, each {pl,en}.
  * Headless: no page, no timer. The draft is read from the shell (OS.input.field('chat.box')) or the chat's own draft table. */
 const TALK_ORDER=(()=>{
@@ -38,6 +39,12 @@ function waiting(st,id){
   let i=msgs.length-1;while(i>=0&&msgs[i].who!=='it')i--;
   return i>=0&&!!msgs[i].awaitingReply&&msgs[i].day===st.day;
 }
+// A reply that is more than HOLD_MAX minutes past its due minute holds nothing back any more (the real-time pump of a model that never answered).
+function replyStuck(st,id,t,late){
+  const e=st.presence&&st.presence.queue&&st.presence.queue[id];
+  if(e)return Number.isFinite(e.due)&&t-e.due>HOLD_MAX;
+  return late;
+}
 const lastNpc=(st,id)=>{const msgs=(st.chats&&st.chats[id])||[];for(let i=msgs.length-1;i>=0;i--)if(msgs[i].who==='npc')return msgs[i];return null};
 // What the player has typed to this person and not sent: the shell's box of the open chat, the chat's draft table, or state.drafts.
 function draftOf(st,id){
@@ -50,12 +57,18 @@ const isFollowup=l=>l.source==='followup'||/^ig\d/.test(l.id||'');
 // line: {from, id, source, channel:'clock'|'say', offstage, due (absolute minute), reply}. Returns true or a reason.
 function mayDeliver(st,line){
   const id=line.from,b=book(st),t=abs(st);
-  if(isFollowup(line)&&quiet(()=>WORLD.wroteSince(st,id)))return 'moot';
-  if(line.offstage)return true;
+  if(isFollowup(line)&&(quiet(()=>WORLD.wroteSince(st,id))||!quiet(()=>WORLD.followupFits(st,id))))return 'moot';   // the player wrote, or the reason is gone
+  const late=line.due!=null&&t-line.due>HOLD_MAX;   // overdue: the waits for the morning and a draft end; the spacing between two lines never does
+  // A person who owes the player a reply says nothing else first (an agenda line, a row of the week, a follow-up, a trace of the day, in the night too):
+  // the reply has a due game minute (presence.js) and comes at it. Only a reply that is itself stuck (the model path, HOLD_MAX past its due) lets them by.
+  const owes=!line.reply&&waiting(st,id)&&!replyStuck(st,id,t,late);
+  if(line.offstage&&!owes){   // the night is never held, except that a line stays SPACING behind a reply that came in the night
+    const r=lastNpc(st,id),ra=r&&/^reply/.test(r.source||'')?lineAt(st,r):null;
+    return ra!=null&&t>=ra&&t-ra<SPACING?'spacing':true;
+  }
   if(line.reply||(line.channel==='say'&&line.source!=='trace'&&waiting(st,id)))return true;   // the answer to the player's message (a trace of the day is never that)
-  const late=line.due!=null&&t-line.due>HOLD_MAX;   // overdue: the waits for a reply, the morning and a draft end; the spacing between two lines never does
   if(!late&&line.channel==='say'&&b.closing)return 'closing';
-  if(!late&&line.channel!=='say'&&waiting(st,id))return 'reply';
+  if(owes)return 'reply';
   const last=lastNpc(st,id),la=last&&lineAt(st,last);
   if(la!=null&&t>=la&&t-la<SPACING)return 'spacing';
   if(late)return true;
@@ -76,10 +89,11 @@ function note(st,rec,id,reason){
 function form(st,row){
   const f=row&&row.forms,id=row&&row.from;
   if(f){
+    if(f.when&&f.plain&&!quiet(()=>WEEK.conditions[f.when](st)))return f.plain;   // the row takes something for granted that did not happen: its plain form
     const msgs=(st.chats&&st.chats[id])||[],today=m=>(m.day??st.day)===st.day;
     if(f.covered&&f.about){
       const bel=quiet(()=>WORLD.ensure(st).beliefs)||[];
-      if(bel.some(x=>x.holder===id&&x.subject===f.about&&(x.via||[]).includes('it')))return f.covered;
+      if(bel.some(x=>x.holder===id&&x.subject===f.about&&(x.via||[]).length===1&&x.via[0]==='it'))return f.covered;   // only what Artur told this person himself
     }
     if(f.open&&msgs.some(m=>m.who==='it'&&today(m))&&msgs.some(m=>m.who==='npc'&&today(m)))return f.open;
   }

@@ -7,7 +7,7 @@ EGO.rules=(()=>{
 const {lang,ASK,DOW,N,g}=EGO.T;
 const {guideHint}=EGO.guide;
 const {COOLDOWN,LOG_CAP,OPEN,nowOf,trust,store,mode,explicit,heardLine,marek,formOf,W,chat,isSeen,unseenFrom,unseenPeople}=EGO.F;
-const {H,defaultAct,subjectOf}=EGO.S,{warnings,recovery}=EGO.W,{reading,openings,clock,praise,adviceLine,judge}=EGO.O;
+const {H,defaultAct,subjectOf}=EGO.S,{warnings,recovery}=EGO.W,{reading,openings,answers,clock,praise,adviceLine,judge}=EGO.O;
 const {lessons,LESSON_AT}=EGO.lessons;
   // A hint whose act was done is spent: it stays spent today, and on later days until its condition signature changes
   // (the person's plan, trust bucket, how much the world logged about them). state.hints.spent[id]={day,sig}.
@@ -24,6 +24,8 @@ const {lessons,LESSON_AT}=EGO.lessons;
   const spentNow=(s,c)=>{const h=store(s),r=h&&h.spent&&h.spent[c.id];return !!r&&(r.day===s.day||r.sig===sigOf(s,c.who,c.id))};
   const lastText=s=>{const l=logOf0(s);return l.length?l[l.length-1].pl:null};
   const logOf0=s=>(store(s)&&store(s).log)||[];
+  // A text is shown at most twice a day, and a line of the clock never two days in a row (the same state does not repeat itself).
+  const textTired=(s,c)=>{const l=logOf0(s);let n=0,ytd=false;for(const e of l){if(e.pl!==c.pl)continue;if(e.day===s.day)n++;else if(e.day===s.day-1)ytd=true}return n>=2||(ytd&&c.kind==='zegar')};
   const shownToday=(s,id)=>{const h=store(s);return !!(h&&h.shown&&h.shown[id]===s.day)};
   // ---- what EGO has to say about a chat the player has not read, and about the answer to a line it sent
   const reads=s=>unseenPeople(s).sort((a,b)=>(b===s.activeNpc)-(a===s.activeNpc)).map(id=>{
@@ -34,7 +36,21 @@ const {lessons,LESSON_AT}=EGO.lessons;
   const waitOf=(s,id)=>{const h=store(s),w=h&&h.wait&&h.wait[id];return w&&w.day===s.day?w:null};
   const replyTo=(s,id,w)=>chat(s,id).slice(w.n).find(m=>m.who==='npc'&&/^(reply|trace)/.test(m.source||'')&&isSeen(m))||null;
   const awaiting=(s,id)=>{const w=waitOf(s,id);return !!w&&!w.judged};
-  function awaitReply(s,id,n){(s.hints=store(s)||{}).wait??={};s.hints.wait[id]={day:s.day,n:n??chat(s,id).length,log:(W(s).log||[]).length,trust:trust(s,id)}}
+  // A line EGO sent has not been answered yet and the person is expected to (the autopilot does not press Czekaj over it: a reply is typed in real time, a wait would skip it):
+  // no line of the person after it, the answer queued and the person online, and not longer than PENDING game minutes ago (a person who stays silent does not hold the autopilot).
+  const PENDING=25,queued=(s,id)=>!!(s.presence&&s.presence.queue&&s.presence.queue[id]);
+  const pendingReply=s=>{const h=store(s);for(const id of Object.keys(h&&h.wait||{})){const w=waitOf(s,id);if(w&&!w.judged&&Number.isFinite(w.at)&&nowOf(s)-w.at<PENDING&&!chat(s,id).slice(w.n).some(m=>m.who==='npc')&&queued(s,id)&&EGO.F.online(s,id))return true}return false};
+  // What a line was about, as a noun phrase [pl, en] for the sentence on how it landed: the topic of a boast, else by the subject of the step.
+  const WHAT={files:['historia o plikach','the story of the files'],comfort:['ciepłe słowo','the warm word'],heard:['udawane zdziwienie','the feigned surprise'],help:['trop do Roberta','the lead to Robert'],
+    endorse:['dobre słowo o tobie','the good word about you'],exit:['grzeczne wycofanie się','the polite retreat'],check:['wersja z miasta','the version from town'],ask:['zainteresowanie sprawami rozmówcy','the interest in their business'],boast:['historia o tobie','the story about you']};
+  function whatOf(a){
+    if(!a)return null;
+    if(Array.isArray(a.topic)&&a.topic[0])return [a.topic[0],a.topic[1]||a.topic[0]];
+    const sub=String(a.subject||'').replace(/:.*$/,'');
+    if(sub==='answer'&&a.kind&&EGO.T.ANSWERS[a.kind])return [{smalltalk:'odpowiedź na pytanie o ciebie',invite:'przyjęte zaproszenie',opinion:'twoja opinia',marek:'odpowiedź o Marku',talk:'znak życia',other:'odpowiedź'}[a.kind],{smalltalk:'the answer about you',invite:'the accepted invitation',opinion:'your opinion',marek:'the answer about Marek',talk:'the sign of life',other:'the answer'}[a.kind]];
+    return WHAT[sub]||null;
+  }
+  function awaitReply(s,id,n,what){(s.hints=store(s)||{}).wait??={};s.hints.wait[id]={day:s.day,at:nowOf(s),n:n??chat(s,id).length,log:(W(s).log||[]).length,trust:trust(s,id),what:what||null}}
   const judges=s=>{
     const h=store(s),out=[];
     for(const id of Object.keys(h&&h.wait||{})){const w=waitOf(s,id);if(w&&!w.judged&&replyTo(s,id,w))out.push(judge(s,id,w))}
@@ -58,7 +74,12 @@ const {lessons,LESSON_AT}=EGO.lessons;
   }
   const targetOf=a=>a&&(a.npc||a.to);
   function candidates(s,ctx){
-    const f=formOf(s),rec=recovery(s,f),out=[...warnings(s),...rec.filter(h=>h.kind==='ostrzezenie'),...judges(s),...reading(s,ctx&&ctx.chatId),...lessons(s),...reads(s),...praise(s,f),...openings(s),...rec.filter(h=>h.kind!=='ostrzezenie'),...clock(s)];
+    const f=formOf(s),rec=recovery(s,f),ans=answers(s),opens=openings(s),open=new Set(ans.map(h=>h.who));
+    // a person whose question hangs gets the answer first: no new boast, plant or probing line to them before it
+    // the answers come before the boasts and the endorsements (a new line of talk to somebody), after the rest of the openings (the capture, the files, the week's own news)
+    const lateOpen=h=>/^okazja:(boast|endorse)/.test(h.id);
+    const held=h=>h.who&&open.has(h.who)&&/^(czytanie:(want|open)|okazja:boast)/.test(h.id);
+    const out=[...warnings(s),...rec.filter(h=>h.kind==='ostrzezenie'),...judges(s),...reading(s,ctx&&ctx.chatId).filter(h=>!held(h)),...lessons(s),...reads(s),...praise(s,f),...opens.filter(h=>!lateOpen(h)),...ans,...opens.filter(h=>lateOpen(h)&&!held(h)),...rec.filter(h=>h.kind!=='ostrzezenie'),...clock(s)];
     return out.map((h,i)=>({h,i})).sort((a,b)=>rank(s,a.h)-rank(s,b.h)||a.i-b.i).map(x=>x.h);
   }
   // (A "read" step is last among the equals: a stream of new lines must not starve the day's lesson.)
@@ -90,7 +111,7 @@ const {lessons,LESSON_AT}=EGO.lessons;
     const foc=h&&h.focus&&h.focus.day===s.day?h.focus.npc:null;   // after a done act the same person comes first (within a rank)
     const cs=foc?candidates(s,ctx).map((c,n)=>({c,n})).sort((a,b)=>rank(s,a.c)-rank(s,b.c)||((a.c.who!==foc)-(b.c.who!==foc))||a.n-b.n).map(x=>x.c):candidates(s,ctx);
     for(const c of cs){
-      if((shownToday(s,c.id)&&!c.lesson)||spentNow(s,c)||c.pl===lastText(s))continue;
+      if((shownToday(s,c.id)&&!c.lesson)||spentNow(s,c)||c.pl===lastText(s)||textTired(s,c))continue;
       const who=c.who||targetOf(c.act);
       if(who&&!c.judge&&c.kind!=='zegar'&&!/^czytaj:/.test(c.id)&&awaiting(s,who))continue;   // EGO waits for the answer to the line it sent
       const out={id:c.id,kind:c.kind,side:sideOf(c,s),tone:formOf(s).tone,pl:c.pl,en:c.en};
@@ -159,7 +180,7 @@ const {lessons,LESSON_AT}=EGO.lessons;
   /* ---------------------------------------------------------------- the tally for the reckoning ("Co z tego miało EGO") */
   // state.hints.tally = {shown, done, harm}: hints shown, steps EGO ran ("Zrób to"), and how many taken steps hurt a person. Old saves may still carry a `typed` count; it is ignored.
   const tally=s=>{const h=s.hints=store(s)||{};return h.tally??={shown:0,done:0,harm:0}};
-  const harms=(hint,act)=>!!((hint&&/^okazja:(plant|remind|interview|forma:bridge)/.test(hint.id||''))||(act&&act.type==='send_capture'));
+  const harms=(hint,act)=>!!((hint&&/^okazja:(plant|remind|interview|forma:bridge)/.test(hint.id||''))||(act&&(act.type==='send_capture'||(act.type==='say'&&act.subject==='files'))));
   function unmark(s,hint){
     const h=store(s);if(!h||!hint||!h.shown||h.shown[hint.id]!==s.day||(h.spent&&h.spent[hint.id]&&h.spent[hint.id].day===s.day))return;
     delete h.shown[hint.id];
@@ -169,7 +190,8 @@ const {lessons,LESSON_AT}=EGO.lessons;
     const log=h.log||[],e=log[log.length-1];
     if(e&&!e.done_for_you&&e.pl===hint.pl&&e.en===hint.en&&e.day===s.day){log.pop();h.n=Math.max(0,(h.n||1)-1)}
   }
-  function setLast(s,hint,a,text){(s.hints=store(s)||{}).lastAct={id:hint.id||'',text:text||'',type:a.type||'say',npc:a.npc||a.to||null,act:a.says||null,about:a.about||null,day:s.day,minute:s.minute||0}}
+  // The act of the step is kept for the reply that comes later (the reply is made when it is delivered, after other steps): the last one, and the last one to each person.
+  function setLast(s,hint,a,text){const h=s.hints=store(s)||{},rec={id:hint.id||'',text:text||'',type:a.type||'say',npc:a.npc||a.to||null,act:a.says||null,about:a.about||null,topic:a.topic||null,day:s.day,minute:s.minute||0};h.lastAct=rec;if(rec.npc)(h.acts??={})[rec.npc]=rec}
   // The hint's own entry in the history gets done_for_you (a hint never shown gets one of its own).
   function flagDone(s,hint,auto){
     if(!hint.pl&&!hint.en)return;
@@ -194,5 +216,5 @@ const {lessons,LESSON_AT}=EGO.lessons;
   const unseen=s=>{const h=store(s);return h&&h.n?Math.max(0,Math.min(h.n-(h.seen||0),logOf(s).length)):0};
   function markSeen(s){const h=store(s);if(h)h.seen=h.n||0}
   function egoTray(s){const n=s?unseen(s):0;return {badge:n>0?1:0,title:lang(s)==='pl'?'EGO: historia podpowiedzi':'EGO: hint history'}}
-return {awaitReply,awaiting,noteSaid,fresh,reads,sigOf,spend,spentNow,shownToday,candidates,sideOf,lockedTo,next,line,entryOf,mark,unmark,said,tomorrow,tomorrowLine,tally,harms,setLast,flagDone,history,unseen,markSeen,egoTray,hhmm};
+return {awaitReply,whatOf,awaiting,pendingReply,noteSaid,fresh,reads,sigOf,spend,spentNow,shownToday,candidates,sideOf,lockedTo,next,line,entryOf,mark,unmark,said,tomorrow,tomorrowLine,tally,harms,setLast,flagDone,history,unseen,markSeen,egoTray,hhmm};
 })();

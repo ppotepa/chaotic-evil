@@ -4,7 +4,7 @@ const { load } = require('../helpers/load-game.cjs');
 const { sandbox } = require('../helpers/game.cjs');
 
 const loader = load({ suffix: `({get state(){return state}, initial, BUS, TALK, WORLD, WCL, CLOCK, PIPE, PRESENCE, LLMHOOK, OFFLINE, PEOPLE, NAME_FORMS,
-  REPLY_ACTS, REPLY_BANK, REPLIES, ACQUAINT, CATALOG_DATA, specificReply, freeReply})` });
+  REPLY_ACTS, REPLY_BANK, REPLIES, ACQUAINT, CATALOG_DATA, HINTS, EGO, specificReply, freeReply})` });
 
 // A started game of its own: state, the globals, and say(npc, text, opts) = the player's line, then the offline reply as the person sends it.
 function game({ seed = 'replies', lang = 'PL', day = 4, minute = 1200 } = {}) {
