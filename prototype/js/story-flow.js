@@ -37,7 +37,7 @@ function egoPlace(el,b,reduced){
   const cx=Math.max(hw,Math.min(DW-hw,box.x+box.w/2)),cy=Math.max(hh,Math.min(DH-hh,box.y+box.h/2));
   el.style.zoom=s;el.style.left=cx/s+'px';el.style.top=cy/s+'px';
 }
-function readContact(id){state.unread[id]=0;save()}
+function readContact(id){TALK.seen(state,id);save()}
 function freeReply(id,t,topic){
   const heard=topic && peerTopic(id,topic);
   if(heard)return OVERMIND[topic].links[heard.from].reply;

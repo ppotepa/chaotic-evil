@@ -53,8 +53,19 @@ function topFunctions(code) {
 // is an all-caps global and prop is a function-valued hook name starting with "on" or a known one.
 const NS_HOOKS = /(?<![\w$.])([A-Z][A-Z0-9_]{2,})\.(on[A-Z]\w*)\s*=(?![=>])/g;
 
+// Every .js file under prototype/js as a path relative to it ('clock.js', 'kernel/bus.js'); the overmind lab folder is not part of the game.
+function jsFiles(dir = JS) {
+  const out = [];
+  for (const e of fs.readdirSync(dir, { withFileTypes: true })) {
+    const rel = path.relative(JS, path.join(dir, e.name)).split(path.sep).join('/');
+    if (e.isDirectory()) { if (rel !== 'overmind-lab') out.push(...jsFiles(path.join(dir, e.name))); }
+    else if (e.name.endsWith('.js')) out.push(rel);
+  }
+  return out.sort();
+}
+
 function scan() {
-  const files = fs.readdirSync(JS).filter(f => f.endsWith('.js')).sort();
+  const files = jsFiles();
   const code = {}, plain = {}, size = {};
   for (const f of files) {
     const raw = fs.readFileSync(path.join(JS, f), 'utf8');
@@ -92,4 +103,4 @@ function scan() {
   return { files, per, totals, reassigns };
 }
 
-module.exports = { scan, strip, LAYERS, JS, SIZE_LIMIT };
+module.exports = { scan, strip, jsFiles, LAYERS, JS, SIZE_LIMIT };

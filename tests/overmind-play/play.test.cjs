@@ -6,7 +6,7 @@ const { load } = require('../helpers/load-game.cjs');
 
 const game = load({ suffix: `
   refreshAll=save; renderApp=refreshIcons=()=>{};
-  ({get state(){return state}, CLOCK, WORLD, PIPE, ENDING, LLMHOOK, OVERMIND_PLAY})
+  ({get state(){return state}, BUS, CLOCK, WORLD, PIPE, ENDING, LLMHOOK, OVERMIND_PLAY})
 ` });
 const ACTS = ['gossip', 'verify', 'warn', 'write_it', 'status', 'pressure', 'brag'];
 const KINDS = ['help', 'confront', 'question', 'news', 'small', 'proof'];
@@ -35,12 +35,10 @@ function week(g, plan = () => [], how = 'sleep') {
 const heavy = d => (d <= 4 ? ['tomek', 'robert', 'ania', 'kasia'].map(to => [to, HEAVY]) : []);
 const spam = d => (d <= 3 ? ['tomek', 'marta', 'robert', 'kasia', 'ania', 'piotr', 'ewa', 'jacek'].map(to => [to, HEAVY]) : []);
 
-test('the hour hook is installed and fires on every hour of play and of the night', () => {
+test('hour.struck is emitted on every hour of play and of the night, and the town listens', () => {
   const g = play();
-  assert.equal(g.CLOCK.onHour, g.OVERMIND_PLAY.hour);
   const hours = [];
-  const real = g.CLOCK.onHour;
-  g.CLOCK.onHour = (st, h) => { hours.push(st.day + ':' + h); return real(st, h); };
+  g.BUS.on('hour.struck', (e, st) => hours.push(st.day + ':' + e.data.hour));
   g.CLOCK.wait(g.state, 120);
   g.CLOCK.sleep(g.state);
   const day0 = hours.filter(x => x.startsWith('0:')).map(x => +x.slice(2)), day1 = hours.filter(x => x.startsWith('1:')).map(x => +x.slice(2));

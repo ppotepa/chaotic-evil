@@ -4,12 +4,12 @@ const test = require('node:test');
 const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const path = require('node:path');
-const { LAYERS, JS } = require('./layers-lib.cjs');
+const { LAYERS, JS, jsFiles } = require('./layers-lib.cjs');
 
 const html = fs.readFileSync(path.join(JS, '../index.html'), 'utf8');
 // static <script src> tags plus names inside the inline ?dev loader
-const loaded = new Set([...html.matchAll(/(?:src="|')js\/([\w.-]+\.js)/g)].map(m => m[1]));
-const files = fs.readdirSync(JS).filter(f => f.endsWith('.js'));
+const loaded = new Set([...html.matchAll(/(?:src="|')js\/([\w./-]+\.js)/g)].map(m => m[1]));
+const files = jsFiles();
 
 test('every script prototype/index.html loads from js/ is in layers.json and exists', () => {
   for (const f of loaded) {

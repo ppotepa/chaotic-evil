@@ -550,6 +550,7 @@ const HINTS=(typeof globalThis!=="undefined"&&globalThis.HINTS)||(()=>{   // a h
     const h=s.hints=store(s)||{};h.shown??={};
     for(const k of Object.keys(h.shown))if(h.shown[k]!==s.day)delete h.shown[k];
     h.shown[hint.id]=s.day;h.last=nowOf(s);
+    BUS.emit(s,'hint.offered',{id:hint.id,kind:hint.kind||null},'ego');
     if(hint.lesson)(h.lessons??={})[hint.lesson]=s.day;
     if(hint.once)(h.once??={})[hint.once]=s.day;
     tally(s).shown++;
@@ -698,7 +699,7 @@ const HINTS=(typeof globalThis!=="undefined"&&globalThis.HINTS)||(()=>{   // a h
     await ring(a.ring||('#win-'+app),900);
   }
   let dismissed={id:'',at:0};
-  function dismiss(el,hint){if(el)el.classList.add('hidden');if(hint&&hint.guide)dismissed={id:hint.id,at:Date.now()}}
+  function dismiss(el,hint){if(el)el.classList.add('hidden');if(hint&&hint.guide)dismissed={id:hint.id,at:Date.now()};if(hint)BUS.emit(state,'hint.dismissed',{id:hint.id},'ego')}
   const overlayOpen=()=>doc()&&!!(document.querySelector('#goalCard')||document.querySelector('#daySummary'));
   // The balloon's tail points at the EGO icon in the tray (--tail = its distance from the balloon's right edge).
   function pointTail(el){
@@ -782,7 +783,8 @@ const HINTS=(typeof globalThis!=="undefined"&&globalThis.HINTS)||(()=>{   // a h
   // The same words a chat window sends, for a host without a page: files the line, classifies it (PIPE.turn) and queues the answer.
   async function sendHeadless(s,id,text){
     const source='chat:'+id+':'+s.chats[id].length,at=typeof CLOCK!=='undefined'&&CLOCK.hhmm?CLOCK.hhmm(s.minute||0):'';
-    s.chats[id].push({who:'it',at,day:s.day,text,id:source,awaitingReply:true});
+    BUS.emit(s,'player.sent',{chat:id,id:source,by:'ego'},'ego');
+    TALK.add(s,{chat:id,who:'it',at,day:s.day,text,id:source,awaitingReply:true,source:'ego'});
     const topic=typeof topicOf==='function'?topicOf(id,text):undefined;
     const cls=await PIPE.turn(s,'classify',id,text,{channel:'chat',source,offline:true});
     if(has(PRESENCE))PRESENCE.enqueue(s,id,{text,topic,source,claims:(cls.applied||[]).filter(a=>a.op==='CLAIM')});
@@ -804,7 +806,7 @@ const HINTS=(typeof globalThis!=="undefined"&&globalThis.HINTS)||(()=>{   // a h
         if(D){await ring('#win-chat');await ring('#chatInput',350)}
         if(!await typeInto('#chatInput',text))return false;
         if(D){await ring('[data-act=send]',450)}
-        const r=await sendChat();
+        const r=await sendChat({source:'ego'});
         if(r==='waiting'){notice(s,L2(s,form(npc,'nom')+' jeszcze nie odpisał'+(/a$/.test(pname(npc,false))?'a':'')+'. Poczekaj.',pname(npc,true)+' has not answered yet. Wait.'));return null}
         return true;
       };
@@ -855,7 +857,7 @@ const HINTS=(typeof globalThis!=="undefined"&&globalThis.HINTS)||(()=>{   // a h
         if(o.auto){if(D&&typeof playWait==='function')playWait();else if(typeof CLOCK!=='undefined')CLOCK.wait(s,60)}
       }
       if(did){
-        flagDone(s,hint,o.auto);spend(s,hint);
+        flagDone(s,hint,o.auto);spend(s,hint);BUS.emit(s,'hint.taken',{id:hint.id,type:a.type,auto:!!o.auto},'ego');
         {const t=tally(s);t.done++;if(harms(hint,a))t.harm++}
         const h=s.hints=store(s)||{};delete h.last;   // the next hint comes at once, preferably for the same person
         if(ok&&a.type==='say')h.focus={npc,day:s.day};

@@ -1,6 +1,6 @@
 'use strict';
 // Golden weeks: the "Zrób to" bot plays the whole week offline on three seeds in PL and EN; the transcript
-// (chats, mail, hints taken, ending, world-log counts) is compared with tests/golden/weeks/<seed>-<lang>.txt.
+// (chats with the source of each line, mail, hints taken, ending, world-log counts) is compared with tests/golden/weeks/<seed>-<lang>.txt.
 // UPDATE_GOLDEN=1 rewrites the files. Wall-clock ids (capture ids, `ev`) are left out of the dump on purpose.
 const test = require('node:test');
 const assert = require('node:assert/strict');
@@ -10,7 +10,7 @@ const { newGame } = require('../helpers/game.cjs');
 
 const DIR = path.join(__dirname, 'weeks');
 const SEEDS = ['seed-1', 'wierzbin', 'demo-3'];
-const PROV = ['week', 'ladder', 'llm', 'offline', 'id'];
+const PROV = ['week', 'ladder', 'llm', 'offline', 'id', 'source'];
 const hhmm = min => String(Math.floor(min / 60) % 24).padStart(2, '0') + ':' + String(min % 60).padStart(2, '0');
 
 async function play(seed, lang) {
@@ -46,7 +46,8 @@ function dump(t, seed, lang, taken) {
   const mins = m => { const [h, mm] = (m.at || '00:00').split(':').map(Number); return (h < 15 ? h + 24 : h) * 60 + mm; };
   chats.sort((a, b) => (a.m.day - b.m.day) || (mins(a.m) - mins(b.m)) || (a.id < b.id ? -1 : a.id > b.id ? 1 : 0) || (a.i - b.i));
   for (const { id, m } of chats) {
-    const prov = PROV.filter(k => m[k] !== undefined).map(k => `${k}=${m[k]}`).join(' ');
+    // a line's id is shown only when the player's own line carries one (chat:<npc>:<n>); every line has a source
+    const prov = PROV.filter(k => m[k] !== undefined && (k !== 'id' || /^chat:/.test(m.id))).map(k => `${k}=${m[k]}`).join(' ');
     const text = m.text ?? (en ? m.us : m.pl) ?? '';
     out.push(`d${m.day} ${m.at} ${m.who === 'it' ? 'it>' + id : id} [${m.who}]${prov ? ' {' + prov + '}' : ''} ${text}`);
   }

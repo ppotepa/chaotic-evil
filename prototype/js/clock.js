@@ -75,16 +75,19 @@ const pair=(e,a,b)=>B(e[a]??e[b]??'',e[b]??e[a]??'');
 function setStatus(st,id,s,minutes=HOLD_MIN){
   if(!st.contacts[id]||!s)return;
   if(typeof PRESENCE!=='undefined'&&PRESENCE.hold)PRESENCE.hold(st,id,s,minutes);
-  st.contacts[id].status=s==='invisible'?'offline':s;
+  WORLD.setContactStatus(st,id,s==='invisible'?'offline':s,'event');
 }
+// Who made a queued line: the week's script, the town's agenda (overmind-play.js: ag, ap, as ids) or a follow-up for being ignored (world.js: ig).
+const sourceOf=e=>/^ig\d/.test(e.id)?'followup':/^a[gps]\d/.test(e.id)?'agenda':'week';
 // One event at its own time. `label` is the game day it belongs to (the evening it is shown in).
 function deliver(st,e,label){
+  BUS.emit(st,'scheduled.due',{id:e.id,kind:e.kind,from:e.from,to:e.to||'it'},'clock');
   const t=e.held?now(st):abs(e.day,e.minute),at=hhmm(t%DAY_MIN),toIt=(e.to||'it')==='it';
   const rec={id:e.id,kind:e.kind,from:e.from,to:e.to||'it',day:label,minute:t-abs(label,0),at,stop:!!e.stop};
   if(e.kind==='chat'){
     if(toIt&&typeof ensureStranger==='function'&&!st.contacts[e.from])ensureStranger(e.from);
     if(toIt&&st.chats[e.from]&&st.contacts[e.from]){
-      addMessage(e.from,pair(e,'pl','en'),'npc',at,{day:label,min:rec.minute,week:e.id,...(offstage?{offline:true}:{})});
+      addMessage(e.from,pair(e,'pl','en'),'npc',at,{day:label,min:rec.minute,week:e.id,...(offstage?{offline:true}:{})},sourceOf(e));
       setStatus(st,e.from,'online',20);   // someone who just wrote is at the computer (presence.js ACTIVE_MIN)
       rec.shown=true;
     }
@@ -146,15 +149,15 @@ function finale(st){
   if(typeof ENDING!=='undefined'&&ENDING&&typeof ENDING.finish==='function')ENDING.finish(st);
   if(!st.over){st.over=true;st.ending??=null}
   if(!st.events.some(e=>e.type==='finale'))st.events.push({type:'finale',day:st.day,at:hhmm(st.minute)});
+  BUS.emit(st,'finale.reached',{day:st.day},'clock');
 }
 
 /* ------------------------------------------------------------------ ticks */
-// The hour tick (docs/time-model.md 3.2): CLOCK.onHour(state, hour) runs on every full hour of every tick, in play, "Czekaj" and the
-// night offstage alike (overmind-play.js sets it: the town's agenda acts). A failing hook never stops the clock; it is noted once.
+// The hour tick (docs/time-model.md 3.2): hour.struck is emitted on every full hour of every tick, in play, "Czekaj" and the night
+// offstage alike (overmind-play.js subscribes: the town's agenda acts). A failing handler never stops the clock; it is noted once.
 function hour(st){
-  if(typeof api.onHour!=='function')return;
-  try{api.onHour(st,Math.floor(st.minute/60)%24)}
-  catch(e){if(!st.events.some(x=>x.type==='hour_error'))st.events.push({type:'hour_error',day:st.day,at:hhmm(st.minute),msg:String(e&&e.message||e)})}
+  const err=BUS.emit(st,'hour.struck',{hour:Math.floor(st.minute/60)%24},'clock').errors?.[0];
+  if(err&&!st.events.some(x=>x.type==='hour_error'))st.events.push({type:'hour_error',day:st.day,at:hhmm(st.minute),msg:String(err.message||err)});
 }
 // tick(state): one game minute. At the window end the next tick ends the day (sleep). Returns the delivered events.
 function tick(st){
@@ -164,6 +167,7 @@ function tick(st){
   if(st.minute>=END)return sleep(st);
   loadDay(st,st.day);
   st.minute++;
+  BUS.emit(st,'minute.ticked',{},'clock');
   const out=deliverDue(st);
   if(typeof PRESENCE!=='undefined')PRESENCE.tick(st);
   if(st.minute%60===0)hour(st);
@@ -220,12 +224,14 @@ function wait(st,maxMinutes=120){
 // The day work can be replaced (the async path awaits the model director): sleep(st, st=>PIPE.applyDay(st)).
 function night(st){
   offstage=true;
-  try{return nightRun(st)}finally{offstage=false}
+  BUS.emit(st,'day.closing',{day:st.day},'clock');
+  try{const r=nightRun(st);BUS.emit(st,'night.ran',{day:st.day,done:r.done},'clock');return r}finally{offstage=false}
 }
 function nightRun(st){
   const out=[];
   while(st.minute<END&&!st.over){
     st.minute++;
+    BUS.emit(st,'minute.ticked',{},'clock');
     out.push(...deliverDue(st));
     if(st.minute%60===0)hour(st);
     if(finaleDue(st))finale(st);
@@ -236,6 +242,7 @@ function nightRun(st){
   out.push(...deliverDue(st));
   while(st.minute<OPEN){
     st.minute++;
+    BUS.emit(st,'minute.ticked',{},'clock');
     out.push(...deliverDue(st));
     if(st.minute%60===0)hour(st);
   }
@@ -246,6 +253,7 @@ function morning(st){
   if(typeof dayClose==='function')dayClose();
   if(typeof PRESENCE!=='undefined')PRESENCE.tick(st);
   if(finaleDue(st))finale(st);
+  BUS.emit(st,'morning.reached',{day:st.day},'clock');
 }
 function sleep(st,work=dayWork){
   ensure(st);
@@ -319,8 +327,7 @@ function sleepDay(st){
   if(!api.modelOn())return sleep(st);
   return sleepAsync(st,s=>Promise.resolve().then(()=>PIPE.dayAsync(s)).catch(()=>dayWork(s)));
 }
-const api={modelOn,sleepDay,answerMail,replyAt,orgReplyAt,MIN_MS,OPEN,END,schedule,tick,wait,sleep,sleepAsync,loadDay,start,deliverDue,minuteOfAt,hhmm,finaleAt,finaleDue,
-  onHour:null};
+const api={modelOn,sleepDay,answerMail,replyAt,orgReplyAt,MIN_MS,OPEN,END,schedule,tick,wait,sleep,sleepAsync,loadDay,start,deliverDue,minuteOfAt,hhmm,finaleAt,finaleDue};
 return api;
 })();
 if(typeof module!=='undefined'&&module.exports)module.exports=CLOCK;

@@ -1,7 +1,7 @@
 'use strict';
 const STORE='ce-desktop-v04-campaign', BASE=Date.UTC(2006,8,1), DAY=86400000, MAX_DAY=7;   // Chapter 1: day 0 = Fri 1 Sep 2006 to day 7 = Fri 8 Sep, the club meeting at 18:00 (clock.js)
 const DEFAULT_VOLUMES={music:42,desktop:68,voice:78};
-const initial=()=>({version:5,started:false,tutorial:0,intro:false,region:'PL',day:0,minute:15*60,/* every day opens at 15:00; the window runs to 01:00 (minute 1500) */activeNpc:'adam',contacts:JSON.parse(JSON.stringify(PEOPLE)),chats:Object.fromEntries(Object.keys(PEOPLE).map(id=>[id,[]])),mail:[],archives:[],calls:[],events:[],unread:{},choices:{},seen:{},standing:{},sound:true,volumes:{...DEFAULT_VOLUMES},fx:true,ending:null,over:false,ladder:{threads:{},day:-1},street:[],queue:[],weekLoaded:[]});
+const initial=()=>({version:5,started:false,tutorial:0,intro:false,region:'PL',day:0,minute:15*60,/* every day opens at 15:00; the window runs to 01:00 (minute 1500) */activeNpc:'adam',contacts:JSON.parse(JSON.stringify(PEOPLE)),chats:Object.fromEntries(Object.keys(PEOPLE).map(id=>[id,[]])),mail:[],archives:[],calls:[],events:[],unread:{},choices:{},seen:{},standing:{},sound:true,volumes:{...DEFAULT_VOLUMES},fx:true,ending:null,over:false,ladder:{threads:{},day:-1},street:[],queue:[],weekLoaded:[],log:[],logSeq:0,talk:{n:0}});
 let state;
 try{
   const raw=localStorage.getItem(STORE);

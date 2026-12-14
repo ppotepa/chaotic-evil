@@ -55,7 +55,7 @@ function seedPast(state){
   if(!state)return state;
   if(!state.past){
     state.past={};
-    for(const [id,lines] of Object.entries(PAST_LINES))state.past[id]=lines.map(([who,day,at,pl,us])=>({who,at,day,min:_pastMin(at),pl,us,past:true}));
+    for(const [id,lines] of Object.entries(PAST_LINES)){state.past[id]=[];for(const [who,day,at,pl,us] of lines)TALK.add(state,{chat:id,who,at,day,min:_pastMin(at),pair:[pl,us],past:true,source:'past'})}
   }
   state.mail=Array.isArray(state.mail)?state.mail:[];
   for(const p of PAST_MAIL){

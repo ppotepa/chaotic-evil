@@ -11,7 +11,7 @@ function clockNews(delivered,quiet){
   const last=chat.at(-1);
   if(!quiet&&last&&(state.activeNpc!==last.from||activeWin!=='chat'))showToast(name(last.from)+': '+msgtext(state.chats[last.from].at(-1)));
   else if(!quiet&&mail)mailNotice(delivered.find(e=>e.kind==='mail'&&e.shown));
-  if(last&&state.activeNpc===last.from&&activeWin==='chat')state.unread[last.from]=0;
+  if(last&&state.activeNpc===last.from&&activeWin==='chat')TALK.seen(state,last.from);
   if(delivered.length){for(const k of ['chat','mail','web'])if($('#win-'+k))renderApp(k);refreshIcons()}
 }
 // The clock stands still while the goal card or a day summary is open (the overlay rule is in main.js).
@@ -128,7 +128,7 @@ function goalCard(){if(state.goalShown||state.over||typeof document==='undefined
 function resetRuntime(){if(typeof PRESENCE!=='undefined')PRESENCE.reset();if(typeof LLM!=='undefined')LLM.reset()}
 // A fresh timeline per game (F12): world.seed is random base36; a fixed value can be passed (tests, headless runs).
 function newSeed(seed){const w=WORLD.ensure(state);w.seed=seed||(()=>{try{const a=new Uint32Array(2);crypto.getRandomValues(a);return a[0].toString(36)+a[1].toString(36)}catch{return Math.random().toString(36).slice(2,12)}})();return w.seed}
-function newGame(seed){if(state.started&&!confirm(L('Rozpocząć nową grę? Bieżący zapis zostanie zastąpiony.','Start a new game? The current save will be replaced.')))return;let prefs={region:state.region,fx:state.fx,...soundPrefs(),intro:state.intro,replySpeed:state.replySpeed,textSize:state.textSize,egoFx:state.egoFx,playerName:state.playerName};sessionToken++;resetRuntime();state={...initial(),...prefs,started:true};if(typeof seedPast==='function')seedPast(state);newSeed(typeof seed==='string'?seed:undefined);pending.clear();mailPending=0;document.querySelectorAll('.win').forEach(w=>w.remove());activeWin=null;selectedArchive=null;selectedMail=null;mailFolder='inbox';phoneNumber='';phoneText='';webPage='home';CLOCK.start(state);save();refreshAll();const next=()=>{if(state.intro)boot();else enterDesktop()};if(typeof SetupScreen!=='undefined')SetupScreen.run(next);else next()}
+function newGame(seed){if(state.started&&!confirm(L('Rozpocząć nową grę? Bieżący zapis zostanie zastąpiony.','Start a new game? The current save will be replaced.')))return;let prefs={region:state.region,fx:state.fx,...soundPrefs(),intro:state.intro,replySpeed:state.replySpeed,textSize:state.textSize,egoFx:state.egoFx,playerName:state.playerName};sessionToken++;resetRuntime();state={...initial(),...prefs,started:true};if(typeof seedPast==='function')seedPast(state);newSeed(typeof seed==='string'?seed:undefined);pending.clear();mailPending=0;document.querySelectorAll('.win').forEach(w=>w.remove());activeWin=null;selectedArchive=null;selectedMail=null;mailFolder='inbox';phoneNumber='';phoneText='';webPage='home';CLOCK.start(state);BUS.emit(state,'session.reset',{cause:'newgame'},'shell');save();refreshAll();const next=()=>{if(state.intro)boot();else enterDesktop()};if(typeof SetupScreen!=='undefined')SetupScreen.run(next);else next()}
 function updateSpeaker(){
   const button=$('#traySound');
   button.setAttribute('aria-pressed',String(state.sound));

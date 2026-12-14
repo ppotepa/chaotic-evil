@@ -2,8 +2,8 @@
  "totals": {
   "page": 69,
   "time": 8,
-  "guards": 327,
-  "reassign": 5,
+  "guards": 325,
+  "reassign": 4,
   "escaper": 8,
   "twoLang": 3,
   "big": 7
@@ -23,7 +23,7 @@
    "guards": 1
   },
   "clock.js": {
-   "guards": 29
+   "guards": 28
   },
   "core.js": {
    "page": 1
@@ -69,6 +69,7 @@
   },
   "episode.js": {},
   "flow.js": {},
+  "game/talk.js": {},
   "hints.js": {
    "page": 40,
    "time": 2,
@@ -76,6 +77,7 @@
    "escaper": 1,
    "big": 1
   },
+  "kernel/bus.js": {},
   "launcher.js": {
    "guards": 2
   },
@@ -100,8 +102,7 @@
    "guards": 10
   },
   "overmind-play.js": {
-   "guards": 14,
-   "reassign": 1,
+   "guards": 13,
    "big": 1
   },
   "overmind.js": {

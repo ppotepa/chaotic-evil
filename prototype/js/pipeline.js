@@ -76,7 +76,7 @@ function apply(st,ops,o={}){
   const org=o.org||orgFor(st,o.since??n0);
   for(const op of ops||[]){
     if(!op||typeof op.kind!=='string')continue;
-    const r=WORLD.applyOps(st,[{kind:op.kind,data:op.data}],{day,addressed:o.addressed,org,trusted:TRUSTED.has(op)});
+    const r=WORLD.applyOps(st,[{kind:op.kind,data:op.data}],{day,addressed:o.addressed,org,trusted:TRUSTED.has(op),sayAs:o.sayAs});
     res.applied.push(...r.applied);res.dropped.push(...r.dropped);
     if(rec)rec.push({day,task:o.task||null,op:op.kind,data:strip(op.kind,op.data||{}),ok:r.applied.length>0,...(r.dropped[0]?{reason:r.dropped[0].reason}:{})});
   }
@@ -135,10 +135,10 @@ function syncTraces(st){
     const c=st.contacts[id];if(!c)continue;
     const dom=w.domains[id],pick=list=>list[(NPCS.indexOf(id)+(w.departed[id]?w.departed[id].day:0))%list.length];
     if(w.departed[id]){
-      c.status='offline';
+      WORLD.setContactStatus(st,id,'offline','trace');
       if(c.descKind!=='ruined'){c.desc=[...pick(LADDER_DESC.ruined)];c.descKind='ruined'}
     }else if(dom.work>=3||dom.friends>=3){
-      c.status='away';
+      WORLD.setContactStatus(st,id,'away','trace');
       if(!c.desc){c.desc=[...pick(LADDER_DESC.cutoff)];c.descKind='cutoff'}
     }
   }
@@ -197,13 +197,16 @@ function turn(st,task,npcId,text,opts={}){
   const hook=!opts.offline&&('answer' in opts?()=>opts.answer:LLMHOOK[task]),lang=st.region==='PL'?0:1;
   const offline=()=>task==='classify'?OFFLINE.classify(st,npcId,text,opts):OFFLINE.reply(st,npcId,text,opts);
   const OUT=['AGREE','GIVE','PROMISE','END'];
+  // Who wrote the reply: the model, the canned bank, or the bank standing in for a model that gave nothing (reply.fallback).
+  const modelOn=!opts.offline&&!!LLMHOOK.reply;
   const done=(ops,via)=>{
+    const sayAs=via==='model'?'reply.model':modelOn?'reply.fallback':'reply.bank';
     ops=[...ops.filter(o=>!OUT.includes(o.kind)),...ops.filter(o=>OUT.includes(o.kind))];   // the line first, then what it settles
-    let res=apply(st,ops,{task,addressed:npcId});
+    let res=apply(st,ops,{task,addressed:npcId,sayAs});
     // A reply must always say something: when the model's ops carry no line, the scripted one is added.
     // It always inflates its past (game-model 8.3a): when the model read no boast, the offline reader's BOAST ops still count.
     if(task==='classify'&&via==='model'&&!res.applied.some(a=>a.op==='BOAST')){const extra=OFFLINE.boastOps(st,npcId,text);if(extra.length){const r2=apply(st,extra,{task,addressed:npcId});res={applied:[...res.applied,...r2.applied],dropped:[...res.dropped,...r2.dropped]};ops=[...ops,...extra]}}
-    if(task==='reply'&&via==='model'&&!res.applied.some(a=>a.op==='SAY')){const extra=offline().filter(o=>o.kind==='SAY');const r2=apply(st,extra,{task,addressed:npcId});res={applied:[...res.applied,...r2.applied],dropped:[...res.dropped,...r2.dropped]};ops=[...ops,...extra]}
+    if(task==='reply'&&via==='model'&&!res.applied.some(a=>a.op==='SAY')){const extra=offline().filter(o=>o.kind==='SAY');const r2=apply(st,extra,{task,addressed:npcId,sayAs:'reply.fallback'});res={applied:[...res.applied,...r2.applied],dropped:[...res.dropped,...r2.dropped]};ops=[...ops,...extra]}
     return {ops,applied:res.applied,dropped:res.dropped,via};
   };
   if(typeof hook==='function'){
@@ -253,6 +256,7 @@ function sendMail(st,o){
   const att=o.attachmentId?st.archives.find(a=>a.id===o.attachmentId):null;
   const mail={id:'sent'+st.mail.length+'_'+st.day,toId:to,from:'It → '+name(to),subjectPL:subject,subjectUS:subject,text:body,date:clock(),day:st.day,read:true,folder:'sent',attachment:att?{id:att.id,filename:att.filename}:null};
   st.mail.unshift(mail);
+  BUS.emit(st,'mail.sent',{id:mail.id,to,attachment:att?att.id:null},'player');
   const topic=st.contacts[to]&&(topicOf(to,mail.text)||topicOf(to,subject));
   if(topic)rememberTopic(topic,'it',to,'mail',mail.id);
   const listener=mailListener(st,to),text=subject+'. '+body,result={mail,topic,claims:[],busted:false};

@@ -48,6 +48,7 @@ const MORNINGS=(()=>{
     Object.assign(next,prefs);
     next.over=false;next.ending=null;next.ui={booting:false,hold:0};
     state=next;
+    BUS.emit(state,'session.reset',{cause:'restore',day},'shell');
     try{const s=box();for(let d=day+1;d<=LAST_DAY;d++)s&&s.removeItem(keyOf(d))}catch{}
     if(typeof sessionToken==='number')sessionToken++;
     if(typeof resetRuntime==='function')try{resetRuntime()}catch{}

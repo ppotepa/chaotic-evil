@@ -92,13 +92,14 @@ function enqueue(st,id,msg){
   const q=ensure(st).queue,e=q[id]||(q[id]={since:{day:st.day,minute:st.minute},n:0,claims:[]});
   e.n++;e.text=msg.text;e.topic=msg.topic;e.source=msg.source;e.claims=[...e.claims,...(msg.claims||[])].slice(-8);   // applied CLAIM items ({op,data}) of PIPE.turn('classify')
   run.delete(id);   // a new message restarts the noticing / typing of this person
+  BUS.emit(st,'reply.queued',{chat:id,n:e.n},'presence');
   return e;
 }
 // Updates the buddy list from the true statuses and drops the queue of people who left town.
 function tick(st){
   const w=world(st);
   for(const id of Object.keys(st.contacts)){
-    st.contacts[id].status=typing(id)?'online':shown(st,id);
+    WORLD.setContactStatus(st,id,typing(id)?'online':shown(st,id),'routine');
     if(w&&w.departed[id]&&ensure(st).queue[id])delete st.presence.queue[id];
   }
 }
@@ -135,7 +136,8 @@ function pump(st,now,hooks){
     }
     if(job.phase==='notice'&&now>=job.at){
       job.phase='typing';job.at=now;hooks.typing(id,true);
-      st.contacts[id].status='online';
+      WORLD.setContactStatus(st,id,'online','typing');
+      BUS.emit(st,'reply.typing',{chat:id},'presence');
       continue;
     }
     if(job.phase==='typing'&&job.ready){
@@ -143,6 +145,7 @@ function pump(st,now,hooks){
       if(now>=job.until){
         run.delete(id);delete q[id];
         hooks.typing(id,false);
+        BUS.emit(st,'reply.delivered',{chat:id},'presence');
         hooks.reply(id,e,job.result,job.opts);
         answered.push(id);
       }

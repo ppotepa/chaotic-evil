@@ -35,7 +35,8 @@ for(const [id,messages] of Object.entries(state.chats)){
   if(last?.who==='it' && last.awaitingReply && state.contacts[id] && !PRESENCE.ensure(state).queue[id])
     PRESENCE.enqueue(state,id,{text:last.text,topic:topicOf(id,last.text),source:last.id});
 }
-async function sendChat(){
+// sendChat({source}): the player's typed line; EGO's "Zrób to" passes source 'ego' for the line it sends on the player's behalf.
+async function sendChat(o={}){
   const box=$('#chatInput');
   if(!box)return 'nobox';
   const t=box.value.trim(),id=state.activeNpc;
@@ -44,8 +45,8 @@ async function sendChat(){
   box.value='';chatDrafts[id]='';
   const topic=topicOf(id,t);
   const source='chat:'+id+':'+state.chats[id].length;
-  const outgoing={who:'it',at:clock(),day:state.day,text:t,id:source,awaitingReply:true};
-  state.chats[id].push(outgoing);
+  BUS.emit(state,'player.sent',{chat:id,id:source,by:o.source||'player'},o.source||'player');
+  const outgoing=TALK.add(state,{chat:id,who:'it',at:clock(),day:state.day,text:t,id:source,awaitingReply:true,source:o.source||'player'});
   if(typeof WORLD!=='undefined'&&WORLD.playerWrote)WORLD.playerWrote(state,id);   // her follow-up for being ignored is moot now
   rememberTopic(topic,'it',id,'chat',source);
   soundscape.cue('send');
@@ -67,7 +68,7 @@ async function presenceReply(id,e,result,opts){
   if(token!==sessionToken)return;
   for(const m of state.chats[id])delete m.awaitingReply;
   soundscape.cue('receive');
-  if(state.activeNpc===id&&activeWin==='chat')state.unread[id]=0;
+  if(state.activeNpc===id&&activeWin==='chat')TALK.seen(state,id);
   save();renderApp('chat');refreshIcons();PIPE.showEgo();
   if(state.activeNpc!==id||activeWin!=='chat')presenceToast(pname(id)+': '+msgtext(state.chats[id].at(-1)),null,{rank:1,who:id});
 }

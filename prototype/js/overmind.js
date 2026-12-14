@@ -139,8 +139,8 @@ function advanceOvermind(){
     if(!link)continue;
     const id=rememberTopic(event.key,from,link.to,'peer',event.id);
     if(!id)continue;
-    state.contacts[link.to].status='online';
-    addMessage(link.to,link.news,'npc',clock(),{source:id});
+    WORLD.setContactStatus(state,link.to,'online','relay');
+    addMessage(link.to,link.news,'npc',clock(),{via:id},'agenda');
   }
 }
 function peerTopic(id,key){
@@ -161,11 +161,10 @@ const atMinute=at=>{const m=/^(\d\d?):(\d\d)$/.exec(String(at||''));if(!m)return
 const lineKey=m=>(m.day??0)*10000+(Number.isFinite(m.min)?m.min:atMinute(m.at));
 // A scheduled or offline line (extra.week) that is older than the last lines slides back to its place; an answer to It (no week id) never
 // goes before It's own line, and It's own lines are always appended.
-function addMessage(id,pair,who='npc',at=clock(),extra={}){ensureStranger(id);if(!state.chats[id])return;const list=state.chats[id],m={who,at,day:state.day,min:state.minute,pl:pair[0],us:pair[1],...extra};
-  let i=list.length;
-  if(who==='npc'&&extra.week)while(i>0&&lineKey(list[i-1])>lineKey(m))i--;
-  list.splice(i,0,m);if(who==='npc')state.unread[id]=(state.unread[id]||0)+1;}
+function addMessage(id,pair,who='npc',at=clock(),extra={},source='week'){ensureStranger(id);if(!state.chats[id])return;
+  TALK.add(state,{chat:id,pair,who,at,day:state.day,min:state.minute,source,sort:who==='npc'&&!!extra.week,...extra});}
 // The mail list is newest first by day and time; a late arrival with an older stamp goes below the newer ones.
 function addMail(id,subject,body,extra={}){const m={id:'m'+state.day+'_'+state.mail.length+'_'+id,fromId:id,from:name(id),subjectPL:subject[0],subjectUS:subject[1],pl:body[0],us:body[1],date:clock(),day:state.day,min:state.minute,read:false,folder:'inbox',...extra};
   let i=0;while(i<state.mail.length&&lineKey(state.mail[i])>lineKey(m))i++;
-  state.mail.splice(i,0,m);}
+  state.mail.splice(i,0,m);
+  BUS.emit(state,'mail.received',{id:m.id,from:id},'mail');}

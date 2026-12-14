@@ -59,6 +59,7 @@ if(typeof presenceToast==='function'){
     if(state&&state.over)return;
     const m=noticeMeta(text,st,meta,state.contacts);
     if(m.who&&inView(m.who))return;
+    BUS.emit(state,'notice.raised',{text,rank:m.rank,who:m.who||null},'shell');
     wait.push({text,st,rank:m.rank,who:m.who||null,state:m.state,name:m.name,t:nowMin(),seq:seq++,ms:m.ms});
     if(!timer)timer=setTimeout(flush,60);   // notices of one moment are ordered together before any shows
   };

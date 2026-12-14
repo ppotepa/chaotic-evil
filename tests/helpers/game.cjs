@@ -6,7 +6,7 @@
 //   t.advance(60); t.say('adam', 'hej'); t.transcript(t);
 //
 // newGame returns { g, s, w, advance, say, transcript }:
-//   g  the game's globals (state getter, WORLD, CLOCK, PIPE, PRESENCE, HINTS, ENDING, ...)
+//   g  the game's globals (state getter, BUS, TALK, WORLD, CLOCK, PIPE, PRESENCE, HINTS, ENDING, ...)
 //   s  the live state (re-read through g.state; newGame does not replace it)
 //   advance(minutes)  moves the game clock minute by minute through CLOCK.wait (delivers due lines and mail)
 //   say(npc, text)    the player's line, through the same path as the chat window's send, offline
@@ -17,7 +17,7 @@
 const { load } = require('./load-game.cjs');
 
 const loader = load({ suffix: `refreshAll=save; renderApp=refreshIcons=()=>{};
-  ({get state(){return state}, initial, WORLD, WCL, ENDING, HINTS, CLOCK, PIPE, PRESENCE, LLMHOOK, OFFLINE, PEOPLE, save, makeSnipArchive, storeSnip})` });
+  ({get state(){return state}, initial, BUS, TALK, WORLD, WCL, ENDING, HINTS, CLOCK, PIPE, PRESENCE, LLMHOOK, OFFLINE, PEOPLE, save, makeSnipArchive, storeSnip})` });
 
 function newGame({ seed = 'test', lang = 'PL', day = 0, minute = 900, model = 'offline' } = {}) {
   const g = loader.run({ localStorage: { getItem: () => null, setItem() {} }, tutorialDid() {} });

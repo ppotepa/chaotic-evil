@@ -1,6 +1,6 @@
 'use strict';
 /* The Overmind in play (docs/game-model.md 10): each game hour the town acts on its own, so the world moves without the player.
-   CLOCK.onHour(state, hour) runs OVERMIND_PLAY.hour, during play, "Czekaj" and the night offstage alike (clock.js calls it on
+   OVERMIND_PLAY.hour runs on the bus event hour.struck, during play, "Czekaj" and the night offstage alike (clock.js emits it on
    every full hour of every tick), so waiting and stepping give the same world.
    Each hour at most two agenda acts, chosen per person from their state (suspicion of It, trust, beliefs they hold, Marek's
    domains, a talk they ended today, mood, need, the hour and their presence), seeded by the world seed (no Math.random):
@@ -363,7 +363,7 @@ function hour(st,h){
   return done;
 }
 const api={hour,candidates,reachCount,voice,line,POOL,RATE,PER_HOUR,WRITE_HOUR,WRITE_DAY,QUIET};
-if(typeof CLOCK!=='undefined'&&CLOCK)CLOCK.onHour=hour;
+BUS.on('hour.struck',(e,st)=>hour(st,e.data.hour));
 return api;
 })();
 if(typeof module!=='undefined'&&module.exports)module.exports={OVERMIND_PLAY};

@@ -43,7 +43,7 @@ test('a topic crosses one link per night, once, through saves and sleeps', () =>
   skipped.advanceTo(3);
   assert.deepEqual(peers(resumed), [[1, 'adam', 'tomek']]);
   assert.equal(JSON.stringify(resumed.state), JSON.stringify(skipped.state));
-  const relayed = resumed.state.chats.tomek.filter(m => m.source);
+  const relayed = resumed.state.chats.tomek.filter(m => m.via);
   assert.equal(relayed.length, 1);
   assert.ok(relayed[0].pl && relayed[0].us);
 });

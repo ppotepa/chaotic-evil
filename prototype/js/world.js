@@ -43,6 +43,7 @@ const initImg=(state,id)=>({trust:trustP(state,id),clean_hands:90,usefulness:50,
 function ensure(state){
   let w=state.world;
   if(!w||typeof w!=='object')w=state.world=emptyWorld();
+  Object.defineProperty(w,'_st',{value:state,enumerable:false,configurable:true,writable:true});   // lets note() tell the bus which game a fact belongs to; never saved
   const base=emptyWorld();for(const k of Object.keys(base))if(!(k in w))w[k]=base[k];
   for(const id of NPCS){
     if(!w.img[id])w.img[id]=initImg(state,id);
@@ -59,7 +60,12 @@ function migrate(state){
   if(state.version===4||state.version==null)state.version=5;
   return state;
 }
-const note=(w,type,fields)=>{w.log.push({type,...fields});return w.log.at(-1)};
+// Sets a contact's buddy-list status and tells the bus when it changed (why: what moved it).
+function setContactStatus(state,id,status,why){
+  const c=state.contacts?.[id];if(!c||c.status===status)return;
+  const from=c.status;c.status=status;BUS.emit(state,'status.changed',{id,from,to:status,why},'world');
+}
+const note=(w,type,fields)=>{w.log.push({type,...fields});if(w._st)BUS.emit(w._st,'world.fact',w.log.at(-1),'world');return w.log.at(-1)};
 const counts=(w,day)=>{if(w.used.day!==day){w.used.day=day;w.used.counts={}}return w.used.counts};
 const useCount=(w,day,key)=>counts(w,day)[key]||0,bump=(w,day,key,by=1)=>{const c=counts(w,day);c[key]=(c[key]||0)+by};
 const hopsOf=(w,day)=>{if(w.hops.day!==day){w.hops.day=day;w.hops.keys=[]}return w.hops.keys};
@@ -134,6 +140,7 @@ function takeStrike(state,w,why,day){
   if(w.strike)return false;
   w.strike={day:day??state.day,minute:state.minute||0,why:why||'suspicion'};
   note(w,'strike',{day:w.strike.day,why:w.strike.why});
+  BUS.emit(state,'strike.taken',{why:w.strike.why},'world');
   return true;
 }
 // After a step that may have made the outcome "zdemaskowany": the first time it is a strike. The whole town cools off (suspicion at most one step), so the week stays recoverable.
@@ -409,7 +416,7 @@ function ruined(state,npc){
 function depart(state,npc,day){
   const w=ensure(state);if(w.departed[npc])return;
   w.departed[npc]={day};note(w,'departure',{day,npc});w.ego.push('RUINED!!');
-  if(state.contacts?.[npc])state.contacts[npc].status='offline';
+  setContactStatus(state,npc,'offline','departure');
 }
 function pressure(state,npc){
   const w=ensure(state),bs=w.beliefs.filter(b=>b.subject===npc&&b.c>=40&&b.holder!==npc&&!w.departed[b.holder]);
@@ -1257,11 +1264,11 @@ function buildCtx(state,task,addressed){
 // not model output, so the WCL text heuristics (language, unknown names) are skipped for them. The excluded-content scan and every
 // engine rule still apply. Only the pipeline marks an op trusted (applyOps option), never a hook.
 const pairOk=(p,max)=>Array.isArray(p)&&p.length===2&&p.every(t=>typeof t==='string'&&t.trim()&&Array.from(t).length<=max&&!(typeof WCL!=='undefined'&&WCL.excludedContent(t,null)));
-function pushSay(state,npc,text,mood,day,pair,tag){
-  if(pair)state.chats[npc].push({who:'npc',at:clockOf(state),day,pl:pair[0],us:pair[1],...(tag?{ladder:tag}:{})});
-  else state.chats[npc].push({who:'npc',at:clockOf(state),day,text,llm:true});
-  state.unread[npc]=(state.unread[npc]||0)+1;
-  if(state.contacts[npc])state.contacts[npc].status='online';
+// Who wrote a line the engine files: an authored one with a tag is a trace; the pipeline names the others (reply.bank, reply.model, reply.fallback).
+function pushSay(state,npc,text,mood,day,pair,tag,sayAs){
+  if(pair)TALK.add(state,{chat:npc,at:clockOf(state),day,pair,source:tag?'trace':sayAs||'reply.bank',...(tag?{ladder:tag}:{})});
+  else TALK.add(state,{chat:npc,at:clockOf(state),day,text,llm:true,source:sayAs||'reply.model'});
+  setContactStatus(state,npc,'online','line');
   if(mood){ensure(state).moods[npc]={mood,day}}
 }
 const dispName=(state,id)=>{const c=state.contacts?.[id];if(c)return state.region==='PL'?c.name:c.en;const s=SIDE_BY[id];return s?s.name[state.region==='PL'?0:1]:id};
@@ -1304,9 +1311,9 @@ const HANDLE={
     if(!isNpc(d.npc))return {ok:false,reason:'wrong_addressee'};
     if(o.addressed&&d.npc!==o.addressed)return {ok:false,reason:'wrong_addressee'};
     if(d.mood&&!D.MOODS.includes(d.mood))return {ok:false,reason:'bad_attr'};
-    if(o.trusted&&d.pair){if(!pairOk(d.pair,400))return {ok:false,reason:'excluded_content'};pushSay(state,d.npc,null,d.mood,day,d.pair,d.tag);return {ok:true}}
+    if(o.trusted&&d.pair){if(!pairOk(d.pair,400))return {ok:false,reason:'excluded_content'};pushSay(state,d.npc,null,d.mood,day,d.pair,d.tag,o.sayAs);return {ok:true}}
     const bad=checkText(d.text,220);if(bad)return {ok:false,reason:bad};
-    pushSay(state,d.npc,d.text,d.mood,day);return {ok:true};
+    pushSay(state,d.npc,d.text,d.mood,day,null,null,o.sayAs);return {ok:true};
   },
   BOAST(state,w,d,day,o){return boast(state,d.to||o.addressed,{slot:d.slot,value:d.value,size:d.size,claim:d.claim||d.value},{day})},
   CLAIM(state,w,d,day){return claim(state,d.from,d.to,d.subject,d.predicate,{ev:d.ev,day})},
@@ -1359,7 +1366,8 @@ const HANDLE={
     const from=anon?{fromId:null,from:'',fromB:B('Anonim','Anonymous')}:org?{fromId:o.org||'club'}:side?{fromId:null,from:'',fromB:B(side.name[0],side.name[1])}:{fromId:d.sender};
     state.mail.unshift(pair?{id:'m'+day+'_'+state.mail.length+'_'+d.sender,subjectPL:pair.s[0],subjectUS:pair.s[1],pl:pair.b[0],us:pair.b[1],date:clockOf(state),day,read:false,folder:'inbox',...from}
       :{id:'m'+day+'_'+state.mail.length+'_'+d.sender,subjectPL:d.subject,subjectUS:d.subject,pl:d.body,us:d.body,date:clockOf(state),day,read:false,folder:'inbox',llm:true,...from});
-    note(w,'mail',{day,sender:d.sender});return {ok:true};
+    note(w,'mail',{day,sender:d.sender});
+    BUS.emit(state,'mail.received',{id:state.mail[0].id,from:d.sender},'world');return {ok:true};
   },
   NONE(){return {ok:true}}
 };
@@ -1384,7 +1392,7 @@ const api={TH,CATALOG,GRAPH,NPCS,SIDE_IDS,DOMAIN_LIST,DOMAIN_FINAL,DEFENCES,
   registerCapture,frameOf,egoStyles,holdsOn,holdStamp,detect,compare,showCapture,expose,canDetect,imgDelta,
   createBelief,addBelief,holds,claimConf,hopConf,claim,spread,trace,threads,mutationChance,
   lifeCheck,advanceDomain,reverse,defend,pressure,ruined,depart,dayTick,catchUp,autoSpread,hopCheck,CONSOLE_RE,
-  playerWrote,wroteSince,egoStyles,earnEgo,portrait,buildView,buildCtx,applyOps,deriveMood,planOf,lineFeatures,cleanMem,endedToday,NEEDS,PLAN,STANDING,circleMates,warnOne,agendaMotive,
+  setContactStatus,playerWrote,wroteSince,egoStyles,earnEgo,portrait,buildView,buildCtx,applyOps,deriveMood,planOf,lineFeatures,cleanMem,endedToday,NEEDS,PLAN,STANDING,circleMates,warnOne,agendaMotive,
   cause,takeStrike,strikeGuard,rudeAct,LEG,EAR,readBoast,boast,legendPass,legendCompare,legendView,legendLine,legendAbout,inflate,sameValue,impressionable,holdsBoasts};
 // A v4 save that state.js has just loaded becomes v5 here.
 if(typeof state!=='undefined'&&state&&typeof state==='object')migrate(state);

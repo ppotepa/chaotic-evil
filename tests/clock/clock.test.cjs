@@ -154,7 +154,10 @@ function weekBy(loader, how, seed) {
     else g.CLOCK.sleep(st);
   }
   assert.equal(st.over, true, how + ' reached the finale');
-  return JSON.stringify(st).replace(/,"offline":true/g, '');   // the offline marker only tells how a line arrived
+  // The offline marker only tells how a line arrived; the bus log (state.log) records the path taken (sleeping at once closes the day
+  // before the day's events, stepping closes it after them), so it is left out of the comparison of the worlds.
+  const { log, logSeq, ...world } = JSON.parse(JSON.stringify(st));
+  return JSON.stringify(world).replace(/,"offline":true/g, '');
 }
 
 test('stepping, waiting and sleeping give the same world (small week)', () => {
