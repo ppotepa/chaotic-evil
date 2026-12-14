@@ -29,7 +29,7 @@ test('system prompt budgets (characters, English instructions)', () => {
     const n = systemPrompt(task, lang).length;
     assert.ok(n <= SYSTEM_BUDGET[task], `${task}/${lang} is ${n} > ${SYSTEM_BUDGET[task]}`);
   }
-  assert.deepEqual(SYSTEM_BUDGET, { reply: 6000, classify: 3300, director: 4000, memory: 2200 });
+  assert.deepEqual(SYSTEM_BUDGET, { reply: 6200, classify: 3300, director: 4000, memory: 2200 });
   assert.throws(() => systemPrompt('nope'));
 });
 

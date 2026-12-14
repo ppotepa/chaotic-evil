@@ -11,7 +11,7 @@ const flush = () => new Promise(r => setTimeout(r, 0));
 function slowModel() {
   const calls = [];
   const reply = (st, id, text) => new Promise(res => calls.push({ id, text, res }));
-  const answer = (i = 0, text = 'no hej, wszystko gra') => calls[i].res({ ops: [{ kind: 'SAY', data: { text } }] });
+  const answer = (i = 0, text = 'no hej, wszystko gra') => calls[i].res({ ops: [{ kind: 'SAY', data: { npc:calls[i].id, text } }] });
   return { reply, calls, answer };
 }
 function game(o, model) {
@@ -43,7 +43,7 @@ test('a wait stops at the due minute; the hold lets the pump deliver, stamped at
   assert.ok(b1.typing.some(x => x.id === 'adam' && x.on), 'typing at once');
   await flush();
   assert.equal(m.calls.length, 1, 'the model was asked');
-  beats(t, 5);
+  beats(t, 3);
   assert.equal(abs(s), e.due, 'the clock stands');
   m.answer(0); await flush();
   const b2 = g.SESSION.beat(s);
@@ -78,14 +78,15 @@ test('a reply due while the person is offline does not stop the wait', () => {
   assert.ok(s.presence.queue.ewa, 'still owed: it lands when she is back');
 });
 
-test('after 20 beats without the words the offline voice answers and the hold is released', () => {
+test('explicit Wait primes immediately and limits the extra wait for words to six beats', () => {
   const m = slowModel(), t = game({ seed: 'safe', day: 3, minute: 19 * 60 }, m), { g, s } = t;
   g.PRESENCE.reset();
   const e = wrote(t, 'adam');
   g.SESSION.wait(s, 120);
   assert.ok(g.SESSION.held(s).includes('reply'));
-  const out = beats(t, 19);
-  assert.ok(g.SESSION.held(s).includes('reply'), 'still waiting after 19 beats');
+  assert.equal(m.calls.length,1,'no extra beat to start working');
+  const out = beats(t, 5);
+  assert.ok(g.SESSION.held(s).includes('reply'), 'still waiting after five beats');
   assert.ok(out.every(x => !x.delivered.length));
   const last = g.SESSION.beat(s);
   assert.ok(last.delivered.some(x => x.reply && x.from === 'adam'), 'answered by the bank');
@@ -120,4 +121,68 @@ test('with no model hook a wait never stops on reply-due and nothing is held', (
   assert.equal(abs(s), e.due);
   assert.equal(g.PRESENCE.owedNow(s).length, 0);
   assert.ok(!g.SESSION.held(s).includes('reply'));
+});
+
+test('ordinary beats keep the 20-beat allowance, skip uses six and discards late results once', async () => {
+  for (const skip of [false, true]) for (const delay of [0, 2, 5, 8, 19, 25]) {
+    const m=slowModel(), t=game({seed:'latency',day:3,minute:1140},m), {g,s}=t;
+    const e=wrote(t,'adam'), verdicts=[];
+    g.LLMHOOK.done=(id,r)=>verdicts.push([id,r.via]);
+    if(skip)g.SESSION.wait(s);
+    else for(let i=0;i<60&&!g.SESSION.held(s).includes('reply');i++)g.SESSION.beat(s);
+    assert.ok(g.SESSION.held(s).includes('reply'));
+    assert.equal(m.calls.length,1);
+    const ready=async()=>{
+      m.calls[0].res({callId:'voice',ops:[{kind:'SAY',data:{npc:'adam',text:'dobrze, jestem tu'}}]});
+      await flush();
+    };
+    const limit=skip?6:20;
+    let b=skip?0:1; // ordinary advance returned the first held beat
+    while(b<limit&&b<delay){g.SESSION.beat(s);b++}
+    await ready();
+    if(b<limit){g.SESSION.beat(s);b++}
+    assert.ok(!g.SESSION.held(s).includes('reply'));
+    assert.equal(after(s,'adam').length,1);
+    assert.equal(abs(s),e.due);
+    assert.deepEqual(verdicts,[['voice',delay<limit?'model':'dropped']]);
+    assert.equal(after(s,'adam')[0].source,delay<limit?'reply.model':'reply.bank');
+  }
+});
+
+test('a prepared reply waits for the same minute with beats, Wait and a zero-minute overdue skip', async () => {
+  for(const path of ['beats','wait','overdue']){
+    const m=slowModel(),t=game({seed:'ready',day:3,minute:1140},m),{g,s}=t;
+    const e=wrote(t,'adam');
+    g.SESSION.beat(s);
+    m.answer();await flush();
+    if(path==='beats'){
+      while(abs(s)<e.due){assert.equal(after(s,'adam').length,0);g.SESSION.beat(s)}
+    }else{
+      if(path==='overdue')s.minute=e.due-s.day*1440;
+      const r=g.SESSION.wait(s);
+      assert.equal(r.minutes,path==='overdue'?0:e.due-(3*1440+1140));
+      assert.ok(r.delivered.some(x=>x.reply));
+    }
+    assert.equal(abs(s),e.due);
+    assert.equal(after(s,'adam').length,1);
+    assert.equal(after(s,'adam')[0].source,'reply.model');
+    assert.equal(g.PRESENCE.typing('adam'),false);
+    assert.equal(g.SESSION.held(s).length,0);
+  }
+});
+
+test('two simultaneous replies keep separate jobs and release on disable without rewriting the first',async()=>{
+  const m=slowModel(),t=game({seed:'pair',day:3,minute:1140},m),{g,s}=t;
+  const a=wrote(t,'adam'), b=wrote(t,'ania');b.due=a.due;
+  g.SESSION.wait(s);assert.equal(m.calls.length,2);
+  m.answer(0);await flush();
+  g.SESSION.beat(s);
+  assert.equal(after(s,'adam')[0].source,'reply.model');
+  assert.equal(after(s,'ania').length,0);
+  g.LLMHOOK.enabled=()=>false;
+  g.SESSION.beat(s);m.answer(1);await flush();
+  assert.equal(after(s,'ania')[0].source,'reply.bank');
+  assert.equal(after(s,'adam').length,1);
+  assert.equal(g.SESSION.held(s).length,0);
+  assert.equal(abs(s),a.due);
 });

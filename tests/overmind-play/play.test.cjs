@@ -6,7 +6,7 @@ const { load } = require('../helpers/load-game.cjs');
 const { sandbox } = require('../helpers/game.cjs');
 
 const game = load({ suffix: `
-  ({get state(){return state}, BUS, CLOCK, WORLD, PIPE, ENDING, LLMHOOK, OVERMIND_PLAY})
+  ({get state(){return state}, BUS, CLOCK, WORLD, PIPE, ENDING, LLMHOOK, OVERMIND_PLAY, SESSION})
 ` });
 const ACTS = ['gossip', 'verify', 'warn', 'write_it', 'status', 'pressure', 'brag'];
 const KINDS = ['help', 'confront', 'question', 'news', 'small', 'proof'];
@@ -139,6 +139,79 @@ test('same seed, same week; stepping equals sleeping', () => {
   assert.equal(a, b);
   const c = week(play('det'), heavy, 'sleep');
   assert.deepEqual(JSON.parse(JSON.stringify(agenda(c))), agenda(JSON.parse(a)));
+});
+
+test('ordinary beats, Wait and sleep preserve town decisions, facts, openers and one director call per transition', async () => {
+  async function replay(mode) {
+    const g = play('parity-2006'), st = g.state, hours = [], directorDays = [];
+    g.BUS.on('hour.struck', (e, s) => { if (s === st) hours.push([s.day, e.data.hour]); });
+    g.CLOCK.modelOn = () => true;
+    g.LLMHOOK.director = async (_s, day) => { directorDays.push(day); return null; }; // exercises the rules fallback, no provider
+    for (let guard = 0; !st.over && guard < 20; guard++) {
+      for (const [to, text] of heavy(st.day)) g.PIPE.turn(st, 'classify', to, text, { offline: true, channel: 'chat' });
+      const day = st.day;
+      if (mode === 'sleep') await g.SESSION.sleep(st);
+      else if (mode === 'step') {
+        while (!st.over && st.day === day && st.minute < g.CLOCK.END) g.SESSION.beat(st);
+        if (!st.over && st.day === day) await g.SESSION.sleep(st);
+      } else {
+        let waits = 0;
+        while (!st.over && st.day === day && st.minute < g.CLOCK.END && waits++ < 30) {
+          const r = g.SESSION.wait(st, 120);
+          if (!r.minutes && !r.delivered.length) break;
+        }
+        if (!st.over && st.day === day) await g.SESSION.sleep(st);
+      }
+    }
+    const messages = Object.entries(st.chats).flatMap(([npc, lines]) => lines
+      .filter(m => m.who === 'npc')
+      .map(m => ({ npc, id: m.id, week: m.week || null, day: m.day, min: m.min, source: m.source,
+        text: m.text || m.pl || m.us || '' }))
+    ).sort((a,b) => a.day-b.day || a.min-b.min || a.npc.localeCompare(b.npc) || String(a.week).localeCompare(String(b.week)));
+    const seenTalk = new Set();
+    const openers = messages.filter(m => { if (seenTalk.has(m.npc)) return false; seenTalk.add(m.npc); return true; });
+    const words = Object.fromEntries(messages.map(m => [`${m.npc}:${m.week || m.id}`, m.text]));
+    return JSON.parse(JSON.stringify({
+      hours,
+      hourErrors: st.events.filter(e => e.type === 'hour_error'),
+      agenda: agenda(st).map(({id,day,minute,npc,act,kind,target,motive,subject}) => ({id,day,minute,npc,act,kind,target,motive,subject})),
+      openers: openers.map(({npc,id,week,day,source}) => ({npc,id,week,day,source})),
+      messageOrder: messages.map(({npc,id,week,day,source}) => ({npc,id,week,day,source})),
+      deliveryTimes: messages.map(({npc,id,week,day,min}) => ({key:`${npc}:${week||id}`,day,min})),
+      facts: JSON.parse(JSON.stringify({beliefs:st.world.beliefs,domains:st.world.domains,img:st.world.img,suspect:st.world.suspect,departed:st.world.departed})),
+      consequence: {over:st.over,ending:st.ending.id??st.ending,outcome:g.ENDING.outcome(st)},
+      directorDays, wastedDirectorCalls:directorDays.length, words
+    }));
+  }
+  const stepped = await replay('step'), waited = await replay('wait'), slept = await replay('sleep');
+  const timingDrift = {
+    wait: waited.deliveryTimes.filter((x,i) => x.min !== stepped.deliveryTimes[i]?.min),
+    sleep: slept.deliveryTimes.filter((x,i) => x.min !== stepped.deliveryTimes[i]?.min)
+  };
+  assert.deepEqual(waited.hours, stepped.hours, 'Wait hour strikes');
+  assert.deepEqual(waited.hourErrors, [], 'Wait records no silent hour errors');
+  assert.deepEqual(waited.agenda, stepped.agenda, 'Wait agenda actions');
+  assert.deepEqual(waited.openers, stepped.openers, 'Wait delivered openers; timestamp deltas are recorded separately');
+  assert.deepEqual(waited.messageOrder, stepped.messageOrder, 'Wait delivered the same messages in the same order');
+  assert.deepEqual(waited.facts, stepped.facts, 'Wait facts');
+  assert.deepEqual(waited.consequence, stepped.consequence, 'Wait consequences');
+  assert.deepEqual(waited.directorDays, stepped.directorDays, 'Wait director calls');
+  assert.deepEqual(slept.hours, stepped.hours, 'sleep hour strikes');
+  assert.deepEqual(slept.hourErrors, [], 'sleep records no silent hour errors');
+  assert.deepEqual(slept.agenda, stepped.agenda, 'sleep agenda actions');
+  assert.deepEqual(slept.openers, stepped.openers, 'sleep delivered openers; timestamp deltas: '+JSON.stringify(timingDrift.sleep));
+  assert.deepEqual(slept.messageOrder, stepped.messageOrder, 'sleep delivered the same messages in the same order');
+  assert.deepEqual(slept.facts, stepped.facts, 'sleep facts');
+  assert.deepEqual(slept.consequence, stepped.consequence, 'sleep consequences');
+  assert.deepEqual(slept.directorDays, stepped.directorDays, 'sleep director calls');
+  assert.deepEqual(waited.words, stepped.words, 'wording is compared separately from world facts');
+  assert.deepEqual(slept.words, stepped.words, 'offline wording is stable across delivery routes');
+  // Sleep can stamp scripted lines at their event time while ticks apply talk-order spacing; retain this timing comparison separately.
+  assert.equal(timingDrift.wait.length, 0, 'Wait uses the ordinary timeline');
+  assert.deepEqual(stepped.directorDays,[1,2,3,4,5,6,7],'one director call per transition');
+  assert.equal(stepped.wastedDirectorCalls, stepped.directorDays.length, 'null stub replies use the rules fallback; count them separately');
+  assert.equal(waited.wastedDirectorCalls, stepped.wastedDirectorCalls);
+  assert.equal(slept.wastedDirectorCalls, stepped.wastedDirectorCalls);
 });
 
 test('the reply frame of an agenda message names its motive; with the model on the opener is voiced with @OPEN by the person', async () => {

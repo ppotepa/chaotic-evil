@@ -15,7 +15,7 @@ const {trust,W}=EGO.F;
     let p;try{p=WORLD.planOf(s,id)}catch(e){return []}
     const [n,ne]=N(id),out=[];
     const itToday=msgs.some(m=>m.who==='it'&&today(s,m));
-    if(p.exit==='now'&&itToday)out.push(H('wyjscie:now:'+id,'wyjscie',`${n} ma dość na dziś. Zamknij okno, wróć jutro.`,`${ne} has had enough for today. Close the window, come back tomorrow.`,{who:id}));
+    if(p.exit==='now'&&itToday)out.push(H('wyjscie:now:'+id,'wyjscie',`${n} ma dość na dziś. Zamknij okno, wróć jutro.`,`${ne} has had enough for today. Close the window, come back tomorrow.`,{who:id,noAct:true}));
     else if(p.exit==='soon'&&itToday)out.push(H('wyjscie:soon:'+id,'wyjscie',`${n} cię zbywa. Jedno zdanie i odpuść na dziś.`,`${ne} is brushing you off. One more line, then let it go for today.`,{who:id}));
     if(p.stance==='shut'||p.stance==='deflect')out.push(H('czytanie:shut:'+id,'czytanie',`${n} się zamyka. Nie naciskaj i nie powtarzaj się.`,`${ne} is closing up. Do not push, do not repeat yourself.`,{who:id}));
     else if(p.stance==='vague'&&WANT[id])out.push(H('czytanie:want:'+id,'czytanie',WANT[id][0],WANT[id][1],{who:id}));
@@ -76,8 +76,8 @@ const {trust,W}=EGO.F;
       {who:'adam',act:{to:'adam',pl:HELPS[0][0],en:HELPS[0][1],alts:HELPS}}));
     // the eve: Marek wavers about the club
     const eve=weekMsg(s,'adam','w6_1515_adam');
-    if(eve>=0&&!itAfter(s,'adam',eve))out.push(H('okazja:eve','okazja','Marek nie wie, czy iść jutro na klub. Bądź tym, kto mu odpowie. Kto pomaga, ten prowadzi.',
-      'Marek does not know whether to go to the club tomorrow. Be the one who answers. Whoever helps, leads.',{who:'adam',act:{to:'adam',pl:EVES[0][0],en:EVES[0][1],alts:EVES}}));
+    if(eve>=0&&!itAfter(s,'adam',eve))out.push(H('okazja:eve','okazja','Marek nie wie, czy iść na zebranie. Odpowiedz mu. Kto pomaga, ten prowadzi.',
+      'Marek is unsure about attending the meeting. Answer him. Whoever helps, leads.',{who:'adam',act:{to:'adam',pl:EVES[0][0],en:EVES[0][1],alts:EVES}}));
     // Marek is down: the friend who stays
     if(m.fell&&heardLine(s)&&!chat(s,'adam').some(m2=>m2.who==='it'&&today(s,m2)))out.push(H('okazja:console','okazja','Marek leży. Napisz mu coś ciepłego: maska nic nie kosztuje. Zostaniesz jedynym, kto jeszcze pisze.',
       'Marek is down. Write him something warm: the mask costs nothing. You will be the only one who still writes.',{who:'adam',act:{to:'adam',pl:COMFORTS[1][0],en:COMFORTS[1][1],alts:[COMFORTS[1],COMFORTS[0],...COMFORTS.slice(2)]}}));
@@ -116,7 +116,41 @@ const {trust,W}=EGO.F;
       'Elektrobud invited Marek for an interview. Nothing reached them yet. Someone from work has to hear it.',{who:'tomek'}));
     return out;
   }
+  // The clock ties people's visible hours to EGO's list of matters: a person with a matter still open is at the computer now, or comes later today
+  // (not offered twice a day for the same person: the rules drop a hint already shown today).
+  const MATTER_NOW=[
+    [(n,gen)=>`${n} jest przy komputerze. Wróć do otwartej sprawy.`,(n)=>`${n} is online. Follow up now.`],
+    [(n,gen)=>`${n} jest online. Dokończ rozmowę.`,(n)=>`${n} is online. Finish that conversation.`],
+    [(n,gen)=>`${n} wraca do sieci. Sprawa wciąż czeka.`,(n)=>`${n} is here. Time to follow up.`]];
+  const MATTER_LATER=[
+    [(n,h)=>`${n} będzie dopiero o ${h}. Sprawa poczeka, my też.`,(n,h)=>`${n} returns at ${h}. This can wait.`],
+    [(n,h)=>`${n} pojawi się o ${h}. Wróć wtedy do sprawy.`,(n,h)=>`${n} comes online at ${h}. Come back then.`],
+    [(n,h)=>`${n} wróci o ${h}. Do tego czasu zajmij się inną sprawą.`,(n,h)=>`${n} returns at ${h}. Try another matter.`]];
+  function backOnline(s){
+    let rows;try{rows=EGO.matters.list(s)}catch(e){return null}
+    const sh=id=>EGO.rules.shownToday(s,id),min=s.minute||0,hh=m=>String(Math.floor(m/60)).padStart(2,'0')+':'+String(m%60).padStart(2,'0');
+    // A previous question can stay in the list without interrupting an active exchange or a deliberate deferral.
+    const available=rows.filter(m=>m.state==='open'&&m.kind!=='mail'&&m.kind!=='promise'&&!m.deferred&&!m.ended&&m.who&&!gone(s,m.who)&&
+      !(s.chats[m.who]||[]).some(x=>x.who==='it'&&((x.day||0)*1440+(x.min??0))>=m.day*1440+m.minute));
+    const open=[...new Set(available.map(m=>m.who))];
+    const key=(who,kind)=>kind+':'+available.find(m=>m.who===who).id;
+    for(const who of open){
+      const once=key(who,'online');
+      if(PRESENCE.status(s,who)!=='online'||sh('zegar:matter:'+who)||s.hints?.once?.[once]!=null)continue;
+      const v=pick(s,open.indexOf(who),MATTER_NOW),[n,ne]=N(who);
+      return H('zegar:matter:'+who,'zegar',v[0](n,form(who,'gen')),v[1](ne),{who,once,side:'angel',step:{type:'open',app:'chat',who}});
+    }
+    for(const who of open){
+      const once=key(who,'later');
+      if(PRESENCE.status(s,who)==='online'||sh('zegar:later:'+who)||s.hints?.once?.[once]!=null)continue;
+      const next=(SCHEDULE.today(who,s)||[]).find(r=>r.from>min);if(!next)continue;
+      const v=pick(s,open.indexOf(who),MATTER_LATER),[n,ne]=N(who),h=hh(next.from);
+      return H('zegar:later:'+who,'zegar',v[0](n,h),v[1](ne,h),{who,once,side:'angel'});
+    }
+    return null;
+  }
   function clockLine(s){
+    const back=backOnline(s);if(back)return [back];
     const out=[],m=marek(s),left=Math.max(0,FINALE_DAY-s.day);
     const state=m.gone?['Marek wyjechał.','Marek left town.']:m.fell?['Marek leży.','Marek is down.']:m.shaking?['Marek się chwieje.','Marek is wavering.']:['Marek jeszcze stoi.','Marek is still standing.'];
     if(s.day===0&&!heardLine(s))out.push(H('zegar:goal','zegar','Masz tydzień. Do piątkowego zebrania Marek ma upaść, bo musimy mieć rację, i to publicznie. Czekaj na niego.',
@@ -128,10 +162,10 @@ const {trust,W}=EGO.F;
     else{const tn=formOf(s).tone,tp=tn==='losing'?[' Idzie ci słabo.',' It is going badly.']:tn==='winning'?[' Idzie nam dobrze. Nie psuj.',' It is going well for us. Do not spoil it.']:['',''];
       out.push(H('zegar:week:'+s.day,'zegar',`Do piątkowego zebrania ${DAYS_LEFT.pl[left]}. ${state[0]}${tp[0]}`,`${cap(DAYS_LEFT.en[left])} to the Friday meeting. ${state[1]}${tp[1]}`))}
     const on=['adam',...club()].filter(id=>!gone(s,id)&&online(s,id));
-    if(on.length)out.push(H('zegar:online:'+((s.minute||0)<20*60?'early':'late'),'zegar',`Teraz dostępni: ${on.slice(0,3).map(x=>pname(x,false)).join(', ')}. Wieczór szybko mija.`,
-      `Online now: ${on.slice(0,3).map(x=>pname(x,true)).join(', ')}. The evening goes fast.`));
+    if(on.length)out.push(H('zegar:online:'+((s.minute||0)<20*60?'early':'late'),'zegar',`Teraz przy komputerze — ${on.slice(0,3).map(x=>pname(x,false)).join(', ')}.`,
+      `${on.slice(0,3).map(x=>pname(x,true)).join(', ')} online now.`));
     if((s.minute||0)>=23*60+30&&s.day<FINALE_DAY)out.push(H('zegar:late','zegar','Późno. Ludzie gadają dalej, także o tobie. Idź spać.',
-      'It is late. People keep talking, about you too. Go to sleep.'));
+      'Late already. They’re still talking. Go to bed.'));
     if(s.day===0&&(s.minute||0)>=20*60&&heardLine(s))out.push(H('zegar:evening','zegar','Na dziś wystarczy. Idź spać, a jutro zaczniemy od ludzi.','Enough for today. Go to sleep, and tomorrow we start with the people.',{who:'adam'}));
     return out;
   }
@@ -158,7 +192,7 @@ const {trust,W}=EGO.F;
     if(m.fell)return V(['Marek leży. Bądź tym, kto do niego pisze.','Marek is down. Be the one who writes to him.'],['Marek jest na dnie. Pisz do niego, niech widzi, że ktoś jest.','Marek is on the floor. Write to him, let him see that someone is there.'],['Marek upadł. Zostań przy nim, zanim zrobi to ktoś inny.','Marek has fallen. Stay by him before somebody else does.']);
     if(heardLine(s)&&!captured(s))return V(['Zrób zrzut słów Marka o plikach.','Capture Marek\'s words about the files.'],['Słowa Marka o plikach znikną z okna. Zrób zrzut, póki są.','Marek\'s words about the files will scroll away. Capture them while they are there.'],['Zrzut rozmowy z Markiem: bez niego nasze plotki to tylko gadanie.','A capture of the talk with Marek: without it our rumours are just talk.']);
     const heard=BRIDGES.filter(b=>belief(s,b.id));
-    if(heardLine(s)&&heard.length<2)return V(['Ktoś od jego pracy musi usłyszeć o plikach: Tomek albo Robert.','Someone near his work has to hear about the files: Tomek or Robert.'],['Pliki muszą dojść do ludzi z jego branży. Tomek, Robert, ktokolwiek.','The files have to reach people from his trade. Tomek, Robert, anybody.'],['Jeszcze nikt z jego pracy nie wie o plikach. Zacznij od Tomka albo Roberta.','Nobody from his work knows about the files yet. Start with Tomek or Robert.']);
+    if(heardLine(s)&&heard.length<2)return V(['Zapytaj Tomka lub Roberta o pliki Marka.','Ask Tomek or Robert about Marek’s files.'],['Kto zna sprawę plików Marka? Sprawdź u Tomka albo Roberta.','Who knows about Marek’s files? Check with Tomek or Robert.'],['Co o plikach Marka wie Tomek? A Robert?','What does Tomek know about Marek’s files? And Robert?']);
     if(d===3)return {pl:'Elektrobud odpowie Markowi. Zobaczysz, czy plotka doszła.',en:'Elektrobud answers Marek. You will see whether the rumour got there.'};
     if(d===4)return {pl:'Marek się odezwie. Miej dla niego konkret.',en:'Marek will write. Have something concrete for him.'};
     if(d===5)return {pl:'Miasto zacznie gadać. Ktoś zapyta o szczegóły. Jedna wersja.',en:'The town starts talking. Someone will ask for details. One version.'};

@@ -74,15 +74,15 @@ test('@CHAN: late counts from It\'s last line, unread from the presence queue or
 test('@NOW from the presence routine: place, since, until and energy', () => {
   // Ewa, Monday: at the hall (offline) until about 21:00, online, offline after about 22:30.
   let { g, s } = game(3, M(18));
-  assert.match(rec(enc(g, s, 'ewa'), '@NOW'), /^@NOW ewa at:work since:15:00 until:2[01]:\d\d energy:high$/);
+  assert.match(rec(enc(g, s, 'ewa'), '@NOW'), /^@NOW ewa at:work since:15:00( hours:\S+)? until:2[01]:\d\d energy:high$/);
   ({ g, s } = game(3, M(23, 30)));
-  assert.match(rec(enc(g, s, 'ewa'), '@NOW'), /^@NOW ewa at:bed since:22:\d\d until:01:00 energy:low$/);
+  assert.match(rec(enc(g, s, 'ewa'), '@NOW'), /^@NOW ewa at:bed since:22:\d\d( hours:\S+)? until:01:00 energy:low$/);
   // Robert, Monday 15:47: away by routine; after his own line he counts as online for a while.
   const r = robertCase();
   r.s.day = 3; r.s.minute = M(16);
-  assert.match(rec(enc(r.g, r.s, 'robert'), '@NOW'), /^@NOW robert at:home\.away since:15:00 until:(19:5\d|20:\d\d) energy:high$/);
+  assert.match(rec(enc(r.g, r.s, 'robert'), '@NOW'), /^@NOW robert at:home\.away since:15:00( hours:\S+)? until:(19:5\d|20:\d\d) energy:high$/);
   r.s.chats.robert.push({ who: 'npc', at: '15:58', day: 3, min: M(15, 58), pl: 'no', us: 'yeah' });
-  assert.equal(rec(enc(r.g, r.s, 'robert'), '@NOW'), '@NOW robert at:home.pc since:15:58 until:16:18 energy:high');
+  assert.equal(rec(enc(r.g, r.s, 'robert'), '@NOW'), '@NOW robert at:home.pc since:15:58 hours:20:00-01:00 until:16:18 energy:high');
 });
 
 test('@WHO comes from data-people in the game language; frame records only in reply views', () => {

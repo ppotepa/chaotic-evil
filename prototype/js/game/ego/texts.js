@@ -92,14 +92,14 @@ EGO.T=(()=>{
     ['pytam jeszcze raz: wiadomo coś nowego o tym, że Marek wyniósł pliki z Net-SERWIS?','asking once more: is anything new known about marek taking the files from net-serwis?']];
   const REMIND=REMINDS[0];
   const WANT={
-    adam:['Marek nie chce współczucia. Chce roboty. Daj mu konkret, a będzie nam wdzięczny.','Marek does not want sympathy. He wants work. Give him something concrete and he will be grateful to us.'],
-    marta:['Marta chce pomocy przy klubie. Zaproponuj coś na piątek.','Marta wants help with the club. Offer something for Friday.'],
-    robert:['Robert chce szacunku dla swojej roboty. Zapytaj o serwis.','Robert wants respect for his work. Ask about his repairs.'],
-    ania:['Ania chce miejsca na swoje zdjęcia. Powiedz coś o jej zdjęciach.','Ania wants a place for her photos. Say something about her pictures.'],
-    piotr:['Piotr żyje częściami i garażem. Zapytaj o kartę dźwiękową.','Piotr lives for parts and his garage. Ask about the sound card.'],
-    kasia:['Kasia chce czystych rachunków. Mów o składkach, nie o ludziach.','Kasia wants clean accounts. Talk dues, not people.'],
+    adam:['Marek szuka pracy. Podsuń mu konkretny trop.','Marek needs work. Offer a lead.'],
+    marta:['Marta chce pomocy przy klubie. Zaproponuj coś na piątek.','Marta needs help. Offer to pitch in on Friday.'],
+    robert:['Robert chce szacunku dla swojej roboty. Zapytaj o serwis.','Robert takes pride in repairs. Ask about them.'],
+    ania:['Ania szuka miejsca na wystawę. Zapytaj o zdjęcia.','Ania wants exhibition space. Ask about her photos.'],
+    piotr:['Piotr żyje garażem. Zapytaj o kartę dźwiękową.','Piotr loves hardware. Ask about the sound card.'],
+    kasia:['Kasia pilnuje rachunków. Zapytaj o składki.','Kasia keeps the books. Ask about dues.'],
     tomek:['Tomek chce spokojnej zmiany. Zapytaj o brygadzistę.','Tomek wants a quiet shift. Ask about the foreman.'],
-    ewa:['Ewa chce zajętej sali. Zapytaj o piątek w domu kultury.','Ewa wants a booked hall. Ask about Friday at the community hall.'],
+    ewa:['Ewa chce zajętej sali. Zapytaj o piątek w domu kultury.','Ewa wants bookings. Ask about the hall on Friday.'],
     jacek:['Jacek chce spokoju na forum. Zapytaj o spam.','Jacek wants a calm forum. Ask about the spam.']
   };
   // Every kind of line EGO puts in the player's mouth has at least three variants per person or per kind (a text is never sent to one person twice, docs 14b item 12).

@@ -30,7 +30,6 @@ const {lessons,LESSON_AT}=EGO.lessons;
     if(!s||!hint||!hint.id)return;
     const h=s.hints=store(s)||{};(h.spent??={})[hint.id]={day:s.day,sig:sigOf(s,hint.who||(hint.act&&(hint.act.to||hint.act.npc)),hint.id)};
     const fam=paceFamily(hint.id);if(fam){const pl=h.pace??=[];pl.push({fam,who:hint.who||(hint.act&&(hint.act.to||hint.act.npc))||null,at:nowOf(s)});if(pl.length>24)pl.splice(0,pl.length-24)}
-    if(hint.lesson)(h.lessons??={})[hint.lesson]=s.day;   // a lesson is taken when its step was done, not when it was shown
   }
   const spentNow=(s,c)=>{const h=store(s),r=h&&h.spent&&h.spent[c.id];return !!r&&(r.day===s.day||r.sig===sigOf(s,c.who,c.id))};
   const lastText=s=>{const l=logOf0(s);return l.length?l[l.length-1].pl:null};
@@ -39,9 +38,13 @@ const {lessons,LESSON_AT}=EGO.lessons;
   const textTired=(s,c)=>{const l=logOf0(s);let n=0,ytd=false;for(const e of l){if(e.pl!==c.pl)continue;if(e.day===s.day)n++;else if(e.day===s.day-1)ytd=true}return n>=2||(ytd&&c.kind==='zegar')};
   const shownToday=(s,id)=>{const h=store(s);return !!(h&&h.shown&&h.shown[id]===s.day)};
   // ---- what EGO has to say about a chat the player has not read, and about the answer to a line it sent
-  const reads=s=>unseenPeople(s).sort((a,b)=>(b===s.activeNpc)-(a===s.activeNpc)).map(id=>{
-    const [n,ne]=N(id),u=unseenFrom(s,id)[0];
-    return H('czytaj:'+id+':'+u.id,'czytanie',`${n} ${g(id,'napisał','napisała')} do ciebie. Przeczytaj, zanim cokolwiek zrobisz.`,`${ne} wrote to you. Read it before you do anything.`,{who:id,step:{type:'read',npc:id,to:id}});
+  const reads=s=>unseenPeople(s).sort((a,b)=>(b===s.activeNpc)-(a===s.activeNpc)).flatMap(id=>{
+    const [n,ne]=N(id),u=unseenFrom(s,id).find(m=>{
+      const key='m:'+id+':'+(m.id||chat(s,id).indexOf(m));
+      return !s.hints?.filed?.[key]&&s.hints?.deferred?.[key]==null;
+    });
+    if(!u)return [];
+    return H('czytaj:'+id+':'+u.id,'czytanie',`${n} · Nowa wiadomość.`,`${ne} · New message.`,{who:id,step:{type:'read',npc:id,to:id}});
   });
   // state.hints.wait[id] = {day, n (the chat's length after the line sent), log (the world log's length), trust}: set by the runner after a line it sent.
   const waitOf=(s,id)=>{const h=store(s),w=h&&h.wait&&h.wait[id];return w&&w.day===s.day?w:null};
@@ -120,14 +123,28 @@ const {lessons,LESSON_AT}=EGO.lessons;
     if(!last||last.who!=='it'||!last.awaitingReply||last.day!==s.day)return false;
     return !WORLD.endedToday(s,id);
   }
-  // Game minutes a "Czekaj" may run before the lesson of the last day is due (the meeting lesson shows from 17:30, so a wait must not jump over it); Infinity when none.
+  // Stop a time skip before a pending chat expires and at the final meeting reminder.
   function waitCap(s){
     const L=EGO.lessons.LESSONS.find(x=>x.key==='meeting'),h=store(s);
-    if(!s||!L||s.day!==L.day||(s.minute||0)>=L.from||(h&&h.lessons&&h.lessons.meeting!==undefined))return Infinity;
-    return L.from-(s.minute||0);
+    const due=EGO.matters.urgent(s,true);
+    const limit=due?Math.max(0,due.until-nowOf(s)-10):Infinity;
+    if(!s||!L||s.day!==L.day||(s.minute||0)>=L.from||(h&&h.lessons&&h.lessons.meeting!==undefined))return limit;
+    return Math.min(limit,L.from-(s.minute||0));
+  }
+  function deadline(s,chatId){
+    const m=EGO.matters.urgent(s);
+    if(!m)return null;
+    const [pl,en]=N(m.who),at=CLOCK.hhmm(m.until%1440),read=m.state==='unread',say=m.act.type==='say';
+    const manual=m.act.type==='open'&&chatId===m.who;
+    const a=read?'Przeczytaj wiadomość.':say?'Odpisz sam albo wyślij propozycję.':manual?'Wpisz odpowiedź lub wybierz „Później”.':'Otwórz rozmowę i odpisz.';
+    const b=read?'Read the message.':say?'Reply yourself or send this.':manual?'Type a reply or choose Later.':'Open the chat and reply.';
+    return {id:'deadline:'+m.id+':'+(manual?'manual':m.act.type),kind:read?'czytanie':'okazja',side:'angel',tone:'even',who:m.who,
+      deadline:m.id,act:manual?null:m.act,pl:pl+' czeka do '+at+'. '+a,en:en+' · Reply by '+at+'. '+b};
   }
   function next(s,ctx={}){
     if(!s||!s.started||s.over||mode(s)==='off')return null;
+    if(!ctx.force&&SESSION.held(s).includes('reply'))return null;
+    if(!ctx.force){const d=deadline(s,ctx.chatId);if(d)return d}
     if(!ctx.force){const gh=guideHint(s);if(gh)return gh}   // one guide: on the first evening EGO leads, step by step
     const h=store(s),cd=COOLDOWN*(mode(s)==='rare'?3:1);
     const urgent=!ctx.force&&lessons(s).some(x=>x.id==='lekcja:meeting')&&!spentNow(s,{id:'lekcja:meeting'});
@@ -145,7 +162,7 @@ const {lessons,LESSON_AT}=EGO.lessons;
       if(act&&to&&awaiting(s,to)&&c.kind!=='zegar'&&(act.type==='say'||act.type==='send_capture'||act.type==='capture'))continue;
       if(act&&(act.type==='say'||act.type==='send_capture'||act.type==='capture')&&to&&unseenFrom(s,to).length)continue;   // a talk with lines not read: the offer for that person is "read"
       if(act&&(act.type==='say'||act.type==='send_capture')){
-        if(lockedTo(s,to))continue;
+        if(lockedTo(s,to)||(act.type==='say'&&to&&WORLD.endedToday(s,to)))continue;
         act=fresh(s,act);
         if(!act)continue;
       }
@@ -171,6 +188,8 @@ const {lessons,LESSON_AT}=EGO.lessons;
   }
   function entryOf(s,hint){
     const e={day:s.day,minute:s.minute||0,kind:hint.kind||'',side:hint.side||'devil',tone:hint.tone||'even',pl:hint.pl||'',en:hint.en||''};
+    if(hint.id)e.hintId=hint.id;
+    if(hint.matterId)e.matterId=hint.matterId;
     if(hint.act){e.act={};for(const k of ['type','npc','to','pl','en','item','app','line'])if(hint.act[k]!==undefined)e.act[k]=hint.act[k]}
     return e;
   }
@@ -179,6 +198,7 @@ const {lessons,LESSON_AT}=EGO.lessons;
     const h=s.hints=store(s)||{};h.shown??={};
     for(const k of Object.keys(h.shown))if(h.shown[k]!==s.day)delete h.shown[k];
     h.shown[hint.id]=s.day;
+    EGO.lessons.offered(s,hint);
     if(hint.judge)delete h.last;else h.last=nowOf(s);   // the sentence on how a line landed starts no cooldown: the next move follows it at once (14b item 14)
     BUS.emit(s,'hint.offered',{id:hint.id,kind:hint.kind||null},'ego');
     if(hint.once)(h.once??={})[hint.once]=s.day;
@@ -209,11 +229,11 @@ const {lessons,LESSON_AT}=EGO.lessons;
   function unmark(s,hint){
     const h=store(s);if(!h||!hint||!h.shown||h.shown[hint.id]!==s.day||(h.spent&&h.spent[hint.id]&&h.spent[hint.id].day===s.day))return;
     delete h.shown[hint.id];
-    if(hint.lesson&&h.lessons)delete h.lessons[hint.lesson];
+    // Dismissing an offer cannot undo an inspection the player completed by hand.
     if(hint.once&&h.once)delete h.once[hint.once];
     if(h.tally&&h.tally.shown>0)h.tally.shown--;
     const log=h.log||[],e=log[log.length-1];
-    if(e&&!e.done_for_you&&e.pl===hint.pl&&e.en===hint.en&&e.day===s.day){log.pop();h.n=Math.max(0,(h.n||1)-1)}
+    if(e&&!e.done_for_you&&e.hintId===hint.id&&e.pl===hint.pl&&e.en===hint.en&&e.day===s.day){log.pop();h.n=Math.max(0,(h.n||1)-1)}
   }
   // The act of the step is kept for the reply that comes later (the reply is made when it is delivered, after other steps): the last one, and the last one to each person.
   function setLast(s,hint,a,text){const h=s.hints=store(s)||{},rec={id:hint.id||'',text:text||'',type:a.type||'say',npc:a.npc||a.to||null,act:a.says||null,about:a.about||null,topic:a.topic||null,day:s.day,minute:s.minute||0};h.lastAct=rec;if(rec.npc)(h.acts??={})[rec.npc]=rec}
@@ -221,8 +241,10 @@ const {lessons,LESSON_AT}=EGO.lessons;
   function flagDone(s,hint,auto){
     if(!hint.pl&&!hint.en)return;
     const h=s.hints=store(s)||{},log=h.log??=[];
-    let e=null;for(let i=log.length-1;i>=0;i--)if(log[i].day===s.day&&log[i].pl===hint.pl&&log[i].en===hint.en){e=log[i];break}
+    let e=log.findLast(x=>!x.done_for_you&&x.day===s.day&&x.hintId===hint.id&&
+      x.pl===hint.pl&&x.en===hint.en&&x.act?.type===hint.act?.type&&(!x.matterId||x.matterId===hint.matterId));
     if(!e){e=entryOf(s,hint);log.push(e);h.n=(h.n||0)+1;if(log.length>LOG_CAP)log.splice(0,log.length-LOG_CAP)}
+    if(hint.matterId)e.matterId=hint.matterId;
     e.done_for_you=true;if(auto)e.auto=true;
   }
   const dayLabel=(d,L)=>`${DOW[L][((d%7)+7)%7]} ${1+d}.09`;
@@ -240,5 +262,5 @@ const {lessons,LESSON_AT}=EGO.lessons;
   const unseen=s=>{const h=store(s);return h&&h.n?Math.max(0,Math.min(h.n-(h.seen||0),logOf(s).length)):0};
   function markSeen(s){const h=store(s);if(h)h.seen=h.n||0}
   function egoTray(s){let n=0;try{n=s?EGO.matters.openCount(s):0}catch(e){}return {badge:n,title:lang(s)==='pl'?'EGO: historia podpowiedzi':'EGO: hint history'}}
-return {paced,waitCap,awaitReply,whatOf,awaiting,pendingReply,noteSaid,fresh,reads,sigOf,spend,spentNow,shownToday,candidates,sideOf,lockedTo,next,line,entryOf,mark,unmark,said,tomorrow,tomorrowLine,tally,harms,setLast,flagDone,history,unseen,markSeen,egoTray,hhmm};
+return {paced,deadline,waitCap,awaitReply,whatOf,awaiting,pendingReply,noteSaid,fresh,reads,sigOf,spend,spentNow,shownToday,candidates,sideOf,lockedTo,next,line,entryOf,mark,unmark,said,tomorrow,tomorrowLine,tally,harms,setLast,flagDone,history,unseen,markSeen,egoTray,hhmm};
 })();

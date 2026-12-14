@@ -26,7 +26,7 @@ async function play(seed, lang) {
       if (h.act && h.act.type) {
         const at = [s.day, hhmm(s.minute)];
         did = await g.HINTS.perform(s, h);
-        if (did) taken.push(`d${at[0]} ${at[1]} ${h.id} ${h.act.type} ${target(h.act)}`);
+        if (did) taken.push(`d${at[0]} ${at[1]} ${h.id} ${h.act.type} ${target(h.act)}`.trimEnd());
       }
     }
     if (!did) {

@@ -81,6 +81,7 @@ function setStatus(st,id,s,minutes=HOLD_MIN){
 const sourceOf=e=>/^ig\d/.test(e.id)?'followup':/^a[gps]\d/.test(e.id)?'agenda':'week';
 // One event at its own time. `label` is the game day it belongs to (the evening it is shown in).
 function deliver(st,e,label){
+  if(e.kind==='mail'&&e.inReplyTo)PIPE.settleMail(st,e.inReplyTo);
   BUS.emit(st,'scheduled.due',{id:e.id,kind:e.kind,from:e.from,to:e.to||'it'},'clock');
   const t=e.held?now(st):abs(e.day,e.minute),at=hhmm(t%DAY_MIN),toIt=(e.to||'it')==='it';
   const rec={id:e.id,kind:e.kind,from:e.from,to:e.to||'it',day:label,minute:t-abs(label,0),at,stop:!!e.stop};
@@ -126,7 +127,7 @@ function deliverReplies(st,label,o={}){
   if(!P||!P.dueNow)return [];
   const t=now(st),at=hhmm(t%DAY_MIN);
   const ids=P.dueNow(st,(id,e,opts)=>{
-    PIPE.turn(st,'reply',id,e.text,{...opts,offline:true});
+    PIPE.turn(st,'reply',id,e.text,opts);
     for(const m of st.chats[id]||[])delete m.awaitingReply;
   },{force:offstage||!!o.force,only:o.only});
   return ids.map(id=>({id:'reply_'+id+'_'+t,kind:'chat',from:id,to:'it',day:label,minute:t-abs(label,0),at,stop:false,shown:true,reply:true}));
@@ -227,6 +228,8 @@ function wait(st,maxMinutes=120){
   const delivered=[];
   if(st.over)return {minutes:0,interrupt:{kind:'finale'},delivered};
   if(st.ui&&st.ui.booting&&!st.ui.hold)return {minutes:0,interrupt:{kind:'busy'},delivered};   // a day transition is in progress
+  const ready=deliverReplies(st,st.day);
+  if(ready.length)return {minutes:0,interrupt:{kind:'chat',from:ready[0].from,at:ready[0].at},delivered:ready};
   const owed=replyDue(st);
   if(owed)return {minutes:0,interrupt:owed,delivered};
   const snap=snapshot(st);
@@ -245,6 +248,8 @@ function wait(st,maxMinutes=120){
 // The night in two steps, so a caller can stop between them (session.js plays the shutdown screen there).
 // closeDay: the rest of the window runs offstage to 01:00; the finale may fall in it. Returns {out, done}; done = the week is over.
 function closeDay(st){
+  presence()?.settleAll(st);
+  PIPE.settleMail(st);
   offstage=true;
   BUS.emit(st,'day.closing',{day:st.day},'clock');
   try{
@@ -347,17 +352,33 @@ async function answerMail(st,o){
   if(!isPerson(st,id)){
     if(!isOrg(id))return null;
     const t=orgReplyAt(st,id),l=ORG_LINE();
-    return schedule(st,{...base,day:Math.floor(t/DAY_MIN),minute:t%DAY_MIN,pl:l[0],en:l[1]});
+    const ev=schedule(st,{...base,day:Math.floor(t/DAY_MIN),minute:t%DAY_MIN,pl:l[0],en:l[1]});
+    if(ev&&o.source)ev.inReplyTo=o.source;
+    return ev;
   }
   const from=now(st);
+  const t=replyAt(st,id,from),fallback=freeReply(id,body,o.topic);
+  // Reserve the reply and its timestamp before awaiting a model. Sleep/save can now settle it at this time.
+  const ev=schedule(st,{...base,day:Math.floor(t/DAY_MIN),minute:t%DAY_MIN,pl:fallback[0],en:fallback[1]});
+  if(!ev)return null;
+  if(o.source)ev.inReplyTo=o.source;
+  const current=()=>!o.current||o.current();
+  const pending=()=>current()&&st.queue.includes(ev);
   let text=null;
   const hook=typeof LLMHOOK.reply==='function'?LLMHOOK.reply:null;   // optional: the model's reply slot is empty without a model
-  if(hook&&api.modelOn()){try{const r=await hook(st,id,subject+'. '+body,{channel:'mail',topic:o.topic});text=sayText(r);mailVerdict(r,text)}catch{text=null}}
-  let pl,en;
-  if(text){pl=en=text}
-  else{const l=freeReply(id,body,o.topic);pl=l[0];en=l[1]}
-  const t=replyAt(st,id,from);
-  return schedule(st,{...base,day:Math.floor(t/DAY_MIN),minute:t%DAY_MIN,pl,en});
+  if(hook&&api.modelOn()){
+    try{
+      const r=await hook(st,id,subject+'. '+body,{channel:'mail',topic:o.topic});
+      // A late result cannot rewrite a letter already delivered, or a reply belonging to another session.
+      if(!pending()){
+        if(r?.callId)LLMHOOK.done?.(r.callId,{applied:[],dropped:[],via:'dropped'});
+        return ev;
+      }
+      text=sayText(r);mailVerdict(r,text);
+      if(text)ev.pl=ev.en=text;
+    }catch{ /* the reserved scripted line remains */ }
+  }
+  return ev;
 }
 // Is the model's hook usable now? (the page's LLM client, when it is enabled); tests replace this.
 const modelOn=()=>typeof LLM!=='undefined'&&!!LLM&&!!LLM.enabled&&!!LLMHOOK.director;   // LLM: the model client is not loaded in a headless game

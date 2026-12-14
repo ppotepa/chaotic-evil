@@ -184,6 +184,21 @@ function dress(st,since){return apply(st,OFFLINE.traceOps(st,since),{task:'direc
 function report(callId,res){if(callId&&typeof LLMHOOK.done==='function'){try{LLMHOOK.done(callId,res)}catch{}}}
 
 /* ------------------------------------------------------------------ player input */
+// Friday's first disclosure belongs to the scheduled Marek line. Check at delivery,
+// including a prepared reply that crossed the story event while in flight.
+function conflictsWithOpener(st,ops){
+  const c=st.chats.adam||[];
+  if(!c.some(m=>m.week==='d0_adam_hi'))return false;
+  const told=c.some(m=>m.who==='npc'&&/^w0_\d+_adam$/.test(m.week||''));
+  return ops.some(o=>{
+    if(o.kind!=='SAY'||o.data?.npc!=='adam')return false;
+    const line=String(o.data.text||'').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g,'').replace(/ł/g,'l');
+    const job=/\b(?:wywalili|zwolnili|wyrzucili|stracilem (?:robote|prace)|wylecialem|fired|sacked|laid off|let (?:me )?go|lost my job)\b/.test(line);
+    if(told)return job&&/\b(?:dzis|dzisiaj|w piatek|today|this morning|friday)\b/.test(line);
+    return job||/\b(?:plik\w* (?:firm\w*|z firmy)|firmow\w* plik\w*|company files|files from work)\b/.test(line);
+  });
+}
+
 // turn(state, 'classify'|'reply', npcId, text, opts) -> {ops, applied, dropped, via} or a Promise of it when a hook is set for the task.
 // opts.offline = true ignores the hooks. A hook answer null / throwing / malformed means the offline driver answers.
 function turn(st,task,npcId,text,opts={}){
@@ -191,7 +206,10 @@ function turn(st,task,npcId,text,opts={}){
   // A person who ended the talk (END) does not answer again today.
   // Rudeness first (an insult or nonsense): never a claim, never answered by the model; the person closes the talk with one line and trust drops.
   // Every line of the player (by hand or by EGO) is classified here: what it promises is noted (game/world/pledges.js).
-  if(task==='classify'&&NPCS.includes(npcId))WORLD.notePledge(st,npcId,text);
+  if(task==='classify'&&!opts.pledgeNoted&&NPCS.includes(npcId)){
+    const sent=opts.channel==='chat'&&opts.source&&(st.chats[npcId]||[]).findLast(m=>m.id===opts.source&&m.who==='it');
+    WORLD.notePledge(st,npcId,{text,matterId:sent?.matterId??null});
+  }
   if((task==='classify'||task==='reply')&&NPCS.includes(npcId)){
     const kind=OFFLINE.rude(st,npcId,text);
     if(kind){
@@ -219,6 +237,13 @@ function turn(st,task,npcId,text,opts={}){
     return {ops,applied:res.applied,dropped:res.dropped,via:'fallback',failed:code};
   };
   const done=(ops,via)=>{
+    if(task==='reply'&&via==='model'&&npcId==='adam'&&st.day===0&&opts.channel!=='mail'&&conflictsWithOpener(st,ops)){
+      // Discard dependent memory and rewards with the contradictory text. An allowed END still stands.
+      const keep=ops.filter(o=>o.kind==='END'),dropped=ops.filter(o=>o.kind!=='END').map(o=>({op:o.kind,reason:'story_order'}));
+      const safe=[OFFLINE.sayOp(st,npcId,REPLIES.neutral(st,npcId)),...keep];
+      const res=apply(st,safe,{task,addressed:npcId,sayAs:'reply.fallback'});
+      return {ops:[...ops.filter(o=>o.kind!=='END'),...safe],applied:res.applied,dropped:[...dropped,...res.dropped],via:'fallback'};
+    }
     // A model reply to a late answer pays like the bank's (lateOf is read before the line exists, so the mark "said" has not changed it): gains halved, deadline boasts void.
     if(task==='reply'&&via==='model'&&NPCS.includes(npcId))ops=WORLD.lateSettle(st,npcId,WORLD.lateOf(st,npcId),ops);
     ops=[...ops.filter(o=>!OUT.includes(o.kind)),...ops.filter(o=>OUT.includes(o.kind))];   // the line first, then what it settles
@@ -230,15 +255,32 @@ function turn(st,task,npcId,text,opts={}){
     return {ops,applied:res.applied,dropped:res.dropped,via};
   };
   if(typeof hook==='function'){   // optional: no hook means the offline driver answers
-    let p;
-    try{p=Promise.resolve(hook(st,npcId,text,opts))}catch{p=Promise.resolve({failed:'error'})}
-    return p.catch(()=>({failed:'error'})).then(r=>{
+    const accept=r=>{
+      // Check inside the continuation, before applying either model ops or a fallback to an obsolete turn.
+      if(opts.current&&!opts.current()){
+        const out={ops:[],applied:[],dropped:[],via:'dropped'};
+        report(r?.callId,out);
+        return out;
+      }
       // null: the model was not asked (off, gated): the bank answers. A failure of the model, a bad return or a throw: the neutral line.
       if(r==null)return done(offline(),'offline');
       const ok=Array.isArray(r.ops);
-      if(!ok){return task==='reply'&&modelOn?failReply(typeof r.failed==='string'?r.failed:'bad_return'):done(offline(),'offline')}
+      if(!ok){
+        const out=task==='reply'&&modelOn?failReply(typeof r.failed==='string'?r.failed:'bad_return'):done(offline(),'offline');
+        report(r.callId,out);
+        return out;
+      }
       const out=done(r.ops.filter(o=>o&&typeof o.kind==='string'),'model');
       report(r.callId,out);
+      return out;
+    };
+    // A prepared answer must be written in this tick, before reply.delivered and the next line.
+    if('answer' in opts&&!opts.answer?.then)return accept(opts.answer);
+    let p;
+    try{p=Promise.resolve(hook(st,npcId,text,opts))}catch{p=Promise.resolve({failed:'error'})}
+    return p.catch(()=>({failed:'error'})).then(r=>{
+      const out=accept(r);
+      if(out.via!=='dropped')opts.settled?.(out);
       return out;
     });
   }
@@ -278,12 +320,17 @@ function sendMail(st,o){
   const to=String(o.toId),subject=String(o.subject),body=String(o.body),w=WORLD.ensure(st);
   const att=o.attachmentId?st.archives.find(a=>a.id===o.attachmentId):null;
   const mail={id:'sent'+st.mail.length+'_'+st.day,toId:to,from:'It → '+name(to),subjectPL:subject,subjectUS:subject,text:body,date:clock(),day:st.day,read:true,folder:'sent',attachment:att?{id:att.id,filename:att.filename}:null};
+  // Only the Reply form supplies a source. Changing its addressee detaches the reply.
+  const original=o.replyTo!=null&&st.mail.find(m=>m.folder==='inbox'&&String(m.id)===String(o.replyTo)&&m.fromId===to);
+  mail.matterId=original?'m:mail:'+original.id:null;
+  mail.source=o.source==='ego'?'ego':'player';
+  mail.min=st.minute;
   st.mail.unshift(mail);
-  BUS.emit(st,'mail.sent',{id:mail.id,to,attachment:att?att.id:null},'player');
+  BUS.emit(st,'mail.sent',{id:mail.id,to,attachment:att?att.id:null},mail.source);
   const topic=st.contacts[to]&&(topicOf(to,mail.text)||topicOf(to,subject));
   if(topic)rememberTopic(topic,'it',to,'mail',mail.id);
   const listener=mailListener(st,to),text=subject+'. '+body,result={mail,topic,claims:[],busted:false};
-  if(!listener)return result;
+  if(!listener){o.reserve?.(result);return result}
   let exposed=null;
   if(att&&w.caps[att.id]&&NPCS.includes(listener)){
     const k=w.log.length;
@@ -293,12 +340,30 @@ function sendMail(st,o){
   }
   if(exposed){
     result.busted=true;
-    return seq(turn(st,'reply',listener,text,{channel:'mail',busted:{subject:att.npc||listener},claims:[]}),r=>{result.reply=r;return result});
+    return seq(turn(st,'reply',listener,text,{channel:'mail',current:o.current,busted:{subject:att.npc||listener},claims:[]}),r=>{
+      if(!o.current||o.current())result.reply=r;
+      return result;
+    });
   }
-  return seq(turn(st,'classify',listener,text,{channel:'mail',to:listener,ev:att?att.id:null}),c=>{
+  mail.classifying={listener,ev:att?att.id:null};
+  o.reserve?.(result);
+  const current=()=>!!mail.classifying&&(!o.current||o.current());
+  const settled=c=>{
     result.claims=c.applied.filter(a=>a.op==='CLAIM');
-    return result;
-  });
+    delete mail.classifying;
+  };
+  const c=turn(st,'classify',listener,text,{channel:'mail',current,settled,to:listener,ev:mail.classifying.ev});
+  if(!isThen(c))settled(c);
+  return seq(c,()=>result);
+}
+// A pending letter survives reload. At delivery or shutdown its claims must precede the reply and the night.
+function settleMail(st,id){
+  for(const mail of st.mail){
+    if(mail.folder!=='sent'||!mail.classifying||(id&&mail.id!==id))continue;
+    const {listener,ev}=mail.classifying;
+    delete mail.classifying;
+    turn(st,'classify',listener,mail.subjectPL+'. '+mail.text,{channel:'mail',to:listener,ev,offline:true,pledgeNoted:true});
+  }
 }
 
 /* ------------------------------------------------------------------ the finale and the UI side */
@@ -313,7 +378,7 @@ function showEgo(first,st=state){
   return labels;
 }
 
-return {admit,apply,applyDay,dayAsync,tickDay,dress,turn,choice,sendMail,epilogue,drainEgo,showEgo,anyDeparted,syncTraces,wclLine,
+return {admit,apply,applyDay,dayAsync,tickDay,dress,turn,choice,sendMail,settleMail,epilogue,drainEgo,showEgo,anyDeparted,syncTraces,wclLine,
   topicKey,knowers,speaker,fillLine,mailLine,postLine,orgFor,mailListener,newestCrop,rejected,
   get record(){return rec},set record(v){rec=v}};
 })();

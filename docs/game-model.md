@@ -461,26 +461,29 @@ A **matter** is something a person left with It that is still It's move: a seen 
 
 | State | Shown as | Note |
 |---|---|---|
-| open | normal, with "Zrób to" when EGO has a step for it | counts toward the tray icon |
-| unread | normal; the step is "read" | the line has not been seen yet |
-| done | greyed, "zrobione" | It answered |
-| done for you | greyed, "zrobione za ciebie" | EGO did the step |
+| open | preview and send, or open the editor | counts toward the tray icon unless deferred |
+| unread | read the chat or open the letter | viewing alone does not settle a question |
+| done | in History, with a separate manual filing label | a linked answer or a reversible filing decision |
+| done for you | in History, "zrobione za ciebie" | a linked outgoing line was sent by EGO |
 | lapsed | greyed and struck through, "przepadło" | the moment passed unanswered |
 
-1. The tray icon shows the number of open and unread matters.
-2. The balloon keeps its role: one hint at a time. A hint that was not taken is no longer erased from the history when it concerns a matter.
-3. For now a matter counts as done when It writes to that person after the line. Telling whether the line really answers it needs a classifier reading (planned in [wcl.md](wcl.md)).
-4. A letter in the inbox that asks for an answer (a question mark, "daj znać", a weekly row with a question) is a matter too: unread until it is opened, done when a letter to its sender goes out, lapsed after the same deadline as a chat line.
+1. The tray badge counts active rows. Unread chat groups count once per contact, with the earliest deadline first and a control to expand. Later has its own queue. Deferring a question keeps its deadline. The player can restore it, file a question and undo the filing, or hide completed rows without deleting the conversation. Promises cannot be filed manually.
+2. The balloon and the list show the action that will actually run. A send previews the recipient, words and any attachment. If a read turns into a potential send, the player must review the change first. Opening an editor alone earns no completion credit.
+3. Each new outgoing line stores the selected `matterId` or explicit null and the actor in `source`. A single active question may be preselected. An ambiguous conversation requires a choice. The composer can also send an independent message. Mail replies identify the incoming letter. A linked answer can be late. Old records without a link field retain the original same-contact fallback. The link records intent. Semantic verification remains a [WCL proposal](wcl.md).
+4. An explicit update linked to the exact `tell` promise can settle it. A long unrelated message cannot. Attendance, putting in a word and arranging something still require a verifiable gameplay event. The existing due time is 01:00 on the next calendar date for ordinary promises and the meeting for attendance. This pass preserves the stored deadlines.
 
-**Built:** the list with its five states, mail on it, the count on the tray icon, a step for each matter. Promises of the player (to come, to put in a word, to let someone know, to arrange something) are matters of the kind `promise`, open until the end of the next day (the meeting, for a promise to come). **Planned:** a person reminding It of a promise, marking a promise kept by what It then does, and settling a matter by a real answer, read by a classifier (`ANSWERS` in [wcl.md](wcl.md)).
+5. A nonempty chat draft retains its original reply selection when another matter opens the same conversation. A restored morning clears discarded drafts and invalidates actions from the old timeline. A person who ends a chat gets no further assisted chat send that day, even if EGO was typing. The player can still inspect the conversation.
+6. Opening the capture tool and saving a crop are separate from completing the guide. A failed crop or missing source message keeps the capture instruction active with a reason. Only inspecting the eligible full-window image of Marek's actual disclosure completes that step.
 
 ### 7.9 Lines with a deadline [new, 2026-12-14]
 
 A line about a moment (tonight, a break at work, an auction, a meeting hour) carries the minute it stops being answerable (`until`).
 
-1. Before that minute EGO's matter shows the time left; after it the matter lapses.
+1. The deadline minute itself is still actionable. A matter lapses one minute later. A subsequent linked reply retains the late flag.
 2. An answer that comes after the deadline, or many hours after an ordinary line, is an **answer after the fact**: the person says so once, in their own voice ("teraz to już po ptakach"), the gain of the answer is halved, and a boast that would have fitted the moment earns nothing.
 3. A lapsed invitation or plea costs a little closeness. EGO shows the cost as a lapsed matter, never as a number.
+4. With normal or rare hints, the guided handoff presents Piotr immediately. Elsewhere, including after Skip tutorial, Wait can advance up to the last ten game minutes before the earliest actionable timed chat. This leaves 30 ordinary beats to respond. Sleep surfaces a pending decision before jumping over it. Later keeps its original deadline and removes the interruption until restored. Hints off suppresses these prompts. A player can review lapsed matters in History.
+5. Ordinary balloons allow at least twelve beats and enough time for their text and proposed message at two words per second plus a decision. A timed decision stays until handled, dismissed or expired. At the 01:00 boundary autopilot can start the night even if an answer is due later.
 
 **Built:** deadlines (`until`) on eight weekly rows (the shift worker's break, the heroes evening, the garage visit, an auction, and others about a moment that passes) and on the town's own requests for help (two hours); the remark after the fact, said once per line by the bank and by the model's plan (`late:stale`); the halved gain; the cost of a lapsed line. **Planned:** none beyond more rows with a deadline.
 
@@ -828,6 +831,12 @@ The full reasoning, the evidence and the checks are in [director-review.md](dire
 25. **A line is one of a closed set of acts.** `REPLY_ACTS` finds the act from the words alone (Polish and English, folded to lower case without diacritics), or takes the act EGO stored with its step: `greeting`, `ask_self` (how, work, hobby, home, age, name), `ask_other` (about a third person), `proposal`, `offer`, `answer`, `favour`, `boast`, `comfort`, `news`, `accusation`, `thanks` (thanks or goodbye), `other`. A third person the line names, and the value of a boast, travel with it. It is pure: no page, no clock, no chance.
 26. **The autopilot finishes the week with no input, and a wait has a deadline.** With the setting `autopilot` on, EGO takes its own offered step after a pause (two beats plus one beat per 40 characters of unread text, at most twelve), gives the goal card and the day's diary their OK, presses Czekaj once per pause when it has no step, never over a reply that is still owed (up to 25 game minutes), and sleeps after 01:00, so the week always reaches the reckoning. A step that waits for an event (a reply, a window) waits at most 90 beats of play; then the runner announces `ego.step.failed`, drops the step, and the rules offer again.
 27. **The talks are checked as talks.** `tests/golden/coherence.test.cjs` plays the "Zrób to" week offline on three seeds in both languages and reads the transcript. Every break below must be zero. Lines sent: `same-text-sent`, `endorse-wording`. EGO: `offer-unseen`, `ego-after-stop`, `verdict-plain`, `verdict-contradicts`. Replies: `act-mismatch`, `reply-twice`, `reply-week-repeat`, `answer-generic`, `reply-register`, `reply-source`, `reply-late`, `source`. Order and repeats: `spacing`, `greeting-open`, `same-words`, `agenda-repeat`, `followup`. People and rows: `unknown-person`, `question-repeat`, `marek-asked-again`, `talk-on-exchange-day`, `row-condition`, `trace-voice`. One count is printed and does not fail: `question-unanswered`, a question left by the bot without an answer at the end of the day (2 to 5 in a week now).
+
+### First evening and the week in the browser (2026-12-14)
+
+The opening card names EGO’s goal, the messenger and the meeting. Guide steps follow the opener, player answer, actual reply, separate files message, full window capture and inspection of that exact item. A visible chat can mark a line seen after its dwell. This measures exposure only. The fixed guide ends at inspection. A timed chat has priority over ordinary hints and a guided skip. Opening, answering, choosing Later and expiry are separate outcomes. Deferred questions remain in Matters.
+
+Sunday’s club letter must arrive before the first prompt. Follow it with the meeting date and the available forum branch. Weekly credit comes from opening the requested object. On the last day the first guided jump past the meeting warns the player. The [repair graph](repair-graph.md) separates automated evidence, speed estimates, newcomer comprehension and consented model trials.
 
 ## 15. Limits
 

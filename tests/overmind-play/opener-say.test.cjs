@@ -17,10 +17,17 @@ for (const [region, want] of [['PL', 'maluja korytarz, sala 2 zostaje'], ['US', 
     g.LLMHOOK.reply = async (s, npc) => { frame = g.WCL.encode(g.WORLD.buildView(s, npc, 'reply'), 'reply'); return { ops: [{ kind: 'SAY', data: { text: 'hej' } }], callId: 'o1' }; };
     const done = []; g.LLMHOOK.done = (id, res) => done.push([id, res.applied.length]);
     const e = { id: 'op1', from: 'ewa', motive: 'ewa trusts It and shares their own news', pl: 'maluja korytarz, sala 2 zostaje', en: 'they are painting the hall corridor, room 2 stays' };
-    await g.PLAY_KIT.voice(st, e);
+    st.queue.push(e);
+    const speaking=g.PLAY_KIT.voice(st,e);
+    await Promise.resolve();
+    st.queue.splice(st.queue.indexOf(e),1); // delivered while the wording was in flight
+    await speaking;
     const open = frame.split('\n').find(l => l.startsWith('@OPEN '));
     assert.ok(open.includes(`why:"${e.motive}" say:"${want}" day:`), open);
     assert.equal(JSON.stringify(done), '[["o1",0]]', 'the opener is reported; not queued, so nothing applied');
     assert.equal(st.opening, undefined, 'the real state never carries the opening');
+    frame=null;
+    await g.PLAY_KIT.voice(st,e);
+    assert.equal(frame,null,'no wasted voice call if the skip already delivered the opening');
   });
 }

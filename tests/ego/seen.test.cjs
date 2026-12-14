@@ -88,7 +88,10 @@ test('EGO waits for the answer: no offer for the person until the reply was seen
 });
 
 test('a lesson of the day stays on offer until taken; the meeting lesson goes first from 17:30', async () => {
-  const { g, s } = newGame({ day: 2, minute: 17 * 60 });
+  const { g, s } = newGame();
+  g.SESSION.advanceTo(s,2);
+  while(s.minute<17*60)g.CLOCK.tick(s);
+  assert.ok(s.mail.some(m=>m.week==='w2_1700_club_club_dues'));
   readAll(s);
   s.hints = { shown: {} };
   const h = g.HINTS.next(s, {});

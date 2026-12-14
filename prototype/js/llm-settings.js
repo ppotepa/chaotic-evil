@@ -1,6 +1,5 @@
 /* Engine rows of the Settings screen (browser only; settings-screen.js calls LLMSettings.rows()). Neutral status line, no HUD, no toasts.
- * A model is required: it is switched on whenever the local server has a source (the calls are recorded as training data for the future
- * offline model, docs/run-local.md "Dataset"); the game still falls back silently to scripted text when a call fails.
+ * A model is optional. The game works with built-in scripted replies; a model is reached through the local server and enabled per tab.
  * The player picks the source, tests it and pastes an API key here. Words only: no file paths, no word "provider".
  * Needs llm-client.js (LLM) and L() from ui.js. */
 const LLMSettings = (() => {
@@ -9,6 +8,7 @@ const LLMSettings = (() => {
   /** One plain sentence for the status line. Never a path or an internal name. */
   function text(st) {
     const t = lang();
+    if (globalThis.location?.protocol === 'file:' && !st.available) return t('Gra działa offline. Model jest opcjonalny.', 'You can play offline. The model is optional.');
     if (!st.probed) return t('Sprawdzanie silnika…', 'Checking the engine…');
     if (st.loading) return t(`Wczytywanie modelu… ${st.loading.seconds} s. Do tego czasu odpowiadają gotowe teksty.`, `Loading the model… ${st.loading.seconds} s. Until then, scripted text answers.`);
     const err = st.engineError || '';
@@ -48,7 +48,7 @@ const LLMSettings = (() => {
   function bootText(st) {
     const t = lang();
     const game = t('Gra wczytana ✓', 'Game loaded ✓');
-    if (typeof location === 'undefined' || !/^https?:$/.test(location.protocol)) return game + ' · ' + t('bez serwera: gotowe teksty', 'no server: scripted text');   // browser API: not there in a headless game
+    if (typeof location === 'undefined' || !/^https?:$/.test(location.protocol)) return game + ' · ' + t('offline: gotowe teksty gry', 'offline: scripted replies ready');   // browser API: not there in a headless game
     if (!st.probed) return game + ' · ' + t('sprawdzanie silnika…', 'checking the engine…');
     const cur = (st.choices || []).find(c => c.name === st.active);
     const who = cur ? sourceName(cur) : t('silnik', 'engine');

@@ -43,6 +43,18 @@ test('a proper register writes the remark as a sentence; English too', () => {
   assert.ok(g.REPLIES.LATE.old.p.some((p) => line.us.startsWith(p[1])), line.us);
 });
 
+test('Kasia does not repeat the same late opener later in the week (PL and EN)', () => {
+  for (const lang of ['PL', 'EN']) {
+    const { g, s } = game({ seed: 'wierzbin', day: 2, minute: 1200, lang });
+    const first = g.REPLIES.late(s, 'kasia', 'old');
+    s.chats.kasia.push({ who: 'npc', source: 'reply.bank', day: s.day, at: '20:00', pl: first[0], us: first[1] });
+    s.day = 7;
+    const later = g.REPLIES.late(s, 'kasia', 'old');
+    assert.notDeepEqual(later, first, lang + ': ' + later[0]);
+    assert.ok(starts(g, 'old', 'p', later[0]), lang + ': ' + later[0]);
+  }
+});
+
 test('when stale, image gains of the reply are halved', () => {
   const run = (late) => {
     const { g, s, ask } = game({ day: 2, minute: 1200 });

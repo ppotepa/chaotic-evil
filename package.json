@@ -2,8 +2,12 @@
   "private": true,
   "scripts": {
     "test": "node --test --test-reporter=./tests/helpers/summary-reporter.mjs \"tests/**/*.test.{cjs,mjs}\"",
+    "test:parallel": "node --test --test-concurrency=8 --test-reporter=./tests/helpers/summary-reporter.mjs \"tests/**/*.test.{cjs,mjs}\"",
     "test:verbose": "node --test \"tests/**/*.test.{cjs,mjs}\"",
     "test:browser": "node tests/browser/run.mjs",
+    "test:browser:offline": "node tests/browser/run.mjs --offline --jobs=3",
+    "test:offline": "npm run test:parallel && npm run test:browser:offline",
+    "test:demo": "node --test --test-reporter=./tests/helpers/summary-reporter.mjs tests/ego/first-evening.test.cjs tests/ego/lessons-observe.test.cjs tests/clock/send-reservation.test.cjs tests/clock/reply-due.test.cjs && node tests/browser/run.mjs --demo",
     "qa:tour": "node tests/browser/tour.mjs",
     "test:one": "node --test --test-reporter=./tests/helpers/summary-reporter.mjs",
     "overmind:train": "node tools/overmind/train.mjs --n 200000 --epochs 40 --hidden 96",

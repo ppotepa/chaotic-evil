@@ -4,6 +4,16 @@ const CHAT_MAX=1000;
 function chatCounter(){const box=document.querySelector('#chatInput'),c=document.querySelector('#charLeft');if(!box||!c)return;const left=CHAT_MAX-box.value.length;c.textContent=left<40?left+' '+L('znaków','left'):'';c.classList.toggle('low',left<15)}
 // One move each: after It writes, the person answers before It may write again. The answer, END or the next day releases it.
 const chatDrafts={};
+// A reply cites one question. The empty option always lets the player write independently.
+function replyPicker(id){
+  const {items,id:chosen}=HINTS.replyChoices(state,id);
+  if(!items.length)return '';
+  const option=m=>{
+    const title=(m.kind==='promise'?L('Obietnica','Promise')+' · ':'')+(pl()?m.pl:m.en);
+    return `<option value="${esc(m.id)}"${m.id===chosen?' selected':''}>${esc(title)}</option>`;
+  };
+  return `<label class="chat-reply">${L('Odpowiedź na','Reply to')}<select id="chatReply" data-id="${esc(id)}"><option value="">${L('Nowa wiadomość','New message')}</option>${items.map(option).join('')}</select></label>`;
+}
 // One name per person in both languages (director-review 8.1): the Polish first name, also in the English game.
 const pname=id=>(state.contacts&&state.contacts[id]&&state.contacts[id].name)||name(id);
 // Someone closed the talk for today (set when the player insults them): the input stays shut until tomorrow.
@@ -28,7 +38,7 @@ if(typeof document!=='undefined')document.addEventListener('input',e=>{if(e.targ
 // The weeks before 1 Sep (data-past.js): shown under a divider before today's lines; not part of state.chats, so they never lock, never count as unanswered and never reach the model.
 const pastLines=id=>(state.past&&state.past[id])||[];
 function pastHtml(id){const p=pastLines(id);if(!p.length)return '';return `<div class="dayline pastline">${L('wcześniej','earlier')}</div>`+p.map(m=>`<div class="msg past ${m.who==='it'?'mine':''}"><strong>${esc(m.who==='it'?itName():pname(id))}</strong><time>${esc(dateAt(m.day)+' '+m.at)}</time><p>${esc(msgtext(m))}</p></div>`).join('')}
-function chatHtml(){let id=state.activeNpc;if(typeof document!=='undefined'){const live=document.querySelector('#chatInput');if(live&&live.dataset.id)chatDrafts[live.dataset.id]=live.value}let lock=chatLocked(id),draft=chatDrafts[id]||'',n=state.contacts[id],msgs=state.chats[id];return `<div class="chat-layout"><aside class="contacts"><div class="chat-head">${icon('chat')}<div><strong>${esc(profile('chat'))}</strong><span class="muted">${esc(itName())} · ${L('dostępny','online')}</span></div></div><div class="contact-group">${L('KONTAKTY','BUDDIES')} (${Object.keys(state.contacts).length})</div>${contactOrder().map(k=>`<button data-contact="${k}" class="contact ${k===id?'selected':''}"><i class="dot ${state.contacts[k].status}"></i><span class="ct"><span>${esc(pname(k))}${(state.watch||[]).includes(k)?' ★':''}</span><small>${esc(contactStatus(k))}</small>${state.contacts[k].desc?`<small>${esc(tr(state.contacts[k].desc))}</small>`:''}</span>${state.unread[k]?`<b class="unread">${state.unread[k]}</b>`:''}</button>`).join('')}<div class="contact-footer">${L('Moje kontakty','My buddies')}</div></aside><div class="conversation"><div class="convhead" data-profile="${id}" title="${L('Pokaż profil','Show profile')}"><div class="avatar">${n.initial}</div><div class="convmeta"><b>${esc(pname(id))}</b><span class="muted">${esc(pl()?n.nick:n.usNick)} · ${esc(contactStatus(id))}</span></div></div><div class="messages">${pastHtml(id)}${msgs.length?msgs.map((m,i)=>`${i===0||msgs[i-1].day!==m.day?`<div class="dayline">${dateAt(m.day??0)}</div>`:''}<div class="msg ${m.who==='it'?'mine':''}" data-msg="${i}"><strong>${esc(m.who==='it'?(typeof itName==='function'?itName():'It'):pname(id))}</strong><time>${esc(m.at)}</time>${m.offline?`<em class="offl">${L('offline','offline')}</em>`:''}<p>${esc(msgtext(m))}</p></div>`).join(''):(pastLines(id).length?'':`<div class="empty">${L('Tu jeszcze cicho. Napisz pierwszy.','Quiet here so far. Write first.')}</div>`)}</div><div class="typing${pending.has(id)?' on':''}">${typingHtml(id)}</div><div class="compose"><textarea id="chatInput" data-id="${id}"${lock?' readonly':''} class="${lock?'locked':''}" aria-label="${L('Wiadomość','Message')}" placeholder="${L('Napisz wiadomość...','Type a message...')}" maxlength="${CHAT_MAX}">${esc(draft)}</textarea><div class="waitline" id="chatWait">${esc(waitLine(id))}</div><div class="compose-actions"><span class="muted">Enter · ${L('wyślij','send')}</span><span class="charleft" id="charLeft"></span><button class="classic primary${!lock&&draft.trim()?' ready':''}" data-act="send"${lock?' disabled':''}>${L('Wyślij','Send')} »</button></div></div></div></div>`}   // browser API: no page in a headless game
+function chatHtml(){let id=state.activeNpc;if(typeof document!=='undefined'){const live=document.querySelector('#chatInput');if(live&&live.dataset.id)chatDrafts[live.dataset.id]=live.value}let lock=chatLocked(id),draft=chatDrafts[id]||'',n=state.contacts[id],msgs=state.chats[id];return `<div class="chat-layout"><aside class="contacts"><div class="chat-head">${icon('chat')}<div><strong>${esc(profile('chat'))}</strong><span class="muted">${esc(itName())} · ${L('dostępny','online')}</span></div></div><div class="contact-group">${L('KONTAKTY','BUDDIES')} (${Object.keys(state.contacts).length})</div>${contactOrder().map(k=>`<button data-contact="${k}" class="contact ${k===id?'selected':''}"><i class="dot ${state.contacts[k].status}"></i><span class="ct"><span>${esc(pname(k))}${(state.watch||[]).includes(k)?' ★':''}</span><small>${esc(contactStatus(k))}</small>${state.contacts[k].desc?`<small>${esc(tr(state.contacts[k].desc))}</small>`:''}</span>${state.unread[k]?`<b class="unread">${state.unread[k]}</b>`:''}</button>`).join('')}<div class="contact-footer">${L('Moje kontakty','My buddies')}</div></aside><div class="conversation"><div class="convhead" data-profile="${id}" title="${L('Pokaż profil','Show profile')}"><div class="avatar">${n.initial}</div><div class="convmeta"><b>${esc(pname(id))}</b><span class="muted">${esc(pl()?n.nick:n.usNick)} · ${esc(contactStatus(id))}</span></div></div><div class="messages">${pastHtml(id)}${msgs.length?msgs.map((m,i)=>`${i===0||msgs[i-1].day!==m.day?`<div class="dayline">${dateAt(m.day??0)}</div>`:''}<div class="msg ${m.who==='it'?'mine':''}" data-msg="${i}"><strong>${esc(m.who==='it'?(typeof itName==='function'?itName():'It'):pname(id))}</strong><time>${esc(m.at)}</time>${m.offline?`<em class="offl">${L('offline','offline')}</em>`:''}<p>${esc(msgtext(m))}</p></div>`).join(''):(pastLines(id).length?'':`<div class="empty">${L('Tu jeszcze cicho. Napisz pierwszy.','Quiet here so far. Write first.')}</div>`)}</div><div class="typing${pending.has(id)?' on':''}">${typingHtml(id)}</div><div class="compose">${replyPicker(id)}<textarea id="chatInput" data-id="${id}"${lock?' readonly':''} class="${lock?'locked':''}" aria-label="${L('Wiadomość','Message')}" placeholder="${L('Napisz wiadomość...','Type a message...')}" maxlength="${CHAT_MAX}">${esc(draft)}</textarea><div class="waitline" id="chatWait">${esc(waitLine(id))}</div><div class="compose-actions"><span class="muted">Enter · ${L('wyślij','send')}</span><span class="charleft" id="charLeft"></span><button class="classic primary${!lock&&draft.trim()?' ready':''}" data-act="send"${lock?' disabled':''}>${L('Wyślij','Send')} »</button></div></div></div></div>`}   // browser API: no page in a headless game
 // A message still waiting for an answer after a reload goes back to the presence queue (saves from before presence.js had none).
 for(const [id,messages] of Object.entries(state.chats)){
   const last=messages.at(-1);
@@ -40,33 +50,67 @@ async function sendChat(o={}){
   const box=OS.input.field('chat.box');
   if(!box)return 'nobox';
   const t=box.value.trim(),id=state.activeNpc;
+  const attempt=o.source==='ego'?EGO.runner.attempt():null;
+  // The runner crosses asynchronous highlights. Check the actual control again before clearing the field.
+  if(o.source==='ego'&&(!attempt||attempt.type!=='say'||attempt.state!==state||attempt.day!==state.day||
+    id!==attempt.npc||box.dataset?.id&&box.dataset.id!==id||attempt.text.trim()!==t||
+    OS.top()!=='chat'||OS.isMinimized('chat')||!attempt.valid()))return 'changed';
   if(!t){box.focus();box.classList.add('need');setTimeout(()=>box.classList.remove('need'),700);return 'empty'}
   if(chatLocked(id)){composePaint();return 'waiting'}
-  box.value='';chatDrafts[id]='';
+  attempt?.commit();
+  const matterId=attempt?attempt.matterId:HINTS.replyChoices(state,id).id;
+  box.value='';chatDrafts[id]='';HINTS.selectReply(state,id,undefined);
   const topic=topicOf(id,t);
   const source='chat:'+id+':'+state.chats[id].length;
   BUS.emit(state,'player.sent',{chat:id,id:source,by:o.source||'player'},o.source||'player');
-  const outgoing=TALK.add(state,{chat:id,who:'it',at:clock(),day:state.day,text:t,id:source,awaitingReply:true,source:o.source||'player'});
+  const outgoing=TALK.add(state,{chat:id,who:'it',at:clock(),min:state.minute,day:state.day,text:t,id:source,matterId,awaitingReply:true,source:o.source||'player'});
   WORLD.playerWrote(state,id);   // her follow-up for being ignored is moot now
   rememberTopic(topic,'it',id,'chat',source);
   soundscape.cue('send');
+  const st=state,token=sessionToken;
+  const entry=PRESENCE.enqueue(st,id,{text:t,topic,source,classifying:true});
+  const current=()=>st===state&&token===sessionToken;
+  PRESENCE.classify(st,id,entry,current,()=>{if(current()&&outgoing.awaitingReply)save()});
   save();OS.refresh('chat');tutorialDid(2);
   if(typeof OVERMIND_BRIDGE!=='undefined')OVERMIND_BRIDGE.observe(state,id,t);   // optional: the observer exists only with ?dev
-  // The words are classified into claims first (PIPE.turn: model hook or the offline keyword gate). The answer is not immediate:
-  // the message joins the presence queue and the person answers when they notice it (PRESENCE.pump, docs/messenger-presence.md).
-  const token=sessionToken;
-  const cls=await PIPE.turn(state,'classify',id,t,{channel:'chat',source});
-  if(token!==sessionToken)return;
-  PRESENCE.enqueue(state,id,{text:t,topic,source,claims:cls.applied.filter(a=>a.op==='CLAIM')});
-  if(outgoing.awaitingReply)save();
+  // Sending is complete. The model may still be reading it when the player presses Wait.
   return 'sent';
+}
+// One background alert per thread. Keep the deadline visible, leave the full exchange in chat.
+function chatNotice(id,rank){
+  const rows=TALK.unseen(state,id).filter(m=>m.who==='npc');
+  if(!rows.length)return;
+  const due=rows.map(m=>m.until).filter(Number.isFinite).sort((a,b)=>a-b)[0];
+  const count=rows.length>1?' ('+rows.length+')':'';
+  const deadline=due!=null?' · '+L('do ','by ')+CLOCK.hhmm(due%1440):'';
+  OS.notify({text:pname(id)+' · '+L('Wiadomość','Message')+count+deadline,
+    tag:'chat:'+id,kind:'info',rank,who:id});
 }
 // The answer of a queued message is in the chat (SESSION.reply wrote it): what the player sees and hears.
 function replyShown(id){
+  pending.delete(id);
+  presencePaint();
   soundscape.cue('receive');
   save();OS.refresh('chat');OS.refresh('icons');PIPE.showEgo();
-  if(state.activeNpc!==id||activeWin!=='chat')OS.notify({text:pname(id)+': '+msgtext(state.chats[id].at(-1)),rank:1,who:id});
+  if(state.activeNpc!==id||activeWin!=='chat')chatNotice(id,1);
 }
+// Some answers are delivered by a fast Wait, outside the ordinary beat's `answered` callback.
+function releaseTyping(e,st){
+  if(st!==state)return;
+  pending.delete(e.data.chat);
+  if(!state.ui?.booting)presencePaint();
+}
+BUS.on('reply.delivered',releaseTyping);
+BUS.on('reply.closed',releaseTyping);
+BUS.on('line.seen',(e,st)=>{if(st===state)paintAttention()});
+// A reply callback from an older game or a previous morning must not leave the messenger stuck on “typing…”.
+BUS.on('session.reset',()=>{
+  // Drafts belong to the previous timeline. Do not copy future text back on the next redraw.
+  for(const id of Object.keys(chatDrafts))delete chatDrafts[id];
+  const box=OS.input.field('chat.box');
+  if(box)box.value='';
+  pending.clear();presencePaint();
+});
 // Buddy list order: online, then away, then offline; the original order within a group.
 const contactOrder=()=>{const rank={online:0,away:1,offline:2},ks=Object.keys(state.contacts);return ks.map((k,i)=>[k,i]).sort((a,b)=>(rank[state.contacts[a[0]].status]??2)-(rank[state.contacts[b[0]].status]??2)||a[1]-b[1]).map(x=>x[0])};
 // "Obserwuj": a watched contact is announced even when the messenger window is closed.
@@ -101,6 +145,7 @@ function presenceNotice(){
 const typingHtml=id=>pending.has(id)?'<span class="pen">✎</span> '+esc(pname(id)+' '+L('pisze','is typing'))+'<span class="dots"><i>.</i><i>.</i><i>.</i></span>':'';
 // Light update of the open chat window (status dots, "pisze...") without re-rendering it, so the player's draft keeps focus.
 function presencePaint(){
+  if(!globalThis.document)return;
   presenceNotice();paintAttention();globalThis.OS?.notify.place();
   const w=$('#win-chat');if(!w)return;
   for(const b of w.querySelectorAll('[data-contact]')){
@@ -123,6 +168,11 @@ function paintAttention(){
   const w=$('#win-chat');
   if(w)for(const b of w.querySelectorAll('[data-contact]')){
     const k=b.dataset.contact,small=b.querySelector('.ct small'),on=pending.has(k);
+    const unread=b.querySelector('.unread');
+    if(unread){
+      if(state.unread[k])unread.textContent=state.unread[k];
+      else unread.remove();
+    }
     b.classList.toggle('typingnow',on);
     if(small)small.textContent=on?L('pisze…','is typing…'):contactStatus(k);
   }

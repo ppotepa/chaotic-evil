@@ -307,6 +307,7 @@
     function install() {
       const hook = deps.hook || (typeof LLMHOOK !== 'undefined' ? LLMHOOK : (root.LLMHOOK = { reply: null, classify: null, director: null }));   // UMD client: runs under Node and in a page, so every global is optional
       hook.reply = reply; hook.classify = classify; hook.director = director; hook.done = done;
+      hook.enabled = () => enabled && available;
       return hook;
     }
 

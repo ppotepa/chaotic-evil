@@ -82,6 +82,22 @@ notify.pending=()=>wait.slice();
 notify.place=place;
 notify.clear=()=>{wait=[];const b=box();if(b)for(const t of [...b.children])dismissed(t)};
 OS.notify=notify;
+// A fast skip can move the story hours ahead while a real-time toast still has seconds to run.
+function forget(matches){
+  wait=wait.filter(n=>!matches(n));
+  for(const [t,n] of [...toasts])if(matches(n))dismissed(t);
+}
+BUS.on('line.seen',e=>{if(e.data.chat)forget(n=>n.who===e.data.chat&&n.rank<=2)});
+for(const kind of ['reply.delivered','reply.closed'])BUS.on(kind,e=>forget(n=>n.tag==='reply:'+e.data.chat));
+BUS.on('hint.offered',()=>forget(n=>n.tag==='ego-step'));
+BUS.on('window.visible',e=>{
+  if(e.data.app==='archive'){
+    forget(n=>n.tag==='saved-capture');
+    OS.stamp.clear();
+  }
+});
+BUS.on('day.closing',()=>notify.clear());
+BUS.on('session.reset',()=>notify.clear());
 
 /* ---- stamps ---- */
 const stamps=[];let busy=false,polling=false,fxTimer=0;

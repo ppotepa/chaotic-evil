@@ -4,7 +4,7 @@ const assert = require('node:assert/strict');
 const { load } = require('../helpers/load-game.cjs');
 const { sandbox } = require('../helpers/game.cjs');
 
-const campaign = load({ suffix: '({state, initial, WORLD, ENDING, RECKONING, PEOPLE})' });
+const campaign = load({ suffix: '({state, initial, WORLD, ENDING, RECKONING, PEOPLE, MORNINGS})' });
 function game(region = 'PL') {
   const g = campaign.run(sandbox());
   const s = g.initial(); s.started = true; s.day = 12; s.region = region;
@@ -119,9 +119,9 @@ test('reckoning: nobody both laughs and trusts; likes is not on your side', () =
 
 for (const region of ['PL', 'US']) {
   test(`reckoning (${region}): rendered rows never show the placeholder and match the category`, () => {
-    const rows = [];
+    const rows = [], actions = {};
     const doc = { addEventListener() {}, querySelectorAll: () => [], querySelector: () => null, body: { append() {}, classList: { add() {}, remove() {} } },
-      createElement: () => ({ querySelector: () => ({ addEventListener() {}, focus() {} }), setAttribute() {}, set innerHTML(h) { rows.push(h); }, get innerHTML() { return rows.at(-1); } }) };
+      createElement: () => ({ querySelector: selector => ({ addEventListener(_type,fn) { actions[selector]=fn; }, focus() {} }), setAttribute() {}, set innerHTML(h) { rows.push(h); }, get innerHTML() { return rows.at(-1); } }) };
     const g = campaign.run(sandbox({ document: doc }));
     g.state.region = region;
     const s = g.initial(); s.started = true; s.day = 12; s.region = region; g.WORLD.ensure(s);
@@ -130,8 +130,16 @@ for (const region of ['PL', 'US']) {
     w.caps.c1 = { id: 'c1', day: 3, app: 'chat', npc: 'ania', shown: 2, omitted: 1, partial: 0, owners: ['ania', 'it'] };
     w.beliefs.push({ holder: 'ania', subject: 'it', pred: 'it_boasts', c: 60, via: [], day: 3 });
     w.legend.push({ id: 'lg1', from: 'it', to: 'ania', slot: 'job', value: 'pilot', take: 'impressed' });
+    let returned = 0;
+    g.MORNINGS.open = () => { returned++; };
     g.RECKONING.show(Object.assign(s, { ending: g.ENDING.outcome(s) }));
     const html = rows.join('');
+    const resultTable = html.indexOf('<table class="end-table">');
+    const returnButton = html.indexOf('data-end="mornings-top"');
+    assert.ok(returnButton >= 0 && returnButton < resultTable, 'a route back to a morning appears before the detailed report');
+    assert.equal(typeof actions['[data-end="mornings-top"]'], 'function', 'the early route is wired');
+    actions['[data-end="mornings-top"]']({ stopPropagation() {} });
+    assert.equal(returned, 1, 'the early route returns to saved mornings');
     assert.ok(!/nietknięt|untouched/.test(html));
     const row = id =>  new RegExp(`<tr><td>${g.PEOPLE[id][region === 'PL' ? 'name' : 'en']}</td><td>([^<]*)</td><td>([^<]*)</td>`).exec(html);
     if (region === 'PL') {

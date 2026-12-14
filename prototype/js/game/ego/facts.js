@@ -95,6 +95,8 @@ function setMode(s,m){if(!s||!MODES.includes(m))return mode(s);return SETTINGS.s
     for(let i=c.length-1;i>=0;i--){
       const m=c[i];if(m.who==='it')break;
       if(m.who!=='npc'||m.source==='past'||!isSeen(m)||/^reply/.test(m.source||''))continue;
+      const key='m:'+id+':'+(m.id||i);
+      if(s.hints?.deferred?.[key]!=null||s.hints?.filed?.[key])continue;
       if((m.day??-9)<s.day-1)break;
       if(Number.isFinite(m.until)&&now>m.until)continue;
       const raw=[m.pl,m.us,m.text].filter(Boolean).join(' '),q=/\?/.test(raw);

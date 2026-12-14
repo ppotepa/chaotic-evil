@@ -1,14 +1,20 @@
 # Working context (read this first)
 
+**EGO follow-up.** See [the coordination log and remaining gates](ego-repair-graph.md#dispatch-log) and [the original session review](ego-review.md). The browser binds each preview to a specific action. [Game model 7.8 and 7.9](game-model.md) cover links, drafts, Later, History and the deadline guard.
+
+**Offline QA.** Run `rtk proxy node tests/browser/run.mjs --offline --jobs=3` for the file-based suite, including collision, detour and restored morning. Run `rtk proxy node tests/browser/run.mjs --first-evening --jobs=2` separately for real-time reading. The scenario runner uses one temporary Chrome profile per worker and a disposable CDP browser context per scenario; the QA tour uses its own temporary profile per run. Both share `tests/browser/chrome.mjs` and track network attempts. For week timing run `rtk npm run qa:tour` twice, once with `TOUR_ONLY=R` and once with `TOUR_ONLY=E`, with `TOUR_READ_PACE=12`, `TOUR_WPM=200` and no other browser jobs. Inspect the warnings and `tests/browser/out/tour/*-attention.json`. Keep model responses simulated.
+
 One page for agents and contributors. Read this, then only the roadmap node and the files you touch. Keep it current: the coordinator updates it after every wave.
 
 **Start at [../ROADMAP.md](../ROADMAP.md)** (the plan for Chapter 1, the waves, ideas inbox, decisions log), then the model of record [game-model.md](game-model.md) and the audit [gap-review.md](gap-review.md) (every gap, with evidence). **State:** the prototype plays one week (Chapter 1): the clock and the week's events, the people and their presence, the world model and its frame language, EGO as the guide, the shell with its windows, the model client with the local server. The code is in four layers (kernel, game, shell, adapters) plus apps, data and dev files, and the restructuring of [architecture-review.md](architecture-review.md) is done (see its Status). The rules of a talk are in game-model 14b. Note: on this Node, `node --test <dir>/` fails; pass a file or a glob (`tests/world/*.test.cjs`).
 
+**Current work.** The [Chapter 1 repair graph](repair-graph.md) tracks the original checks. At 12× and 200 wpm the latest PL read route took 38.0 simulated minutes; EN route E took 41.8 and correctly failed its 40-minute gate. K5 stays open for pace. Human comprehension is untested and the owner selected offline and simulated model testing only. See [Chronology and the first evening](chronology-review.md) for the repeatable PL/EN guide check and [interface and pacing review](chronology-review.md#interface-and-pacing) for screenshots, the two Wait paths, reading budgets and the newcomer protocol.
+
 ## How to work cheaply
 - **Find code with CodeGraph, not by reading files:** `codegraph explore "<symbols or question>"`, `codegraph callers <sym>`, `codegraph impact <sym>`. Run `codegraph sync` if `codegraph status` says the index is stale.
 - **Shell output goes through RTK** (the hook rewrites commands such as `git status` to `rtk git status`). Use `rtk proxy <cmd>` only when you need raw output.
-- **Tests, cheapest first:** `npm run test:one <files>` runs only your suites; `node tests/browser/run.mjs <scenario>` runs one browser scenario (names are the keys of `scenarios` in tests/browser/run.mjs). The full `npm test` takes about 15 s and `npm run test:browser` (four scenarios at once, `--jobs=N`, `--serial`) about 35 s; run them once per wave. The tiers are listed under "Tests" below.
-- **QA tour:** `npm run qa:tour` plays two newcomer weeks in parallel (A: Polish, pressing "Zrób to"; B: English, autopilot) and a check for dead controls (D), prints warnings (hint loops, stalls, overlaps, raw keys, reckoning contradictions, the checks of director-review 10) and writes contact sheets to `tests/browser/out/tour/sheet-A.png` and `sheet-B.png`. It is configured by environment variables, not flags: `CHROME_PATH`, `TOUR_ONLY=R,D` (run only those), `TOUR_FULL=1` (add the second seeds A2 and B2), `TOUR_READ=0` (drop run R, the one at reading speed), `TOUR_BUDGET` (ms of play per run), `TOUR_PACE` (beats per real second, default 40), `TOUR_STALL` (beats before a stall is reported), `TOUR_DEBUG=1`. It exits 1 only on a crash. Look at the sheets instead of asking for a QA agent.
+- **Tests, cheapest first:** `npm run test:one -- <file>` runs one headless file; `node tests/browser/run.mjs --offline <scenario>` runs one offline browser scenario. `npm run test:demo` is the short end-to-end slice. Recent local timings: one headless file 0.24 s, `test:demo` 11.5 s, full `npm test` 46.4 s. The latest `npm run test:parallel` run took 42.7 s with eight Node workers on this 16-CPU host. Run the full gates at the end of a wave, not for each small edit.
+- **QA tour:** `npm run qa:tour` plays two newcomer weeks in parallel (A: Polish, pressing "Zrób to"; B: English, autopilot) and checks dead controls (D). Any warning or crash exits 1, including a missed feature lesson or a reading route over 40 minutes. Reading routes R/E are opt-in with `TOUR_ONLY=R` or `TOUR_ONLY=E`; run them with `TOUR_READ_PACE=12` and `TOUR_WPM=200` for the accelerated pacing check. `TOUR_FULL=1` adds seeds A2/B2; `TOUR_READ=0` omits reading routes; `TOUR_BUDGET` sets the per-run wall-clock cap; `TOUR_PACE` sets beats per real second (default 40); `TOUR_STALL` sets the stall threshold; `TOUR_DEBUG=1` prints progress. The tour writes contact sheets to `tests/browser/out/tour/`.
 - **Do not** run `git stash`, `git commit`, `git push` or `git checkout -- <file>` in a shared tree. The coordinator commits.
 - **Report** in at most 150 words: files, API changes, deviations, test totals. No questions back; record decisions in the docs.
 
@@ -41,7 +47,7 @@ All paths are under `prototype/js`. Scripts are classic: each file adds globals,
 | Global | File | Owns |
 |---|---|---|
 | `BUS` | `kernel/bus.js` | Events: `emit`, `on`, `declare`, `log`. One envelope `{seq, at, kind, source, data}`; the saved log `state.log` |
-| `SESSION` | `kernel/session.js` | Game time by beats: the hold reasons (`not-started`, `reckoning`, `boot`, `night`, a dialog id, `guide`, and `reply`: the clock waits for the words of a due reply, at most 20 beats), `beat`, `advance`, `closeDay`, `night`, `morning`, `fresh` (a new game), `onBeat` |
+| `SESSION` | `kernel/session.js` | Game time by beats: the hold reasons (`not-started`, `reckoning`, `boot`, `night`, a dialog id, `guide`, and `reply`: the clock waits for the words of a due reply, at most 6 beats after Wait or 20 during ordinary play), `beat`, `advance`, `closeDay`, `night`, `morning`, `fresh` (a new game), `onBeat` |
 | `SETTINGS` | `kernel/settings.js` | Every player choice in one table; `get`, `set`, `onChange` |
 | `CLOCK` | `clock.js` | The week as a queue of scheduled events in `state.queue`; `tick`, `wait`, `sleep`, `deliverDue`, the finale |
 | `TALK` | `game/talk.js` | The one place that adds a line to a chat (`add`), the source of every line, and "seen" (the dwell rule) |
@@ -77,6 +83,7 @@ A kind outside the list is an error in tests and a warning in the page. A part d
 | `reply.queued` | A person now owes a reply; the due minute is set |
 | `reply.typing` | The person is typing (real-time part) |
 | `reply.delivered` | The reply was written |
+| `reply.closed` | The contact departed. Clear typing without inventing a reply. |
 | `mail.sent`, `mail.received` | A letter left or arrived |
 | `status.changed` | A contact's status changed: `{id, from, to, why}` |
 | `capture.taken` | The player took a capture |
@@ -103,25 +110,33 @@ A kind outside the list is an error in tests and a warning in the page. A part d
 ### How a line travels
 
 1. The player sends a line (`sendChat` in `render-chat.js`). `player.sent` is emitted, `TALK.add` writes the line and marks that chat as read, and the follow-up for being ignored becomes moot.
-2. The words are classified (`PIPE.turn`, model or offline) and the message joins the presence queue (`PRESENCE.enqueue`): `reply.queued`, with a due game minute from the person's presence (`PRESENCE.dueFor`, game-model 14b item 18).
+2. `PRESENCE.enqueue` reserves the source and due minute and emits `reply.queued` before classification. `PIPE.turn` classifies only for that reservation. Mail similarly reserves the outgoing line and schedule before remote work.
 3. The reply is made at the due minute: by the pump when a model is on, or by `CLOCK.deliverDue` on every way of moving time (a beat, Czekaj, the day's close, the night). `PIPE.turn` asks the model or the offline voice; the result goes through `WORLD.applyOps` and the line is added by `TALK_ORDER.say`.
 4. Other lines of that person (rows of the week, agenda lines, follow-ups) go through `TALK_ORDER.mayDeliver`: they wait for the reply, then for the spacing, and not while the player is typing to that person. A held line is announced once as `line.held`.
 5. A delivered line has `seenAt: null`. It is seen when its chat stands visible in a focused window for two beats (`line.seen`); EGO and the briefcase read only seen lines.
-6. A skip with a model on stops at the minute a reply is due (`CLOCK.wait` returns the interrupt `reply-due`), the `reply` hold keeps the clock there while presence runs, and the reply is stamped with its due minute; after 20 beats without words the offline voice answers.
+6. When `CLOCK.wait` returns `reply-due`, presence runs under the `reply` hold. The offline voice takes over after six beats for explicit Wait or twenty for ordinary play. A completed turn ignores late results.
 
 ### Tests
 
 | Tier | Command | What it covers |
 |---|---|---|
+| Offline demo | `npm run test:demo` | First evening, lesson targets, delayed replies in memory, and ten PL/EN browser cases from `file://`. No game server, provider, credentials or external participants. The browser cases need Chrome or Edge. |
 | All headless suites | `npm test` | Every `tests/**/*.test.{cjs,mjs}`: kernel, talk, shell (recording shell), EGO, replies, world, WCL, server, providers, prompts, repo checks |
-| One or a few files | `npm run test:one <files>` | Only the files given |
+| Headless, faster profile | `npm run test:parallel` | Same suites with eight Node workers; benchmarked at 40.6 s on this 16-CPU host. Keep `npm test` for the host's adaptive default. |
+| One or a few files | `npm run test:one -- <files>` | Only the files given |
 | Golden weeks and coherence | `npm run test:golden` | The "Zrób to" week on three seeds in both languages against `tests/golden/weeks/`; `UPDATE_GOLDEN=1` rewrites the transcripts. `tests/golden/coherence.test.cjs` (in `npm test`) reads the same weeks as talks and fails on any of 25 kinds of break |
 | Repo checks | `npm run layers`, `tests/repo/` | A table of files by layer and the counts that may only fall (page access in kernel and game, real time, typeof guards, second helpers, size); `UPDATE_BASELINE=1` lowers the baseline |
-| Browser | `npm run test:browser` | Scenarios in headless Chrome or Edge, each with its own profile; they wait for bus events |
-| QA tour | `npm run qa:tour` | Two whole weeks and the dead-control check, see above |
+| Browser | `npm run test:browser` | All scenarios in headless Chrome or Edge; they wait for bus events |
+| Browser, offline | `npm run test:browser:offline` | The file-based offline subset with three workers; measured at 64.5 s on this host. No server-backed or external-provider cases. |
+| Full offline gate | `npm run test:offline` | The parallel headless suites, then the offline browser subset |
+| QA tour | `npm run qa:tour` | Two offline weeks and the dead-control check. Any emitted warning, including a missed feature lesson or a reading route over 40 minutes, fails the command. Missing Chrome or Edge also fails instead of reporting a skip as success. |
 | Both | `npm run check` | `npm test` then `npm run test:browser` |
 
+Run one browser scenario directly with `node tests/browser/run.mjs <scenario>`; `node tests/browser/run.mjs --offline <scenario>` selects exactly that scenario while rejecting server-backed cases. `--offline` without a scenario runs the full offline subset. The runner stores scenario durations in ignored `tests/browser/out/scenario-durations.json` and starts the longest previously measured cases first; startup estimates put `guidedEvening`, `sky`, `minuteZero`, `interface`, `words` and `chatTurn` first until actual durations are recorded. The `words` walkthrough advances the game clock with bounded pulses instead of real-time waits. The latest pass took 9.5 s with three browser workers. Keep this worker count: six workers passed the demo slice but produced three timeouts in the full suite on this host.
+
 The loader `tests/helpers/load-game.cjs` builds a game from the `data-headless` scripts in page order, with the recording shell; `tests/helpers/game.cjs` makes a game for a test.
+
+For the demo use `test:demo` and `qa:tour`. The two browser runners use `tests/browser/offline.mjs` to take the game tab offline before navigation, block network URLs and verify that the model stayed disabled with zero calls. The runner controls Chrome locally over loopback. Server integration scenarios are separate. A browser provider override only applies to an explicitly selected standalone `chatModel` test.
 
 ## Other parts
 

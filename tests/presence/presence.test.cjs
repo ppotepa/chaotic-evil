@@ -64,7 +64,9 @@ test('pump: online person notices, types, then the reply is applied once; batchi
     assert.deepEqual(typing, [['adam', true]]);
     return new Promise(r => setTimeout(r, 0));
   }).then(() => {
-    P.pump(s, 61000, hooks);                           // still typing (min 1.8 s from start)
+    P.pump(s, 61000, hooks);
+    assert.deepEqual(replies, [], 'elapsed wall time cannot advance the scheduled game minute');
+    s.minute=P.ensure(s).queue.adam.due-s.day*1440;
     P.pump(s, 90000, hooks);
     assert.deepEqual(replies, [['adam', 2, 'jestes?']]);
     assert.deepEqual(typing.at(-1), ['adam', false]);

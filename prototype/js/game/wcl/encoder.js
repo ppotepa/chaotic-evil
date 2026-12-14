@@ -131,6 +131,7 @@ const encTime = (x, what) => { need(HHMM_RE.test(x || ''), `${what} must be HH:M
         const n = v.now;
         need(ENERGY.includes(n.energy), 'now.energy must be low, mid or high');
         L.push(`@NOW ${id} at:${encId(n.at || 'home', 'now.at')}` + (n.since ? ` since:${encTime(n.since, 'now.since')}` : '') +
+          (n.hours ? ` hours:${n.hours}` : '') + (Number.isFinite(n.left) ? ` left:${n.left}` : '') +
           (n.until ? ` until:${encTime(n.until, 'now.until')}` : '') + ` energy:${n.energy}`);
       }
       if (v.people && (v.people.list || []).length) L.push(peopleLine(id, v.people));

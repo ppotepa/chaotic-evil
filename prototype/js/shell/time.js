@@ -13,7 +13,7 @@ function clockNews(delivered,quiet,o={}){
   if(!quiet){if(chat.length)soundscape.cue('receive');if(mail)soundscape.cue('mail')}
   const last=chat.at(-1);
   if(!quiet&&o.summary&&chat.length+mails.length>1)OS.notify({text:meanwhile(chat,mails.length),kind:'info',rank:2});
-  else if(!quiet&&last&&(state.activeNpc!==last.from||activeWin!=='chat'))OS.notify({text:name(last.from)+': '+msgtext(state.chats[last.from].at(-1)),kind:'info',rank:2,who:last.from});
+  else if(!quiet&&last&&(state.activeNpc!==last.from||activeWin!=='chat'))chatNotice(last.from,2);
   else if(!quiet&&mail)mailNotice(mails[0]);
   if(delivered.length){for(const k of ['chat','mail','web'])OS.refresh(k);OS.refresh('icons')}
 }
@@ -30,43 +30,52 @@ let waitingShown=false;
 function waitingLabel(){
   const on=SESSION.held(state).includes('reply');
   if(on){
-    const id=PRESENCE.owedNow(state)[0],who=id?name(id):'';
-    OS.taskbar.set('wait',{label:L('czekam…','waiting…'),enabled:false,locked:true,reason:who?L('Zegar czeka, aż ','The clock waits until ')+who+L(' odpisze.',' answers.'):L('Zegar czeka na odpowiedź.','The clock waits for an answer.')});
+    const reason=OS.taskbar.reason();
+    OS.taskbar.sync();
+    OS.taskbar.set('wait',{label:L('czekam…','waiting…'),enabled:false,locked:true,reason});
   }else if(waitingShown)OS.taskbar.sync();
   waitingShown=on;
+}
+function replyVisuals(r){
+  for(const t of r.typing||[]){if(t.on)pending.add(t.id);else pending.delete(t.id)}
+  const token=sessionToken;
+  for(const a of r.answered||[])a.done.then(()=>{if(token===sessionToken)replyShown(a.id)});
+  presencePaint();
 }
 // Why the clock stands still is one list, SESSION.held(state) (kernel/session.js): every dialog holds under its id (shell/dialogs.js), the
 // power screens use state.ui.booting (shell/power.js), EGO's guided step is a probe in hints.js. The time buttons show the same list, except
 // for the reasons that only say the clock is not running anyway (a full screen, no game yet, the week over).
 function timeLocked(){OS.dialog.sync();return SESSION.held(state).some(r=>!OS.dialog.idle(r))}
 // The labels of an ego notice (PIPE.showEgo) are stamped two beats apart; the pulse counts the beats.
-BUS.on('dialog.closed',()=>OS.taskbar.sync());   // the buttons follow the dialogs, however one was closed
+BUS.on('dialog.opened',()=>{if(waitingShown)waitingLabel()});
+BUS.on('dialog.closed',()=>{if(waitingShown)waitingLabel();else OS.taskbar.sync()});   // the buttons follow the dialogs, however one was closed
 BUS.on('notice.raised',e=>{if(e.data.kind==='ego')e.data.labels.forEach((l,i)=>PULSE.later(i*2,()=>OS.stamp(l)))});
 // What one beat did (the driver calls this): the minute's news, the window end, the typing lines and the answers that arrived.
 // A beat under the 'reply' hold (r.waiting) shows what the pump did and the label of the waiting button; other held beats show nothing.
 function showBeat(r){
   if(r.waiting||waitingShown)waitingLabel();
-  if(r.held.length&&!r.waiting)return;
+  if(r.held.length&&!r.waiting){replyVisuals(r);return}
   if(r.waiting&&r.delivered.length)clockNews(r.delivered);
   if(r.windowEnd){playSleep();return}
   if(r.minute){clockNews(r.delivered);if(state.over){endWeek();return}OS.refresh('top');save()}
-  for(const t of r.typing){if(t.on)pending.add(t.id);else pending.delete(t.id)}
-  const token=sessionToken;
-  for(const a of r.answered)a.done.then(()=>{if(token===sessionToken)replyShown(a.id)});
-  presencePaint();
+  replyVisuals(r);
 }
 function closeTimeMenus(){$('#timeMenu').classList.add('hidden');$('#startMenu').classList.add('hidden')}
 document.addEventListener('click',e=>{if(!e.target.closest('#timeMenu'))$('#timeMenu').classList.add('hidden')});
 // "Czekaj": run the ticks fast to the next interrupt (at most 2 hours); skips never block on an unanswered message.
 function playWait(max=120){
   if(state.over||timeLocked())return;
+  if(HINTS.guardSkip(state)){OS.taskbar.sync();save();return}
   closeTimeMenus();
   const cap=HINTS.waitCap(state);   // never over the moment the last day's lesson is due
   const r=SESSION.wait(state,Math.min(max,cap));
+  replyVisuals(r);
   clockNews(r.delivered,false,{summary:true});
+  // A second click can arrive before the next beat. Replace the old prompt on landing.
+  if(!state.over&&r.minutes===cap)HINTS.show(state);
   const it=r.interrupt;
   if(it&&(it.kind==='reply'||it.kind==='online'))OS.notify({text:it.at+' · '+name(it.from)+(it.kind==='reply'?L(' jest przy komputerze.',' is at the computer.'):L(' jest dostępny.',' is online.')),kind:'info',rank:4});
-  if(it&&it.kind==='reply-due'){OS.notify({text:it.at+' · '+name(it.from)+L(' odpisuje',' is answering'),kind:'info',rank:4,who:it.from});OS.refresh('all');waitingLabel();save();return}
+  if(it&&it.kind==='reply-due'){OS.notify({text:it.at+' · '+name(it.from)+L(' odpisuje',' is answering'),kind:'info',rank:4,who:it.from,tag:'reply:'+it.from});OS.refresh('all');waitingLabel();save();return}
   if(state.over){endWeek();return}
   if(state.minute>=CLOCK.END){playSleep();return}
   OS.refresh('all');save();
@@ -88,6 +97,7 @@ function endBooting(){MORNINGS.save(state);OS.power.release();OS.taskbar.sync();
 // the diary after the last.
 function playSleep(){
   if(state.over||timeLocked())return;
+  if(HINTS.guardSkip(state,true)){OS.taskbar.sync();save();return}
   closeTimeMenus();
   OS.power.hold();OS.taskbar.sync();
   const token=sessionToken;

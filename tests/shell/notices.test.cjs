@@ -34,6 +34,19 @@ test('they show in rank order, two at a time, the rest wait', () => {
   assert.equal(t.OS.notify.pending().length, 0);
 });
 
+test('reading retires only that chat, and a delivered reply clears its pending typing notice', () => {
+  const t=setup();
+  t.n('Adam: hi',1,{who:'adam'});t.n('Ania: hi',2,{who:'ania'});
+  t.page.tick(100);assert.equal(t.up(),2);
+  t.n('Piotr is answering',4,{who:'piotr',tag:'reply:piotr'});
+  t.g.BUS.emit(t.s,'line.seen',{chat:'adam'},'shell');
+  assert.equal(t.up(),1);
+  t.g.BUS.emit(t.s,'reply.delivered',{chat:'piotr'},'presence');
+  assert.equal(t.OS.notify.pending().length,0);
+  t.page.tick(500);assert.equal(t.up(),1);
+  assert.ok(t.log.includes('notice.dismissed 1 Adam: hi'));
+});
+
 test('one notice per person: a newer message replaces the older, a status never replaces a message', () => {
   const t = setup();
   t.n('Bob: one', 2, { who: 'bob' }); t.n('Bob: two', 2, { who: 'bob' }); pres(t, 'bob', 'Bob', 'away');

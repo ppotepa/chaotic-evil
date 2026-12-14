@@ -230,13 +230,16 @@ const LATE={
     p:[['Wreszcie odpowiedź.','An answer at last.'],['Myślałam, że już nie odpiszesz.','I thought you would never write back.'],['Trochę to trwało.','That took a while.'],
       ['Dobrze, że jednak piszesz.','Good that you write after all.']]}
 };
-// late(state, npc, kind) -> [pl, en]: from a start drawn by the engine's seed, the first variant nobody began a line with today.
+// late(state, npc, kind) -> [pl, en]: from a start drawn by the engine's seed, the first variant nobody began a line with this week.
 function late(st,npc,kind){
   const pool=(LATE[kind]||LATE.old)[REPLY_BANK.reg(npc)],fold=t=>plainWords(String(t||'')).toLowerCase().replace(/[^\p{L}\p{N}\s]/gu,' ').replace(/\s+/g,' ').trim();
-  const lines=[];for(const id of Object.keys(st.chats||{}))for(const m of st.chats[id]||[])if(m.who==='npc'&&m.day===st.day)for(const t of [m.pl,m.us,m.text])if(t)lines.push(fold(t));
+  const lines=[],own=[];for(const id of Object.keys(st.chats||{}))for(const m of st.chats[id]||[])if(m.who==='npc')for(const t of [m.pl,m.us,m.text])if(t){
+    lines.push(fold(t));if(id===npc)own.push(fold(t));
+  }
   const start=Math.floor(WORLD.roll(st,st.day,npc,'late',kind)*pool.length);
   let pick=null;
-  for(let i=0;i<pool.length&&!pick;i++){const r=render(st,npc,pool[(start+i)%pool.length],{});if(!r.some(t=>lines.some(x=>x.startsWith(fold(t)))))pick=r}
+  // When the whole town has used the pool, still avoid the same speaker repeating a greeting.
+  for(const used of [lines,own])for(let i=0;i<pool.length&&!pick;i++){const r=render(st,npc,pool[(start+i)%pool.length],{});if(!r.some(t=>used.some(x=>x.startsWith(fold(t)))))pick=r}
   return pick||render(st,npc,pool[start],{});
 }
 const act=(st,npc,text,opts)=>REPLY_ACTS.classify(st,npc,text,opts||{});

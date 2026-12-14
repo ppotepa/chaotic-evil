@@ -58,25 +58,30 @@ test('the history is a popup of OS.dialog (id egoLog) that holds nothing and clo
 });
 
 test('the history draws the matters above the days, one row per state, text escaped', () => {
-  const { OS, page } = setup();
+  const { OS, page, s } = setup();
   const groups = [{ label: 'Dzien 1', items: [{ minute: 900, side: 'devil', pl: 'wpis', en: 'entry' }] }];
-  const m = (id, state, extra = {}) => ({ id, who: 'x', name: 'Ola', time: 'Dzien 1 09:00', text: 'tekst ' + id, state, can: false, left: null, ...extra });
-  OS.balloon.history(groups, { lang: 'pl', matters: [m('a', 'open', { can: true, left: 30 }), m('b', 'unread', { can: true }), m('c', 'done'), m('d', 'done_for_you'), m('e', 'lapsed', { text: '<i>x</i>' }), m('f', 'open', { left: 180 }), m('g', 'unread', { can: true, more: 2 }), m('h', 'open', { left: 20 })] });
+  const m = (id, state, extra = {}) => ({ id, who: 'x', name: 'Ola', time: 'Dzien 1 09:00', text: 'tekst ' + id, state, can: false, left: null, offer: 'offer-' + id, act: state === 'unread' ? { type: 'read', npc: 'x' } : { type: 'open', app: 'chat', npc: 'x' }, ...extra });
+  s.archives.push({ id: 'cap-1', filename: 'capture_001.png' });
+  OS.balloon.history(groups, { lang: 'pl', matters: [m('a', 'open', { can: true, left: 30, act: { type: 'say', to: 'x', pl: 'pelna odpowiedz bez skrotu', en: 'the complete answer without a shortcut' } }), m('b', 'unread', { can: true }), m('c', 'done'), m('d', 'done_for_you'), m('e', 'lapsed', { text: '<i>x</i>' }), m('f', 'open', { left: 180 }), m('g', 'unread', { can: true, more: 2 }), m('h', 'open', { can: true, left: 20 }), m('i', 'open', { can: true, act: { type: 'send_capture', to: 'x', pl: 'wiadomosc z zalacznikiem', en: 'message with attachment', attachment: 'cap-1' } })] });
   const h = page.document.querySelector('#egoLog').innerHTML;
-  assert.ok(h.indexOf('Sprawy') > -1 && h.indexOf('Sprawy') < h.indexOf('Historia</div>') && h.indexOf('Historia</div>') < h.indexOf('wpis'));
+  assert.ok(h.indexOf('Sprawy') > -1 && h.indexOf('Sprawy') < h.indexOf('Historia</button>') && h.indexOf('Historia</button>') < h.indexOf('wpis'));
+  assert.ok(h.includes('data-list="active">') && h.includes('data-list="later" hidden') && h.includes('data-list="history" hidden'));
   for (const s of ['open', 'unread', 'done', 'done_for_you', 'lapsed']) assert.ok(h.includes('data-state="' + s + '"'), s);
   assert.ok(h.includes('data-matter="a"'));
-  assert.ok(h.includes('<button type="button" class="ego-matter-do" data-act="ego.matter" data-arg="a">Zrób to</button>'));
-  assert.ok(h.includes('data-arg="b">Przeczytaj</button>'));
+  assert.ok(h.includes('data-arg="a" data-offer="offer-a"'));
+  assert.ok(h.includes('>Wyślij wiadomość</button>'));
+  assert.ok(h.includes('pelna odpowiedz bez skrotu'));
+  assert.ok(h.includes('capture_001.png') && h.includes('wiadomosc z zalacznikiem'));
+  assert.ok(h.includes('data-arg="b" data-offer="offer-b"') && h.includes('>Przeczytaj</button>'));
   assert.ok(h.includes('<span class="ego-matter-more">+2</span>') && (h.match(/ego-matter-more/g) || []).length === 1, 'more only above 0');
   assert.ok(h.includes('<small class="urgent">jeszcze 20 min') && !h.includes('<small class="urgent">jeszcze 30 min') && !h.includes('<small class="urgent">jeszcze 3 h'), 'red note only under 30 min');
-  assert.equal((h.match(/ego-matter-do/g) || []).length, 3, 'open without can has no button');
+  assert.equal((h.match(/ego-matter-do/g) || []).length, 5, 'open without can has no button');
   for (const t of ['jeszcze 30 min', 'jeszcze 3 h', 'zrobione<', 'zrobione za ciebie', 'przepadło']) assert.ok(h.includes(t), t);
   assert.ok(!h.includes('<i>x</i>') && h.includes('&lt;i&gt;x&lt;/i&gt;'));
   OS.balloon.history.close();
   OS.balloon.history([], { lang: 'en', matters: [m('a', 'open', { can: true })] });
   const e = page.document.querySelector('#egoLog').innerHTML;
-  assert.ok(e.includes('Matters') && e.includes('Do it') && !e.includes('Silence'));
+  assert.ok(e.includes('Matters') && e.includes('Write a reply') && e.includes('data-list="history" hidden'));
 });
 
 test('without matters (missing or empty) the history is drawn as before', () => {
@@ -91,6 +96,25 @@ test('without matters (missing or empty) the history is drawn as before', () => 
   OS.balloon.history.close();
   OS.balloon.history([], { matters: [] });
   assert.match(page.document.querySelector('#egoLog').innerHTML, /Silence|Cisza/);
+});
+
+test('history refresh presents feedback and a review action without losing the target', () => {
+  const { OS, page } = setup();
+  const m = { id: 'reply-1', who: 'piotr', name: 'Piotr', time: 'Day 1 19:08', text: 'question', state: 'open', can: true, left: 10, offer: 'review-2', review: true, act: { type: 'say', to: 'piotr', pl: 'pelna odpowiedz', en: 'the complete answer' } };
+  OS.balloon.history([], { lang: 'en', matters: [m], feedback: 'This item changed. Review the current action.', refresh: true });
+  const h = page.document.querySelector('#egoLog').innerHTML;
+  assert.ok(h.includes('role="status"') && h.includes('This item changed'));
+  assert.ok(h.includes('data-matter="reply-1"') && h.includes('data-offer="review-2"'));
+  assert.ok(h.includes('>Review</button>') && h.includes('the complete answer'));
+});
+
+test('the balloon previews a complete outgoing line and binds its offer token', () => {
+  const { OS, page } = setup();
+  OS.balloon.show({ ...offer, id: 'matter:1', offer: 'offer-9', matterId: 'm:piotr:q1', act: { type: 'say', to: 'piotr', pl: 'pełne słowa do wysłania', en: 'the exact words to send' } });
+  const h = page.document.querySelector('#egoHint').innerHTML;
+  assert.match(h, />Wyślij/);
+  assert.ok(h.includes('data-offer="offer-9"') && h.includes('data-matter="m:piotr:q1"'));
+  assert.ok(h.includes('pełne słowa do wysłania'));
 });
 
 test('the balloon reports its height (0 while hidden) and "working" disables its Zrob to button', () => {

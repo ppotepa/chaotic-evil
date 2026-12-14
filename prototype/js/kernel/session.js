@@ -50,7 +50,7 @@ function held(st){
 
 // The reply of a person to the player's line (the game part of what the page shows afterwards). Resolves when the line is in the chat.
 async function reply(st,id,e,result,opts){
-  await PIPE.turn(st,'reply',id,e.text,{...opts,answer:result});
+  PIPE.turn(st,'reply',id,e.text,{...opts,answer:result});
   for(const m of st.chats[id])delete m.awaitingReply;
   return id;
 }
@@ -68,17 +68,22 @@ const presenceStep=(st,r,now)=>{
   });
 };
 // The 'reply' hold: set with its beat count at 0 (state -> beats waited).
-const REPLY_BEATS=20;
+const REPLY_BEATS=20,SKIP_BEATS=6;
 const waited=new WeakMap();
-function holdReply(st){waited.set(st,0);return hold(st,'reply')}
+function holdReply(st,limit=REPLY_BEATS){
+  waited.set(st,limit);
+  for(const id of PRESENCE.owedNow(st))PRESENCE.prime(st,id);
+  return hold(st,'reply');
+}
 // A beat under the 'reply' hold alone: presence only, no minute. Releases the hold when nothing is owed; after REPLY_BEATS beats the
 // offline voice answers who is still owed (r.delivered), and the hold is released.
 function replyBeat(st){
   const r={held:['reply'],waiting:true,beat:0,minute:false,windowEnd:false,over:false,delivered:[],typing:[],answered:[]};
-  const k=(waited.get(st)||0)+1;waited.set(st,k);
+  const left=(waited.get(st)??REPLY_BEATS)-1;waited.set(st,left);
+  if(LLMHOOK.enabled?.()===false)r.delivered=CLOCK.answerDue(st,Object.keys(PRESENCE.ensure(st).queue));
   presenceStep(st,r,(st.beats||0)*BEAT_MS);
   let owed=PRESENCE.owedNow(st);
-  if(owed.length&&k>=REPLY_BEATS){
+  if(owed.length&&left<=0){
     r.delivered=CLOCK.answerDue(st,owed);
     for(const id of owed)r.typing.push({id,on:false});
     owed=PRESENCE.owedNow(st);
@@ -136,7 +141,7 @@ function wait(st,max=120){
   const why=held(st);
   if(why.length)return {minutes:0,interrupt:{kind:'held',reasons:why},delivered:[],held:why};
   const r=CLOCK.wait(st,max);
-  if(r.interrupt&&r.interrupt.kind==='reply-due')holdReply(st);   // the clock stands at the due minute until the words are there
+  if(r.interrupt&&r.interrupt.kind==='reply-due')holdReply(st,SKIP_BEATS);
   return r;
 }
 

@@ -12,6 +12,11 @@ function add(state,o){
   if(!SOURCES.includes(source))throw new Error('TALK.add: unknown source '+source);
   const past=source==='past',list=past?((state.past??={})[chat]??=[]):state.chats[chat];
   if(!list)return null;
+  // Matter ids in older saves fall back to the row's position (m:<chat>:<index>).
+  // A chronologically inserted row would shift those ids, so freeze each legacy
+  // position as its string id before changing the array. Numeric ids deliberately
+  // preserve the identity that EGO and saved replies already use.
+  if(sort&&!past)for(let j=0;j<list.length;j++)if(list[j]&&!list[j].id)list[j].id=String(j);
   const n=state.talk=state.talk||{n:0};
   const m={id:keys.id??'l'+(++n.n),who,source,day:keys.day??state.day,...keys,seenAt:who==='it'||past?stamp(state):null};
   if(pair){m.pl=pair[0];m.us=pair[1]}

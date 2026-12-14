@@ -21,6 +21,40 @@ const bal=()=>document.querySelector('#egoHint');
 const layer=()=>document.querySelector('#tutorialLayer'),focusBox=()=>document.querySelector('#tutorialFocus');
 let current=null;
 
+const personName=(id,L)=>{
+  if(!id)return '';
+  const c=state.contacts&&state.contacts[id];return c?(L==='pl'?(c.name||c.pl):(c.en||c.name))||id:id;
+};
+const attachmentName=id=>{const a=(state.archives||[]).find(x=>x&&x.id===id);return a&&(a.filename||a.displayName)||id||''};
+function actionView(m,L){
+  const a=m&&m.act||{},who=a.npc||a.to,n=m?.name||personName(who,L),text=a[L]||a.text||'';
+  let label='',detail='';
+  if(m?.review){label=L==='pl'?'Sprawdź':'Review';detail=L==='pl'?'Sprawdź aktualną czynność.':'Review the current action.'}
+  else if(m?.state==='unread'||a.type==='read'){label=L==='pl'?'Przeczytaj':'Read';detail=(L==='pl'?'Rozmowa · ':'Chat · ')+n}
+  else if(a.type==='say'){label=L==='pl'?'Wyślij wiadomość':'Send message';detail=(L==='pl'?'Odbiorca · ':'To · ')+n}
+  else if(a.type==='send_capture'){label=L==='pl'?'Wyślij e-mail':'Send email';detail=(L==='pl'?'Odbiorca · ':'To · ')+n}
+  else if(a.type==='open'){
+    if(m.kind==='promise'){label=L==='pl'?'Zobacz obietnicę':'Review promise';detail=n?label+' · '+n:label}
+    else if(m.kind==='mail'||a.app==='mail'){label=L==='pl'?'Otwórz list':'Open letter';detail=n?label+' · '+n:label}
+    else if(a.app==='chat'){
+      label=m.ended||!m.state?(L==='pl'?'Otwórz rozmowę':'Open chat'):(L==='pl'?'Napisz odpowiedź':'Write a reply');
+      detail=n?(L==='pl'?'Rozmowa · ':'Chat · ')+n:label;
+    }
+    else{const apps={archive:['Otwórz dokumenty','Open documents'],briefcase:['Otwórz teczkę','Open file'],calendar:['Otwórz kalendarz','Open calendar'],web:['Otwórz forum','Open forum'],profile:['Otwórz profil','Open profile'],ego:['Otwórz historię EGO','Open EGO history']},app=apps[a.app]||['Otwórz aplikację','Open app'];label=app[L==='pl'?0:1];detail=n?label+' · '+n:label}
+  }
+  else if(a.type==='capture'){label=L==='pl'?'Zrób zrzut':'Capture';detail=(L==='pl'?'Rozmowa · ':'Chat · ')+n}
+  else if(a.type==='wait'){label=L==='pl'?'Czekaj':'Wait';detail=label}
+  else if(a.type==='sleep'){label=L==='pl'?'Idź spać':'Go to sleep';detail=label}
+  else if(a.type){label=L==='pl'?'Zrób to':'Do it';detail=text}
+  return {a,who,name:n,text,label,detail};
+}
+function actionPreview(v,L,cls){
+  if(!v||!v.a?.type)return '';
+  if(!['say','send_capture'].includes(v.a.type))return '';
+  const attachment=v.a.type==='send_capture'&&v.a.attachment;
+  return `<div class="${cls}" data-effect="${esc(v.a.type)}"><span class="ego-effect-label">${esc(v.detail)}</span>${v.text?`<p class="ego-effect-text">${esc(v.text)}</p>`:''}${attachment?`<small class="ego-effect-attachment">${esc(L==='pl'?'Załącznik: ':'Attachment: ')}${esc(attachmentName(v.a.attachment))}</small>`:''}</div>`;
+}
+
 // The balloon's tail points at the EGO icon in the tray (--tail = its distance from the balloon's right edge).
 function pointTail(el){
   try{
@@ -38,9 +72,11 @@ OS.balloon={
     let el=bal();
     if(!el){el=document.createElement('aside');el.id='egoHint';el.className='ego-hint';el.setAttribute('role','status');el.setAttribute('aria-live','polite');host.appendChild(el);if(globalThis.ResizeObserver)new ResizeObserver(place).observe(el)}   // the notices follow every change of its height
     const fig=OS.figure&&OS.figure.svg&&o.act&&o.act.type?OS.figure.svg(o.side||'devil'):'';
+    const sending=o.act?.type==='say'&&o.act[L2];
+    const effect=actionView(o,L2),label=sending?(L2==='pl'?'Wyślij':'Send'):(effect.label||(L2==='pl'?'Zrób to':'Do it'));
     el.dataset.kind=o.kind;el.dataset.side=o.side||'devil';
     el.innerHTML=`<div class="ego-hint-title"><i class="ego-icon${fig?' ego-fig':''}" aria-hidden="true">${fig}</i><span>EGO</span><b>${o.lesson?'<em class="ego-new">'+(L2==='pl'?'Nowe':'New')+'</em>':''}</b><button type="button" class="ego-hint-x" data-act="ego.close" aria-label="${L2==='pl'?'Zamknij':'Close'}">×</button></div>`+
-      `<p class="ego-hint-text">${esc(o[L2])}</p>`+(o.act||o.button||o.guide?`<div class="ego-hint-act">${o.guide?`<button type="button" class="ego-skip" data-act="ego.skip">${L2==='pl'?'Pomiń':'Skip'}</button>`:''}${o.button?`<button type="button" class="ego-hint-btn" data-act="ego.button">${esc(L2==='pl'?o.button.pl:o.button.en)}</button>`:''}${o.act&&o.act.type?`<button type="button" class="ego-hint-do" data-act="ego.do">${L2==='pl'?'Zrób to':'Do it'}</button>`:''}</div>`:'');
+      `<p class="ego-hint-text">${esc(o[L2])}</p>`+(o.act||o.button||o.guide||o.deadline?`${o.act&&o.act.type?actionPreview(effect,L2,'ego-hint-preview'):''}<div class="ego-hint-act">${o.guide?`<button type="button" class="ego-skip" data-act="ego.skip">${L2==='pl'?'Pomiń samouczek':'Skip tutorial'}</button>`:''}${o.deadline?`<button type="button" class="ego-defer" data-act="ego.defer">${L2==='pl'?'Później':'Later'}</button>`:''}${o.button?`<button type="button" class="ego-hint-btn" data-act="ego.button">${esc(L2==='pl'?o.button.pl:o.button.en)}</button>`:''}${o.act&&o.act.type?`<button type="button" class="ego-hint-do" data-act="ego.do" data-offer="${esc(o.offer||'')}"${o.matterId?` data-matter="${esc(o.matterId)}"`:''} title="${esc(effect.detail||label)}">${label}</button>`:''}</div>`:'');
     el.classList.remove('hidden','fade');void el.offsetWidth;
     pointTail(el);
     current=o;
@@ -69,21 +105,59 @@ OS.balloon.history=(groups,o={})=>{
   const L2=o.lang||(pl()?'pl':'en');
   const pl2=L2==='pl',matters=Array.isArray(o.matters)?o.matters:[];
   const note=m=>m.state==='done'?(pl2?'zrobione':'done'):m.state==='done_for_you'?(pl2?'zrobione za ciebie':'done for you'):m.state==='lapsed'?(pl2?'przepadło':'lapsed'):
-    m.state==='open'&&m.left!=null?(m.left>90?(pl2?`jeszcze ${Math.round(m.left/60)} h`:`${Math.round(m.left/60)} h left`):(pl2?`jeszcze ${Math.round(m.left)} min`:`${Math.round(m.left)} min left`)):'';
+    (m.state==='open'||m.state==='unread')&&m.left!=null?(m.left>90?(pl2?`jeszcze ${Math.round(m.left/60)} h`:`${Math.round(m.left/60)} h left`):(pl2?`jeszcze ${Math.round(m.left)} min`:`${Math.round(m.left)} min left`)):'';
+  const pending=m=>m.state==='open'||m.state==='unread';
+  const organize=(m,op,label)=>`<button type="button" class="ego-organize" data-act="ego.organize" data-op="${op}" data-arg="${esc(m.id)}" data-offer="${esc(m.offer||'')}">${label}</button>`;
   const row=m=>{
-    const btn=(m.state==='open'&&m.can)||m.state==='unread'?`<button type="button" class="ego-matter-do" data-act="ego.matter" data-arg="${esc(m.id)}">${m.state==='unread'?(pl2?'Przeczytaj':'Read'):(pl2?'Zrób to':'Do it')}</button>`:'',n=note(m);
-    return `<div class="ego-matter" data-state="${esc(m.state)}" data-matter="${esc(m.id)}"><div class="ego-matter-main"><b>${esc(m.name)}</b>${m.more>0?` <span class="ego-matter-more">+${m.more|0}</span>`:''} <time>${esc(m.time)}</time><p>${esc(m.text)}</p></div>`+
-      (btn||n?`<div class="ego-matter-side">${btn}${n?`<small${m.state==='open'&&m.left!=null&&m.left<30?' class="urgent"':''}>${esc(n)}</small>`:''}</div>`:'')+`</div>`;
+    const has=(m.state==='open'&&m.can)||m.state==='unread',v=actionView(m,L2);
+    const n=m.filed?(pl2?'oznaczono ręcznie':'marked by you'):m.late?(pl2?'po terminie':'answered late'):note(m);
+    const expand=m.more?organize(m,'expand',m.expanded?(pl2?'Zwiń':'Collapse'):(pl2?'Rozwiń':'Expand')):'';
+    const later=m.deferred?organize(m,'resume',pl2?'Przywróć':'Resume'):organize(m,'later',pl2?'Później':'Later');
+    const file=m.kind==='promise'?'':organize(m,'file',pl2?'Oznacz jako zrobione':'Mark handled');
+    const options=m.filed?organize(m,'undo',pl2?'Cofnij':'Undo'):pending(m)?expand+later+file:'';
+    const status=m.ended&&pending(m)?(pl2?'Na dziś koniec rozmowy.':'The conversation is over for today.'):'';
+    const btn=has?`<button type="button" class="ego-matter-do" data-act="ego.matter" data-arg="${esc(m.id)}" data-offer="${esc(m.offer||'')}" data-review="${m.review?'true':'false'}" title="${esc(v.detail||v.label)}">${esc(v.label)}</button>`:'',preview=has&&m.act?actionPreview(v,L2,'ego-matter-effect'):'';
+    return `<div class="ego-matter" data-state="${esc(m.state)}" data-matter="${esc(m.id)}" data-kind="${esc(m.kind||'')}" data-act-type="${esc(m.act?.type||'')}"><div class="ego-matter-main"><b>${esc(m.name)}</b>${m.more>0?` <span class="ego-matter-more">+${m.more|0}</span>`:''} <time>${esc(m.time)}</time><p>${esc(m.text)}</p>${status?`<small>${status}</small>`:''}${preview}${options?`<div class="ego-row-options">${options}</div>`:''}</div>`+
+      (btn||n?`<div class="ego-matter-side">${btn}${n?`<small${(m.state==='open'||m.state==='unread')&&m.left!=null&&m.left<30?' class="urgent"':''}>${esc(n)}</small>`:''}</div>`:'')+`</div>`;
   };
-  const head=matters.length?`<div class="ego-log-day ego-matters-head">${pl2?'Sprawy':'Matters'}</div>${matters.map(row).join('')}`+(groups.length?`<div class="ego-log-day">${pl2?'Historia':'History'}</div>`:''):'';
-  const html=`<div class="ego-log-title"><i class="ego-icon-s" aria-hidden="true"></i><b>EGO</b><span>${L2==='pl'?'Historia EGO':'EGO history'}</span><button type="button" class="ego-hint-x" data-act="ego.logclose" aria-label="${L2==='pl'?'Zamknij':'Close'}">×</button></div><div class="ego-log-body">`+head+
+  const active=matters.filter(m=>pending(m)&&!m.deferred),later=matters.filter(m=>pending(m)&&m.deferred);
+  const history=matters.filter(m=>!pending(m));
+  const focusOp=document.activeElement?.dataset?.op,focusTab=document.activeElement?.dataset?.tab;
+  const reviewing=document.activeElement?.dataset?.review==='true';
+  const prior=o.refresh?document.querySelector('#egoLog'):null,scroll=prior?.querySelector?.('.ego-log-body')?.scrollTop||0,focusMatter=document.activeElement?.closest?.('.ego-matter')?.dataset.matter||'';
+  const feedback=o.feedback?`<div class="ego-log-feedback" role="status" aria-live="polite" tabindex="-1">${esc(o.feedback)}</div>`:'';
+  const selected=prior?.dataset.tab||(o.historyOnly||!matters.length?'history':'active');
+  const tab=(id,label)=>`<button type="button" data-act="ego.tab" data-tab="${id}" class="${id==='active'?'ego-matters-head':''}" aria-pressed="${selected===id}">${label}</button>`;
+  const tabs=matters.length?`<nav class="ego-tabs">${tab('active',(pl2?'Sprawy':'Matters')+' ('+(o.activeCount??active.length)+')')}${tab('later',(pl2?'Później':'Later')+' ('+later.length+')')}${tab('history',pl2?'Historia':'History')}</nav>`:'';
+  const pendingView=(id,rows,empty)=>`<section data-list="${id}"${selected===id?'':' hidden'}>${rows.length?rows.map(row).join(''):`<p class="ego-log-empty">${empty}</p>`}</section>`;
+  const toggle=history.length?`<button class="ego-organize ego-completed" type="button" data-act="ego.organize" data-op="completed">${o.hideCompleted?(pl2?'Pokaż zakończone':'Show completed'):(pl2?'Ukryj zakończone':'Hide completed')} (${history.length})</button>`:'';
+  const html=`<div class="ego-log-title"><i class="ego-icon-s" aria-hidden="true"></i><b>EGO</b><span>${matters.length?(pl2?'Sprawy i podpowiedzi':'Matters and hints'):(pl2?'Historia EGO':'EGO history')}</span><button type="button" class="ego-hint-x" data-act="ego.logclose" aria-label="${pl2?'Zamknij':'Close'}">×</button></div>${tabs}${feedback}<div class="ego-log-body">`+
+    (matters.length?pendingView('active',active,pl2?'Brak pilnych spraw.':'No active matters.')+pendingView('later',later,pl2?'Nie masz odłożonych spraw.':'No deferred matters.'):'')+
+    `<section data-list="history"${selected==='history'?'':' hidden'}>${toggle}${o.hideCompleted?'':history.map(row).join('')}`+
     (groups.length?groups.map(d=>`<div class="ego-log-day">${esc(d.label)}</div>`+d.items.map(e=>
       `<div class="ego-log-item" data-side="${esc(e.side)}" data-tone="${esc(e.tone||'even')}"><i class="ego-icon-s" aria-hidden="true"></i><div><time>${hhmm(e.minute,false)}</time><p>${esc(e[L2]||e.en)}</p>`+(e.done_for_you?`<small class="ego-done">${L2==='pl'?'zrobione za ciebie':'done for you'}</small>`:'')+
       `</div></div>`).join('')).join('')
-      :matters.length?'':`<p class="ego-log-empty">${L2==='pl'?'Cisza. Nie ma jeszcze nic do powiedzenia.':'Silence. Nothing to say yet.'}</p>`)+`</div>`;
-  return OS.dialog.open('popup',{id:'egoLog',className:'ego-log',content:html});
+      :history.length?'':`<p class="ego-log-empty">${L2==='pl'?'Cisza. Nie ma jeszcze nic do powiedzenia.':'Silence. Nothing to say yet.'}</p>`)+`</section></div>`;
+  const el=prior||OS.dialog.open('popup',{id:'egoLog',className:'ego-log',content:html});
+  if(prior)prior.innerHTML=html;
+  if(el.dataset)el.dataset.tab=selected;
+  if(prior){const body=el.querySelector('.ego-log-body');if(body)body.scrollTop=Math.min(scroll,Math.max(0,body.scrollHeight-body.clientHeight));
+    const row=focusMatter?[...el.querySelectorAll('section:not([hidden]) .ego-matter')].find(x=>x.dataset.matter===focusMatter):null;
+    const target=focusOp?[...(row||el).querySelectorAll('[data-op]')].find(x=>x.dataset.op===focusOp&&(row||!x.dataset.arg)):
+      focusMatter?(reviewing?row:row?.querySelector('.ego-matter-do')||row):focusTab?el.querySelector('.ego-tabs [aria-pressed="true"]'):null;
+    const next=target||(focusMatter?el.querySelector('.ego-log-feedback'):null);
+    if(next){if(!next.hasAttribute('tabindex'))next.setAttribute('tabindex','-1');next.focus({preventScroll:true})}}
+  return el;
 };
 OS.balloon.history.close=()=>OS.dialog.close('egoLog');
+OS.control('ego.tab',d=>{
+  const el=document.querySelector('#egoLog');
+  if(!el||!['active','later','history'].includes(d.tab))return;
+  el.dataset.tab=d.tab;
+  for(const btn of el.querySelectorAll('.ego-tabs button'))btn.setAttribute('aria-pressed',String(btn.dataset.tab===d.tab));
+  for(const list of el.querySelectorAll('[data-list]'))list.hidden=list.dataset.list!==d.tab;
+  el.querySelector('.ego-log-body').scrollTop=0;
+});
 OS.control('ego.logclose',()=>OS.dialog.close('egoLog'));
 
 /* ---- the one highlight: a frame laid over the control. Short (ms) it pulses; lasting it dims the rest of the screen. */

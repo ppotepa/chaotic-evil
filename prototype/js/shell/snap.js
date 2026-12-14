@@ -34,7 +34,7 @@ function pick(done){
 
 // measure({window:app}|{region:{left,top,right,bottom},at:{x,y}}) -> {layout} | {nothing:true} | null (too small, or no such window)
 function measure(o){
-  let r;
+  let r,fullWindow=!!o.window;
   if(o.window){
     const el=document.getElementById('win-'+o.window);
     if(!el||!state.started)return null;
@@ -46,11 +46,13 @@ function measure(o){
     if(r.right-r.left<6&&r.bottom-r.top<6){   // a click: the window under the pointer
       const w=document.elementFromPoint(o.at.x,o.at.y)?.closest('.win');
       if(!w)return {nothing:true};
+      fullWindow=true;
       const b=w.getBoundingClientRect();
       r={left:b.left,top:b.top,right:b.right,bottom:b.bottom};
     }
   }
   const layout=walk(r);
+  layout.fullWindow=fullWindow;
   if(!layout)return null;
   const flash=document.createElement('div');flash.className='snip-flash';document.body.appendChild(flash);setTimeout(()=>flash.remove(),400);
   return {layout};

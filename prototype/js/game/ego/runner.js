@@ -21,7 +21,7 @@ const {pname,form,L2,lang,who2}=EGO.T;
 const {store,unseenFrom}=EGO.F;
 const R=EGO.rules;
 const chat=(s,id)=>(s.chats&&s.chats[id])||[];
-let busy=false,lastWaiting=false,lastFailed=false,driven=false,lastAt=null;
+let busy=false,lastWaiting=false,lastFailed=false,driven=false,lastAt=null,activeAttempt=null;
 let cur=null;   // the step under way: {step, state, waiting (the event kind awaited now), failed}
 BUS.declare('ego.step.failed');
 // A driver that calls SESSION.beat (the page) lets the pulses of a dwell pass by itself. With none (a headless run) the runner lets them pass:
@@ -58,9 +58,32 @@ async function command(kind,pred,fn){
   return r;
 }
 
-// A lasting notice (8 s) through the shell (shell/notices.js).
-function notice(text){try{OS.notify({text,kind:'info',rank:4,ms:8000})}catch(e){}}
+// The next offer retires the preceding confirmation.
+function notice(text){try{OS.notify({text,kind:'info',rank:4,ms:4500,tag:'ego-step'})}catch(e){}}
 const newestCapture=s=>(s.archives||[]).find(a=>a&&a.kind==='snip'&&a.npc==='adam')||(s.archives||[]).find(a=>a&&a.kind==='snip')||null;
+// Current write intent. Shell handlers consult this at the final mutation point; reads and captures never expose one.
+const attempt=()=>activeAttempt;
+BUS.on('session.reset',()=>{activeAttempt=null});
+function beginAttempt(s,hint,a,npc,text){
+  const cap=a.type==='send_capture'?newestCapture(s):null;
+  const mid=a.subject?.startsWith('answer:')?a.subject.slice(7):null;
+  const rec={state:s,day:s.day,npc,matterId:hint?.matterId||hint?.deadline||(mid?'m:'+npc+':'+mid:null),text:String(text||''),type:a.type,
+    attachment:a.attachment??cap?.id??null,subject:a.type==='send_capture'?L2(s,'Rozmowa','Chat'):null};
+  const lines=chat(s,npc).slice(),touched=OS.input.touched;
+  const attached=rec.attachment&&(s.archives||[]).find(x=>x.id===rec.attachment&&x.kind==='snip');
+  rec.valid=()=>activeAttempt===rec&&!rec.committed&&!s.over&&s.day===rec.day&&s.contacts[npc]&&
+    OS.input.touched===touched&&(!rec.app||OS.top()===rec.app&&!OS.isMinimized(rec.app))&&
+    (rec.app!=='chat'||s.activeNpc===npc)&&!EGO.F.gone(s,npc)&&
+    (rec.type!=='say'||!WORLD.endedToday(s,npc))&&
+    lines.length===chat(s,npc).length&&lines.every((m,i)=>m===chat(s,npc)[i])&&
+    (!hint.current||hint.current())&&
+    (a.type!=='send_capture'||!!attached&&s.archives.includes(attached));
+  rec.committed=false;
+  // Called by the final game control after checking the field, before classification can observe the act.
+  rec.commit=()=>{rec.committed=true;R.setLast(s,hint,a,text)};
+  activeAttempt=rec;
+  return rec;
+}
 
 // The window of the messenger, on the person.
 function openChatFor(s,id){
@@ -86,74 +109,146 @@ async function reads(s,npc){
 const light=(name,o)=>OS.highlight(name,o);
 
 // Types the line and sends it. true = sent; null = the person has not answered yet (nothing was sent).
-async function says(s,npc,text){
-  if(!await reads(s,npc)||unseenFrom(s,npc).length)return false;   // never a line into a talk with lines the player has not read
+async function says(s,npc,text,writeAttempt){
+  if(!await reads(s,npc)||unseenFrom(s,npc).length||s.activeNpc!==npc||writeAttempt&&!writeAttempt.valid())return false;   // never a line into a talk with lines the player has not read
+  writeAttempt.app='chat';
+  if(OS.input.value('chat.box')){
+    OS.input.focus('chat.box');
+    notice(L2(s,'Masz już szkic. Dokończ go lub wyczyść pole.','You have a draft. Finish it or clear the field.'));
+    writeAttempt.explained=true;
+    return false;
+  }
   await light('win',{arg:'chat',ms:900});await light('chat.box',{ms:350});
-  if(!await command('input.done',d=>d.control==='chat.box',()=>OS.input.type('chat.box',text)))return false;
+  if(!writeAttempt.valid()||OS.input.value('chat.box'))return false;
+  if(!await command('input.done',d=>d.control==='chat.box',()=>OS.input.type('chat.box',text,{guard:writeAttempt.valid})))return false;
   await light('send',{ms:450});
+  if(writeAttempt&&!writeAttempt.valid())return false;
   const line=expect('line.added',d=>d.chat===npc&&d.who==='it'),queued=expect('reply.queued',d=>d.chat===npc);
+  if(writeAttempt&&!writeAttempt.valid()){line.cancel();queued.cancel();return false}
   OS.input.activate('send',undefined,{by:'ego'});
-  if(!line.seen()){line.cancel();queued.cancel();
+  if(!line.seen()||!writeAttempt.committed){line.cancel();queued.cancel();
+    if(!writeAttempt.valid()||OS.input.value('chat.box')!==text)return false;
+    writeAttempt.explained=true;
     notice(L2(s,form(npc,'nom')+' jeszcze nie odpisał'+(/a$/.test(pname(npc,false))?'a':'')+'. Poczekaj.',pname(npc,true)+' has not answered yet. Wait.'));
     return null}
   {const m=line.seen(),c=chat(s,npc);lastAt=m?c.findIndex(x=>x.id===m.data.id)+1:c.length}   // where the answer will stand: after the line just sent
   await got(queued);
   return true;
 }
-async function captures(s,npc){
+async function captures(s,npc,a,hint){
+  const day=s.day,touched=OS.input.touched;
   await openChatFor(s,npc);
   OS.balloon.hide();
   await light('win',{arg:'chat',ms:500});await light('win',{arg:'chat',ms:350,flash:true});
-  const did=await command('capture.done',null,()=>OS.capture({window:'chat'}));
-  if(did){await command('window.visible',d=>d.app==='archive',()=>OS.open('archive',{pick:'first'}));await light('win',{arg:'archive',ms:900})}
+  if(s.over||s.day!==day||s.activeNpc!==npc||OS.top()!=='chat'||OS.isMinimized('chat')||
+     OS.input.touched!==touched||(hint.current&&!hint.current())||
+     (hint.guide&&EGO.guide.guideHint(s)?.id!==hint.id))return false;
+  const old=s.hints?.lastAct,byNpc=s.hints?.acts?.[npc];
+  R.setLast(s,hint,a,'');
+  const assigned=s.hints.lastAct;
+  let did=false;
+  try{did=await command('capture.done',null,()=>OS.capture({window:'chat'}))}
+  finally{
+    if(!did&&s.hints?.lastAct===assigned){
+      if(old)s.hints.lastAct=old;else delete s.hints.lastAct;
+      if(byNpc)s.hints.acts[npc]=byNpc;else delete s.hints.acts[npc];
+    }
+  }
+  if(did&&!a.inspectLater){await command('window.visible',d=>d.app==='archive',()=>OS.open('archive',{pick:'first'}));await light('win',{arg:'archive',ms:900})}
   return did;
 }
-async function sendsCapture(s,npc,text,cap){
+async function sendsCapture(s,npc,text,cap,writeAttempt){
+  if(['mail.body','mail.subject','mail.attachment'].some(k=>OS.input.value(k))){
+    OS.focus('mail');
+    OS.input.focus('mail.body');
+    notice(L2(s,'Dokończ swoją wiadomość przed otwarciem nowej.','Finish your draft before opening a new message.'));
+    writeAttempt.explained=true;
+    return false;
+  }
   await command('window.visible',d=>d.app==='mail',()=>OS.open('mail'));
+  writeAttempt.app='mail';
+  if(!writeAttempt.valid())return false;
   OS.activate('newmail',{});
   await light('win',{arg:'mail',ms:900});
-  for(const [name,v] of [['mail.to',npc],['mail.subject',L2(s,'Rozmowa','Chat')],['mail.attachment',cap.id]])await OS.input.type(name,v,{pace:0});
-  await command('input.done',d=>d.control==='mail.body',()=>OS.input.type('mail.body',text||''));
+  if(writeAttempt&&!writeAttempt.valid())return false;
+  for(const [name,v] of [['mail.to',npc],['mail.subject',writeAttempt?.subject||L2(s,'Rozmowa','Chat')],['mail.attachment',writeAttempt?.attachment||cap.id]]){
+    if(writeAttempt&&!writeAttempt.valid())return false;
+    if(!await OS.input.type(name,v,{pace:0,...(writeAttempt?{guard:writeAttempt.valid}:{})}))return false;
+  }
+  if(writeAttempt&&!writeAttempt.valid())return false;
+  if(!await command('input.done',d=>d.control==='mail.body',()=>OS.input.type('mail.body',text||'',writeAttempt?{guard:writeAttempt.valid}:undefined)))return false;
   await light('mail.send',{ms:450});
-  await command('mail.sent',null,()=>OS.input.activate('mail.send'));
+  if(writeAttempt&&!writeAttempt.valid())return false;
+  const sent=expect('mail.sent',d=>d.to===npc&&d.attachment===writeAttempt?.attachment);
+  OS.input.activate('mail.send',undefined,{by:'ego'});
+  if(!sent.seen()||!writeAttempt.committed){sent.cancel();return false}
+  await got(sent);
   await command('window.visible',d=>d.app==='mail',()=>OS.refresh('mail'));   // the sent letter shows in Wysłane
   await light('win',{arg:'mail',ms:900});
   return true;
 }
-async function opens(s,a){
+async function opens(s,a,hint){
   const app=a.app||'chat';
   if(app==='ego'){OS.activate('ego.history',{only:'open'});await light('ego.log',{ms:900});return}
-  await command('window.visible',d=>d.app===app,()=>OS.open(app,{who:a.who,tab:a.tab,page:a.page,pick:a.pick,id:a.id}));
+  await command('window.visible',d=>d.app===app,()=>OS.open(app,{who:a.who,tab:a.tab,page:a.page,pick:a.pick,id:a.id,day:a.day}));
+  if(app==='chat'&&OS.top()==='chat'&&(!a.who||s.activeNpc===a.who)){
+    // The destination composer has now restored its own draft. Opening another question
+    // must not change which message the existing words were written for.
+    if(hint?.matterId&&a.who&&HINTS.replyChoices(s,a.who).id!==hint.matterId){
+      if(OS.input.value('chat.box')){
+        notice(L2(s,'Zachowano szkic. Wybierz pytanie w polu „Odpowiedź na”.','Draft kept. Choose the question in “Reply to”.'));
+      }else{
+        HINTS.selectReply(s,a.who,hint.matterId);
+        OS.refresh('chat');
+      }
+    }
+    OS.input.focus('chat.box');
+  }
   await light(a.ring?a.ring.name:'win',a.ring?{arg:a.ring.arg,ms:900}:{arg:app,ms:900});
 }
 async function time(s,name){
-  await command('control.activated',d=>d.name===name,()=>OS.activate(name,{}));
-  settle(s);
-  return true;
+  if(SESSION.held(s).length||R.deadline(s))return false;
+  const day=s.day,minute=s.minute;
+  let arrived=false;
+  const arrival=(e,st)=>{if(st===s)arrived=true};
+  BUS.on('reply.delivered',arrival);
+  BUS.on('day.closing',arrival);
+  try{
+    await command('control.activated',d=>d.name===name,()=>OS.activate(name,{}));
+    const moved=arrived||s.over||s.day!==day||s.minute!==minute;
+    if(moved)settle(s);
+    return moved;
+  }finally{BUS.off('reply.delivered',arrival);BUS.off('day.closing',arrival)}
 }
 
 // perform(state, hint|act): one step, through the same commands a player's hand makes. Resolves true when it did something.
 async function perform(s,hint,o={}){
   const a=hint&&(hint.act||(hint.type?hint:null));
-  if(!s||!a||!a.type||busy)return false;
+  // Session changes invalidate navigation and read actions as well as sends.
+  if(!s||!a||!a.type||busy||(hint.current&&!hint.current()))return false;
   busy=true;lastWaiting=false;lastFailed=false;cur={step:a.type,state:s,waiting:null,failed:false};
+  const text=lang(s)==='pl'?a.pl:a.en,npc=a.npc||a.to,ok=!!(npc&&s.contacts&&s.contacts[npc]);
+  const writing=ok&&(a.type==='say'||a.type==='send_capture');
+  const writeAttempt=writing?beginAttempt(s,hint,a,npc,text):null;
   try{
-    const text=lang(s)==='pl'?a.pl:a.en,npc=a.npc||a.to,ok=!!(npc&&s.contacts&&s.contacts[npc]);
     let did=false,waiting=false;
-    if(ok&&text&&(a.type==='say'||a.type==='send_capture'))R.setLast(s,hint,a,text);
-    else if(ok&&a.type==='capture')R.setLast(s,hint,a,'');
-    const say=async()=>{const r=await says(s,npc,text);if(r===null)waiting=true;else did=r};
+    if(writeAttempt&&!writeAttempt.valid())return false;
+    const say=async()=>{const r=await says(s,npc,text,writeAttempt);if(r===null)waiting=true;else did=r};
     if(a.type==='say'&&ok&&text)await say();
-    else if(a.type==='capture'&&ok)did=await captures(s,npc);
+    else if(a.type==='capture'&&ok)did=await captures(s,npc,a,hint);
     else if(a.type==='send_capture'&&ok){
-      const cap=newestCapture(s);
-      if(cap)did=await sendsCapture(s,npc,text,cap);
-      else if(text)await say();   // no capture yet: say the line in the chat
+      const cap=(s.archives||[]).find(x=>x&&x.id===writeAttempt?.attachment&&x.kind==='snip');
+      if(cap&&text)did=await sendsCapture(s,npc,text,cap,writeAttempt);
     }
     else if(a.type==='read'&&ok)did=await reads(s,npc);
     else if(a.type==='wait')did=await time(s,'time-wait');
     else if(a.type==='sleep')did=await time(s,'nextday');
-    else if(a.type==='open'){await opens(s,a);did=true}
+    else if(a.type==='open'){
+      await opens(s,a,hint);
+      did=hint.lesson?s.hints?.lessons?.[hint.lesson]===s.day:
+        a.app==='ego'?OS.dialog.isOpen('egoLog'):OS.top()===(a.app||'chat');
+      if(hint.matterId)return did;
+    }
     if(waiting){   // the person has not answered: the act is not spent; the autopilot lets time pass instead
       lastWaiting=true;
       if(o.auto)OS.activate('time-wait',{});
@@ -164,7 +259,8 @@ async function perform(s,hint,o={}){
       const h=s.hints=store(s)||{};delete h.last;   // the next hint comes at once, preferably for the same person
       if(ok&&a.type==='say'){h.focus={npc,day:s.day};R.awaitReply(s,npc,lastAt,R.whatOf(a));R.noteSaid(s,npc,a.subject)}   // EGO waits for the answer to this line
       else if(ok&&a.type==='send_capture')R.noteSaid(s,npc,a.subject);
-      if(ok){const n=who2(s,npc,'gen');
+      const visible=['say','read'].includes(a.type)&&OS.top()==='chat'&&s.activeNpc===npc;
+      if(ok&&!visible&&['capture','send_capture','say','read'].includes(a.type)){const n=who2(s,npc,'gen');
         notice(a.type==='capture'?L2(s,'Zrobione: zrzut rozmowy z '+form(npc,'ins'),'Done: capture of the chat with '+pname(npc,true)):
           a.type==='send_capture'?L2(s,'Zrobione: zrzut poszedł do '+n,'Done: the capture went to '+pname(npc,true)):
           a.type==='read'?L2(s,'Przeczytane: '+form(npc,'nom'),'Read: '+pname(npc,true)):
@@ -172,7 +268,14 @@ async function perform(s,hint,o={}){
     }
     return did;
   }catch(e){if(cur&&cur.failed)lastFailed=true;if(globalThis.EGO_DEBUG)console.error(e);return false}
-  finally{busy=false;cur=null}
+  finally{
+    if(writeAttempt&&activeAttempt===writeAttempt){
+      activeAttempt=null;
+      if(!writeAttempt.committed&&!writeAttempt.explained&&!s.over)
+        notice(L2(s,'Nie wysłano. Sprawdź odbiorcę i treść.','Nothing sent. Check the recipient and message.'));
+    }
+    busy=false;cur=null
+  }
 }
-return {perform,drive,settle,expect,command,busy:()=>busy,waited:()=>lastWaiting,failed:()=>lastFailed,status:()=>cur?{step:cur.step,waiting:cur.waiting,failed:cur.failed}:null,BEATS};
+return {perform,drive,settle,expect,command,attempt,newestCapture,busy:()=>busy,waited:()=>lastWaiting,failed:()=>lastFailed,status:()=>cur?{step:cur.step,waiting:cur.waiting,failed:cur.failed}:null,BEATS};
 })();

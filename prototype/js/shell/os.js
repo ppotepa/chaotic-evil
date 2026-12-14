@@ -8,7 +8,7 @@ globalThis.OS=globalThis.OS||{};
  *
  * Input and capture are services of the same view. A "control" is a NAME registered with OS.control, plus an optional argument (a contact, an
  * app, a capture); the view finds the field behind it (view.field(name,arg)), the page by a selector, a recording in memory.
- *   OS.input.type(name,text,{pace,arg})  types into the field, character by character (pace ms; 0 at once); a real keystroke in between
+ *   OS.input.type(name,text,{pace,arg,guard}) types into a field while the caller still owns it (pace ms, 0 at once). A real keystroke in between
  *                                        stops it; resolves true when all of it is in    OS.input.focus(name,arg)    OS.input.field(name,arg)
  *   OS.input.activate(name,arg)          presses the control (a click on the page, the registered function in a recording)
  *   OS.capture({window:app}|{region,at}|{pick:true})   keeps a window, a region, or lets the player select; the page walk is the view's
@@ -193,8 +193,8 @@ OS.input={
   value:(name,arg)=>{const f=fieldOrNull(name,arg);return f?f.value:null},
   async type(name,text,o={}){
     text=String(text===undefined||text===null?'':text);
-    let f=fieldOrNull(name,o.arg),ok=!!f;
-    if(f){
+    let f=fieldOrNull(name,o.arg),ok=!!f&&(!o.guard||o.guard());
+    if(ok){
       const pace=o.pace!==undefined?o.pace:view.pace?view.pace():25;
       if(!pace)view.set(f,text);
       else{
@@ -202,7 +202,7 @@ OS.input={
         for(let i=1;i<=text.length;i++){
           await view.pause(pace);
           f=fieldOrNull(name,o.arg);
-          if(!f||f.value!==text.slice(0,i-1)){ok=false;break}   // the player typed: stop
+          if(!f||f.value!==text.slice(0,i-1)||(o.guard&&!o.guard())){ok=false;break}
           view.set(f,text.slice(0,i));
         }
       }

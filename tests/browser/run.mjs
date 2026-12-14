@@ -1,7 +1,17 @@
 // Browser smoke suite over the Chrome DevTools Protocol. No dependencies.
-// Usage: npm run test:browser [-- --keep] ; env CHROME_PATH overrides the browser.
+// npm run test:demo uses the offline demo subset. CHROME_PATH overrides the browser.
 // Prints one line per scenario; screenshots go to tests/browser/out/ (git-ignored).
 import { spawn } from 'node:child_process';
+import { withTestBrowser, withTestPage } from './chrome.mjs';
+import { checkOffline, goOffline } from './offline.mjs';
+import { egoCases } from './ego-actions.mjs';
+import { organizeCases } from './ego-organize.mjs';
+import { collisionCases } from './ego-collision.mjs';
+import { detourCases } from './ego-detour.mjs';
+import { morningCases } from './ego-morning.mjs';
+import { egoFirst } from './ego-first.mjs';
+import { linkCases } from './ego-links.mjs';
+import { timeFeedbackCases } from './time-feedback.mjs';
 import assert from 'node:assert/strict';
 import { existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
@@ -16,33 +26,16 @@ const candidates = [process.env.CHROME_PATH,
   'C:/Program Files (x86)/Microsoft/Edge/Application/msedge.exe',
   '/Applications/Google Chrome.app/Contents/MacOS/Google Chrome',
   '/usr/bin/google-chrome', '/usr/bin/chromium', '/usr/bin/chromium-browser'].filter(Boolean);
+const demo = process.argv.includes('--demo');
+const requested = process.argv.slice(2).filter(a => !a.startsWith('--'));
 const chromePath = candidates.find(p => existsSync(p));
-if (!chromePath) { console.log('browser suite skipped: no Chrome or Edge found (set CHROME_PATH)'); process.exit(0); }
+if (!chromePath) { console.error('browser suite cannot run: no Chrome or Edge found (set CHROME_PATH)'); process.exit(1); }
 mkdirSync(out, { recursive: true });
 const sleep = ms => new Promise(r => setTimeout(r, ms));
+let nextPort = Math.floor(Math.random() * 90);
 
-let nextPort = Math.floor(Math.random() * 300);
-async function session(fn, url = page) {
-  const port = 9600 + (nextPort++ % 300);
-  const profile = mkdtempSync(join(tmpdir(), 'ce-chrome-'));
-  const chrome = spawn(chromePath, ['--headless=new', `--remote-debugging-port=${port}`, `--user-data-dir=${profile}`,
-    '--window-size=1366,800', '--no-first-run', '--no-default-browser-check', 'about:blank'], { stdio: 'ignore' });
-  let ws; const waiting = new Map(); const errors = []; let id = 0, onLoad = null;
-  try {
-    let targets = [];
-    for (let i = 0; i < 60 && !targets.length; i++) {
-      try { targets = (await (await fetch(`http://127.0.0.1:${port}/json/list`)).json()).filter(t => t.type === 'page'); } catch {}
-      if (!targets.length) await sleep(200);   // the browser is starting: nothing announces it
-    }
-    ws = new WebSocket(targets[0].webSocketDebuggerUrl);
-    await new Promise((r, j) => { ws.onopen = r; ws.onerror = j; });
-    ws.onmessage = ev => {
-      const m = JSON.parse(ev.data);
-      if (m.id && waiting.has(m.id)) { waiting.get(m.id)(m); waiting.delete(m.id); }
-      if (m.method === 'Page.loadEventFired' && onLoad) onLoad();
-      if (m.method === 'Runtime.exceptionThrown') errors.push(m.params.exceptionDetails.exception?.description?.split('\n')[0] || m.params.exceptionDetails.text);
-    };
-    const send = (method, params = {}) => new Promise(r => { const n = ++id; waiting.set(n, r); ws.send(JSON.stringify({ id: n, method, params })); });
+async function session(fn, url = page, testBrowser = null) {
+  const runPage = async ({ send, navigate, errors }) => {
     const evaluate = async expr => {
       const r = await send('Runtime.evaluate', { expression: expr, returnByValue: true, awaitPromise: true });
       if (r.result.exceptionDetails) throw new Error(r.result.exceptionDetails.exception?.description?.split('\n')[0]);
@@ -79,21 +72,30 @@ async function session(fn, url = page) {
     const key = (type, k, code) => send('Input.dispatchKeyEvent', { type, key: k, code, windowsVirtualKeyCode: code === 'PrintScreen' ? 44 : 27 });
     const shot = async name => { const r = await send('Page.captureScreenshot', { format: 'png' }); writeFileSync(join(out, name + '.png'), Buffer.from(r.result.data, 'base64')); };
     await send('Runtime.enable'); await send('Page.enable');
+    if (url === page) await goOffline(send);
     await send('Emulation.setDeviceMetricsOverride', { width: 1366, height: 800, deviceScaleFactor: 1, mobile: false });
-    const loaded = () => new Promise(r => { onLoad = r; });
-    const ready = async () => { await loaded(); await settle(`OS.dialog.isOpen('menu')`, 'dialog.opened', 'd.id==="menu"'); };
-    await send('Page.navigate', { url }); await ready();
-    await js('localStorage.clear()'); const again = ready(); await send('Page.reload'); await again;
+    const ready = async url => {
+      await navigate(url);
+      await settle(`OS.dialog.isOpen('menu')`, 'dialog.opened', 'd.id==="menu"');
+    };
+    await ready(url);
+    await js('localStorage.clear()'); await ready();
     const start = async lang => {
       await js(`window.SKIP_SETUP=true;state.intro=false;document.querySelector('[data-act="language"][data-lang="${lang}"]')?.click()`);
       await js(`document.querySelector('[data-act="new-game"]').click()`); await settle(`OS.dialog.isOpen('goalCard')`, 'dialog.opened', 'd.id==="goalCard"');
-      await js(`document.querySelector('[data-act="skipboot"]')?.click();document.querySelector('#goalCard')?.remove();state.tutorial=6;hideTutorial()`); await settle(`!OS.dialog.isOpen('goalCard')`, 'dialog.closed', 'd.id==="goalCard"');
+      await js(`document.querySelector('#goalCard [data-goal="skip"]')?.click()`); await settle(`!OS.dialog.isOpen('goalCard')`, 'dialog.closed', 'd.id==="goalCard"');
       await js('PRESENCE.speed=20');   // replies in tests come 20x faster than in play
     };
     const type = async text => { for (const ch of text) await send('Input.dispatchKeyEvent', { type: 'char', text: ch }); };
     const press = async (k, code, vk) => { await send('Input.dispatchKeyEvent', { type: 'rawKeyDown', key: k, code, windowsVirtualKeyCode: vk }); await send('Input.dispatchKeyEvent', { type: 'keyUp', key: k, code, windowsVirtualKeyCode: vk }); };
-    return await fn({ js, mouse, key, shot, start, errors, type, press, waitFor, step, settle, offered });
-  } finally { ws?.close(); chrome.kill(); await sleep(300); /* the browser is leaving: the profile folder is free when it is gone */ try { rmSync(profile, { recursive: true, force: true }); } catch {} }
+    if (url === page) await checkOffline(js);
+    const result = await fn({ js, mouse, key, shot, start, errors, type, press, waitFor, step, settle, offered });
+    if (url === page) await checkOffline(js);
+    return result;
+  };
+  return testBrowser
+    ? testBrowser.withTestPage(runPage, { offline: url === page })
+    : withTestPage(chromePath, runPage, { offline: url === page });
 }
 
 
@@ -109,13 +111,20 @@ async function startServer(stubText, delayMs = 0) {
   for (let i = 0; i < 50; i++) { try { if ((await fetch(url + 'api/health')).ok) break; } catch {} await sleep(150); }
   return { url, dataset: join(logDir, 'dataset'), stop: () => { child.kill(); try { rmSync(logDir, { recursive: true, force: true }); } catch {} } };
 }
-// RUIN_BROWSER_LLM=opencode|tokenharbor|claude|codex runs chatModel against a real provider (one or two real calls).
-const LIVE = process.env.RUIN_BROWSER_LLM || '';
+// A provider override applies only to a standalone, explicitly selected chatModel integration test.
+const LIVE = !demo && requested.length === 1 && requested[0] === 'chatModel' ? process.env.RUIN_BROWSER_LLM || '' : '';
 const MODEL_LINE = 'no czesc, wlasnie wrocilem z miasta';
 // Marek's opener (15:01, the first line of the game): a line typed before it would not lock the box
 const OPENER = "(state.chats.adam||[]).some(m=>m.week==='d0_adam_hi')";
 
 const scenarios = {
+  ...egoCases,
+  ...organizeCases,
+  ...collisionCases,
+  ...detourCases,
+  ...morningCases,
+  ...linkCases,
+  ...timeFeedbackCases,
   // Two captures of Marek: the stamps rise (NOTED!, then x2) and the archive card tells when, where, who, why and what it may mean.
   async archiveCard({ js, start, shot, waitFor, settle, step }) {
     await start('PL');
@@ -184,7 +193,7 @@ const scenarios = {
     await js(`TALK.add(state,{chat:'ania',who:'npc',at:'17:00',day:1,pair:['hej, masz chwilę?','hey, got a minute?'],source:'agenda'});HINTS.show(state,{chatId:null})`);
     await waitFor('hint.offered', 'd.id.startsWith("czytaj:ania")');
     const txt = await js(`document.querySelector('#egoHint')?.innerText||''`);
-    if (!/Ania/.test(txt) || !/Przeczytaj/.test(txt) || !/Zrób to/.test(txt)) throw new Error('the read offer: ' + txt);
+    if (!/Ania/.test(txt) || !/Przeczytaj/.test(await js("document.querySelector('#egoHint .ego-hint-do')?.innerText||''"))) throw new Error('the read offer: ' + txt);
     if (await js(`state.chats.ania.at(-1).seenAt!==null`)) throw new Error('the line was seen while the messenger was closed');
     await shot('read-first-offer-PL');
     await js(`document.querySelector('#egoHint .ego-hint-do').click()`);
@@ -194,7 +203,7 @@ const scenarios = {
     await settle(`BUS.log(state,{kind:'line.seen'}).some(e=>e.data.chat==='ania')`, 'line.seen', 'd.chat==="ania"', 15000);
     // the next offer comes after line.seen: every offer before it is a "read", at least one comes after it
     await settle(`(()=>{const r=BUS.log(state,{kind:'hint.offered'}).find(e=>/^czytaj:ania/.test(e.data.id)),s=BUS.log(state,{kind:'line.seen'}).find(e=>e.data.chat==='ania'&&e.seq>r.seq);return !!s&&BUS.log(state,{kind:'hint.offered'}).some(e=>e.seq>s.seq)})()`, 'hint.offered', null, 20000);
-    const order = await js(`(()=>{const r=BUS.log(state,{kind:'hint.offered'}).find(e=>/^czytaj:ania/.test(e.data.id)),s=BUS.log(state,{kind:'line.seen'}).find(e=>e.data.chat==='ania'&&e.seq>r.seq);return {seen:s.seq,early:BUS.log(state,{kind:'hint.offered'}).filter(e=>e.seq<s.seq&&!/^czytaj:/.test(e.data.id)).map(e=>e.data.id),taken:BUS.log(state,{kind:'hint.taken'}).some(e=>/^czytaj:ania/.test(e.data.id))}})()`);
+    const order = await js(`(()=>{const r=BUS.log(state,{kind:'hint.offered'}).find(e=>/^czytaj:ania/.test(e.data.id)),s=BUS.log(state,{kind:'line.seen'}).find(e=>e.data.chat==='ania'&&e.seq>r.seq);return {seen:s.seq,early:BUS.log(state,{kind:'hint.offered'}).filter(e=>e.seq>r.seq&&e.seq<s.seq&&!/^czytaj:/.test(e.data.id)).map(e=>e.data.id),taken:BUS.log(state,{kind:'hint.taken'}).some(e=>/^czytaj:ania/.test(e.data.id))}})()`);
     if (order.early.length) throw new Error('a step was offered before line.seen: ' + JSON.stringify(order));
     if (!order.taken) throw new Error('"Zrób to" did not finish the reading: ' + JSON.stringify(order));
     await shot('read-first-next-PL');
@@ -235,7 +244,7 @@ const scenarios = {
     let t = await text();
     if (!/^EGO/.test(t) || !/Jestem twoim EGO\. Rób, co mówię, a w piątek będą patrzeć tylko na ciebie\./.test(t)) throw new Error('the intro line: ' + t);
     if (/Okazja|Czytam|Uwaga|Tydzień/.test(t.split('\n')[0])) throw new Error('the header is a kind word: ' + t);
-    if (!/Zrób to/.test(t) || !/Pomiń/.test(t)) throw new Error('the balloon lacks Zrób to / Pomiń: ' + t);
+    if (!/Otwórz/.test(await js("document.querySelector('#egoHint .ego-hint-do')?.innerText||''")) || !/Pomiń/.test(t)) throw new Error('the balloon lacks Open / Skip: ' + t);
     if (/Wpisz|Type it/.test(t)) throw new Error('the balloon has a second button: ' + t);
     if (!await lit()) throw new Error('the messenger icon is not lit');
     await shot('guide-1-open-PL');
@@ -264,6 +273,14 @@ const scenarios = {
     if (!await js(`!!document.querySelector('.snip-layer')`)) throw new Error('snip layer did not open');
     await js('queueTutorial()'); await sleep(200);   // a real frame must paint the lit target before it is photographed
     await shot('guide-4b-click-the-window-PL');
+    const box = await js(`(()=>{const b=[...document.querySelectorAll('#win-chat .msg:not(.past)')].at(-1).getBoundingClientRect();return [b.left-5,b.top-4,b.right+5,b.bottom+4]})()`);
+    await mouse('mousePressed',box[0],box[1]);await mouse('mouseMoved',box[2],box[3]);await mouse('mouseReleased',box[2],box[3]);await waitFor('capture.done');
+    await offered('guide:capture:crop');
+    if(!/przycięty/.test(await text())||!await js('HINTS.guideOn(state)'))throw Error('cropped chat gave no retry guidance');
+    await held('retry after a crop');
+    await expectHighlight(js,'#traySnap','retry after a crop');
+    await shot('guide-4c-crop-retry-PL');
+    await mouse('mousePressed', ...btn); await mouse('mouseReleased', ...btn); await waitFor('capture.started');
     const w = await js(`(()=>{let b=document.querySelector('#win-chat').getBoundingClientRect();return [b.left+b.width/2,b.top+b.height/2]})()`);
     await mouse('mousePressed', ...w); await mouse('mouseReleased', ...w); await waitFor('capture.done');
     const a = await js(`(()=>{let a=state.archives[0];return a&&{npc:a.npc,omitted:a.omitted,partial:a.partial}})()`);
@@ -272,16 +289,15 @@ const scenarios = {
     await offered('guide:card');
     await held('the card step'); await shot('guide-5-card-PL');
     await js(`document.querySelector('.deskicon[data-open="archive"]').click()`);
-    // 6. Czekaj until the evening; the guide ends and sleep is not offered before 20:00
-    await offered('guide:evening');
-    await shot('guide-6-evening-PL');
-    if (await js('state.minute') >= 20 * 60) throw new Error('already evening');
-    for (let i = 0; i < 80 && await js('state.minute<20*60'); i++) { await js(`document.querySelector('#waitBtn').click()`); }
-    await settle(`state.tutorial===6&&!HINTS.guideOn(state)`, 'hint.dismissed', null, 8000).catch(() => {});
-    if (await js('state.tutorial') !== 6 || await js('HINTS.guideOn(state)')) throw new Error('the guide did not end at the evening');
+    await step(3);
+    if(!await js('HINTS.guideOn(state)'))throw new Error('merely opening the archive completed the lesson');
+    await js(`document.querySelector('#win-archive [data-archive]').click()`);
+    await step(3);
+    await shot('guide-6-handoff-PL');
+    if(!await js('state.hints.guide.inspectedId===state.archives[0].id&&state.tutorial===6&&!HINTS.guideOn(state)'))throw new Error('guide did not finish on inspecting the capture');
     if (!await js('state.hints.tally.shown>=6')) throw new Error('tally: ' + await js('JSON.stringify(state.hints.tally)'));
     // Esc closes the balloon
-    await js(`document.querySelector('#egoHint')?.classList.remove('hidden')`);
+    await settle('OS.balloon.shown()','balloon.shown');
     await js(`document.dispatchEvent(new KeyboardEvent('keydown',{key:'Escape'}))`);
     if (!await js(`document.querySelector('#egoHint').classList.contains('hidden')`)) throw new Error('Esc did not close the balloon');
     if (errors.length) throw new Error('page errors: ' + errors.join('; '));
@@ -303,6 +319,55 @@ const scenarios = {
     if (await js('state.minute') === m) throw new Error('the clock does not run after Pomiń');
     return 'Pomiń ends the guide; tail ' + tail.tail;
   },
+  // Offline Wait must settle the actual reply obligation, then clear the chat's typing and unread indicators.
+  async offlineWaitPL(ctx) { return offlineWait(ctx, 'PL'); },
+  async offlineWaitEN(ctx) { return offlineWait(ctx, 'EN'); },
+  // Sunday mail lesson: opening another letter is not enough; the club's dues letter is the actual target.
+  async sundayLessonMail({ js, start, waitFor, settle }) {
+    await js('window.QUICK_BOOT=true');
+    await start('PL');
+    for (let day = 0; day < 2; day++) {
+      await js(`document.querySelector('#nextDayBtn').click()`);
+      await settle(`!!document.querySelector('#daySummary')`, 'dialog.opened', 'd.id==="daySummary"');
+      await js(`document.querySelector('#daySummary [data-ds="ok"]').click()`);
+      await waitFor('dialog.closed', 'd.id==="daySummary"');
+    }
+    if (await js('state.day') !== 2) throw new Error('did not reach Sunday through the time control');
+    for (let i = 0; i < 8 && await js(`state.day===2&&!state.mail.some(m=>m.week==='w2_1700_club_club_dues')`); i++) await js(`document.querySelector('#waitBtn').click()`);
+    if (await js('state.day') !== 2) throw new Error('Wait moved past Sunday before the dues lesson could be inspected');
+    if (!await js(`state.mail.some(m=>m.week==='w2_1700_club_club_dues')`)) throw new Error('Sunday Wait did not deliver the club dues letter');
+    await js(`document.querySelector('.deskicon[data-open="mail"]').click()`);
+    await waitFor('window.visible', 'd.app==="mail"');
+    const dues = await js(`state.mail.find(m=>m.week==='w2_1700_club_club_dues')?.id||null`);
+    if (!dues) throw new Error('the actual dues letter is missing');
+    const wrong = await js(`Array.from(document.querySelectorAll('#win-mail .mailrow')).find(b=>b.dataset.mail!==${JSON.stringify(dues)})?.dataset.mail||null`);
+    if (!wrong) throw new Error('no earlier letter available as a wrong target');
+    await js(`document.querySelector('#win-mail .mailrow[data-mail="${wrong}"]').click()`);
+    if (await js('state.hints.lessons?.mail') !== undefined) throw new Error('opening the wrong Sunday letter earned lesson credit');
+    await js(`document.querySelector('#win-mail .mailrow[data-mail="${dues}"]').click()`);
+    if (await js('state.hints.lessons?.mail') !== 2) throw new Error('inspecting the club dues letter did not earn Sunday mail credit');
+    const letter = await js(`document.querySelector('#win-mail .mailread').innerText`);
+    if (!/składk/i.test(letter) || !/piątk/i.test(letter)) throw new Error('selected letter does not show the dues deadline: ' + letter);
+    for(let d=2;d<7;d++){
+      await js(`document.querySelector('#nextDayBtn').click()`);
+      await settle(`!!document.querySelector('#daySummary')`, 'dialog.opened', 'd.id==="daySummary"');
+      await js(`document.querySelector('#daySummary [data-ds="ok"]').click()`);
+      await waitFor('dialog.closed','d.id==="daySummary"');
+    }
+    const friday=await js(`(()=>{
+      for(let i=0;i<20&&state.minute<1050&&!state.over;i++)document.querySelector('#waitBtn').click();
+      return {day:state.day,min:state.minute,text:document.querySelector('#egoHint:not(.hidden) .ego-hint-text')?.innerText};
+    })()`);
+    if(friday.day!==7||friday.min!==1050||!/18:00.*forum/.test(friday.text))throw Error('missing immediate meeting warning '+JSON.stringify(friday));
+    return 'Sunday dues letter checked, Friday meeting warning shown at 17:30';
+  },
+  // Follow the public guide through archive inspection; the next instruction must hand off to Matters.
+  async handoffWaitPL(ctx) { return guideHandoff(ctx, 'PL', 'wait'); },
+  async handoffDoPL(ctx) { return guideHandoff(ctx, 'PL', 'do'); },
+  async handoffWaitEN(ctx) { return guideHandoff(ctx, 'EN', 'wait'); },
+  async handoffDoEN(ctx) { return guideHandoff(ctx, 'EN', 'do'); },
+  async distractedPL(ctx) { return guideHandoff(ctx, 'PL', 'distracted'); },
+  async distractedEN(ctx) { return guideHandoff(ctx, 'EN', 'distracted'); },
   // PrtSc tray button, drag over the first message, click a window, Print Screen and Escape.
   async capture({ js, mouse, key, shot, start, waitFor, settle }) {
     await start('PL');
@@ -364,15 +429,15 @@ const scenarios = {
     if (!Number.isFinite(due)) throw new Error('no due minute in the queue: ' + due);
     await js(`document.querySelector('#waitBtn').click()`);
     await settle(`document.querySelector('#waitBtn').textContent.trim()==='czekam…'||SESSION.held(state).includes('reply')`, 'notice.raised', null, 6000).catch(() => { throw new Error('button never showed czekam…: ' + 'held=') });
-    const mid = await js(`({label:document.querySelector('#waitBtn').textContent.trim(),held:SESSION.held(state)})`);
+    const mid = await js(`({label:document.querySelector('#waitBtn').textContent.trim(),title:document.querySelector('#waitBtn').title,disabled:document.querySelector('#waitBtn').disabled,held:SESSION.held(state)})`);
     await shot('skip-wait');
-    if (mid.label !== 'czekam…' || !mid.held.includes('reply')) throw new Error('mid-wait: ' + JSON.stringify(mid));
+    if (mid.label !== 'czekam…' || !mid.held.includes('reply') || !mid.disabled || !/Marek/.test(mid.title) || !/odpowiedź/i.test(mid.title)) throw new Error('mid-wait cause/control: ' + JSON.stringify(mid));
     await settle(`state.chats.adam.length>${sentAt}&&state.chats.adam.at(-1).who==='npc'`, 'reply.delivered', 'd.chat==="adam"', 15000);
-    const r = await js(`(()=>{const c=state.chats.adam,m=c.at(-1);return {stamp:m.day*1440+m.min,day:m.day,min:m.min,now:state.day*1440+state.minute,label:document.querySelector('#waitBtn').textContent.trim(),held:SESSION.held(state),between:c.slice(${sentAt}-1,-1).filter(x=>x.who==='npc').length,text:msgtext(m)}})()`);
+    const r = await js(`(()=>{const c=state.chats.adam,m=c.at(-1),b=document.querySelector('#waitBtn');return {stamp:m.day*1440+m.min,day:m.day,min:m.min,now:state.day*1440+state.minute,label:b.textContent.trim(),disabled:b.disabled,held:SESSION.held(state),between:c.slice(${sentAt}-1,-1).filter(x=>x.who==='npc').length,text:msgtext(m)}})()`);
     await shot('skip-after');
     if (r.stamp !== due) throw new Error('stamp ' + r.stamp + ' != due ' + due + ' ' + JSON.stringify(r));
     if (r.between) throw new Error('a scripted line stands between: ' + JSON.stringify(r));
-    if (!/^CZEKAJ/.test(r.label)) throw new Error('label not back: ' + JSON.stringify(r));
+    if (!/^CZEKAJ/.test(r.label) || r.disabled) throw new Error('label/control not restored: ' + JSON.stringify(r));
     if (r.now - due > 2) throw new Error('clock ran past due: ' + JSON.stringify(r));
     return `due ${due}, stamp ${r.stamp}, now ${r.now}, mid label "${mid.label}", after "${r.label}"`;
   },
@@ -490,17 +555,23 @@ const scenarios = {
     const btns = await js(`[...document.querySelectorAll('#egoLog .ego-matter-do')].map(b=>b.textContent)`);
     const head = await js(`document.querySelector('#egoLog .ego-matters-head')?.textContent`);
     const states = await js(`[...document.querySelectorAll('#egoLog .ego-matter')].map(r=>r.dataset.state)`);
-    if (head !== 'Sprawy' || !btns.includes('Zrób to') || !btns.includes('Przeczytaj') || !states.includes('done')) throw new Error('no matters: ' + JSON.stringify({ head, rows, btns, states }));
+    if (!head?.includes('Sprawy') || !btns.some(t=>/^Wyślij/.test(t)) || !btns.includes('Przeczytaj') || !states.includes('done')) throw new Error('no matters: ' + JSON.stringify({ head, rows, btns, states }));
     if (await js(`document.querySelectorAll('#egoLog .ego-matter[data-state="unread"]').length`) !== 1) throw new Error('two unread lines of one person are not one row');
     if (!/\+1/.test(await js(`document.querySelector('#egoLog .ego-matter[data-state="unread"] .ego-matter-more')?.textContent||''`))) throw new Error('no +N after the name');
     if (await js(`document.querySelector('#trayEgo').dataset.unseen`) === '0') throw new Error('the tray count is 0');
     await shot('matters-list');
-    const before = await js(`JSON.stringify([Object.values(state.chats).reduce((n,l)=>n+l.filter(m=>m.who==='me').length,0),state.activeNpc,OS.isOpen?OS.isOpen('chat'):0])`);
-    await js(`document.querySelector('#egoLog .ego-matter[data-state="open"] .ego-matter-do').click()`);
-    await waitFor('dialog.closed', 'd.id==="egoLog"');
-    if (await js(`OS.dialog.isOpen('egoLog')`)) throw new Error('the list stays open after the button');
-    const after = await js(`JSON.stringify([Object.values(state.chats).reduce((n,l)=>n+l.filter(m=>m.who==='me').length,0),state.activeNpc,OS.isOpen?OS.isOpen('chat'):0])`);
-    return `rows ${rows}, buttons ${btns.join('/')}; states ${states.join('/')}; ${before} -> ${after}`;
+    const sent = () => js("Object.entries(state.chats).flatMap(([chat,l])=>l.filter(m=>m.who==='it').map(m=>({chat,id:m.id,actor:m.source,text:m.text})))");
+    const before = await sent();
+    const target = await js(`HINTS.matters(state).find(m=>m.who===${JSON.stringify(who[0])}&&m.act?.type==='say')`);
+    assert.ok(target, 'the first question has an offered answer');
+    await js(`document.querySelector('#egoLog [data-matter="${target.id}"] .ego-matter-do').click()`);
+    await waitFor('player.sent', 'd.chat===' + JSON.stringify(target.who) + '&&d.by==="ego"');
+    const after = await sent();
+    const added = after.filter(m=>!before.some(b=>b.id===m.id&&b.chat===m.chat));
+    assert.equal(added.length,1);
+    assert.deepEqual(added[0],{chat:target.who,id:added[0].id,actor:'ego',text:target.act.pl.trim()});
+    assert.equal(await js(`HINTS.matters(state).find(x=>x.id===${JSON.stringify(target.id)})?.state`),'done_for_you');
+    return `rows ${rows}, ${btns.join('/')}, confirmed one EGO answer to ${target.who}`;
   },
   // The two figures: devil for a draft that works on a person, angel for a kind line, none for small talk.
   async figure({ js, start, shot, type, settle, step }) {
@@ -525,12 +596,14 @@ const scenarios = {
   },
   async egoDoIt({ js, start, shot, waitFor, settle, step }) {
     await start('PL');
-    await js(`state.ui={booting:false};state.day=1;state.minute=20*60;state.hints={shown:{}};state.settings={autopilot:false};document.querySelector('#egoHint')?.remove();
+    // Isolate the positive send. Moving state to day 1 without consuming day 0's queue would inject
+    // a batch of overdue chat lines during typing. Incoming-line interruption has its own negative test.
+    await js(`PULSE.stop();state.ui={booting:false};state.day=1;state.minute=20*60;state.hints={shown:{}};state.settings={autopilot:false};document.querySelector('#egoHint')?.remove();
       for(const l of Object.values(state.chats))for(const m of l)if(m.seenAt===null)m.seenAt={day:0,minute:0};
       let h=null;for(let i=0;i<14&&!(h&&/^okazja:boast/.test(h.id));i++){state.minute=20*60+i*30;h=HINTS.show(state,{chatId:null})}window.__h=h;!!h`);
     await waitFor('hint.offered', 'd.id.startsWith("okazja:boast")');
     const hint = await js(`({id:window.__h&&window.__h.id,npc:window.__h&&window.__h.act&&window.__h.act.npc,type:window.__h&&window.__h.act&&window.__h.act.type,btn:!!document.querySelector('#egoHint .ego-hint-do'),wpisz:/Wpisz|Type it/.test(document.querySelector('#egoHint')?.innerText||''),label:document.querySelector('#egoHint .ego-hint-do')?.textContent})`);
-    if (!hint.btn || hint.label !== 'Zrób to' || hint.wpisz || hint.type !== 'say') throw new Error('hint without its one button: ' + JSON.stringify(hint));
+    if (!hint.btn || !/^Wyślij/.test(hint.label) || hint.wpisz || hint.type !== 'say') throw new Error('hint does not disclose that it will send: ' + JSON.stringify(hint));
     if (!await js(`!!document.querySelector('#egoHint .ego-hint-title svg')`)) throw new Error('no figure in the balloon title');
     await shot('balloon-figure');
     const before = await js(`state.chats['${hint.npc}'].filter(m=>m.who==='it').length`);
@@ -546,7 +619,8 @@ const scenarios = {
     if (!await js(`HINTS.history(state,'pl')[0].items.some(e=>e.done_for_you)`)) throw new Error('history misses done_for_you');
     await shot('ego-doit-PL');
     await js(`document.querySelector('#trayEgo').click()`);
-    const log = await js(`document.querySelector('#egoLog').innerText`);
+    await js(`document.querySelector('#egoLog [data-tab="history"]')?.click()`);
+    const log = await js(`document.querySelector('#egoLog [data-list="history"]').innerText`);
     if (!/zrobione za ciebie/.test(log)) throw new Error('history popup lacks "zrobione za ciebie"');
     await js(`document.dispatchEvent(new KeyboardEvent('keydown',{key:'Escape'}))`);
     return 'Zrób to typed and sent: ' + String(line).slice(0, 40);
@@ -632,6 +706,124 @@ const scenarios = {
     return 'four skies';
   }
 };
+
+async function offlineWait({ js, start, type, press, waitFor, settle }, lang) {
+  const tag = lang === 'PL' ? 'PL' : 'EN';
+  await start(lang);
+  await js(`document.querySelector('.deskicon[data-open="chat"]').click()`);
+  await waitFor('window.visible', 'd.app==="chat"');
+  await settle(OPENER, 'line.added', 'd.chat==="adam"&&d.who==="npc"', 20000);
+  await js(`document.querySelector('#chatInput').focus()`);
+  await type(lang === 'PL' ? 'hej, masz chwilę?' : 'hey, got a minute?');
+  await press('Enter', 'Enter', 13);
+  await waitFor('player.sent', 'd.chat==="adam"');
+  const before = await js(`({held:SESSION.held(state),typing:!!document.querySelector('#win-chat .typing.on'),awaiting:state.chats.adam.some(m=>m.awaitingReply),at:state.chats.adam.length})`);
+  if (!before.awaiting && !before.typing) throw new Error(tag + ': no reply obligation or typing state was visible after send: ' + JSON.stringify(before));
+  if (before.held.length && !before.held.includes('reply')) throw new Error(tag + ': Wait is blocked for an unrelated reason while the reply is typing: ' + JSON.stringify(before));
+  await js(`document.querySelector('#win-chat [data-window="min"]').click()`);
+  await js(`document.querySelector('#waitBtn').click()`);
+  await settle(`state.chats.adam.length>${before.at}&&state.chats.adam.at(-1).who==='npc'&&!state.chats.adam.some(m=>m.awaitingReply)`, 'reply.delivered', 'd.chat==="adam"', 15000)
+    .catch(e => { throw new Error(tag + ': offline Wait did not deliver the owed reply: ' + e.message); });
+  const after = await js(`({held:SESSION.held(state),typing:!!document.querySelector('#win-chat .typing.on'),reply:state.chats.adam.at(-1).who,week:state.chats.adam.at(-1).week,awaiting:state.chats.adam.some(m=>m.awaitingReply),pending:pending.has('adam'),title:document.querySelector('#win-chat .titletext').innerText.trim(),minimized:document.querySelector('#win-chat').classList.contains('minimized')})`);
+  if (after.held.includes('reply') || after.typing || after.reply !== 'npc' || !after.minimized) throw new Error(tag + ': offline Wait left a stale reply hold/typing state: ' + JSON.stringify(after));
+  if (!/\(\s*\d+\s*\)/.test(after.title)) throw new Error(tag + ': the new reply has no visible unread badge while the chat is minimized: ' + JSON.stringify(after));
+  await js(`document.querySelector('.deskicon[data-open="chat"]').click()`);
+  await waitFor('window.visible', 'd.app==="chat"');
+  const opened = await js(`({title:document.querySelector('#win-chat .titletext').innerText.trim(),minimized:document.querySelector('#win-chat').classList.contains('minimized')})`);
+  if (opened.minimized || /\(\s*\d+\s*\)/.test(opened.title)) throw new Error(tag + ': reopening the chat did not clear its unread badge: ' + JSON.stringify(opened));
+  return tag + ' offline Wait delivered the owed line and cleared reply status';
+}
+
+async function guideHandoff({ js, type, press, shot, waitFor, settle, step, offered }, lang, action) {
+  const region=lang==='PL'?'PL':'US',tag=lang+'-'+action;
+  const distracted=action==='distracted';
+  const click=sel=>js(`document.querySelector(${JSON.stringify(sel)}).click()`);
+  const take=()=>click('#egoHint:not(.hidden) .ego-hint-do');
+  const text=()=>js("document.querySelector('#egoHint:not(.hidden) .ego-hint-text')?.innerText||''");
+  // Budget 120 words/min for the current instruction plus three seconds to decide.
+  const readHint=async()=>{
+    const line=await text();
+    if(!line)throw Error(tag+' has no visible instruction');
+    await step(Math.ceil(line.trim().split(/\s+/).length/2)+3);
+    if(await text()!==line)throw Error(tag+' lost the instruction while reading: '+line);
+  };
+  await js(`window.SKIP_SETUP=true;window.QUICK_BOOT=true;state.intro=false;document.querySelector('[data-act="language"][data-lang="${region}"]').click()`);
+  await click('[data-act="new-game"]');
+  await settle("!!document.querySelector('#goalCard')",'dialog.opened','d.id==="goalCard"');
+  await js(`WORLD.ensure(state).seed='demo-3';SETTINGS.set('textSize',${action==='do'?130:100})`);
+  if(!await js(`SETTINGS.get('region')==='${region}'`))throw Error('wrong locale '+tag);
+  await click('#goalCard button');await step(5);
+  await offered('guide:open');
+  if(distracted){
+    await readHint();
+    const before=await text();
+    await click('#egoHint .ego-hint-x');
+    if(await text())throw Error(tag+' could not dismiss the hint');
+    await click('#trayEgo');
+    if(await text()!==before)throw Error(tag+' could not recover the guide from the tray');
+  }
+  await click('.deskicon[data-open="chat"]');await step(5);
+  await offered('guide:answer');
+  if(distracted)await readHint();
+  if(!await js("document.querySelector('#waitBtn').disabled&&/EGO/.test(document.querySelector('#waitBtn').title)"))throw Error('guide hold not explained');
+  await take();await waitFor('player.sent','d.chat==="adam"');await step(2);
+  await offered('guide:reply');
+  const advance=async()=>{if(action==='do')await take();else await click('#waitBtn');await step(5)};
+  await advance();
+  await offered('guide:wait');
+  if(!await js("state.chats.adam.at(-1).source.startsWith('reply.')"))throw Error('Marek reply missing before files');
+  await advance();
+  await offered('guide:capture');
+  if(distracted)await readHint();
+  await step(3);
+  if(await js("!!document.querySelector('[data-contact=adam] .unread')"))throw Error('stale badge under guide hold');
+  await take();await waitFor('capture.done');await step(2);
+  await offered('guide:card');
+  if(distracted){
+    const before=await js('state.minute');
+    await click('.deskicon[data-open="mail"]');
+    await readHint();
+    if(!await js(`OS.top()==='mail'&&HINTS.guideOn(state)&&!state.hints.guide.inspectedId&&state.minute===${before}`))
+      throw Error(tag+' opening mail advanced the archive lesson or the clock');
+  }
+  if(action==='do')await take();
+  else{
+    await click('.deskicon[data-open="archive"]');await step(2);
+    if(!await js('HINTS.guideOn(state)'))throw Error('wrong archive credit');
+    await click('#win-archive [data-archive]');
+  }
+  await step(3);
+  if(await js('HINTS.guideOn(state)||!state.hints.guide.inspectedId'))throw Error('guide survived inspection');
+  if(await js("!!document.querySelector('#ego.pop, .ptoast[data-tag=saved-capture]')"))throw Error('capture feedback still covers the archive');
+  if(/Moje dokumenty|My Documents|wait until evening|czekaj do wieczora/i.test(await text()))throw Error('obsolete guide instruction');
+  for(let i=0;i<10&&!/Piotr.*19:00/i.test(await text());i++){
+    await click('#waitBtn');await step(2);
+    if(await js('state.minute>=1140'))throw Error(tag+' lost question before warning');
+  }
+  if(!/Piotr.*19:00/i.test(await text()))throw Error(tag+' missing timed question: '+await text());
+  if(distracted){
+    await readHint();
+    const offer=await js("document.querySelector('#egoHint .ego-hint-do')?.dataset.offer");
+    const skipped=await js(`(()=>{const t=state.minute;for(let i=0;i<4;i++)document.querySelector('#waitBtn').click();return state.minute-t})()`);
+    if(skipped!==0||!/Piotr.*19:00/i.test(await text()))throw Error(tag+' repeated Wait lost Piotr');
+    if(!offer||offer!==await js("document.querySelector('#egoHint .ego-hint-do')?.dataset.offer"))throw Error(tag+' repeated Wait replaced the same deadline choice');
+  }
+  // The pulse is stopped. Let the CSS flash and balloon entrance finish before capturing the text.
+  await js("Promise.allSettled(document.getAnimations().filter(a=>a.effect.getComputedTiming().endTime<=1200).map(a=>a.finished)).then(()=>true)");
+  await shot('first-choice-'+tag);
+  const t=await js('state.minute');await click('#waitBtn');
+  if(await js('state.minute')>t+1)throw Error('unacknowledged deadline skipped');
+  await take();await step(5);
+  await settle(`state.activeNpc==='piotr'&&OS.top()==='chat'&&!document.querySelector('#chatInput').readOnly`, 'window.visible');
+  if(action==='do'){
+    await step(3);
+    await expectHighlight(js,'#chatInput',tag+' Piotr after reading');
+    await take();
+  }
+  else{await js("document.querySelector('#chatInput').focus()");await type(region==='PL'?'moim zdaniem warto':'I think so');await press('Enter','Enter',13)}
+  await settle("state.chats.piotr.some(m=>m.who==='it')&&state.minute<1140",'player.sent','d.chat==="piotr"');
+  return tag+' inspected the source and answered Piotr before 19:00';
+}
 
 async function minuteZero({ js, shot, start, errors, waitFor, settle }, lang) {
   const en = lang !== 'PL', tag = en ? 'EN' : 'PL';
@@ -742,21 +934,31 @@ const WORDS_EN_OUT = [
   [/[ąćęłńóśźżĄĆĘŁŃÓŚŹŻ]/, 'Polish letters'],
 ];
 // Plays two days like a newcomer (EGO's "Zrób to", Czekaj, Idź spać) and keeps every line of text it sees.
-async function playTwoDays({ js, waitFor, step }, seen) {
+async function playTwoDays({ js }, seen) {
   const take = async () => { for (const t of await js(SEE_TEXT)) seen.add(t); };
   const t0 = Date.now();
-  while (Date.now() - t0 < 120000) {
-    const s = await js(`({day:state.day,min:state.minute,over:!!state.over,ds:!!document.querySelector('#daySummary'),goal:!!document.querySelector('#goalCard'),hdo:!!document.querySelector('#egoHint:not(.hidden) .ego-hint-do'),wait:(b=>!!b&&!b.disabled)(document.querySelector('#waitBtn')),sleep:(b=>!!b&&!b.disabled)(document.querySelector('#nextDayBtn'))})`);
+  let actions = 0;
+  await js('PULSE.stop()');
+  try {
+    while (Date.now() - t0 < 15000 && actions < 900) {
+      const s = await js(`({day:state.day,min:state.minute,over:!!state.over,ds:!!document.querySelector('#daySummary'),goal:!!document.querySelector('#goalCard'),hdo:!!document.querySelector('#egoHint:not(.hidden) .ego-hint-do'),hwork:!!document.querySelector('#egoHint:not(.hidden)')?.classList.contains('working'),wait:(b=>!!b&&!b.disabled)(document.querySelector('#waitBtn')),sleep:(b=>!!b&&!b.disabled)(document.querySelector('#nextDayBtn'))})`);
+      await take();
+      if (s.day >= 2 || s.over) break;
+      if (s.ds) await js(`document.querySelector('#daySummary [data-ds="ok"]')?.click()`);
+      else if (s.goal) await js(`document.querySelector('#goalCard button')?.click()`);
+      else if (s.hdo && !s.hwork) await js(`document.querySelector('#egoHint .ego-hint-do')?.click()`);
+      else if (s.hwork) await js('PULSE.step()');
+      else if (s.min >= 20 * 60 && s.sleep) await js(`document.querySelector('#nextDayBtn').click()`);
+      else if (s.wait) await js(`document.querySelector('#waitBtn').click()`);
+      else await js('PULSE.step()');
+      actions++;
+    }
     await take();
-    if (s.day >= 2 || s.over) break;
-    if (s.ds) { await js(`document.querySelector('#daySummary [data-ds="ok"]')?.click()`); await waitFor('dialog.closed', 'd.id==="daySummary"'); continue; }
-    if (s.goal) { await js(`document.querySelector('#goalCard button')?.click()`); await waitFor('dialog.closed', 'd.id==="goalCard"'); continue; }
-    if (s.hdo) { await js(`document.querySelector('#egoHint .ego-hint-do')?.click()`); await waitFor('hint.taken', null, 8000).catch(() => {}); continue; }
-    if (s.min >= 20 * 60 && s.sleep) { await js(`document.querySelector('#nextDayBtn').click()`); await waitFor('power.up', null, 8000).catch(() => {}); continue; }
-    if (s.wait) { await js(`document.querySelector('#waitBtn').click()`); continue; }
-    await step(3);   // nothing to press: three beats by hand
+    const end = await js(`({day:state.day,minute:state.minute,started:state.started,held:SESSION.held(state),tutorial:state.tutorial,ui:state.ui,goal:!!document.querySelector('#goalCard'),summary:!!document.querySelector('#daySummary'),hint:document.querySelector('#egoHint:not(.hidden) .ego-hint-text')?.innerText||'',working:!!document.querySelector('#egoHint:not(.hidden)')?.classList.contains('working'),wait:!document.querySelector('#waitBtn')?.disabled,sleep:!document.querySelector('#nextDayBtn')?.disabled})`);
+    if (end.day < 2) throw new Error(`two-day word scan stalled after ${actions} actions: ${JSON.stringify(end)}`);
+  } finally {
+    await js('PULSE.resume()');
   }
-  await take();
 }
 async function seeEverything(ctx, seen) {
   const { js, waitFor } = ctx, take = async () => { for (const t of await js(SEE_TEXT)) seen.add(t); };
@@ -875,23 +1077,83 @@ Object.assign(scenarios, {
   },
 });
 
-const only = process.argv.slice(2).filter(a => !a.startsWith('--'));
+async function expectHighlight(js,selector,context){
+  // Wait for this frame's geometry and any transition from the previous control.
+  const ok=await js(`(async()=>{
+    await new Promise(r=>requestAnimationFrame(()=>requestAnimationFrame(r)));
+    const box=document.querySelector('#tutorialFocus'),field=document.querySelector(${JSON.stringify(selector)});
+    await Promise.allSettled(box.getAnimations().filter(a=>a.effect.getComputedTiming().endTime<=1200).map(a=>a.finished));
+    const a=box.getBoundingClientRect(),b=field.getBoundingClientRect();
+    return a.width>0&&b.width>0&&Math.abs(a.left+a.width/2-b.left-b.width/2)<8&&Math.abs(a.top+a.height/2-b.top-b.height/2)<8;
+  })()`);
+  if(!ok)throw Error(context+' highlight missed '+selector);
+}
+
+// Long, real-time reading runs are explicit so routine smoke tests stay short.
+const firstEvening = process.argv.includes('--first-evening');
+const offline = process.argv.includes('--offline');
+if (firstEvening || requested.some(n => Object.hasOwn(egoFirst, n))) Object.assign(scenarios, egoFirst);
+const demoScenarios = [
+  'offlineWaitPL', 'offlineWaitEN', 'handoffWaitPL', 'handoffWaitEN', 'handoffDoPL', 'handoffDoEN',
+  'distractedPL', 'distractedEN', 'guideSkip', 'sundayLessonMail'
+];
+const liveScenarios = new Set(['chatModel', 'devPanel', 'skipWait']);
+const only = requested.length ? requested : firstEvening ? Object.keys(egoFirst) : demo ? demoScenarios : offline ? Object.keys(scenarios).filter(n => !liveScenarios.has(n)) : [];
+const unknown = only.filter(n => !Object.hasOwn(scenarios, n));
+if (unknown.length) throw new Error(`unknown browser scenario: ${[...new Set(unknown)].join(', ')}`);
+if (offline && only.some(n => liveScenarios.has(n))) throw new Error(`--offline cannot run server scenarios: ${only.filter(n => liveScenarios.has(n)).join(', ')}`);
 const jobs = process.argv.includes('--serial') ? 1 : Number((process.argv.find(a => a.startsWith('--jobs=')) || '--jobs=4').slice(7)) || 4;
 let failed = 0;
-async function runOne(name, fn) {
+async function runOne(name, fn, testBrowser) {
   const t = Date.now();
   try {
-    const server = ['chatModel', 'devPanel', 'skipWait'].includes(name) ? await startServer(`SAY adam "${MODEL_LINE}"`, name === 'skipWait' ? 2000 : 0) : null;
+    const needsServer = ['chatModel', 'devPanel', 'skipWait'].includes(name);
+    if ((demo || process.argv.includes('--offline')) && needsServer) throw new Error('The offline demo cannot start a server');
+    const server = needsServer ? await startServer(`SAY adam "${MODEL_LINE}"`, name === 'skipWait' ? 2000 : 0) : null;
     let note;
-    try { note = await session(async ctx => { const r = await fn({ ...ctx, server }); if (ctx.errors.length) throw new Error('console: ' + ctx.errors.join(' | ')); return r; }, server ? server.url + (name === 'devPanel' ? '?dev' : '') : page); }
+    try { note = await session(async ctx => { const r = await fn({ ...ctx, server }); if (ctx.errors.length) throw new Error('console: ' + ctx.errors.join(' | ')); return r; }, server ? server.url + (name === 'devPanel' ? '?dev' : '') : page, testBrowser); }
     finally { server?.stop(); }
     console.log(`✔ ${name} (${Date.now() - t} ms) ${note ?? ''}`);
   } catch (e) { failed++; console.log(`✖ ${name} (${Date.now() - t} ms) ${e.message}`); }
 }
-// Scenarios are independent (own Chrome, own profile, own port): run them in a small pool.
+// Scenarios use separate browser contexts and profiles per worker: run the longest first so the tail drains sooner.
+const durationPath = join(out, 'scenario-durations.json');
+const fallbackDuration = {
+  guidedEvening: 21000, sky: 15000, minuteZero: 15000,
+  interface: 14500, words: 12500, chatTurn: 12000,
+  presenceAway: 9500, weekPL: 8500, weekEN: 8500,
+};
+let previousDurations = {};
+try {
+  const saved = JSON.parse(readFileSync(durationPath, 'utf8'));
+  if (saved && typeof saved === 'object' && !Array.isArray(saved)) previousDurations = saved;
+} catch {}
+const durationOf = name => Number(previousDurations[name]) || fallbackDuration[name] || 0;
 const queue = Object.entries(scenarios).filter(([name]) => !only.length || only.includes(name));
+queue.sort(([a], [b]) => durationOf(b) - durationOf(a) || a.localeCompare(b));
+const durations = {};
+if (only.length) assert.equal(queue.length, new Set(only).size, 'missing browser scenario');
 const started = Date.now();
-await Promise.all(Array.from({ length: Math.min(jobs, queue.length) }, async () => { while (queue.length) { const [name, fn] = queue.shift(); await runOne(name, fn); } }));
+await Promise.all(Array.from({ length: Math.min(jobs, queue.length) }, async (_, index) => {
+  try {
+    await withTestBrowser(chromePath, async testBrowser => {
+      while (queue.length) {
+        const [name, fn] = queue.shift(), t = Date.now();
+        await runOne(name, fn, testBrowser);
+        durations[name] = Date.now() - t;
+      }
+    });
+  } catch (error) {
+    const message = error?.message || String(error);
+    console.log(`✖ browser worker ${index + 1} (${message})`);
+    while (queue.length) {
+      const [name] = queue.shift();
+      failed++;
+      console.log(`✖ ${name} (browser unavailable: ${message})`);
+    }
+  }
+}));
+writeFileSync(durationPath, JSON.stringify({ ...previousDurations, ...durations }, null, 2) + '\n');
 console.log(`browser: ${Date.now() - started} ms with ${jobs} at once`);
 console.log(failed ? `browser: ${failed} failed` : 'browser: all passed');
 process.exit(failed ? 1 : 0);

@@ -36,3 +36,48 @@
 .time-controls button:disabled{pointer-events:none}
 .mailrow{grid-template-columns:minmax(60px,.7fr) minmax(80px,1.4fr) 84px}
 
+/* Reading and input: keep the key first-run surfaces legible at the normal desktop size. */
+.conversation{font-size:calc(14px * var(--text-scale,1));line-height:1.45}
+.messages{line-height:1.5}
+.messages .msg p{font-size:inherit;line-height:1.45;overflow-wrap:anywhere}
+.messages .msg{font-size:inherit}
+.charleft,.waitline,.messages .msg .offl,.conversation .msg strong,.frame .contact small,.frame .convmeta .muted{font-size:calc(12px * var(--text-scale,1))}
+.compose textarea{font:inherit;line-height:1.4;min-height:3.2em;padding:7px 8px}
+.compose-actions button,.time-controls button,.ego-hint button{min-height:32px}
+.ego-hint{width:min(420px,calc(100vw - 24px));font:calc(13px * var(--text-scale,1))/1.4 Tahoma,Verdana,sans-serif}
+.ego-hint-text{line-height:1.5}
+.ego-hint-do,.ego-hint-btn{font:700 1em/1.2 Tahoma,Verdana,sans-serif;padding:6px 12px;min-height:32px}
+.ego-hint-x{width:28px;height:28px;min-width:28px;font-size:12px}
+.ego-skip{font:calc(12px * var(--text-scale,1)) Tahoma,Verdana,sans-serif;padding:5px 0}
+.ego-log{width:min(430px,calc(100vw - 20px));max-height:min(62dvh,520px);font:calc(13px * var(--text-scale,1))/1.45 Tahoma,Verdana,sans-serif}
+.ego-log-item p,.ego-matter-main p{line-height:1.5}
+.ego-log-body{min-height:0}
+.ego-log{width:min(505px,calc(100vw - 20px));max-height:min(70dvh,580px)}
+.ego-log [hidden]{display:none!important}
+.ego-tabs{display:flex;flex-wrap:wrap;gap:3px;padding:6px 6px 0;background:#e4ebf3;border-bottom:1px solid #879eb4}
+.ego-tabs button{flex:1;min-height:31px;background:#d9e3ef;border:1px solid #9aadc4;border-radius:4px 4px 0 0;color:#263f60;white-space:nowrap;cursor:pointer}
+.ego-tabs [aria-pressed=true]{background:white;border-bottom-color:white;font-weight:bold;color:#102d5c}
+.ego-log .ego-matter{padding:9px 10px;gap:9px;align-items:flex-start}
+.ego-log .ego-matter-side{max-width:38%;white-space:normal;flex-shrink:0}
+.ego-log .ego-matter-do{min-height:30px;white-space:normal;max-width:100%;padding:4px 9px}
+.ego-row-options{display:flex;align-items:center;gap:2px 9px;flex-wrap:wrap;margin-top:3px}
+.ego-log button.ego-organize{background:none;color:#27538a;border:0;text-decoration:underline;cursor:pointer;padding:4px 0;font-size:.95em}
+.ego-log button.ego-completed{margin:4px 10px}
+.ego-log button:focus-visible{outline:2px solid #0649ac;outline-offset:1px}
+.ego-log-feedback{background:#fff5cb;padding:6px 10px;border-bottom:1px solid #d5c289;color:#533f09}
+.ego-effect-text{overflow-wrap:anywhere;white-space:pre-wrap}
+.ego-log .ego-matter-effect{background:#edf4fc;padding:4px 7px;margin:6px 0 2px;color:#213d65;border-left:2px solid #6392c0}
+.ego-hint-preview{margin:5px 0;padding:4px 7px;border-left:2px solid #a87d24;background:#fff8e9;white-space:normal}
+.ego-hint-preview p{margin:2px 0}
+.ego-effect-target{display:block}
+.ego-effect-attachment{display:block;overflow-wrap:anywhere}
+.ego-log-item time,.ego-matter-main time,.ego-matter-side small,.ego-matter-more,.ego-done{font-size:calc(12px * var(--text-scale,1))}
+.ego-log .ego-log-item,.ego-log .ego-matter-main,.ego-log .ego-matter-main p,.ego-log button{font-size:inherit}
+.snip-hint,.ptoast{max-width:min(340px,calc(100vw - 24px));font:calc(13px * var(--text-scale,1))/1.4 Tahoma,Verdana,sans-serif;overflow-wrap:anywhere}
+.frame:has(#win-chat:not(.minimized)) #presenceToasts .ptoast{min-width:130px;max-width:148px}
+.frame .time-controls button{font-size:calc(11px * var(--text-scale,1))}
+.frame .compose-actions{justify-content:flex-start;gap:12px}
+.frame .compose-actions .classic{order:-1;font-size:calc(13px * var(--text-scale,1))}
+.ego-hint-act{align-items:center;flex-wrap:wrap}
+button:focus-visible,input:focus-visible,textarea:focus-visible,select:focus-visible{outline:3px solid #a34a00;outline-offset:2px}
+

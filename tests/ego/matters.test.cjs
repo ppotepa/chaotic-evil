@@ -15,7 +15,7 @@ function game({ day = 1, minute = 16 * 60, lang = 'PL' } = {}) {
 let n = 0;
 // A person's line at `min` (minutes of its day); seen unless x.seenAt says otherwise.
 const line = (s, npc, pl, x = {}) => { const m = { who: 'npc', day: s.day, min: x.min ?? s.minute, at: '16:00', pl, us: x.us || pl, id: 'x' + (++n), source: 'week', seenAt: { day: s.day, minute: s.minute }, ...x }; s.chats[npc].push(m); return m; };
-const it = (s, npc, text) => s.chats[npc].push({ who: 'it', day: s.day, min: s.minute, at: '16:00', text, id: 'it' + (++n), source: 'player', seenAt: { day: s.day, minute: s.minute } });
+const it = (s, npc, text, extra = {}) => s.chats[npc].push({ who: 'it', day: s.day, min: s.minute, at: '16:00', text, id: 'it' + (++n), source: 'player', seenAt: { day: s.day, minute: s.minute }, ...extra });
 // the game runs in its own realm: compare plain copies
 const same = (a, b) => assert.deepEqual(JSON.parse(JSON.stringify(a)), b);
 const of = (g, s, npc) => g.EGO.matters.list(s).filter(m => m.who === npc);
@@ -43,13 +43,13 @@ test('the states: unread, done, done_for_you, and the act of each', () => {
   it(s, 'kasia', 'nic ciekawego');
   const m = line(s, 'piotr', 'biore te karte?');
   s.hints = { log: [{ day: s.day, minute: s.minute + 1, kind: 'okazja', pl: 'a', en: 'a', done_for_you: true, act: { type: 'say', to: 'piotr', pl: 'tak', en: 'yes' } }] };
-  it(s, 'piotr', 'tak');
+  it(s, 'piotr', 'tak', { source: 'ego', matterId: 'm:piotr:' + m.id });
   const u = of(g, s, 'ania')[0];
   assert.equal(u.state, 'unread'); same(u.act, { type: 'read', npc: 'ania' });
   assert.equal(of(g, s, 'kasia')[0].state, 'done'); assert.equal(of(g, s, 'kasia')[0].act, undefined);
   assert.equal(of(g, s, 'piotr')[0].state, 'done_for_you');
-  m.min = s.minute + 5;   // EGO's act came before the line: done by the player
-  assert.equal(of(g, s, 'piotr')[0].state, 'done');
+  m.min = s.minute + 5;   // actor attribution is carried by the outgoing line itself
+  assert.equal(of(g, s, 'piotr')[0].state, 'done_for_you');
 });
 
 test('an open matter carries EGO\'s answer, also for an invitation without a question mark', () => {
@@ -138,13 +138,13 @@ test('a letter from an organisation names its sender and lapses after the day af
   assert.equal(g.EGO.matters.list(s)[0].state, 'lapsed');
 });
 
-test('unread lines of one person are one row: the newest, with `more` counting the others', () => {
+test('unread lines of one person use the earliest deadline row, with child ids retained', () => {
   const { g, s } = game();
   line(s, 'ania', 'co robisz?', { seenAt: null, min: 15 * 60 });
   line(s, 'ania', 'wpadniesz jutro?', { seenAt: null, min: 15 * 60 + 30 });
   line(s, 'ania', 'halo?', { seenAt: null, min: 15 * 60 + 50 });
   line(s, 'tomek', 'co tam?', { seenAt: null });
-  const a = of(g, s, 'ania'); assert.equal(a.length, 1); assert.equal(a[0].pl, 'halo?'); assert.equal(a[0].more, 2);
+  const a = of(g, s, 'ania'); assert.equal(a.length, 1); assert.equal(a[0].pl, 'co robisz?'); assert.equal(a[0].more, 2); assert.equal(a[0].children.length, 3);
   assert.equal(of(g, s, 'tomek')[0].more, 0);
   assert.equal(g.EGO.matters.view(s, 'pl').find(x => x.who === 'ania').more, 2);
 });

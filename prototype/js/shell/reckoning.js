@@ -18,6 +18,7 @@ const RECKONING=(()=>{
       `<ul class="end-why">${v.why.map(x=>`<li>${esc(x)}</li>`).join('')}</ul>`+
       (v.legend?`<div class="end-legend"><b>${esc(L('Legenda','The legend'))}</b><ul>${v.legend.map(x=>`<li>${esc(x)}</li>`).join('')}</ul></div>`:'')+
       (v.causes?`<div class="end-causes"><b>${esc(L('Co się stało','What happened'))}</b><ul>${v.causes.lines.map(x=>`<li>${esc(x)}</li>`).join('')}</ul><p class="end-tip">${esc(v.causes.tip)}</p></div>`:'')+
+      `<div class="end-return"><button class="classic" data-end="mornings-top">${esc(L('Wróć do poranka','Return to a morning'))}</button></div>`+
       `<table class="end-table"><thead><tr><th></th><th>${esc(L('Co było naprawdę','What really happened'))}</th><th>${esc(L('Co myślisz','What you think'))}</th></tr></thead><tbody>${rows}</tbody></table>`+
       sides+
       `<ul class="end-traces">${v.traces.map(x=>`<li>${esc(x)}</li>`).join('')}</ul>`+
@@ -28,6 +29,7 @@ const RECKONING=(()=>{
     b.addEventListener('click',e=>{e.stopPropagation();OS.dialog.close('ending');launcher()});
     el.querySelector('[data-end="again"]').addEventListener('click',e=>{e.stopPropagation();OS.dialog.close('ending');state.started=false;newGame()});
     el.querySelector('[data-end="mornings"]').addEventListener('click',e=>{e.stopPropagation();MORNINGS.open()});
+    el.querySelector('[data-end="mornings-top"]').addEventListener('click',e=>{e.stopPropagation();MORNINGS.open()});
     b.focus({preventScroll:true});el.scrollTop=0;   // the reckoning opens at its top, not at the buttons
   }
   ENDING.whenFinished(state=>{if(typeof document!=='undefined')show(state)});   // browser API: no page in a headless game

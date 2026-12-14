@@ -79,6 +79,7 @@ function dayTick(state,day){
   }
   ignoredStep(state,w,day);
   lapseStep(state,w,day);
+  WORLD_KIT.pledgeStep(state,w,day);
   strikeGuard(state,w,day);
   w.tick=day;
   return w;

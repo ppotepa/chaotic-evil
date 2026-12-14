@@ -6,7 +6,7 @@ const assert = require('node:assert/strict');
 const { load } = require('../helpers/load-game.cjs');
 const { sandbox } = require('../helpers/game.cjs');
 
-const loader = load({ suffix: `({get state(){return state}, initial, WORLD, ENDING, HINTS, CLOCK, PIPE, PRESENCE, OS, makeSnipArchive, storeSnip})` });
+const loader = load({ suffix: `({get state(){return state}, initial, WORLD, ENDING, HINTS, CLOCK, PIPE, PRESENCE, OS, EGO, makeSnipArchive, storeSnip})` });
 
 // A started game on the real week, at day 0 15:00 unless moved.
 function game({ region = 'PL', seed = 'hints-test', day = 0, minute = 900 } = {}) {
@@ -20,7 +20,14 @@ function game({ region = 'PL', seed = 'hints-test', day = 0, minute = 900 } = {}
 // The player has read what the week delivered so far (EGO offers "read" for a chat with lines not seen; these tests are about the next offer).
 const readAll = s => { for (const list of Object.values(s.chats)) for (const m of list) if (m.seenAt === null) m.seenAt = { day: s.day, minute: s.minute }; };
 const marekLine = s => s.chats.adam.push({ who: 'npc', at: '19:45', day: 0, pl: 'mam jeszcze troche plikow z firmy', us: 'i still have some files', week: 'w0_1945_adam' });
-const capture = (g, s) => g.storeSnip(g.makeSnipArchive({ id: 'cap_test', npc: 'adam', messages: s.chats.adam.slice(-1) }));
+const capture = (g, s, { id = 'cap_test', partial = 0, omitted = 0, index = s.chats.adam.length - 1, appKey = 'chat', fullWindow = null, cut = false, w = 320, h = 200 } = {}) => {
+  const m = s.chats.adam[index];
+  const a = g.makeSnipArchive({ id, npc: 'adam', appKey, partial, omitted, w, h,
+    messages: [{ i: index, who: m.who, at: m.at, day: m.day ?? 0, text: m.text ?? (s.region === 'PL' ? m.pl : m.us), cut }],
+    items: [{ k: 'chat', n: 'adam', i: [index] }] });
+  if (fullWindow !== null) a.fullWindow = fullWindow;
+  return g.storeSnip(a);
+};
 const itSays = (s, to, text, day = s.day) => s.chats[to].push({ who: 'it', at: '16:00', day, text });
 const claim = (g, s, to, day = s.day) => { const d = s.day; s.day = day; g.WORLD.claim(s, 'it', to, 'adam', 'took_files'); s.day = d; };
 const J = x => JSON.parse(JSON.stringify(x));
@@ -74,7 +81,9 @@ test('czytanie and wyjscie: the open talk is read through the plan', () => {
   assert.ok(['czytanie', 'wyjscie'].includes(h.kind), h.id);
   assert.equal(h.who, 'adam');
   w.ended.adam = 2;
-  assert.equal(g.HINTS.next(s, { chatId: 'adam' }).id, 'wyjscie:now:adam');
+  const exit=g.HINTS.next(s, { chatId: 'adam' });
+  assert.equal(exit.id, 'wyjscie:now:adam');
+  assert.equal(exit.act,undefined,'leaving a finished conversation must not send another message');
   assert.ok(!/^(czytanie|wyjscie)/.test(g.HINTS.next(s, {}).kind), 'no chat open, no reading');
 });
 
@@ -146,7 +155,9 @@ test('both languages, words only, and act only on days 0-1 or when stuck', () =>
   assert.ok(new Set(seen.map(([, h]) => h.kind)).size >= 4);
   for (const [day, h] of seen) {
     assert.ok(h.pl && h.en && h.pl !== h.en, h.id);
-    assert.ok(!/\d/.test(h.pl + h.en), 'no numbers: ' + h.id);
+    // The public meeting date and time are printed in the calendar too.
+    const text=(h.pl+h.en).replace(/18:00|6 pm|8 września|8 September/g,'');
+    assert.ok(!/\d/.test(text), 'no hidden numbers: ' + h.id);
     if (h.act && h.act.line) { assert.ok(h.act.to && h.act.pl && h.act.en, h.id); assert.ok(day <= 1, 'a line step is flagged only on days 0-1 here: ' + h.id); }
   }
   // stuck: nothing done yesterday nor today -> the line comes back
@@ -468,7 +479,7 @@ for (const [seed, region] of [['seed-1', 'PL'], ['wierzbin', 'US']]) {
 }
 
 // ---- game-model 14a items 3-5: one guide, the life of a hint
-test('guide: EGO leads the first evening in six steps, the clock waits for the player, then EGO speaks as usual', () => {
+test("guide: EGO leads through Marek's reply, the source capture, and exact-card inspection", () => {
   const { g, s } = game();
   const H = g.HINTS;
   assert.equal(H.guideOn(s), false, 'off until the goal card starts it');
@@ -484,18 +495,57 @@ test('guide: EGO leads the first evening in six steps, the clock waits for the p
   assert.equal(H.guideHolds(s), true, 'the clock waits for the answer');
   itSays(s, 'adam', 'cześć');
   h = H.next(s, {});
-  assert.equal(h.id, 'guide:wait'); assert.equal(H.guideHolds(s), false, 'a wait step runs the clock');
-  marekLine(s);
+  assert.equal(h.id, 'guide:reply'); assert.equal(H.guideHolds(s), false, 'the clock runs until his reply arrives');
+  assert.match(h.en, /Click Wait to move to Marek’s reply/);
+  s.chats.adam.push({ who: 'npc', source: 'reply.bank', at: '15:10', day: 0, pl: 'Jasne, słucham.', us: 'Sure, I’m listening.', seenAt: null });
   h = H.next(s, {});
-  assert.equal(h.id, 'guide:capture'); assert.equal(h.act.type, 'capture'); assert.equal(H.guideHolds(s), true);
-  capture(g, s);
-  assert.equal(H.next(s, {}).id, 'guide:card', 'the card is the next step');
+  assert.equal(h.id, 'guide:reply:alt'); assert.equal(h.act.type, 'read'); assert.equal(H.guideHolds(s), true, 'the delivered reply waits for reading');
+  assert.match(h.en, /Read his answer/);
+  assert.match(h.pl, /Przeczytaj jego odpowiedź/);
+  s.chats.adam.at(-1).seenAt = { day: 0, minute: 910 };
+  h = H.next(s, {});
+  assert.equal(h.id, 'guide:wait'); assert.match(h.en, /next message/);
+  marekLine(s); s.chats.adam.at(-1).seenAt = null;
+  h = H.next(s, {});
+  assert.equal(h.id, 'guide:read', 'only Marek\'s scheduled files line ends the wait');
+  assert.equal(H.next(s, {}).id, 'guide:read', 'a delivered but unread source does not count');
+  s.chats.adam.at(-1).seenAt = { day: 0, minute: 945 };
+  h = H.next(s, {});
+  assert.equal(h.id, 'guide:capture'); assert.equal(h.act.type, 'capture'); assert.equal(h.act.inspectLater, true); assert.equal(H.guideHolds(s), true);
+  capture(g, s, { id: 'cropped', partial: 1, omitted: 1, fullWindow: false, w: 300, h: 150 });
+  assert.equal(H.next(s, {}).id, 'guide:capture:crop', 'a cropped image does not satisfy the source capture');
+  s.hints.guide.step=6;
+  assert.equal(H.next(s, {}).id, 'guide:capture:crop', 'legacy archive step recovers when the source image is missing');
+  assert.equal(g.EGO.guide.inspected(s, 'cropped'), false);
+  const cap = capture(g, s, { id: 'full', fullWindow: true });
+  assert.ok(cap);
+  h = H.next(s, {});
+  assert.equal(h.id, 'guide:card', 'the exact source card is next');
+  assert.equal(h.act.id, cap.id, 'Do it targets the exact source capture');
   g.OS.open('archive');
-  H.guideSync(s);
-  assert.equal(H.next(s, {}).id, 'guide:evening'); assert.equal(H.guideHolds(s), false);
-  s.minute = 20 * 60; H.guideSync(s);
+  assert.equal(H.guideTarget(s).name, 'archive'); assert.equal(H.guideTarget(s).arg, cap.id);
+  assert.equal(g.EGO.guide.inspected(s, 'another-card'), false);
+  assert.equal(H.next(s, {}).id, 'guide:card', 'the guide waits for this card to be inspected');
+  assert.equal(g.EGO.guide.inspected(s, cap.id), true);
+  assert.ok(!H.next(s, {})?.guide, 'normal hints take over after inspection');
   assert.equal(H.guideOn(s), false); assert.equal(s.tutorial, 6);
-  assert.ok(H.next(s, {}) && !H.next(s, {}).guide, 'speaks as usual once the evening is led');
+  assert.equal(H.guideHolds(s), false);
+});
+
+test('guide: English reply and a missing direct reply still lead to Marek\'s source line', () => {
+  const { g, s } = game({ region: 'US' });
+  const H = g.HINTS;
+  H.guideStart(s); g.OS.open('chat');
+  s.chats.adam.push({ who: 'npc', at: '15:01', day: 0, pl: 'czesc', us: 'hi', week: 'd0_adam_hi', seenAt: { day: 0, minute: 901 } });
+  assert.equal(H.next(s, {}).id, 'guide:answer');
+  itSays(s, 'adam', 'hi, sure. what happened?');
+  let h = H.next(s, {});
+  assert.equal(h.id, 'guide:reply'); assert.match(h.en, /Click Wait/);
+  assert.match(h.pl, /Kliknij Czekaj/);
+  marekLine(s); s.chats.adam.at(-1).seenAt = null;
+  h = H.next(s, {});
+  assert.equal(h.id, 'guide:read', 'the day-0 source can proceed without a separate reply');
+  assert.match(h.en, /separate message about the firm’s files/);
 });
 
 test('guide: a skipped guide, the tests\' skip and a later day all end it', () => {

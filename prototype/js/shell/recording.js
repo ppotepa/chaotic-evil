@@ -62,7 +62,7 @@ const view={
     if(!app||!wins.has(app)||!state.started)return o.window?null:{nothing:true};
     const p=prog(app),all=app==='chat'&&!wins.get(app).minimized?(state.chats[state.activeNpc]||[]):null;
     const n=all?Math.min(8,all.length):0;
-    return {layout:{W:640,H:480,items:[],fonts:[],lines:all?Array.from({length:n},(_,i)=>({i:all.length-n+i,cut:false})):null,key:app,title:p?p.title():''}};
+    return {layout:{W:640,H:480,fullWindow:!!o.window,items:[],fonts:[],lines:all?Array.from({length:n},(_,i)=>({i:all.length-n+i,cut:false})):null,key:app,title:p?p.title():''}};
   },
   pickActive:()=>false
 };
@@ -179,9 +179,11 @@ OS.dialog=(()=>{
 }
 
 // ---- the controls whose work is the page's (the time buttons, the compose form of the mail): a recording answers them with the game's own steps
-OS.control('time-wait',()=>{SESSION.wait(state,120)});
-OS.control('nextday',()=>{SESSION.sleep(state)});
+OS.control('time-wait',()=>{if(!HINTS.guardSkip(state))SESSION.wait(state,Math.min(120,HINTS.waitCap(state)))});
+OS.control('nextday',()=>{if(!HINTS.guardSkip(state,true))SESSION.sleep(state)});
 OS.control('newmail',()=>{});   // the compose form of the mail is a page; the fields exist as soon as the window does
+// The page replaces the compose form with the sent folder. Its recording must release the completed draft too.
+BUS.on('mail.sent',()=>dropFields('mail'));
 // The letter (mail.send) and the line of the chat (send) are the page's own controls (shell/programs.js): a recording sends them exactly as the page does,
 // with the scheduled answer to a letter and the follow-up cancelled by WORLD.playerWrote.
 

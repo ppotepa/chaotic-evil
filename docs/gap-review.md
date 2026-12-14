@@ -49,6 +49,8 @@ Fixing 1–3 makes the game completable. Fixing 4–5 makes it the game in the m
 
 ## 3. Time and ticks
 
+**2026-12-14 follow-up.** The [chronology review](chronology-review.md#where-chronology-diverges) reproduced a 66-minute shift during classification, an overnight mail with a negative minute and diverging Wait and beat delivery. The [interface review](chronology-review.md#interface-and-pacing) found stale instructions and activity indicators, early lesson credit and a missed timed choice in 24/24 guided runs. Track these Chapter 1 repairs in the [repair graph](repair-graph.md). The earlier audit below is historical.
+
 | # | Sev | Gap | Evidence |
 |---|---|---|---|
 | T1 | B | **The minute tick does nothing but move the clock and statuses.** No message, mail, post or event can become due at 20:40. The hour tick of [time-model.md](time-model.md) does not exist. | `main.js` (30 s interval) |

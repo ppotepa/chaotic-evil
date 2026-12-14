@@ -125,24 +125,17 @@ test('a letter is seen when it is the open letter for the dwell; a line with no 
   assert.equal(g.TALK.isSeen(s.chats.ania.at(-1)), true);
 });
 
-test('one exchange emits player.sent, line.added, reply.queued, reply.typing, reply.delivered, line.added', async () => {
+test('one exchange emits reply.delivered only after the actual NPC line is present', async () => {
   const { g, s } = newGame({ seed: 'exchange' });
-  const want = ['player.sent', 'line.added', 'reply.queued', 'reply.typing', 'reply.delivered', 'line.added'];
+  const want = ['player.sent', 'line.added', 'reply.queued', 'reply.typing', 'line.added', 'reply.delivered'];
   const got = [];
   g.BUS.on('*', e => { if (want.includes(e.kind)) got.push(e.kind + ':' + (e.data.chat || '') + ':' + (e.source || '')); });
   g.PRESENCE.hold(s, 'adam', 'online', 60);
   await g.HINTS.perform(s, { id: 'say-test', act: { type: 'say', npc: 'adam', pl: 'czesc, co slychac?', en: 'hi, how are you?' } });
-  // the presence pump that SESSION.beat calls once a beat, driven here by a fake clock: the reply is written as SESSION.reply does
-  const replies = [];
-  const hooks = { typing() {}, reply: (id, e, result, opts) => { replies.push(g.PIPE.turn(s, 'reply', id, e.text, { ...opts, answer: result })); } };
-  for (let ms = 0, answered = []; !answered.length && ms < 120000; ms += 500) {
-    answered = g.PRESENCE.pump(s, ms, hooks);
-    await Promise.resolve();
-  }
-  await Promise.all(replies);
-  assert.equal(replies.length, 1, 'the person answered');
+  for(let n=0;n<120&&g.PRESENCE.ensure(s).queue.adam;n++)g.SESSION.beat(s);
+  assert.equal(g.PRESENCE.ensure(s).queue.adam,undefined);
   assert.deepEqual(got.map(x => x.split(':')[0]), want);
-  assert.deepEqual(got.map(x => x.split(':')[2]), ['ego', 'ego', 'presence', 'presence', 'presence', 'reply.bank']);
+  assert.deepEqual(got.map(x => x.split(':')[2]), ['ego', 'ego', 'presence', 'presence', 'reply.bank', 'presence']);
   const last = s.chats.adam.at(-1);
   assert.equal(last.source, 'reply.bank');
   assert.equal(s.chats.adam.at(-2).source, 'ego');

@@ -252,9 +252,11 @@ test('diary: "zaczęła" for women, never "niczego nie zepsułem" on a day with 
   for (const id of g.PEOPLE ? Object.keys(w.img) : []) { w.img[id].trust = 55; w.img[id].closeness = 40; }
   assert.ok(!/niczego nie zepsułem/.test([...g.DaySummary.lines(s, 3)].join('|')));
   const h = loader.run({ ...sandbox() });
-  // a stubbed lessonLine is appended
+  // A lesson line can only summarize an observed visit.
   const orig = h.HINTS.lessonLine; h.HINTS.lessonLine = () => ({ today: 'Dziś: lekcja.', tomorrow: null });
   h.state.region = 'PL'; h.state.started = true; h.state.day = 4; h.WORLD.ensure(h.state);
+  assert.ok(![...h.DaySummary.lines(h.state, 3)].includes('Dziś: lekcja.'));
+  h.state.hints={lessons:{briefcase:3}};
   assert.ok([...h.DaySummary.lines(h.state, 3)].includes('Dziś: lekcja.'));
   h.HINTS.lessonLine = orig;
 });

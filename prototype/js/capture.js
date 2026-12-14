@@ -15,11 +15,18 @@ function keepSnip(l){
     if(idx.length){npc=id;messages=idx.map(i=>{const m=all[i];return {i,who:m.who,at:m.at,text:msgtext(m),day:m.day??0}});const days=new Set(messages.map(m=>m.day));omitted=all.filter((m,i)=>days.has(m.day??0)&&!idx.includes(i)).length}
   }
   const a=makeSnipArchive({npc,appKey:l.key,displayName:npc?name(npc):l.title||L('Pulpit','Desktop'),app:l.key&&configs[l.key]?configs[l.key].title():'',w:l.W,h:l.H,fonts:l.fonts,items:l.items.map(it=>({...it,x:Math.round(it.x),y:Math.round(it.y),w:Math.round(it.w),...(it.h!==undefined?{h:Math.round(it.h)}:{})})),messages,omitted,partial});
+  // Whole window and full conversation are different at large text sizes. Keep the real omissions.
+  if(typeof l.fullWindow==='boolean')a.fullWindow=l.fullWindow;
+  for(const m of a.messages)if(l.lines?.some(x=>x.i===m.i&&x.cut))m.cut=true;
   soundscape.cue('capture');
   if(!storeSnip(a)){tutorialDid(3);OS.notify({text:L('Ten zrzut jest już w Moje dokumenty.','This capture is already in My Documents.'),kind:'info',rank:4});return null}
   selectedArchive=a.id;save();if(!storageOK)OS.notify({text:L('Brak miejsca na zapis. Usuń stare zrzuty.','Storage is full. Delete old captures.'),kind:'info',rank:4});OS.refresh('archive');
-  {const st=a.npc&&(a.messages||[]).some(m=>m.who!=='it')?WORLD.holdStamp(state,a.npc):null;if(st)OS.stamp(st)}
-  tutorialDid(3);if(storageOK)OS.notify({text:L('Zapisano zrzut w Moje dokumenty: ','Saved the capture in My Documents: ')+capName(a),kind:'info',rank:4});
+  const retry=HINTS.guideHint(state)?.id.startsWith('guide:capture:');
+  if(!retry&&a.npc&&(a.messages||[]).some(m=>m.who!=='it')){
+    const stamp=WORLD.holdStamp(state,a.npc);if(stamp)OS.stamp(stamp);
+  }
+  tutorialDid(3);
+  if(storageOK&&!retry)OS.notify({text:L('Zrzut w folderze „Moje dokumenty” — ','Saved in My Documents — ')+capName(a),kind:'info',rank:4,tag:'saved-capture'});
   return a;
 }
 // The archive record of a capture (docs/world-model.md). takeSnip passes what it painted (items, fonts, size); the headless helpers pass only messages.

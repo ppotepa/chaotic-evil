@@ -35,5 +35,14 @@ document.addEventListener('submit',e=>{
   if(e.target.id!=='mailCompose')return;
   e.preventDefault();
   const f=new FormData(e.target);
-  OS.activate('mail.send',{to:f.get('to'),subject:f.get('subject'),body:f.get('body'),attachment:f.get('attachment')});
+  OS.activate('mail.send',{to:f.get('to'),subject:f.get('subject'),body:f.get('body'),attachment:f.get('attachment'),replyTo:e.target.dataset.replyTo});
+});
+document.addEventListener('change',e=>{
+  if(e.target.id==='chatReply')HINTS.selectReply(state,e.target.dataset.id,e.target.value);
+});
+document.addEventListener('input',e=>{
+  if(e.target.id==='chatInput'&&e.isTrusted){
+    const id=e.target.dataset.id;
+    HINTS.selectReply(state,id,e.target.value?document.querySelector('#chatReply')?.value||null:undefined);
+  }
 });

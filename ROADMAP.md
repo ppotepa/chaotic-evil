@@ -38,6 +38,7 @@ Only the **browser prototype** is built (`prototype/`). It is a living prototype
 |---|---|
 | **Plan (this file)** | `ROADMAP.md` |
 | **How to work** | [docs/CONTEXT.md](docs/CONTEXT.md) |
+| **Current Chapter 1 repair graph** | [Dependencies, owners and acceptance checks](docs/repair-graph.md) · [chronology and interface evidence](docs/chronology-review.md) |
 | **Model of record** (wins over every other design doc) | [docs/game-model.md](docs/game-model.md) |
 | **The audit: every gap, with evidence** | [docs/gap-review.md](docs/gap-review.md) |
 | Detail: talks, cases | [docs/dialogue-review.md](docs/dialogue-review.md) |
@@ -247,6 +248,17 @@ Needs: W1, W2. Closes: A6, F1–F3. Docs: [game-model.md](docs/game-model.md) 8.
 
 ### Demo: dynamic hints and the frame (C1, now)
 Needs: W1 plan, WE. Docs: [game-model.md](docs/game-model.md) 7.7.
+- [x] EV0 · [Review the latest recorded session and reproduce EGO failures offline](docs/ego-review.md). Earlier G1 and K4 results cover their original routes.
+- [x] CT0–VR1 · [Coordinate the repair](docs/ego-repair-graph.md). G1 rechecked for stale Read, recipient changes, draft preservation, keyboard review, attachment identity and single-effect credit.
+- [x] VR2 · Confirm exact reply links, pledges, source attribution and message ordering through [combined delivery and morning rollback](docs/ego-repair-graph.md#second-coordinated-pass).
+- [x] VR3 · Check Later, reversible filing, capture retry and first timed handoff in both languages, including default-speed reading and skipped-guide routes.
+- [ ] VR4 · [Sunday lesson delivery and week pace](docs/ego-repair-graph.md#reference-results) still block K5. Accelerated PL missed the forum. The isolated EN reading sample reached all eight lessons in 42.4 simulated minutes. Keep the 40-minute limit and verify both languages after reducing interruptions.
+- [x] A0 · Record the chronology and usability baseline and [coordinated repair graph](docs/repair-graph.md). Earlier bot checks below cover completion only.
+- [x] K1–K3 · Reserve chat and mail at send, verify Wait, saves, town actions and the visible clock offline and with controlled model delays.
+- [x] K4 · Keep the first evening coherent across manual and EGO actions. Surface timed choices before they expire.
+- [x] Demo · Run offline first-evening simulations with `npm run test:demo` and full weeks with `npm run qa:tour`.
+- [ ] K5 · Verify actual lesson targets, reading pace, the diary and the ending in both languages. The simulated pace remains above target.
+- [ ] H1–K6 · Deferred beyond the offline demo. Revisit human playtests and separately authorized provider checks before final acceptance.
 - [x] `game/ego/`: the hint engine (kinds, priority, cooldown, settings) and the EGO line in the UI.
 - [x] Day 0–1: suggested lines through virtual typing; from day 2 the voice only.
 - [x] The goal card at a new game; the title screen names the neural-rpg demo.
@@ -451,6 +463,7 @@ Add new ideas at the top with a date. Move them into a wave when agreed.
 | 2026-12-14 | Lines about a moment carry a deadline; an answer after it, or many hours late, is an answer after the fact: the person says so, the gain is halved; a lapsed invitation costs a little closeness. See game-model 7.9. (coordinator's decision, to be confirmed by the owner) |
 | 2026-12-14 | Two figures: a devil at the edge of the window before a move that works on a person, an angel before a plain kind act; read from the draft by the tactic recogniser; the player's own harmful moves count in the reckoning. See game-model 7.10. (coordinator's decision, to be confirmed by the owner) |
 | 2026-12-14 | A time skip stops at the minute a reply is due and waits, visibly, for its words; it no longer jumps over a pending reply. (coordinator's decision, to be confirmed by the owner) |
+| 2026-12-14 | Codex coordinates the [Chapter 1 repair graph](docs/repair-graph.md) with smaller agents on separate modules. Timing, on-screen guidance, and human comprehension have separate acceptance checks. |
 
 **Open:**
 

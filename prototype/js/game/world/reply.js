@@ -23,6 +23,7 @@ function whoOf(state,id){
 // Where the person is now, from the presence routine: a held or recently active status wins over the routine.
 // Places: home.pc (online), home.away (away), bed (offline from 23:00), work or out (offline, back online later today on a weekday
 // or at the weekend), home (anything else, and whenever presence is unknown). Energy: by the hour, lower on a shift week or when down.
+const OPEN_MIN=900;   // the play window opens at 15:00; earlier minutes belong to the night of the day before
 function nowOf(state,id,mood){
   const P=PRESENCE,min=state.minute,day=state.day;
   const wd=civil(day).wd,weekend=wd===0||wd===6;
@@ -44,7 +45,11 @@ function nowOf(state,id,mood){
   }
   const later=P.backAt(state,id)!=null;
   const at=s==='online'?'home.pc':s==='away'?'home.away':min>=23*60?'bed':later?(weekend?'out':'work'):'home';
-  return {at,since:hhmmOf(since),until:hhmmOf(until),energy};
+  const rg=SCHEDULE.today(id,state).slice(0,2),at2=min<OPEN_MIN?min+1440:min,cur=rg.find(x=>at2>=x.from&&at2<x.to),left=cur&&cur.to-at2<45?cur.to-at2:null;
+  const out={at,since:hhmmOf(since),until:hhmmOf(until),energy};
+  if(rg.length)out.hours=rg.map(x=>hhmmOf(x.from)+'-'+hhmmOf(x.to)).join(',');
+  if(left!=null)out.left=left;
+  return out;
 }
 // The frame records of a reply view: who, now, chan, open, gap.
 function frameOf(state,id,mood){

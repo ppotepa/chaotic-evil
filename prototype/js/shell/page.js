@@ -91,8 +91,23 @@ function paintTop(){
   OS.taskbar.sync();
   OS.tray.set('sound',{state:SETTINGS.get('sound'),label:L('Dźwięk','Sound'),title:SETTINGS.get('sound')?L('Wycisz dźwięk','Mute audio'):L('Włącz dźwięk','Enable audio')});
 }
-// A disabled "Czekaj" or "Idź spać" says why, and says it in the language of the moment: the reason comes from the holds of the session.
-function timeReason(){return state.over?L('Tydzień się skończył.','The week is over.'):L('Zegar stoi: zamknij najpierw kartę albo dziennik na środku ekranu.','The clock is paused: close the card or the diary in the middle of the screen first.')}
+// A disabled time control names the active reason the shared session clock cannot move.
+function timeReason(){
+  if(state.over)return L('Tydzień się skończył.','The week is over.');
+  const held=SESSION.held(state).filter(r=>!OS.dialog.idle(r));
+  const top=OS.dialog.top();
+  if(top&&held.includes(top.id))return L('Dokończ lub zamknij otwarte okno dialogowe.','Finish or close the open dialog.');
+  if(held.includes('boot')||held.includes('night')||state.ui?.booting)return L('Zmiana dnia trwa. Poczekaj na pulpit.','The day is changing. Wait for the desktop.');
+  if(held.includes('guide'))return L('Dokończ bieżący krok EGO albo pomiń samouczek.','Finish EGO’s current step or skip the tutorial.');
+  if(held.includes('reply')){
+    const id=PRESENCE.owedNow(state)[0],who=id?name(id):'';
+    return who?L('Czekaj na odpowiedź od '+who+'.','Waiting for '+who+' to reply.'):L('Czekaj na odpowiedź w rozmowie.','Waiting for a chat reply.');
+  }
+  if(held.length){
+    return L('Najpierw dokończ bieżącą czynność.','Finish the current action first.');
+  }
+  return L('Zegar stoi.','The clock is paused.');
+}
 OS.taskbar.reason=timeReason;
 OS.taskbar.sync=()=>{
   const locked=timeLocked(),why=SESSION.held(state).filter(r=>!OS.dialog.idle(r)),off=!!state.over||locked;
