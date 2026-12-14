@@ -7,13 +7,33 @@
  *   freshDesktop() / endBooting() / endWeek()   the desktop as after a fresh start / the boot is over / the finale ran
  *   timeLocked()                 a reason that holds the clock and that the player can still clear (a dialog) */
 // What the clock delivered while the player watched or waited: sounds, a toast, the open windows.
-function clockNews(delivered,quiet){
-  const chat=delivered.filter(e=>e.kind==='chat'&&e.shown),mail=delivered.some(e=>e.kind==='mail'&&e.shown);
+// o.summary (after "Czekaj"): when more than one line or letter arrived, one notice sums them up instead of the last line.
+function clockNews(delivered,quiet,o={}){
+  const chat=delivered.filter(e=>e.kind==='chat'&&e.shown),mails=delivered.filter(e=>e.kind==='mail'&&e.shown),mail=mails.length>0;
   if(!quiet){if(chat.length)soundscape.cue('receive');if(mail)soundscape.cue('mail')}
   const last=chat.at(-1);
-  if(!quiet&&last&&(state.activeNpc!==last.from||activeWin!=='chat'))OS.notify({text:name(last.from)+': '+msgtext(state.chats[last.from].at(-1)),kind:'info',rank:2,who:last.from});
-  else if(!quiet&&mail)mailNotice(delivered.find(e=>e.kind==='mail'&&e.shown));
+  if(!quiet&&o.summary&&chat.length+mails.length>1)OS.notify({text:meanwhile(chat,mails.length),kind:'info',rank:2});
+  else if(!quiet&&last&&(state.activeNpc!==last.from||activeWin!=='chat'))OS.notify({text:name(last.from)+': '+msgtext(state.chats[last.from].at(-1)),kind:'info',rank:2,who:last.from});
+  else if(!quiet&&mail)mailNotice(mails[0]);
   if(delivered.length){for(const k of ['chat','mail','web'])OS.refresh(k);OS.refresh('icons')}
+}
+// "W międzyczasie: Marta (2), Piotr; 1 list": the people in the order their first line came, a count only above 1, then the letters.
+function meanwhile(chat,letters){
+  const n=new Map();for(const e of chat)n.set(e.from,(n.get(e.from)||0)+1);
+  const people=[...n].map(([id,k])=>name(id)+(k>1?' ('+k+')':'')).join(', ');
+  const few=letters%10>=2&&letters%10<=4&&(letters%100<12||letters%100>14);
+  const mail=letters?letters+' '+(letters===1?L('list','letter'):few?L('listy','letters'):L('listów','letters')):'';
+  return L('W międzyczasie: ','Meanwhile: ')+[people,mail].filter(Boolean).join('; ');
+}
+// While the clock waits for the words of a due reply (SESSION's 'reply' hold) the "Czekaj" button says so; the label comes back on release.
+let waitingShown=false;
+function waitingLabel(){
+  const on=SESSION.held(state).includes('reply');
+  if(on){
+    const id=PRESENCE.owedNow(state)[0],who=id?name(id):'';
+    OS.taskbar.set('wait',{label:L('czekam…','waiting…'),enabled:false,locked:true,reason:who?L('Zegar czeka, aż ','The clock waits until ')+who+L(' odpisze.',' answers.'):L('Zegar czeka na odpowiedź.','The clock waits for an answer.')});
+  }else if(waitingShown)OS.taskbar.sync();
+  waitingShown=on;
 }
 // Why the clock stands still is one list, SESSION.held(state) (kernel/session.js): every dialog holds under its id (shell/dialogs.js), the
 // power screens use state.ui.booting (shell/power.js), EGO's guided step is a probe in hints.js. The time buttons show the same list, except
@@ -23,8 +43,11 @@ function timeLocked(){OS.dialog.sync();return SESSION.held(state).some(r=>!OS.di
 BUS.on('dialog.closed',()=>OS.taskbar.sync());   // the buttons follow the dialogs, however one was closed
 BUS.on('notice.raised',e=>{if(e.data.kind==='ego')e.data.labels.forEach((l,i)=>PULSE.later(i*2,()=>OS.stamp(l)))});
 // What one beat did (the driver calls this): the minute's news, the window end, the typing lines and the answers that arrived.
+// A beat under the 'reply' hold (r.waiting) shows what the pump did and the label of the waiting button; other held beats show nothing.
 function showBeat(r){
-  if(r.held.length)return;
+  if(r.waiting||waitingShown)waitingLabel();
+  if(r.held.length&&!r.waiting)return;
+  if(r.waiting&&r.delivered.length)clockNews(r.delivered);
   if(r.windowEnd){playSleep();return}
   if(r.minute){clockNews(r.delivered);if(state.over){endWeek();return}OS.refresh('top');save()}
   for(const t of r.typing){if(t.on)pending.add(t.id);else pending.delete(t.id)}
@@ -40,9 +63,10 @@ function playWait(max=120){
   closeTimeMenus();
   const cap=HINTS.waitCap(state);   // never over the moment the last day's lesson is due
   const r=SESSION.wait(state,Math.min(max,cap));
-  clockNews(r.delivered);
+  clockNews(r.delivered,false,{summary:true});
   const it=r.interrupt;
   if(it&&(it.kind==='reply'||it.kind==='online'))OS.notify({text:it.at+' · '+name(it.from)+(it.kind==='reply'?L(' jest przy komputerze.',' is at the computer.'):L(' jest dostępny.',' is online.')),kind:'info',rank:4});
+  if(it&&it.kind==='reply-due'){OS.notify({text:it.at+' · '+name(it.from)+L(' odpisuje',' is answering'),kind:'info',rank:4,who:it.from});OS.refresh('all');waitingLabel();save();return}
   if(state.over){endWeek();return}
   if(state.minute>=CLOCK.END){playSleep();return}
   OS.refresh('all');save();

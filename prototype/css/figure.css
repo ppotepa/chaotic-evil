@@ -1,0 +1,7 @@
+/* The two faces of the player on the corner of the field being typed in (shell/figure.js). */
+.ego-figure{position:absolute;width:40px;height:40px;z-index:9500;pointer-events:none;opacity:1;transition:opacity .15s linear}
+.ego-figure.hidden{opacity:0;visibility:hidden}
+.ego-figure svg{display:block;width:40px;height:40px;image-rendering:pixelated}
+.ego-figure[data-side="devil"]{filter:drop-shadow(1px 1px 0 #0d1118)}
+.ego-figure[data-side="angel"]{filter:drop-shadow(1px 1px 0 #0d1118)}
+@media(prefers-reduced-motion:reduce){.ego-figure{transition:none}}

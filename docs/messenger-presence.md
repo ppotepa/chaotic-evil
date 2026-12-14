@@ -3,7 +3,7 @@
 Goal: the messenger behaves like Gadu-Gadu in 2006. Nobody answers on cue. There were no read receipts, so silence is ambiguous, and that is part of the game.
 
 ## Status comes from the person's day
-Each person has a weekly routine. Their status follows the game clock: the evening runs from 18:15 and one game minute lasts 30 s. A seeded jitter of a few minutes keeps days from being identical.
+Each person has a routine with a weekday, a weekend and, for shift workers, a shift variant. Their status follows the game clock: the live window runs from 15:00 to 01:00 and one game minute lasts 3 seconds of play (three beats). A seeded jitter of a few minutes keeps days from being identical.
 
 | Status | Shown as | Meaning |
 |---|---|---|
@@ -35,7 +35,12 @@ Rules for every status:
 - **Online replies.** The model is asked as soon as the person notices the message. Its latency (5–15 s) hides inside the natural wait, and "pisze..." lasts at least as long as the answer takes.
 - **Away and offline replies.** The model is asked when the person comes back, so the answer knows the current state of the world.
 - **Presence context for the model.** The model gets the presence context: how late the answer is and how many messages are unanswered. The dataset records it.
-- **Time skips.** Skipping (+30 min, +1 h, next day, ▸▸) never blocks on a reply. Due replies resolve during the skip, so the morning brings the answers from the night.
+- **Time skips.** A skip (+30 min, +1 h, next day, ▸▸) runs the same ticks fast and stops at the minute a reply to It is due: the person is at the computer and the answer's due minute has come. The clock then waits, with a visible "czekam…" on the time button, until the words are there (a few seconds with a model). The reply is stamped with its due minute, not with the minute the words arrived. A reply due while the person is away or offline does not stop a skip; it lands when they are back. The night still runs offstage.
+
+## What the player sees of a routine
+- A person's profile shows the usual hours at the computer, for weekdays and for the weekend ("zwykle przy komputerze: …"), without the daily jitter.
+- EGO's line "Teraz dostępni" may name any of the nine people.
+- One person, Jacek the forum moderator, is a night owl: online only from 22:00, every day.
 
 ## People talk to each other in real time
 Inside a turn, people exchange messages without It: a rumour moves while It watches the clock. It sees only traces of these talks:

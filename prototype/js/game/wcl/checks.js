@@ -33,8 +33,10 @@ function prepare(ctx) {
       caps: c.caps || {}, awareness: c.awareness || {}, detected: toSet(c.detected), beliefs: c.beliefs,
       reversed: c.reversed || {}, threads: c.threads || [], reach: c.reach || {}, compared: c.compared || {},
       hopped: toSet(c.hopped), used: Object.assign({}, c.used || {}), local: new Map(), maxOps: c.maxOps || LIM.maxOps,
-      names: null, said: new Set()
+      names: null, said: new Set(), aliases: {}
     };
+    // ctx.aliases: other names of a person (name forms, English equivalents) -> id, for an id written as a name.
+    for (const [k, v] of Object.entries(c.aliases || {})) if (typeof v === 'string') st.aliases[fold(k)] = v;
     for (const t of Array.isArray(c.said) ? c.said : []) { const k = sameLine(t); if (k.length >= LIM.repeatMin) st.said.add(k); }
     if (c.names) {
       st.names = [];
@@ -69,6 +71,12 @@ const bump = (st, key, by) => { st.used[key] = useCount(st, key) + (by == null ?
     return null;
   }
 const knownId = (st, id) => st.ids.has(id);
+// An id written as a person's name ("mark", "Marka") becomes the id; anything else is returned unchanged.
+function resolveId(st, x) {
+    if (knownId(st, x)) return x;
+    const k = fold(String(x || ''));
+    return Object.prototype.hasOwnProperty.call(st.aliases, k) ? st.aliases[k] : x;
+  }
 // Normalised form for the repeat check: folded, letters and digits only, single spaces.
   function sameLine(t) { return fold(String(t == null ? '' : t)).replace(/[^\p{L}\p{N}]+/gu, ' ').trim(); }
 // A mood outside the list never costs the line: common synonyms map onto the list, anything else is dropped (mood null).
@@ -123,6 +131,6 @@ function outcome(r, st, kind, nargs, keys, req) {
     return { data };
   }
 
-  Object.assign(K, { fail, isInt, beliefConfs, prepare, shape, pair, useCount, bump, checkText, knownId, sameLine, moodOf, knownPredicate, planAllows, outcome });
+  Object.assign(K, { fail, isInt, beliefConfs, prepare, shape, pair, useCount, bump, checkText, knownId, resolveId, sameLine, moodOf, knownPredicate, planAllows, outcome });
   return K;
 });

@@ -1,7 +1,7 @@
 'use strict';
 /* World, the reply of a person for the model: the frame of a talk (who, where now, the channel, who opened it, the gap), @PEOPLE, and the plan (@PLAN, docs/dialogue-review.md 3.1 and 3.3): how the person meets It, line features, memory capsules. */
 (()=>{
-const {CONSOLE_RE,D,FRAME_END,FRAME_OPEN,NPCS,clamp,clockOf,deriveMood,ensure,hhmmOf,ignoredView,initImg,last,msgAbs,msgMinute,paramsOf,pressure,rng,talkStart,textOf,uniq}=WORLD_KIT;
+const {CONSOLE_RE,D,FRAME_END,FRAME_OPEN,NPCS,clamp,clockOf,deriveMood,ensure,hhmmOf,ignoredView,initImg,last,lateOf,lateSettle,msgAbs,msgMinute,paramsOf,pressure,rng,talkStart,textOf,uniq}=WORLD_KIT;
 // The motive of a week event (data-week.js) that delivered this message: by its id, else by day, sender and text.
 function motiveOf(npcId,m,state){
   const wk=WEEK&&Array.isArray(WEEK.events)?WEEK.events:[];
@@ -67,6 +67,7 @@ function frameOf(state,id,mood){
   if(op&&op.npc===id){
     const lastAbs=msgs.length?msgAbs(state,msgs[msgs.length-1]):null;
     f.open={by:id,why:op.why||null,day:state.day,time:clockOf(state)};
+    if(op.say)f.open.say=op.say;   // the bank line the opener replaces: the news to voice
     if(lastAbs!=null)f.gap=Math.max(1,Math.round((nowAbs-lastAbs)/60));else delete f.gap;
   }
   const ig=ignoredView(state,id,msgs);if(ig&&(ig.days>0||ig.settled))f.ignored=ig;
@@ -124,7 +125,7 @@ function lineFeatures(npc,raw,names,own=[]){
   const vague=!concrete&&!fit;
   return {len:Array.from(t).length,concrete,fit,pressure,kind,question,vague};
 }
-// planOf(state, npc) -> {stance, concede, want, steps, exit}. The current talk is the chat since the last break (talkStart);
+// planOf(state, npc) -> {stance, concede, want, steps, exit, late?}. late:'stale' when It answers after the fact (lateOf; docs/time-model.md 7a). The current talk is the chat since the last break (talkStart);
 // each run of It's lines is one exchange.
 function planOf(state,npc){
   const w=ensure(state),p=paramsOf(state,npc),img=w.img[npc]||initImg(state,npc),sus=w.suspect[npc]||0;
@@ -164,8 +165,16 @@ function planOf(state,npc){
   steps=Math.max(0,steps);
   const ended=w.ended&&w.ended[npc]===day;
   const exit=ended||steps<=0?'now':steps===1||stance==='shut'||mood==='angry'?'soon':'none';
-  return {stance,concede:CONCEDE[concede],want:need.want,steps,exit};
+  const out={stance,concede:CONCEDE[concede],want:need.want,steps,exit};
+  if(lateOf(state,npc).stale)out.late='stale';
+  return out;
 }
+// A model reply was added: the remark the plan asked for (late:stale) counts as said, read on the chat as it stood before the line (the bank marks its own).
+BUS.on('line.added',(e,st)=>{
+  const d=e.data||{};if(d.who!=='npc'||e.source!=='reply.model'||!NPCS.includes(d.chat))return;
+  const msgs=st.chats?.[d.chat]||[],i=msgs.findIndex(m=>m.id===d.id);if(i<0)return;
+  const r=lateOf(st,d.chat,msgs.slice(0,i));if(r.stale)lateSettle(st,d.chat,r);
+});
 const CONCEDE=['none','part','yes'];
 // Standing orders in a memory capsule (docs/dialogue-review.md 3.5): conditions and refusals the model would read as rules next call.
 const STANDING=[/\buntil\b/,/\bunless\b/,/\bnot (?:before|till)\b/,/\bonly (?:if|when|after|once)\b/,/\b(?:stays?|keeps?|remains?) with (?:me|him|her)\b/,

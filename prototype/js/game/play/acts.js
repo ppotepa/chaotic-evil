@@ -195,7 +195,9 @@ function verify(st,a,id,stories,friends){
   const theirs=w.beliefs.filter(x=>x.holder===f&&x.subject===b.subject);
   let result='unknown',delta=0;
   const same=theirs.filter(x=>x.pred===b.pred&&!(x.via||[]).includes(id));
-  if(same.some(x=>(x.via||[])[0]==='it'))result='echo',delta=1;            // It told the friend the same thing: It tells everyone
+  // the echo of a story the strike already paid for (every telling of it is cooled, see strikeGuard) does not warm the town again
+  const paid=!!w.strike&&!w.log.some(e=>e.type==='claim'&&e.from==='it'&&!e.cooled&&e.subject===b.subject&&e.pred===b.pred);
+  if(same.some(x=>(x.via||[])[0]==='it'))result='echo',delta=paid?0:1;     // It told the friend the same thing: It tells everyone
   else if(same.length)result='confirmed',delta=-1;                        // the friend heard it elsewhere
   else if(theirs.some(x=>x.pred!==b.pred&&C[x.pred]&&mine&&C[x.pred].category!==mine.category&&x.c>=W().TH.conflictConf))result='contradicted',delta=1;
   let applied=false;

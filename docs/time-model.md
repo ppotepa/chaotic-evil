@@ -8,7 +8,7 @@ Expands section 3 and 4 of [overmind-architecture.md](overmind-architecture.md).
 
 | Quantity | Today | Source |
 |---|---|---|
-| One game minute | 30 s of real time, while no overlay is open | `main.js`: `setInterval(..., 30000)` increments `state.minute` and calls `PRESENCE.tick` |
+| One game minute | 3 s of play (three beats of 1 s) | the clock increments `state.minute` and calls `PRESENCE.tick` |
 | Live window of a day | 15:00 to 01:00 (`minute` counts from the day's midnight and runs to 1500) | `state.js` opens every day at 15:00; `kernel/session.js` ends the window at 01:00 |
 | First day | starts at 19:42 | `initial()` in `state.js` |
 | Day zero | 1 September 2006, `state.day` counts from 0 | `BASE` in `state.js` |
@@ -148,7 +148,7 @@ A skip stops at the first of these. It stops **at the minute the cause happens**
 
 **Not interrupts:** rumour hops, NPC to NPC talks, status changes, decay, domain changes, memory capsules, plans whose person is not able to write (offline).
 
-A skip never **starts** blocked by an unanswered message. Today `advancePlay` shows "Wait for the reply" when a reply is pending or mail is pending, which contradicts [messenger-presence.md](messenger-presence.md) ("skips never block on a reply"); in this model the reply is a plan and arrives inside the skip (I1).
+A skip never **starts** blocked by an unanswered message. A reply to It is due at a game minute. The skip stops there (I1), and the clock waits, with "czekam…" on the time button, until the words are there. The reply is stamped with its due minute, not with the minute the words arrived. This replaces the earlier wording ("the reply arrives inside the skip") and holds with and without a model. A reply due while the person is away or offline is not I1; it lands when they are back ([messenger-presence.md](messenger-presence.md)).
 
 ## 7. Decide in the tick, words when shown
 
@@ -193,6 +193,14 @@ So the world never depends on whether the player opened a chat; what It *knows* 
 | the thread was closed, or the fact was superseded, before it was shown | the plan is shown as frozen; the subgraph is built at call time, so the model sees the current state. The engine drops a `reveal` of a superseded fact. |
 
 A lapsed plan is never worded later. The expiry is a tunable (assumption B3).
+
+## 7a. Deadlines of content
+
+A line may carry `until`, an absolute game minute, when it is about a moment: tonight, a break, an auction, a meeting hour. Weekly rows set it as an hour of the same day.
+
+- After that minute the matter on EGO's list lapses ([game-model.md](game-model.md), EGO's list of matters). An answer is then an answer after the fact: the engine marks the reply plan `late:stale` and the person says once that it is too late.
+- An ordinary line with no `until` goes stale for this purpose ten hours after it was seen.
+- This is separate from a frozen plan that lapses because it was never shown (7.5).
 
 ## 8. One LLM queue per person
 

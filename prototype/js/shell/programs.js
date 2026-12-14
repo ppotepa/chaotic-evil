@@ -27,7 +27,7 @@ const impl={
     draw:()=>mailHtml(),status:()=>L('Skrzynka odbiorcza','Mailbox'),
     what:()=>selectedMail,
     // a script may open the mail on the letter about the dues
-    onOpen:a=>{if(a&&a.pick==='dues'){const m=state.mail.find(x=>/sk[łl]adk|dues/i.test([x.subject,x.subject_pl,x.subject_en,x.text].join(' ')));if(m){selectedMail=m.id;mailFolder='inbox'}}},
+    onOpen:a=>{if(a&&a.id){const m=state.mail.find(x=>x.id===a.id);if(m){selectedMail=m.id;mailFolder=m.folder;m.read=true}return}if(a&&a.pick==='dues'){const m=state.mail.find(x=>/sk[łl]adk|dues/i.test([x.subject,x.subject_pl,x.subject_en,x.text].join(' ')));if(m){selectedMail=m.id;mailFolder='inbox'}}},
     badge:()=>({unread:mailAttn?unreadMail():0}),
     onFocus:()=>{mailAttn=false},
     afterOpen:()=>tutorialDid(4),

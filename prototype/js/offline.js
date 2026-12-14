@@ -45,9 +45,11 @@ function nameIndex(st){
   }
   return NAME_INDEX;
 }
+// The first person a line names; only when no form of a name is there, the first other name a player may type ("mark": NAME_ALIASES).
 function subjectIn(st,text){
-  const idx=nameIndex(st);
-  for(const word of fold(text).split(' ')){const id=idx[word.replace(/[.']+$/,'')];if(id)return id}
+  const idx=nameIndex(st),words=fold(text).split(' ').map(w=>w.replace(/[.']+$/,''));
+  for(const word of words){const id=idx[word];if(id)return id}
+  for(const word of words){if(Object.prototype.hasOwnProperty.call(NAME_ALIASES,word))return NAME_ALIASES[word]}
   return null;
 }
 // Every person of the nine a line names (by any form of the name), in the order of the words, without repeats.
@@ -211,7 +213,25 @@ function reply(st,npcId,text,opts={}){
   const w=WORLD.ensure(st);
   if(w.marks[npcId]&&WORLD.CONSOLE_RE.test(String(text||'').toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g,'').replace(/ł/g,'l').replace(/’/g,"'")))
     ops.push({kind:'IMG',data:{npc:npcId,dim:'trust',delta:4}});
-  return PIPE.admit(st,'reply',npcId,ops);
+  return PIPE.admit(st,'reply',npcId,lateOps(st,npcId,ops));
+}
+// An answer after the fact (docs/game-model.md 7.9, WORLD.lateOf): the person's remark goes in front of the reply, once; the image gains of the reply
+// are halved (toward zero); for a passed deadline WORLD.lateSettle also takes back what the late boasts earned.
+const joinLate=(a,b)=>!b?a:(/[.!?]$/.test(a)?a+' ':a+'. ')+b;
+function lateOps(st,npcId,ops){
+  const r=WORLD.lateOf(st,npcId);
+  if(!r.stale)return ops;
+  const say=ops.find(o=>o.kind==='SAY'&&Array.isArray(o.data.pair));
+  if(say){
+    const rm=REPLIES.late(st,npcId,r.kind),p=say.data.pair;
+    say.data.pair=[joinLate(rm[0],p[0]),joinLate(rm[1],p[1])];say.data.text=textOf(st,say.data.pair);
+  }
+  WORLD.lateSettle(st,npcId,r);
+  return ops.flatMap(o=>{
+    if(o.kind!=='IMG'||!(o.data.delta>0))return [o];
+    const d=Math.trunc(o.data.delta/2);
+    return d?[{...o,data:{...o.data,delta:d}}]:[];
+  });
 }
 
 /* ------------------------------------------------------------------ director */

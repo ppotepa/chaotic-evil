@@ -162,6 +162,8 @@ test('line caps per task', () => {
   assert.equal(cleanOutput('reply', sayN(9)).kept, MAX_LINES.reply);
   assert.equal(cleanOutput('reply', sayN(9)).dropped, 9 - MAX_LINES.reply);
   assert.equal(cleanOutput('memory', 'MEM adam "a"\nMEM adam "b"').raw, 'MEM adam "a"');
+  const pr = cleanOutput('reply', 'SAY adam "a"\nMEM adam "m"\nIMG adam>it trust 1\nIMG adam>it closeness 1\nPROMISE adam "x" day:3');
+  assert.equal(pr.kept, 4); assert.match(pr.raw, /PROMISE/); assert.match(pr.raw, /^SAY[^]*MEM[^]*PROMISE/); assert.ok(!/closeness/.test(pr.raw));
   assert.equal(cleanOutput('director', Array.from({ length: 20 }, () => 'SPREAD a b c>d').join('\n')).kept, MAX_LINES.director);
   assert.equal(cleanOutput('classify', 'NONE\nNONE\nNONE').kept, MAX_LINES.classify);
 });

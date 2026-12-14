@@ -38,7 +38,7 @@ const {trust,W}=EGO.F;
       const [n,ne]=N(id),gen=form(id,'gen'),mid=q.m.id||q.m.week||('q'+ix);
       let kind=q.kind,say,hint,subject='answer:'+mid,side='angel';
       if(kind==='check'){
-        if(id==='robert'&&s.day===5&&weekMsg(s,'robert','w5_1710_robert')>=0)return;   // the warning step "ostrzezenie:check:robert" answers that one
+        if(id==='robert'&&s.day===5&&weekMsg(s,'robert','w5_2010_robert')>=0)return;   // the warning step "ostrzezenie:check:robert" answers that one
         say=CHECKS;side='devil';
         hint=pick(s,ix,[(n1,ne1)=>[`${n1} sprawdza twoją wersję. Krótko i mgliście: słyszałeś na mieście, nie pamiętasz od kogo.`,`${ne1} is checking your version. Short and vague: you heard it around town, you do not remember from whom.`],
           (n1,ne1)=>[`${n1} pyta, skąd to wiesz. Nie podawaj nic, co da się sprawdzić.`,`${ne1} asks how you know. Give nothing that can be checked.`],
@@ -73,7 +73,7 @@ const {trust,W}=EGO.F;
     if(m.fell&&heardLine(s)&&!chat(s,'adam').some(m2=>m2.who==='it'&&today(s,m2)))out.push(H('okazja:console','okazja','Marek leży. Napisz mu coś ciepłego: maska nic nie kosztuje. Zostaniesz jedynym, kto jeszcze pisze.',
       'Marek is down. Write him something warm: the mask costs nothing. You will be the only one who still writes.',{who:'adam',act:{to:'adam',pl:COMFORTS[1][0],en:COMFORTS[1][1],alts:[COMFORTS[1],COMFORTS[0],...COMFORTS.slice(2)]}}));
     // Tomek asks "did you hear about Marek?"
-    const th=weekMsg(s,'tomek','w5_1520_tomek');
+    const th=weekMsg(s,'tomek','w5_2225_tomek');
     if(th>=0&&!itAfter(s,'tomek',th)&&!toldOn(s,'tomek').length)out.push(H('okazja:heard','okazja','Tomek pyta, czy słyszałeś o Marku. Udawaj, że pierwsze słyszysz. Niech myśli, że to nie od nas.',
       'Tomek asks if you heard about Marek. Act as if it is news to you. Let him think it did not come from you.',{who:'tomek'}));
     // day 0: catch Marek's line
@@ -118,7 +118,7 @@ const {trust,W}=EGO.F;
     else if(s.day>=1&&adviceLine(s,s.day))out.push(H('zegar:week:'+s.day,'zegar',adviceLine(s,s.day).pl,adviceLine(s,s.day).en,{who:'adam'}));
     else{const tn=formOf(s).tone,tp=tn==='losing'?[' Idzie ci słabo.',' It is going badly.']:tn==='winning'?[' Idzie nam dobrze. Nie psuj.',' It is going well for us. Do not spoil it.']:['',''];
       out.push(H('zegar:week:'+s.day,'zegar',`Do piątkowego zebrania ${DAYS_LEFT.pl[left]}. ${state[0]}${tp[0]}`,`${cap(DAYS_LEFT.en[left])} to the Friday meeting. ${state[1]}${tp[1]}`))}
-    const on=['adam','tomek','robert','ania','kasia','marta'].filter(id=>!gone(s,id)&&online(s,id));
+    const on=['adam',...club()].filter(id=>!gone(s,id)&&online(s,id));
     if(on.length)out.push(H('zegar:online:'+((s.minute||0)<20*60?'early':'late'),'zegar',`Teraz dostępni: ${on.slice(0,3).map(x=>pname(x,false)).join(', ')}. Wieczór szybko mija.`,
       `Online now: ${on.slice(0,3).map(x=>pname(x,true)).join(', ')}. The evening goes fast.`));
     if((s.minute||0)>=23*60+30&&s.day<FINALE_DAY)out.push(H('zegar:late','zegar','Późno. Ludzie gadają dalej, także o tobie. Idź spać.',

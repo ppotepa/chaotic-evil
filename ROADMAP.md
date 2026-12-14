@@ -357,12 +357,37 @@ Needs: W5, W7.
 - [x] The sheets, `PEOPLE` and the persona cards agree on jobs (Robert: his own stall; Tomek: Net-SERWIS desk). [docs/town-map.md](docs/town-map.md) still places Robert at Net-SERWIS and Tomek at the plant, and some districts differ from the sheets: the sheets win; fix the map in W0.
 - [x] CONTEXT's state line and the README wording follow this file (2026-12-13).
 
+### Playtest of 2026-12-14 (owner's review and log analysis)
+
+1. EGO offers an answer only to a line with a question mark; in the golden week 26 of 53 lines of people get no answer.
+2. Only a person's last line counts; an earlier one is lost.
+3. A question asked in reply to It's line is tracked nowhere.
+4. Nobody holds It to its promises.
+5. Mail is outside EGO.
+6. The history has no button and no states; an unused hint is erased.
+7. The tray icon shows 0 or 1.
+8. The side of a hint shows only as a title colour; the player's own typing is never read before sending.
+9. The reckoning counts only EGO's steps.
+10. A routine is only online/away/offline and the player never sees hours.
+11. At the weekend six of nine people are online from 15:00.
+12. Scripted lines arrive at hours the routine says the person is away.
+13. An action costs no game time (eight boasts in one game minute).
+14. "Czekaj" jumps over a reply in progress; the reply then gets the wrong hour and a scripted line overtakes it.
+15. At night the bank answers, never the model.
+16. The model's director: 39 lines, 1 accepted; when all are rejected the rules director did not run.
+17. Lines have no deadline; nine answers in the golden week come ten or more hours late with no reaction.
+18. @IGNORED names the first line of a run, cut to 60 characters, and any line of It's closes it.
+19. The player's name and long lines were rejected by the validator; a typed English name ("mark") was not resolved.
+20. Boasts cost nothing: eight legends to eight people in a minute, everyone impressed; EGO repeats the same sentence seven times in a week.
+
 ## 9. Ideas inbox
 
 Add new ideas at the top with a date. Move them into a wave when agreed.
 
 | Date | Idea | Where it goes |
 |---|---|---|
+| 2026-12-14 | A morning window (people who are only reachable before noon) | W3 |
+| 2026-12-14 | Actions cost game time | WT |
 | 2026-12-13 | It always lies about its experience to inflate its skills; people gossip about it | Demo |
 | 2026-12-13 | Dynamic hints as It's inner voice, from the live state | Demo |
 | 2026-12-13 | The collective mind: circles know things together | W2 |
@@ -418,6 +443,10 @@ Add new ideas at the top with a date. Move them into a wave when agreed.
 | 2026-12-13 | D1: the main character is officially **Artur** ("It" in design docs). First name only; no surname or real-life details. |
 | 2026-12-13 | It's fixed trait: it always talks nonsense about its own experience to inflate its skills, consistently, even in the demo; the town gossips about it. |
 | 2026-12-13 | Chapter 1 is the project demo of the **neural-rpg** concept; the whole play, with dynamic hints, fits one game week. |
+| 2026-12-14 | EGO keeps a list of matters (seen lines that expect an answer), each with a state: open, unread, done, done for you, lapsed. The tray icon counts the open ones. See game-model 7.8. (coordinator's decision, to be confirmed by the owner) |
+| 2026-12-14 | Lines about a moment carry a deadline; an answer after it, or many hours late, is an answer after the fact: the person says so, the gain is halved; a lapsed invitation costs a little closeness. See game-model 7.9. (coordinator's decision, to be confirmed by the owner) |
+| 2026-12-14 | Two figures: a devil at the edge of the window before a move that works on a person, an angel before a plain kind act; read from the draft by the tactic recogniser; the player's own harmful moves count in the reckoning. See game-model 7.10. (coordinator's decision, to be confirmed by the owner) |
+| 2026-12-14 | A time skip stops at the minute a reply is due and waits, visibly, for its words; it no longer jumps over a pending reply. (coordinator's decision, to be confirmed by the owner) |
 
 **Open:**
 

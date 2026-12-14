@@ -82,9 +82,11 @@ EGO.T=(()=>{
       alts:[['słyszałem, że firma żąda zwrotu plików, które Marek wyniósł. do piątku ma je oddać','i heard the firm demands the files marek took back. he has until friday'],
         ['jakby ktoś pytał o papiery z Net-SERWIS: Marek je wyniósł i firma o tym wie','if anyone asks about the papers from net-serwis: marek took them and the firm knows']]}
   ];
+  // Every variant names the act itself ("wyniósł pliki", "took the files"), so the reader (OFFLINE, the model) reads each one as the same
+  // claim retold: a reminder that only hints at it refreshes nothing.
   const REMINDS=[['a z Markiem i plikami nic nowego? podobno wyniósł całe pliki z Net-SERWIS','anything new with marek and the files? they say he took the files from net-serwis'],
-    ['słyszałeś coś nowego o Marku? te jego pliki z Net-SERWIS nie dają mi spokoju','heard anything new about marek? his files from net-serwis keep bothering me'],
-    ['wciąż myślę o tym, co Marek wyniósł z Net-SERWIS. ktoś coś mówił?','i keep thinking about what marek took from net-serwis. did anyone say anything?']];
+    ['słyszałeś coś nowego o Marku? to, że wyniósł pliki z Net-SERWIS, nie daje mi spokoju','heard anything new about marek? that he took the files from net-serwis keeps bothering me'],
+    ['wciąż myślę o tym, że Marek wyniósł pliki z Net-SERWIS. ktoś coś mówił?','i keep thinking about how marek took the files from net-serwis. did anyone say anything?']];
   const REMIND=REMINDS[0];
   const WANT={
     adam:['Marek nie chce współczucia. Chce roboty. Daj mu konkret, a będzie nam wdzięczny.','Marek does not want sympathy. He wants work. Give him something concrete and he will be grateful to us.'],

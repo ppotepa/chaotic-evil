@@ -99,3 +99,23 @@ test('Tomek works shifts: offline on evening-shift weeks until late', () => {
   assert.equal(P.status(s, 'tomek'), 'offline');
   s.minute = 22 * 60 + 40; assert.equal(P.status(s, 'tomek'), 'online');
 });
+
+test('a thrown-away model answer (reset, or the forced night) reports a dropped verdict', async () => {
+  const { g, s, P } = fresh(3, 19 * 60);
+  const got = [];
+  g.LLMHOOK.done = (callId, res) => got.push([callId, res.via, res.applied.length]);
+  g.LLMHOOK.reply = async () => ({ callId: 'p1', ops: [] });
+  const hooks = { typing() {}, reply() {} };
+  P.enqueue(s, 'adam', { text: 'hej', topic: 'matter', source: 'x', claims: [] });
+  P.pump(s, 0, hooks);
+  P.reset();
+  await new Promise(r => setTimeout(r, 0));
+  assert.deepEqual(got, [['p1', 'dropped', 0]]);
+  g.LLMHOOK.reply = async () => ({ callId: 'p2', ops: [] });
+  P.enqueue(s, 'adam', { text: 'jestes?', topic: 'matter', source: 'y', claims: [] });
+  P.pump(s, 0, hooks);
+  s.minute += 600;
+  P.dueNow(s, () => {}, { force: true });
+  await new Promise(r => setTimeout(r, 0));
+  assert.deepEqual(got.map(x => x[0]), ['p1', 'p2']);
+});

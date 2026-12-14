@@ -27,7 +27,9 @@ const LIM = {
     maxInput: 100000, maxLines: 1000, maxLine: 2000,
     // encode: total input budget (= WCL_MAX_CHARS of ruin/lib/wcl-endpoints.mjs, tested), @WHO line, @OPEN why, the
     // @LAST lines never dropped by the budget, and the shortest normalised line the repeat check compares.
-    budget: 12000, who: 210, why: 90, keepLast: 2, repeatMin: 8
+    budget: 12000, who: 210, why: 90, keepLast: 2, repeatMin: 8,
+    // a SAY over LIM.say is cut at its last sentence end that keeps at least this many characters
+    sayCutMin: 40
   };
 // The engine's plan for a reply (@PLAN, docs/dialogue-review.md 3.1). Outcome ops are gated by it.
   const STANCES = ['open', 'vague', 'deflect', 'shut'];

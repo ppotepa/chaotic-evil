@@ -193,10 +193,14 @@ function voice(st,e){
   const on=CLOCK.modelOn();
   const hook=typeof LLMHOOK.reply==='function'?LLMHOOK.reply:null;   // optional: the reply slot is empty without a model
   if(!on||!hook||!e)return null;
-  const ghost={...st,opening:{npc:e.from,why:e.motive}};
+  // say: the bank line the model's opener replaces, in the game's language, so the model voices that news and invents none.
+  const bank=SETTINGS.get('region',st)==='PL'?e.pl:e.en;
+  const ghost={...st,opening:{npc:e.from,why:e.motive,say:typeof bank==='string'&&bank.trim()?bank:null}};
   return Promise.resolve().then(()=>hook(ghost,e.from,e.motive,{channel:'chat',opener:true})).then(r=>{
-    const text=sayText(r);if(!text)return null;
-    const q=(st.queue||[]).find(x=>x.id===e.id);if(!q)return null;   // already delivered: the bank line stands
+    const text=sayText(r),q=(st.queue||[]).find(x=>x.id===e.id),used=!!(text&&q);
+    // optional: the model client sets LLMHOOK.done (the dataset's verdict of the opener), a headless game has none
+    if(r&&r.callId&&LLMHOOK.done)LLMHOOK.done(r.callId,{applied:used?[{op:'SAY'}]:[],dropped:used?[]:[{op:'SAY',reason:text?'delivered':'no_line'}],via:'model'});
+    if(!used)return null;   // no line, or already delivered: the bank line stands
     q.pl=q.en=text;q.voiced=true;
     return text;
   }).catch(()=>null);

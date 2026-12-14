@@ -97,7 +97,7 @@ test('a question about Marek: nothing binding, or the story of the files when th
 test('a check of the player\'s story keeps the warning step; another check is answered with the vague line', () => {
   const { g, s } = game({ day: 5, minute: 20 * 60 });
   readAll(s);
-  s.chats.robert.push({ who: 'npc', at: '17:10', day: 5, pl: 'skad ta data z plikami? mozesz mi to wyjasnic?', us: 'where does the date come from?', week: 'w5_1710_robert', id: 'chk', source: 'week', seenAt: seen(s) });
+  s.chats.robert.push({ who: 'npc', at: '17:10', day: 5, pl: 'skad ta data z plikami? mozesz mi to wyjasnic?', us: 'where does the date come from?', week: 'w5_2010_robert', id: 'chk', source: 'week', seenAt: seen(s) });
   assert.equal(answerOf(g, s, 'robert'), undefined, 'the warning step answers Robert on day 5');
   assert.ok(g.EGO.rules.candidates(s, {}).some(h => h.id === 'ostrzezenie:check:robert'));
   ask(s, 'ewa', 'od kogo to slyszales?');

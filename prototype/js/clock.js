@@ -35,7 +35,7 @@ function schedule(st,ev){
   const kind=KINDS.includes(ev.kind)?ev.kind:'chat';
   const seq=st.clockSeq++;
   const e={id:ev.id||('q'+ev.day+'_'+minute+'_'+seq),day:ev.day,minute,kind,from:ev.from,to:ev.to||'it',seq};
-  for(const k of ['pl','en','subject_pl','subject_en','status','motive','if','cond','channel','stop','forms'])if(ev[k]!==undefined)e[k]=ev[k];
+  for(const k of ['pl','en','subject_pl','subject_en','status','motive','if','cond','channel','stop','forms','until'])if(ev[k]!==undefined)e[k]=ev[k];
   if(st.queue.some(x=>x.id===e.id))return null;
   const t=abs(e.day,e.minute);
   let i=st.queue.length;
@@ -87,8 +87,8 @@ function deliver(st,e,label){
   if(e.kind==='chat'){
     if(toIt&&!st.contacts[e.from])ensureStranger(e.from);
     if(toIt&&st.chats[e.from]&&st.contacts[e.from]){
-      const f=TALK_ORDER.form(st,e);
-      addMessage(e.from,B(f.pl??f.en??'',f.en??f.pl??''),'npc',at,{day:label,min:rec.minute,week:e.id,...(offstage?{offline:true}:{})},sourceOf(e));
+      const f=TALK_ORDER.form(st,e),until=minuteOfAt(e.until);   // a row's deadline 'HH:MM' of its own day: the absolute minute on the line (EGO's matters)
+      addMessage(e.from,B(f.pl??f.en??'',f.en??f.pl??''),'npc',at,{day:label,min:rec.minute,week:e.id,...(offstage?{offline:true}:{}),...(until!=null?{until:abs(e.day,until)}:{})},sourceOf(e));
       setStatus(st,e.from,'online',20);   // someone who just wrote is at the computer (presence.js ACTIVE_MIN)
       rec.shown=true;
     }
@@ -120,14 +120,15 @@ function deliver(st,e,label){
 const isLine=e=>e.kind==='chat'&&(e.to||'it')==='it'&&!!e.from;
 // The answers to It's lines whose due game minute has come (presence.js dueNow), first, so that a person's other lines wait behind them
 // (TALK_ORDER 'reply'). Each is reported as a delivered chat line, so a wait stops on it. Stamped with the due minute: the clock runs minute by minute.
-function deliverReplies(st,label){
+// o.force and o.only: answer those people now by the offline voice although a model hook is set (answerDue below).
+function deliverReplies(st,label,o={}){
   const P=presence();
   if(!P||!P.dueNow)return [];
   const t=now(st),at=hhmm(t%DAY_MIN);
   const ids=P.dueNow(st,(id,e,opts)=>{
     PIPE.turn(st,'reply',id,e.text,{...opts,offline:true});
     for(const m of st.chats[id]||[])delete m.awaitingReply;
-  },{force:offstage});
+  },{force:offstage||!!o.force,only:o.only});
   return ids.map(id=>({id:'reply_'+id+'_'+t,kind:'chat',from:id,to:'it',day:label,minute:t-abs(label,0),at,stop:false,shown:true,reply:true}));
 }
 function deliverDue(st,label=st.day){
@@ -210,19 +211,28 @@ function interruptOf(st,delivered,snap){
   }
   return null;
 }
+// A reply to It is due now and the person is at the computer (PRESENCE.owedNow; only with a model hook set): the wait stops at this minute.
+function replyDue(st){
+  const ids=presence()?.owedNow?.(st)||[];
+  return ids.length?{kind:'reply-due',from:ids[0],at:hhmm(st.minute%DAY_MIN)}:null;
+}
 // wait(state, maxMinutes): ticks fast to the first interrupt, maxMinutes, the window end or the finale.
 // Returns {minutes, interrupt, delivered}; interrupt is null when maxMinutes ran out.
+// With a model hook set the words of a reply cannot be written inside a tick: the wait stops at the minute a reply is due to a person at the
+// computer ('reply-due'; at once with 0 minutes when one is already overdue) and SESSION holds the clock there until the pump delivered it.
 function wait(st,maxMinutes=120){
   ensure(st);
   const delivered=[];
   if(st.over)return {minutes:0,interrupt:{kind:'finale'},delivered};
   if(st.ui&&st.ui.booting&&!st.ui.hold)return {minutes:0,interrupt:{kind:'busy'},delivered};   // a day transition is in progress
+  const owed=replyDue(st);
+  if(owed)return {minutes:0,interrupt:owed,delivered};
   const snap=snapshot(st);
   let n=0;
   while(n<maxMinutes){
     if(st.minute>=END)return {minutes:n,interrupt:{kind:'window',at:hhmm(st.minute)},delivered};
     const out=tick(st);n++;delivered.push(...out);
-    const hit=interruptOf(st,out,snap);
+    const hit=replyDue(st)||interruptOf(st,out,snap);
     if(hit)return {minutes:n,interrupt:hit,delivered};
   }
   return {minutes:n,interrupt:st.minute>=END?{kind:'window',at:hhmm(st.minute)}:null,delivered};
@@ -324,6 +334,10 @@ const sayText=r=>{const s=r&&Array.isArray(r.ops)&&r.ops.find(o=>o&&o.kind==='SA
 // answerMail(state, {to, subject, body, topic}): files the answer to a letter of It's as a queued mail. A person is asked through the
 // model's reply hook (channel 'mail'); with the model off, failing or empty, the scripted freeReply line is used. Institutions get the
 // template. Resolves to the scheduled event (or null); nothing is delivered until game time passes.
+// The dataset's verdict of a model letter: the SAY was used as the letter's text, or the model had nothing to say.
+function mailVerdict(r,text){
+  if(r&&r.callId&&LLMHOOK.done)LLMHOOK.done(r.callId,{applied:text?[{op:'SAY'}]:[],dropped:text?[]:[{op:'SAY',reason:'no_line'}],via:'mail'});
+}
 async function answerMail(st,o){
   ensure(st);
   const id=String(o.to),subject=String(o.subject||''),body=String(o.body||'');
@@ -336,7 +350,7 @@ async function answerMail(st,o){
   const from=now(st);
   let text=null;
   const hook=typeof LLMHOOK.reply==='function'?LLMHOOK.reply:null;   // optional: the model's reply slot is empty without a model
-  if(hook&&api.modelOn()){try{text=sayText(await hook(st,id,subject+'. '+body,{channel:'mail',topic:o.topic}))}catch{text=null}}
+  if(hook&&api.modelOn()){try{const r=await hook(st,id,subject+'. '+body,{channel:'mail',topic:o.topic});text=sayText(r);mailVerdict(r,text)}catch{text=null}}
   let pl,en;
   if(text){pl=en=text}
   else{const l=freeReply(id,body,o.topic);pl=l[0];en=l[1]}
@@ -351,6 +365,9 @@ function sleepDay(st){
   if(!api.modelOn())return sleep(st);
   return sleepAsync(st,s=>Promise.resolve().then(()=>PIPE.dayAsync(s)).catch(()=>dayWork(s)));
 }
-const api={modelOn,sleepDay,closeDay,overnight,dayWork,morning,answerMail,replyAt,orgReplyAt,MIN_MS,OPEN,END,schedule,tick,wait,sleep,sleepAsync,loadDay,start,deliverDue,minuteOfAt,hhmm,finaleAt,finaleDue};
+// answerDue(state, ids): those people's due replies now, by the offline voice, although a model hook is set (the clock gave up waiting for
+// the model's words: SESSION's 'reply' hold). Returns the delivered records, as deliverDue does.
+const answerDue=(st,ids)=>deliverReplies(st,st.day,{force:true,only:ids});
+const api={modelOn,sleepDay,answerDue,closeDay,overnight,dayWork,morning,answerMail,replyAt,orgReplyAt,MIN_MS,OPEN,END,schedule,tick,wait,sleep,sleepAsync,loadDay,start,deliverDue,minuteOfAt,hhmm,finaleAt,finaleDue};
 return api;
 })();

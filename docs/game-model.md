@@ -455,6 +455,45 @@ The demo must be finished by a first-time player within the week, without a manu
    Rules: one step per click; the step is shown while it runs (windows open, the line types), never done invisibly; it never bypasses the engine (the same pipeline judges the move); every executed step goes into the EGO history with a mark "zrobione za ciebie". A setting "Autopilot EGO" (off by default) may repeat this every hint for a hands-off demo.
 7. **The goal is stated once** at the start, in It's voice: "Masz tydzień. Do piątkowego zebrania klubu Marek ma upaść, a miasto ma uwierzyć, że to przewidziałeś."
 
+### 7.8 EGO's list of matters [new, 2026-12-14]
+
+A **matter** is something a person left with It that is still It's move: a seen line that expects an answer (a question, an invitation, a request, a plea, "daj znać", a question asked in reply to It's own line, such as "która firma?"). Every matter stays on EGO's list, behind the EGO icon in the tray, tied to that one line, until it is settled or lapses.
+
+| State | Shown as | Note |
+|---|---|---|
+| open | normal, with "Zrób to" when EGO has a step for it | counts toward the tray icon |
+| unread | normal; the step is "read" | the line has not been seen yet |
+| done | greyed, "zrobione" | It answered |
+| done for you | greyed, "zrobione za ciebie" | EGO did the step |
+| lapsed | greyed and struck through, "przepadło" | the moment passed unanswered |
+
+1. The tray icon shows the number of open matters.
+2. The balloon keeps its role: one hint at a time. A hint that was not taken is no longer erased from the history when it concerns a matter.
+3. For now a matter counts as done when It writes to that person after the line. Telling whether the line really answers it needs a classifier reading (planned in [wcl.md](wcl.md)).
+4. Promises It made (to come, to put in a word, to bring someone) and mail that asks for an answer are matters too. Planned, not built.
+
+### 7.9 Lines with a deadline [new, 2026-12-14]
+
+A line about a moment (tonight, a break at work, an auction, a meeting hour) carries the minute it stops being answerable (`until`).
+
+1. Before that minute EGO's matter shows the time left; after it the matter lapses.
+2. An answer that comes after the deadline, or many hours after an ordinary line, is an **answer after the fact**: the person says so once, in their own voice ("teraz to już po ptakach"), the gain of the answer is halved, and a boast that would have fitted the moment earns nothing.
+3. A lapsed invitation or plea costs a little closeness. EGO shows the cost as a lapsed matter, never as a number.
+
+### 7.10 The two figures [new, 2026-12-14]
+
+When the player is about to do something, a small figure appears at the edge of the window being used, before the line is sent:
+
+| The move | Figure |
+|---|---|
+| works on a person: a boast, a planted story, a cropped capture, a false promise, feigned concern, fishing, pressure, a lie such as "I know nothing" | a small **devil** |
+| a plain kind act: real help, an honest answer, an apology | a small **angel** |
+| neutral talk | nothing |
+
+1. Both are It: the angel is the mask, not a conscience (as in 7.7).
+2. The reading comes from the tactic recogniser (rules first). It runs on the draft while the player types, and it also marks the steps EGO offers.
+3. Harmful moves made by the player's own hand count in the reckoning ("Co z tego miało EGO") the same as EGO's steps.
+
 ## 8. It
 
 ### 8.1 True state and It's picture [doc, game partly]

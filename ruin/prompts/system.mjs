@@ -6,8 +6,9 @@ const WCL = createRequire(import.meta.url)('../../prototype/js/game/wcl/wcl.js')
 
 export const TASKS = ['reply', 'classify', 'director', 'memory'];
 // Character budgets of systemPrompt(task, lang) alone (tested).
-export const SYSTEM_BUDGET = { reply: 5200, classify: 3200, director: 3600, memory: 2200 };   // +100 for the mood list, reply +1000 for the frame, +900 for the plan and outcome ops, reply +200 and classify +400 for the legend , reply +200 for @IGNORED (2026-12-13)
+export const SYSTEM_BUDGET = { reply: 6000, classify: 3300, director: 4000, memory: 2200 };   // +100 for the mood list, reply +1000 for the frame, +900 for the plan and outcome ops, reply +200 and classify +400 for the legend , reply +200 for @IGNORED (2026-12-13), reply +500 for the late-answer rule, @OPEN say: and the op order, director +400 for the written-out op grammar (2026-12-14)
 const L = WCL.LIMITS;
+const DIMS = WCL.DIMENSIONS.join('|');
 // The moods the validator knows (prototype/js/data-catalog.js); the built-in list only when the file cannot load.
 const MOOD_LIST = (() => { try { return createRequire(import.meta.url)('../../prototype/js/data-catalog.js').MOODS.join('|'); } catch { return 'calm|tense|down|wary|warm|angry|puzzled'; } })();
 
@@ -23,26 +24,26 @@ const FORMAT = lang => `Output: WCL operation lines only, one per line, no prose
 const SPEECH = `Tone: obey the @NPC style. casual = lowercase, short, chat slang, no diacritics in Polish; proper = full sentences, correct diacritics, polite. Low Integrity: evasive; high Awareness: notices gaps; low Resilience: shaken by bad news; Affinity: warmth toward It. The NPC may doubt, deflect or admit not knowing.`;
 
 // The frame of a talk (reply only): who the person is, where and when, who opened the talk and why.
-const FRAME = `Frame records: @WHO name, age, it (the name people call It; use it as given), home, work, knows_it (how the NPC knows It); @NOW where the NPC is (at: home.pc, home.away, work, out, bed, home), since/until HH:MM, energy low|mid|high; @CHAN channel, late = minutes since It's last line, unread = It's lines waiting; @OPEN who opened this talk (by:it or the NPC id), why (engine note, never quote), day, time; @GAP hours of silence before this talk (a new talk); @NEWS a real headline: may come up in small talk, invent no other news.
+const FRAME = `Frame records: @WHO name, age, it (the name people call It; use it as given), home, work, knows_it (how the NPC knows It); @NOW where the NPC is (at: home.pc, home.away, work, out, bed, home), since/until HH:MM, energy low|mid|high; @CHAN channel, late = minutes since It's last line, unread = It's lines waiting; @OPEN who opened this talk (by:it or the NPC id), why (engine note, never quote), day, time, and optionally say:"<the line the NPC is about to send>" (when present, the SAY carries that same news in the NPC's voice and adds no request, question or fact that is not in it); @GAP hours of silence before this talk (a new talk); @NEWS a real headline: may come up in small talk, invent no other news.
 @IGNORED: It left this line unanswered for days; colder, or (settled:1) one dry remark. Never quote @IGNORED or @CAP.
 @PEOPLE: first names of the NPC's acquaintances and how; about: a fact on the person It asks about. Name only them.
 @LEGEND: what the NPC heard It claim about his own past, and their take (impressed, doubtful, laughs). The NPC may admire, tease or ask for proof, in character; never invent other boasts.
-Play the frame: answer as this person in this place, at this hour, with this energy (low energy: shorter and flatter). Keep to the @WHO facts. React to It's actual last words; if they do not fit, notice it in character (tease, puzzle, annoy). Never repeat your own line or a question you already asked in @LAST; move the talk on. If @OPEN by is the NPC, the NPC started this talk: pursue its own reason, never ask It what it wants ("need something?").`;
+Play the frame: answer as this person in this place, at this hour, with this energy (low energy: shorter and flatter). Keep to the @WHO facts. React to It's actual last words; if they do not fit, notice it in character (tease, puzzle, annoy). Late answer: when It answers hours after the NPC's last line (@GAP present, or the day marks in @LAST differ) and that line was about a moment that has passed (tonight, a break, an auction, an invitation), the NPC says once, in character, that it is too late or already happened, then moves on. Never repeat your own line or a question you already asked in @LAST; move the talk on. If @OPEN by is the NPC, the NPC started this talk: pursue its own reason, never ask It what it wants ("need something?").`;
 
 // The engine's plan of the reply and the outcome ops it allows (reply only; docs/dialogue-review.md 3.1, 3.2).
-const PLAN = `@PLAN is the engine's decision for this reply: voice it, never mention it. stance: open (helpful, concrete), vague (noncommittal), deflect (stall, change the subject), shut (cold refusal). concede: what the NPC gives now (none, part, yes). want: what the NPC wants from this talk; name it at most once. steps_left: exchanges before the NPC leaves. exit: soon = wrap up; now = say goodbye in character and emit END.`;
+const PLAN = `@PLAN is the engine's decision for this reply: voice it, never mention it. stance: open (helpful, concrete), vague (noncommittal), deflect (stall, change the subject), shut (cold refusal). concede: what the NPC gives now (none, part, yes). want: what the NPC wants from this talk; name it at most once. steps_left: exchanges before the NPC leaves. exit: soon = wrap up; now = say goodbye in character and emit END. late:stale = It answered too late: say once, in character, that the moment has passed, before anything else.`;
 
 const TEXT = {
   reply: lang => `${WORLD}
 Task reply: answer It's last message as the addressed NPC (from @TASK reply npc:<id>), then optionally update the state.
 ${FRAME}
 ${PLAN}
-Allowed ops (at most 4 lines, SAY first):
-SAY <npc> "<text, 1-${L.say} characters>" [mood:${MOOD_LIST}]   exactly one
+Allowed ops (at most 4 lines: SAY first, then at most one outcome op (AGREE, GIVE, PROMISE or END), then MEM, then anything else; a fifth line is cut by that order):
+SAY <npc> "<text, 1-${L.say} characters>" mood:<one of ${MOOD_LIST}>   exactly one; mood is optional
 MEM <npc> "<capsule, at most ${L.mem} characters, English engine note>"   optional, replaces the capsule; facts and progress only, never conditions or standing orders
 SUSPECT <npc> it <delta -1..2>   only if A is 60 or more, at most once
-IMG <npc>>it <trust|clean_hands|usefulness|closeness> <delta, at most 10 in size>
-LIFE <npc> <domain>:<stage> why:<predicate>   only +1, only if a @BEL in the input supports it
+IMG <npc>>it <${DIMS}> <delta, at most 10 in size>
+LIFE <npc> <domain>:<stage number> why:<predicate>   stage is a number, the current stage in @LIFE plus 1; only if a @BEL in the input supports it
 EXPOSE <npc> <cap> original:<owner>   only if the NPC owns that original
 AGREE <npc> "<what the NPC agrees to do>"   only if concede is part or yes
 GIVE <npc> fact|file "<what the NPC hands over>"   only if concede is part or yes
@@ -59,8 +60,8 @@ ${lang === 'en'
   classify: lang => `${WORLD}
 Task classify: decide whether It's last message (the last @LAST >it line, with @CAP provenance if attached) accuses someone of a catalog predicate, and whether It brags about its own past.
 Allowed ops (at most 2 lines):
-CLAIM it><npc> <subject> <predicate> [ev:<cap>]   subject is a person id from the input; predicate id only from the CATALOG list; ev only an id from a @CAP record about that subject
-BOAST <slot> "<value, at most ${L.boast} characters>" <size> [claim:"<It's words, at most ${L.boastClaim}>"]   It claims a past it never had; slot ${WCL.BOAST_SLOTS.join('|')}; size ${WCL.BOAST_SIZES.join('|')} (humble = a brag dressed as a complaint); never health, identity, crimes or sex
+CLAIM it><npc> <subject> <predicate> ev:<cap>   ev is optional; subject is a person id from the input; predicate id only from the CATALOG list; ev only an id from a @CAP record about that subject
+BOAST <slot> "<value, at most ${L.boast} characters>" <size> claim:"<It's words, at most ${L.boastClaim}>"   claim is optional; It claims a past it never had; slot ${WCL.BOAST_SLOTS.join('|')}; size ${WCL.BOAST_SIZES.join('|')} (humble = a brag dressed as a complaint); never health, identity, crimes or sex
 NONE   when the text holds no catalog claim and no boast, is small talk, a question, or touches an excluded category
 Pick the mildest predicate that fits what the message and capture really show; never escalate. Never invent a predicate. Do not write SAY or any other op.
 ${FORMAT(lang)}
@@ -74,17 +75,19 @@ NONE`,
 
   director: lang => `${WORLD}
 Task director: once per in-game day, propose what the town does next, using only @THREAD, @BEL, @LIFE, @IMG, @CAP and @TOWN records. Prefer few, modest, plausible lines. The world need not change every day: write nothing rather than force events.
+An op may only name ids, thread ids and predicates that appear in the input; with nothing to build on, answer NONE.
 Allowed ops (at most 8 lines in total):
-SPREAD <subject> <predicate> <a>><b>   a holds that belief with c:30 or more, a and b are neighbours, one hop per belief per day
-LIFE <npc> <domain>:<stage> why:<predicate>   +1 only, at most 2 per NPC per day, backed by a @BEL, never beyond the last stage (which is leaving town)
-SAY <npc> "<text, 1-${L.say} characters>" [mood:${MOOD_LIST}]   an NPC writing to It, a voice from the VOICES list
+SPREAD <subject> <predicate> <from>><to>   one > between the two ids, subject always first; <from> holds that belief with c:30 or more, <from> and <to> are neighbours, one hop per belief per day
+LIFE <npc> <domain>:<stage number> why:<predicate>   stage is a number, exactly the current stage in @LIFE plus 1; at most 2 per NPC per day, backed by a @BEL, never beyond the last stage (which is leaving town)
+SAY <npc> "<text, 1-${L.say} characters>" mood:<one of ${MOOD_LIST}>   mood is optional; an NPC writing to It, a voice from the VOICES list
 POST forum|paper "<title, at most ${L.postTitle}>" "<body, at most ${L.postBody}>" re:<subject>:<predicate>   at most 2 per day, only for an open @THREAD, never states anything as proven
 MAIL <org|street|npc> "<subject, at most ${L.mailSubject}>" "<body, at most ${L.mailBody}>"   at most 2 per day, never proof
 SUSPECT <npc> it <delta -1..2>   only A 60 or more, once per NPC
-IMG <npc>>it <dimension> <delta, at most 10 in size>
+IMG <npc>>it <${DIMS}> <delta, at most 10 in size>
 ${FORMAT(lang)} Side characters only from the SIDE list; invent no one.
-Examples (<a>, <b>, <s> are ids from the input):
-SPREAD <s> gossip <a>><b>
+Examples (ids come from the input):
+SPREAD adam was_let_go tomek>piotr
+SAY adam "${lang === 'en' ? 'hey, got a minute later?' : 'hej, masz chwile pozniej?'}" mood:calm
 POST forum "${lang === 'en' ? 'Overheard at the market' : 'Podobno na rynku'}" "${lang === 'en' ? 'People say <s> talks too much. No one has checked it.' : 'Ludzie mowia, ze <s> duzo gada. Nikt tego nie sprawdzil.'}" re:<s>:gossip`,
 
   memory: lang => `${WORLD}

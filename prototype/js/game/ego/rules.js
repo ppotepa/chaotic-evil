@@ -88,8 +88,14 @@ const {lessons,LESSON_AT}=EGO.lessons;
   // Which voice pushes: the devil for the dark game (plant, smear, hook, capture, warnings of being caught), the angel for the mask
   // (comfort, help, an offer, trust, letting a talk go). Both are It; the angel is the mask, not a conscience.
   const ANGEL_ID=/^(okazja:(help|eve|console)|ostrzezenie:(marek|trust:)|zegar:late)/;
+  // The words of a "say" step in the language of the moment; the tactic they read as (TACTICS.read) outranks the id.
+  const textOf=(h,s)=>{const a=h&&h.act;return a&&a.type==='say'?(lang(s)==='pl'?a.pl:a.en)||a.pl||a.en||'':''};
+  const readSide=t=>{try{return t?TACTICS.read(t).side:null}catch(e){return null}};
+  const WORKS_ON=/^okazja:endorse/;   // a good word about the player to a third person works on a person, it is not kindness
   function sideOf(h,s){
     if(h.side)return h.side;
+    if(WORKS_ON.test(h.id||'')||/^endorse/.test(String(h.act&&h.act.subject||'')))return 'devil';
+    const r=readSide(textOf(h,s));if(r)return r;
     if(h.kind==='wyjscie'||h.kind==='czytanie')return 'angel';
     if(/^lekcja:/.test(h.id))return h.id==='lekcja:ego'?'angel':'devil';
     if(ANGEL_ID.test(h.id))return 'angel';
@@ -185,8 +191,9 @@ const {lessons,LESSON_AT}=EGO.lessons;
   function tomorrowLine(s){return adviceLine(s,(s.minute||0)<=OPEN?s.day:s.day+1)}
   /* ---------------------------------------------------------------- the tally for the reckoning ("Co z tego miało EGO") */
   // state.hints.tally = {shown, done, harm}: hints shown, steps EGO ran ("Zrób to"), and how many taken steps hurt a person. Old saves may still carry a `typed` count; it is ignored.
-  const tally=s=>{const h=s.hints=store(s)||{};return h.tally??={shown:0,done:0,harm:0}};
-  const harms=(hint,act)=>!!((hint&&/^okazja:(plant|remind|interview|forma:bridge)/.test(hint.id||''))||(act&&(act.type==='send_capture'||(act.type==='say'&&act.subject==='files'))));
+  // `own` (kept by ego.js on player.sent): lines of a devil tactic the player typed by their own hand; saves from before lack it.
+  const tally=s=>{const h=s.hints=store(s)||{};return h.tally??={shown:0,done:0,harm:0,own:0}};
+  const harms=(hint,act,text)=>!!((hint&&/^okazja:(plant|remind|interview|forma:bridge|boast|endorse)/.test(hint.id||''))||(act&&(act.type==='send_capture'||(act.type==='say'&&act.subject==='files')))||readSide(text)==='devil');
   function unmark(s,hint){
     const h=store(s);if(!h||!hint||!h.shown||h.shown[hint.id]!==s.day||(h.spent&&h.spent[hint.id]&&h.spent[hint.id].day===s.day))return;
     delete h.shown[hint.id];
@@ -220,6 +227,6 @@ const {lessons,LESSON_AT}=EGO.lessons;
   }
   const unseen=s=>{const h=store(s);return h&&h.n?Math.max(0,Math.min(h.n-(h.seen||0),logOf(s).length)):0};
   function markSeen(s){const h=store(s);if(h)h.seen=h.n||0}
-  function egoTray(s){const n=s?unseen(s):0;return {badge:n>0?1:0,title:lang(s)==='pl'?'EGO: historia podpowiedzi':'EGO: hint history'}}
+  function egoTray(s){let n=0;try{n=s?EGO.matters.openCount(s):0}catch(e){}return {badge:n,title:lang(s)==='pl'?'EGO: historia podpowiedzi':'EGO: hint history'}}
 return {waitCap,awaitReply,whatOf,awaiting,pendingReply,noteSaid,fresh,reads,sigOf,spend,spentNow,shownToday,candidates,sideOf,lockedTo,next,line,entryOf,mark,unmark,said,tomorrow,tomorrowLine,tally,harms,setLast,flagDone,history,unseen,markSeen,egoTray,hhmm};
 })();

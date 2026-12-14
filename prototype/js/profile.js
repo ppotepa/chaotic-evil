@@ -89,7 +89,7 @@ const ProfileWin=(()=>{
     const p=publicData(s,id);
     const row=(k,v)=>`<dt>${k}</dt><dd>${esc(v)}</dd>`,t=x=>x?tr(x):'—';
     return `<dl>`+row(pl()?'Numer':'Screen name',pl()?(p.num||'—'):(p.screen||'—'))+row(L('Nick','Nick'),pl()?p.nick.pl:p.nick.en)+row(L('Awatar','Avatar'),p.initial)+
-      row(L('Wiek','Age'),p.age||'—')+row(L('Miasto','Town'),t(p.home))+row(L('Zajęcie','Occupation'),t(p.work))+
+      row(L('Wiek','Age'),p.age||'—')+row(L('Miasto','Town'),t(p.home))+row(L('Zajęcie','Occupation'),t(p.work))+row(L('Zwykle przy komputerze','Usually at the computer'),L(SCHEDULE.line(id,s).pl,SCHEDULE.line(id,s).en))+
       row(L('Zainteresowania','Interests'),p.interests.length?p.interests.map(tr).join(', '):'—')+row(L('O mnie','About'),t(p.about||p.role))+
       row(L('Status','Status'),contactStatus(id))+row(L('Opis statusu','Status text'),t(p.statusText))+row(L('Ostatnio widziany','Last seen'),when(p.lastSeen))+`</dl>`;
   }

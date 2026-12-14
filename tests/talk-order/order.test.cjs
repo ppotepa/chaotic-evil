@@ -147,7 +147,7 @@ test('forms: the row, the open-talk form and the covered form are picked by the 
   assert.equal(g.TALK_ORDER.form(st, files).pl, files.forms.open.pl, 'both wrote today: the open form');
   assert.doesNotMatch(files.forms.open.pl, /^(czesc|hej|hey)\b/i);
   assert.match(files.forms.open.pl, /plikow z firmy/);
-  const tomek = g.WEEK.events.find(e => e.id === 'w5_1520_tomek');
+  const tomek = g.WEEK.events.find(e => e.id === 'w5_2225_tomek');
   assert.equal(g.TALK_ORDER.form(st, tomek).pl, tomek.pl, 'the player did not tell Tomek anything');
   g.WORLD.ensure(st).beliefs.push({ holder: 'tomek', subject: 'adam', pred: 'took_files', c: 70, via: ['it'] });
   assert.equal(g.TALK_ORDER.form(st, tomek).pl, tomek.forms.covered.pl, 'the player told him: the covered form');

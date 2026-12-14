@@ -16,7 +16,8 @@ const ROUTINE={
   // Tomek works shifts at the plant: evening-shift weeks (shift) he is off the computer until 22:15; night-shift weeks he is online only until 20:30.
   tomek: {shift:[[0,'offline'],[M(22,15),'online'],[M(23,15),'offline']], wd:[[0,'online'],[M(20,30),'offline']], we:[[0,'online']]},
   ewa:   {wd:[[0,'offline'],[M(21),'online'],[M(22,30),'offline']], we:[[0,'online'],[M(20),'offline']]},
-  jacek: {shift:[[0,'offline'],[M(22),'online']], wd:[[0,'online'],[M(21),'away'],[M(21,30),'online']], we:[[0,'online']]}
+  // Jacek is the forum's moderator and a night owl: online only from 22:00, every day of every week.
+  jacek: {wd:[[0,'offline'],[M(22),'online']], we:[[0,'offline'],[M(22),'online']], shift:[[0,'offline'],[M(22),'online']]}
 };
 // Typing speed (characters per second) and how fast they notice a message when online (seconds, before closeness).
 const TYPE_CPS={adam:4,marta:5,robert:6,ania:6,piotr:3,kasia:4,tomek:3,ewa:2.5,jacek:7};
@@ -95,7 +96,9 @@ function held(st,id){const h=st.presence?.hold?.[id];return h&&st.day*1440+st.mi
      away        15 to 45 minutes later (seeded by person, day and minute), but never later than the person's next online window plus the notice and typing
      offline     the next time the routine has the person online (within 40 hours; a status set by an event counts) plus the notice and typing
    Every way of moving game time delivers a reply at its due minute: the beat (the pump below answers as soon as the person has typed it, which is never later), the clock's tick,
-   "Czekaj", the day's close and the night (CLOCK.deliverDue asks dueNow). A reply is never later than the person's next online window. */
+   "Czekaj", the day's close and the night (CLOCK.deliverDue asks dueNow). A reply is never later than the person's next online window.
+   With a model the words cannot be awaited in a tick: a skip stops at the due minute of a person at the computer (owedNow) and the clock
+   holds ('reply' in kernel/session.js) until the pump has delivered, so the line keeps its due minute. */
 const DAY=1440,AWAY_MIN=15,AWAY_SPAN=30,HORIZON=40*60,STEP=5;
 const absNow=st=>st.day*DAY+st.minute;
 // The status a person has at an absolute minute by routine and by what an event set (no recent talk, no suspicion): the best guess of the future.
@@ -157,7 +160,18 @@ function startAnswer(st,id,e,job){
   job.answer.then(r=>{job.ready=true;job.result=r});
 }
 const lateMinutes=(st,e)=>(st.day-e.since.day)*1440+(st.minute-e.since.minute);
+const reachable=s=>s==='online'||s==='invisible';
+// owedNow(state): with a model hook set, the people whose reply to It is due (due minute <= now) and who are at the computer now (online
+// or invisible): the clock may not pass that minute until their words are there (CLOCK.wait stops on it, SESSION holds 'reply').
+// Without a hook CLOCK.deliverDue answers at the due minute by the offline voice, so nothing is owed.
+function owedNow(st){
+  if(!replyHook())return [];
+  const q=ensure(st).queue,t=absNow(st);
+  return Object.keys(q).filter(id=>Number.isFinite(q[id].due)&&q[id].due<=t&&reachable(status(st,id))).sort((a,b)=>q[a].due-q[b].due||(a<b?-1:1));
+}
 // One step of the real-time loop. `now` is real ms; returns ids answered in this step.
+// A reply already due (its due minute has come, the person at the computer) skips what is left of the noticing and the typing: the answer is
+// asked if it was not, "pisze..." shows, and the line goes out as soon as the words are there (the clock waits for it: SESSION's 'reply' hold).
 function pump(st,now,hooks){
   const answered=[];
   const q=ensure(st).queue;
@@ -165,6 +179,23 @@ function pump(st,now,hooks){
     const e=q[id],s=status(st,id);
     let job=run.get(id);
     if(!job){job={phase:'wait',token:++token};run.set(id,job)}
+    const due=!!replyHook()&&Number.isFinite(e.due)&&e.due<=absNow(st)&&reachable(s);
+    if(due){
+      if(job.phase==='wait'){job.phase='notice';startAnswer(st,id,e,job)}
+      if(job.phase==='notice'){
+        job.phase='typing';job.at=now;hooks.typing(id,true);
+        WORLD.setContactStatus(st,id,'online','typing');
+        BUS.emit(st,'reply.typing',{chat:id},'presence');
+      }
+      if(job.ready){
+        run.delete(id);delete q[id];
+        hooks.typing(id,false);
+        BUS.emit(st,'reply.delivered',{chat:id},'presence');
+        hooks.reply(id,e,job.result,job.opts);
+        answered.push(id);
+      }
+      continue;
+    }
     if(job.phase==='wait'){
       if(s==='online'||s==='invisible'){
         // Invisible people read at once but answer late (1–3 game minutes); someone coming back notices quickly.
@@ -193,24 +224,30 @@ function pump(st,now,hooks){
   return answered;
 }
 const typing=id=>run.get(id)?.phase==='typing';
-// dueNow(state, reply, {force}): the replies whose due minute has come, in due order, by the offline voice (reply(id, entry, opts) writes the line).
-// With a model hook set the real-time pump answers instead (its answer cannot be awaited here), unless force (the night offstage).
+// dueNow(state, reply, {force, only}): the replies whose due minute has come, in due order, by the offline voice (reply(id, entry, opts) writes the line).
+// With a model hook set the real-time pump answers instead (its answer cannot be awaited here), unless force (the night offstage, or the
+// clock gave up waiting for the words: SESSION's 'reply' hold after 20 beats). `only` limits it to those people.
 const stale=[];
 function dueNow(st,reply,o={}){
   if(replyHook()&&!o.force)return [];
   const q=ensure(st).queue,t=absNow(st),done=[];
-  const ids=Object.keys(q).filter(id=>dueOf(st,id,q[id])<=t).sort((a,b)=>q[a].due-q[b].due||(a<b?-1:1));
+  const ids=Object.keys(q).filter(id=>(!o.only||o.only.includes(id))&&dueOf(st,id,q[id])<=t).sort((a,b)=>q[a].due-q[b].due||(a<b?-1:1));
   for(const id of ids){
     const e=q[id],job=run.get(id);
     if(job&&job.phase==='typing')stale.push(id);
-    run.delete(id);delete q[id];
+    dropJob(job);run.delete(id);delete q[id];
     BUS.emit(st,'reply.delivered',{chat:id},'presence');
     reply(id,e,{topic:e.topic,channel:'chat',source:e.source,claims:e.claims,presence:{late:lateMinutes(st,e),unread:e.n}});
     done.push(id);
   }
   return done;
 }
-function reset(){run.clear()}
-return {ROUTINE,routine,status,shown,backAt,dueNow,dueFor,onlineFrom,statusAt,noticeSeconds,typingMs,ensure,enqueue,hold,held,tick,pump,typing,reset,lateMinutes,
+// A job thrown away (reset, the night's forced answer): its model answer, fetched or still in flight, gets a verdict of nothing applied.
+function dropJob(job){
+  if(!job||!job.answer)return;
+  job.answer.then(r=>{if(r&&r.callId&&LLMHOOK.done)LLMHOOK.done(r.callId,{applied:[],dropped:[],via:'dropped'})},()=>{});
+}
+function reset(){for(const job of run.values())dropJob(job);run.clear()}
+return {ROUTINE,routine,status,shown,backAt,dueNow,owedNow,dueFor,onlineFrom,statusAt,noticeSeconds,typingMs,ensure,enqueue,hold,held,tick,pump,typing,reset,lateMinutes,
   get speed(){return speed},set speed(v){speed=Math.max(.1,Number(v)||1)}};
 })();

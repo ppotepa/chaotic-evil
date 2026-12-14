@@ -18,7 +18,7 @@ async function play(seed, lang) {
   const PREMISE = {
     'okazja:capture': heard, 'okazja:plant': heard, 'okazja:remind': heard, 'okazja:console': heard, 'ostrzezenie:marek': heard,
     'okazja:help': () => seenWeek('adam', 'w4_1540_adam'), 'okazja:eve': () => seenWeek('adam', 'w6_1515_adam'),
-    'okazja:heard': () => seenWeek('tomek', 'w5_1520_tomek'),
+    'okazja:heard': () => seenWeek('tomek', 'w5_2225_tomek'),
     'okazja:interview': () => s.mail.some(m => g.TALK.mailSeen(m) && String(m.week || '').startsWith('w3_1555_elektrobud'))
   };
   g.BUS.on('player.sent', (e, st) => {

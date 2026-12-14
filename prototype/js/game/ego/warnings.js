@@ -41,7 +41,7 @@ const {H}=EGO.S;
     if(lc){const {a,b,slot}=lc;out.push(H('ostrzezenie:legend:'+slot+':'+a+'+'+b,'ostrzezenie',
       `${form(a,'dat')} i ${form(b,'dat')} mówiłeś co innego ${SLOT_PL[slot]}. Gadają ze sobą. Trzymaj się jednej wersji.`,
       `You told ${pname(a,true)} and ${pname(b,true)} different things about your ${SLOT_EN[slot]}. They talk. Keep to one version.`,{who:a}))}
-    if(weekMsg(s,'robert','w5_1710_robert')>=0&&!itAfter(s,'robert',weekMsg(s,'robert','w5_1710_robert'))&&s.day===5)
+    if(weekMsg(s,'robert','w5_2010_robert')>=0&&!itAfter(s,'robert',weekMsg(s,'robert','w5_2010_robert'))&&s.day===5)
       out.push(H('ostrzezenie:check:robert','ostrzezenie','Robert sprawdza datę z plikami. Nie zmyślaj nowej. Krótko: słyszałeś na mieście, nie pamiętasz kiedy.',
         'Robert is checking the date of the files. Do not invent a new one. Short: you heard it around town, you do not remember when.',{who:'robert'}));
     for(const id of club()){

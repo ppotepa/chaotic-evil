@@ -446,6 +446,47 @@ const scenarios = {
     return 'profile opens, 2 tabs, menu 3 entries';
   },
   // EGO "Zrób to": a hint with a step; one click types the line (visible typing) and sends it through the chat pipeline.
+  // EGO's matters (history popup, section "Sprawy"): rows with their buttons; the first button sends a line or opens the chat.
+  async matters({ js, start, shot, waitFor, settle, step }) {
+    await start('PL');
+    await js(`state.ui={booting:false};document.querySelector('#egoHint')?.remove()`);
+    for (let i = 0; i < 40 && await js(`Object.values(state.chats).filter(l=>l.some(m=>m.who!=='it'&&m.who!=='me')).length<2`); i++) await step(30);
+    await js(`document.querySelector('#trayEgo').click()`); await settle(`OS.dialog.isOpen('egoLog')`, 'dialog.opened', 'd.id==="egoLog"');
+    const rows = await js(`document.querySelectorAll('#egoLog .ego-matter').length`);
+    const btns = await js(`[...document.querySelectorAll('#egoLog .ego-matter-do')].map(b=>b.textContent)`);
+    const head = await js(`document.querySelector('#egoLog .ego-matters-head')?.textContent`);
+    if (head !== 'Sprawy' || rows < 1 || !btns.some(t => t === 'Zrób to' || t === 'Przeczytaj')) throw new Error('no matters: ' + JSON.stringify({ head, rows, btns }));
+    await shot('matters-list');
+    const before = await js(`JSON.stringify([Object.values(state.chats).reduce((n,l)=>n+l.filter(m=>m.who==='me').length,0),state.activeNpc,OS.isOpen?OS.isOpen('chat'):0])`);
+    await js(`document.querySelector('#egoLog .ego-matter-do').click()`); await sleep(600);
+    const after = await js(`JSON.stringify([Object.values(state.chats).reduce((n,l)=>n+l.filter(m=>m.who==='me').length,0),state.activeNpc,OS.isOpen?OS.isOpen('chat'):0])`);
+    const chatOpen = await js(`!!document.querySelector('#win-chat:not(.hidden)')`);
+    if (before === after && !chatOpen) throw new Error('the button did nothing: ' + before + ' -> ' + after);
+    if (!await js(`OS.dialog.isOpen('egoLog')`)) { await js(`document.querySelector('#trayEgo').click()`); await settle(`OS.dialog.isOpen('egoLog')`, 'dialog.opened', 'd.id==="egoLog"'); }
+    await shot('matters-after');
+    return `rows ${rows}, buttons ${btns.join('/')}; ${before} -> ${after}`;
+  },
+  // The two figures: devil for a draft that works on a person, angel for a kind line, none for small talk.
+  async figure({ js, start, shot, type, settle, step }) {
+    await start('PL');
+    await js(`state.ui={booting:false};for(let i=0;i<400&&!(state.chats.adam||[]).length;i++)CLOCK.tick(state);state.activeNpc='adam';OS.open('chat');OS.refresh('chat')`);
+    await settle(`!!document.querySelector('#win-chat:not(.hidden)')`, 'window.visible', 'd.app==="chat"');
+    const focus = () => js(`(()=>{const b=OS.input.field('chat.box');b.focus();b.value='';return !!b})()`);
+    const say = async (text) => { await focus(); await type(text); await sleep(150); };
+    const info = () => js(`(()=>{const f=document.querySelector('#egoFigure'),w=document.querySelector('#win-chat');if(!f)return null;const a=f.getBoundingClientRect(),b=w.getBoundingClientRect();return {hidden:f.classList.contains('hidden')||a.width===0,side:f.dataset.side,dx:b.right-a.right,dy:a.top-b.top,inside:a.left>=b.left&&a.right<=b.right&&a.top>=b.top&&a.bottom<=b.bottom,sent:state.chats.adam.length}})()`);
+    await say('znam dyrektora w dużej firmie');
+    let r = await info();
+    if (!r || r.hidden || r.side !== 'devil' || !r.inside) throw new Error('devil: ' + JSON.stringify(r));
+    await shot('figure-devil');
+    await say('przepraszam, mogę ci pomóc');
+    r = await info();
+    if (!r || r.hidden || r.side !== 'angel') throw new Error('angel: ' + JSON.stringify(r));
+    await shot('figure-angel');
+    await say('hej, co tam?');
+    r = await info();
+    if (r && !r.hidden) throw new Error('figure for small talk: ' + JSON.stringify(r));
+    return 'devil, angel, none';
+  },
   async egoDoIt({ js, start, shot, waitFor, settle, step }) {
     await start('PL');
     await js(`state.ui={booting:false};state.day=1;state.minute=20*60;state.hints={shown:{}};state.settings={autopilot:false};document.querySelector('#egoHint')?.remove();

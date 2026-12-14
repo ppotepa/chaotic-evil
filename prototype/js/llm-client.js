@@ -69,11 +69,10 @@
       const timer = setT(() => { timedOut = true; controller.abort(); }, ms);
       try {
         const res = await f(path, { ...init, credentials: 'omit', redirect: 'error', signal: controller.signal });
-        if (token !== undefined && token !== session) return { stale: true };
         if (res.status === 204) return { status: 204, error: 'empty' };
         let body = null;
         try { body = await res.json(); } catch { /* not JSON */ }
-        if (token !== undefined && token !== session) return { stale: true };
+        if (token !== undefined && token !== session) return { stale: true, body };   // the body keeps the call id: the late call still gets its verdict
         if (!res.ok) return { status: res.status, body, error: 'http_' + res.status };
         return { status: res.status, body };
       } catch {
@@ -205,18 +204,22 @@
           method: 'POST', headers: { 'Content-Type': 'application/json' },
           body: JSON.stringify({ task, wcl, day })
         }, token, timeoutMs);
-        if (r.stale) { t.error = 'stale'; return null; }  // late reply of an old session: discarded silently
+        if (r.stale) {   // late reply of an old session: discarded, but its recorded call is told so
+          t.error = 'stale';
+          if (r.body && typeof r.body.callId === 'string') { t.callId = r.body.callId; verdict(t, { via: 'stale' }); }
+          return null;
+        }
         if (r.error) { t.error = r.error; return fail(r.error, task); }
         const raw = r.body && r.body.ok === true && typeof r.body.raw === 'string' ? r.body.raw : null;
         if (!raw) { t.error = 'bad_response'; return fail('bad_response', task); }
         t.raw = raw;
         t.callId = typeof r.body.callId === 'string' ? r.body.callId : null;
-        if (token !== session) return null;
+        if (token !== session) { t.error = 'stale'; verdict(t, { via: 'stale' }); return null; }
         let result;
         try { result = C.validate(raw, W.buildCtx(state, task, task === 'director' ? null : npc)); }
         catch { t.error = 'validate_threw'; return fail('bad_response', task); }
         if (result) { t.accepted = (result.accepted || []).map(o => o.kind); t.rejected = (result.rejected || []).map(x => ({ raw: x.raw, reason: x.reason })); }
-        if (token !== session) { t.error = 'stale'; return null; }
+        if (token !== session) { t.error = 'stale'; verdict(t, { via: 'stale' }); return null; }
         if (!result || !result.accepted || !result.accepted.length) { t.error = 'no_valid_ops'; verdict(t, null); return fail('no_valid_ops', task); }
         failures = 0; lastError = null;
         if (t.callId) pendingVerdicts.set(t.callId, t);

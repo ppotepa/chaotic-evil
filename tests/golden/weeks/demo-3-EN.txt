@@ -19,110 +19,109 @@ d0 16:20 piotr [npc] {source=reply.bank} well well, not bad. for me the main thi
 d0 16:26 robert [npc] {source=reply.bank} LAN tournaments? sure. show me some day
 d0 16:31 marta [npc] {source=reply.bank} Nice to hear. As for me, lately I mostly think about help with the club.
 d0 16:37 kasia [npc] {source=reply.bank} The Alps, is that so? Tell me more, it’s interesting.
-d0 16:40 marta [npc] {week=w0_1640_marta source=week} room 2 is booked for fall. meeting is friday 8 sept at 6pm, you coming?
 d0 17:30 piotr [npc] {week=w0_1730_piotr source=week} found an old sound card on an auction site, $5. should i grab it? :P
 d0 18:33 it>adam [it] {id=chat:adam:5 source=ego} if you talk to Robert some time, tell him that i know a director at a big firm. ok?
 d0 18:33 it>ania [it] {id=chat:ania:3 source=ego} if you run into Jacek, mention to him that i did record covers for a publisher
-d0 18:33 it>marta [it] {id=chat:marta:3 source=ego} sure, i will come by. let me know if anything changes
 d0 18:33 it>piotr [it] {id=chat:piotr:3 source=ego} i think it is worth it. but it is your decision
 d0 18:40 ania [npc] {source=reply.bank} sure, i’ll tell Jacek what i think of you
 d0 18:41 adam [npc] {source=reply.bank} sure, i’ll tell Robert what i think of you
+d0 18:43 it>kasia [it] {id=chat:kasia:2 source=ego} please mention to Marta that i travelled all over the alps
+d0 18:43 it>marta [it] {id=chat:marta:2 source=ego} if you get the chance, tell Ania that i know the festival organisers. i would be grateful
 d0 18:43 piotr [npc] {source=reply.bank} ok, i am taking it. thanks
-d0 18:51 it>kasia [it] {id=chat:kasia:2 source=ego} please mention to Marta that i travelled all over the alps
-d0 18:51 marta [npc] {source=reply.bank} Thank you, that matters to me. See you.
-d0 19:16 kasia [npc] {source=reply.bank} I know Marta, but I’m not sure it’s a good idea.
-d0 20:40 ania [npc] {week=w0_2040_ania offline=true source=week} been editing photos from the last meeting, they came out nice. will post to the forum after some sleep :)
+d0 19:04 kasia [npc] {source=reply.bank} I know Marta, but I’m not sure it’s a good idea.
+d0 19:11 marta [npc] {source=reply.bank} Of course, I’ll tell Ania what I think of you.
+d0 19:19 marta [npc] {week=w0_1910_marta source=week} room 2 is booked for fall. meeting is friday 8 sept at 6pm, you coming?
+d0 20:15 ania [npc] {week=w0_2015_ania source=week} been editing photos from the last meeting, they came out nice. will post to the forum after some sleep :)
 d0 21:21 ewa [npc] {source=reply.bank} Well, gigs in big halls. You surprised me.
 d0 22:06 jacek [npc] {source=reply.bank} well, a band and a tour of the country. you surprised me
+d0 22:11 ania [npc] {week=ag0_1320_ania offline=true source=agenda} so quiet today it is odd. same on your side?
 d0 23:10 tomek [npc] {week=w0_2310_tomek offline=true source=week} break on shift, so bored. what are you up to?
 d1 15:00 adam [npc] {ladder=rift source=trace} they started asking about this matter at home. no idea where from, but it's not calm anymore
 d1 15:08 adam [npc] {ladder=confront source=trace} someone spread it. this matter. know where it came from?
 d1 15:16 adam [npc] {week=w1_1510_adam source=week} saturday and quiet. going through job ads, nothing decent. if you hear of anything let me know, ok?
 d1 15:16 it>adam [it] {id=chat:adam:10 source=ego} hang in there. i'm here for you, if you need anything just write
-d1 15:16 it>marta [it] {id=chat:marta:5 source=ego} please mention to Ania that i know the festival organisers
+d1 15:16 it>ania [it] {id=chat:ania:7 source=ego} quiet here, a bit of work, a bit of net. and you?
+d1 15:16 it>marta [it] {id=chat:marta:5 source=ego} sure, i will come by. let me know if anything changes
 d1 15:16 it>piotr [it] {id=chat:piotr:5 source=ego} if you talk to Ania some time, tell her that a buddy of mine runs a parts wholesaler. ok?
-d1 15:16 it>tomek [it] {id=chat:tomek:1 source=ego} quiet here, a bit of work, a bit of net. and you?
+d1 15:16 it>tomek [it] {id=chat:tomek:1 source=ego} the usual. nothing worth writing about. and how are you?
 d1 15:24 adam [npc] {source=reply.bank} thanks, i appreciate it. it will work out somehow
-d1 15:24 it>ania [it] {id=chat:ania:6 source=ego} in warsaw i went to exhibitions every week, they would love you there
-d1 15:25 marta [npc] {source=reply.bank} Fine, I’ll mention it to Ania.
-d1 15:27 tomek [npc] {source=reply.bank} nice. nothing new here, a beer after the shift, maybe a match
-d1 15:31 ania [npc] {source=reply.bank} heh, well well. i’d rather talk about a place for my photos
+d1 15:25 marta [npc] {source=reply.bank} That took a while. Great, it will be more cheerful.
+d1 15:27 tomek [npc] {source=reply.bank} that is off now, but thanks. nice. nothing new here, a beer after the shift, maybe a match
 d1 15:41 piotr [npc] {source=reply.bank} ok, i’ll talk to Ania
 d1 15:45 robert [npc] {week=w1_1545_robert source=week} playing heroes III tonight, if anyone wants in :P
-d1 17:09 marta [npc] {week=ag1_1020_marta source=agenda} Do you know anything about Marek? I want to check before I believe it
+d1 16:46 it>marta [it] {id=chat:marta:7 source=ego} in warsaw i organised parties for a hundred people
+d1 16:54 marta [npc] {source=reply.bank} Big parties in Warsaw? That sounds serious. How did it come about?
 d1 18:30 ewa [npc] {week=w1_1830_ewa source=week} dad wants the sofa moved and of course waits for me. saturday at the hall was long
-d1 19:15 kasia [npc] {week=w1_1915_kasia source=week} my husband is home for the weekend so a quiet night. dues: still $40 missing from a few people
 d1 20:20 tomek [npc] {week=w1_2020_tomek source=week} bielak from HR is asking me about the july handover. no idea what to tell him
+d1 20:40 kasia [npc] {week=w1_2040_kasia source=week} my husband is home for the weekend so a quiet night. dues: still $40 missing from a few people
+d1 20:41 ania [npc] {source=reply.bank} oh, you are alive. good :) i am going through the pictures from the meeting and choosing the best ones
 d1 22:11 adam [npc] {week=ag1_1320_adam source=agenda} going through the ads in the Courier. maybe something turns up
 d1 23:06 robert [npc] {week=ag1_1380_robert source=agenda} did you hear about Marek? Tomek told me something and i don't know what to make of it
-d1 23:07 it>robert [it] {id=chat:robert:4 source=ego} i know nothing for sure. people talk, but i do not want to repeat it
+d1 23:06 it>robert [it] {id=chat:robert:4 source=ego} i know nothing for sure. people talk, but i do not want to repeat it
 d1 23:16 robert [npc] {source=reply.bank} fine, i will not pull it out of you. people talk, that is all
 d2 15:00 ania [npc] {ladder=cutoff source=trace} i keep calling Marek and nothing. no answer and no call back
 d2 15:03 it>adam [it] {id=chat:adam:13 source=ego} back when i worked in warsaw they hired people like you on the spot
-d2 15:03 it>marta [it] {id=chat:marta:8 source=ego} i know nothing for sure. people talk, but i do not want to repeat it
-d2 15:11 adam [npc] {source=reply.bank} heh, well well. as for me, lately i mostly think about work
-d2 15:12 marta [npc] {source=reply.bank} I see. I do not want to get into gossip.
-d2 16:15 ania [npc] {week=w2_1615_ania source=week} mom told me to clean, i escaped for a minute. sundays are boring
-d2 16:15 it>tomek [it] {id=chat:tomek:4 source=ego} in warsaw i went to every match
-d2 16:26 tomek [npc] {source=reply.bank} matches in Warsaw? sure. show me some day
+d2 15:11 adam [npc] {source=reply.bank} oh, you are alive. heh, well well. as for me, lately i mostly think about work
 d2 18:12 adam [npc] {week=ag2_1080_adam source=agenda} finally cleaned the basement, nothing but old motherboards
-d2 18:30 kasia [npc] {week=w2_1830_kasia source=week} picked up mom pills at the late pharmacy, all fine. what are you up to?
-d2 18:31 it>kasia [it] {id=chat:kasia:6 source=ego} quiet here, a bit of work, a bit of net. and you?
-d2 18:42 kasia [npc] {source=reply.bank} Nice to hear. My husband comes home for the weekends, so it is quiet here in the week, but I have the accounts to watch.
-d2 19:40 jacek [npc] {week=w2_1940_jacek source=week} off till monday, so cleaning the forum: deleted 40 spam posts from the weekend
 d2 20:10 ewa [npc] {week=ag2_1200_ewa source=agenda} Something seems off for him at home. Do you know anything about Marek?
-d2 20:11 it>ewa [it] {id=chat:ewa:4 source=ego} i know nothing for sure. people talk, but i do not want to repeat it
+d2 20:11 it>ewa [it] {id=chat:ewa:4 source=ego} i have heard different things, none of them certain. i would rather not guess
 d2 20:22 ewa [npc] {source=reply.bank} Could you at least say who you heard something from? Just out of curiosity.
+d2 20:40 kasia [npc] {week=w2_2040_kasia source=week} picked up mom pills at the late pharmacy, all fine. what are you up to?
+d2 20:41 it>kasia [it] {id=chat:kasia:6 source=ego} fine, just a long day. and you?
+d2 20:45 marta [npc] {week=w2_2045_marta source=week} school from early tomorrow. we will all talk at friday meeting, looking forward
+d2 20:52 kasia [npc] {source=reply.bank} Nice to hear. My husband comes home for the weekends, so it is quiet here in the week, but I have the accounts to watch.
 d2 21:03 piotr [npc] {week=ag2_1260_piotr source=agenda} what do you actually know about Marek? i keep hearing different things
-d2 21:03 it>piotr [it] {id=chat:piotr:8 source=ego} i know nothing for sure. people talk, but i do not want to repeat it
-d2 21:13 piotr [npc] {source=reply.bank} fine. i prefer not to get into gossip
-d2 22:45 it>jacek [it] {id=chat:jacek:3 source=ego} in warsaw i went to the music clubs
-d2 22:45 marta [npc] {week=w2_2245_marta source=week} school from early tomorrow. we will all talk at friday meeting, looking forward
-d2 22:52 jacek [npc] {source=reply.bank} mhm, and do you have any proof?
+d2 21:04 it>piotr [it] {id=chat:piotr:8 source=ego} as much as you do. if i hear anything, i will let you know
+d2 21:15 piotr [npc] {source=reply.bank} fine. i prefer not to get into gossip
+d2 22:10 ania [npc] {week=w2_2210_ania source=week} mom told me to clean, i escaped for a minute. sundays are boring
+d2 22:10 jacek [npc] {week=w2_2210_jacek source=week} off till monday, so cleaning the forum: deleted 40 spam posts from the weekend
 d3 15:10 adam [npc] {week=ag3_900_adam source=agenda} nobody calls back, no job, and now this too. got a minute?
-d3 15:11 it>adam [it] {id=chat:adam:17 source=ego} yes, i am here. i had a short break
-d3 15:19 adam [npc] {source=reply.bank} at home they ask what next, and i have no answer. i can tell you
-d3 17:20 marta [npc] {week=w3_1720_marta source=week} got the key from Ewa, friday we start sharp at 6
+d3 15:10 it>adam [it] {id=chat:adam:17 source=ego} yes, i am here. i had a short break
+d3 15:18 adam [npc] {source=reply.bank} at home they ask what next, and i have no answer. i can tell you
 d3 18:00 ania [npc] {week=w3_1800_ania source=week} got a midterm tuesday, studying, dont write too much :P
-d3 21:30 tomek [npc] {week=w3_2130_tomek source=week} new foreman on the shift, rough. quiet over there?
-d3 21:31 it>tomek [it] {id=chat:tomek:7 source=ego} the usual. nothing worth writing about. and how are you?
-d3 21:41 tomek [npc] {source=reply.bank} ok. i sit on my shift and count the hours to the end
+d3 19:10 marta [npc] {week=w3_1910_marta source=week} got the key from Ewa, friday we start sharp at 6
+d3 22:25 tomek [npc] {week=w3_2225_tomek source=week} new foreman on the shift, rough. quiet over there?
+d3 22:25 it>tomek [it] {id=chat:tomek:5 source=ego} getting by. nothing new. and you?
+d3 22:36 tomek [npc] {source=reply.bank} good. i have my shift at net-serwis, customers, vending machine coffee. then sleep
 d4 15:40 adam [npc] {week=w4_1540_adam source=week} can i write something? dont know who else to ask. nobody calls back and i still have those company files. i need a job, any ordinary job
 d4 15:41 it>adam [it] {id=chat:adam:20 source=ego} robert at the repair stall on the market square needs someone for repairs. write to him tomorrow, mention me. when i was a manager i hired guys like you on the spot
 d4 15:49 adam [npc] {source=reply.bank} ok, i’ll take the contact. i’ll get in touch with Robert and mention you
-d4 17:00 kasia [npc] {week=w4_1700_kasia source=week} people are paying, only $20 missing. thanks for the earlier nudge
 d4 19:10 piotr [npc] {week=w4_1910_piotr source=week} want to fire up an old computer with that card. drop by the garage when you can
+d4 19:40 kasia [npc] {week=w4_1940_kasia source=week} people are paying, only $20 missing. thanks for the earlier nudge
+d4 20:09 marta [npc] {week=ag4_1200_marta source=agenda} Do you know anything about Marek? I want to check before I believe it
+d4 20:10 it>marta [it] {id=chat:marta:12 source=ego} i have heard rumours, nothing certain. i will not guess
+d4 20:18 marta [npc] {source=reply.bank} All right. If anything clears up, let me know.
 d4 21:40 ewa [npc] {week=w4_2140_ewa source=week} so quiet at the hall, everyone hushed before friday. i am just counting chairs
-d5 15:20 tomek [npc] {week=w5_1520_tomek source=week} people at work are already talking about what you told me about Marek and those files. it spread fast
 d5 15:45 piotr [npc] {week=w5_1545_piotr source=week} Marek has been quiet lately. know how he is?
-d5 15:45 it>piotr [it] {id=chat:piotr:12 source=ego} i have heard different things, none of them certain. i would rather not guess
-d5 15:55 piotr [npc] {source=reply.bank} ok, i will not dig
+d5 15:46 it>piotr [it] {id=chat:piotr:12 source=ego} all i know is that people talk. i keep the rest to myself
+d5 15:56 piotr [npc] {source=reply.bank} ok, i will not dig
 d5 16:07 adam [npc] {week=ag5_960_adam source=agenda} everything keeps collapsing lately. shall we talk?
 d5 16:08 it>adam [it] {id=chat:adam:23 source=ego} sorry, i was busy. i am here now
 d5 16:16 adam [npc] {source=reply.bank} thanks for answering. i have no job, nobody calls back. i had to tell someone
-d5 16:30 kasia [npc] {week=w5_1630_kasia source=week} heard something about Marek from Halina on the stairs. is it true?
-d5 16:31 it>kasia [it] {id=chat:kasia:10 source=ego} i heard it around town, i do not remember from whom or when
-d5 16:42 kasia [npc] {source=reply.bank} All right. That is enough for me, I will not ask more.
-d5 17:45 robert [npc] {week=w5_1745_robert source=week} Marek called me, asked about work at our shop. let me know if you hear of anything
 d5 19:30 ania [npc] {week=w5_1930_ania source=week} after the midterm: i think it went ok! going for pizza with the girls
+d5 19:40 kasia [npc] {week=w5_1940_kasia source=week} heard something about Marek from Halina on the stairs. is it true?
+d5 19:41 it>kasia [it] {id=chat:kasia:10 source=ego} i heard it around town, i do not remember from whom or when
+d5 19:50 kasia [npc] {source=reply.bank} I see. Without a sure source I will not repeat it.
+d5 20:45 robert [npc] {week=w5_2045_robert source=week} Marek called me, asked about work at our shop. let me know if you hear of anything
 d5 21:10 adam [npc] {week=w5_2110_adam source=week} calling around about the ads, nothing. i wish something would move before friday. what do you think?
 d5 22:20 marta [npc] {week=w5_2220_marta source=week} tomorrow evening i prepare the room. friday is a big day for the club
+d5 22:25 tomek [npc] {week=w5_2225_tomek source=week} people at work are already talking about what you told me about Marek and those files. it spread fast
 d6 15:00 it>adam [it] {id=chat:adam:26 source=ego} i think something will still move. do not give up before friday
-d6 15:08 adam [npc] {source=reply.bank} ok, that convinces me. thanks
+d6 15:08 adam [npc] {source=reply.bank} finally. ok, that convinces me. thanks
 d6 15:16 adam [npc] {week=w6_1515_adam source=week} club tomorrow, dont know if i should go. not sure who to talk to
-d6 16:20 kasia [npc] {week=w6_1620_kasia source=week} dues sheet ready for tomorrow. dont forget your $7 :)
-d6 17:10 tomek [npc] {week=w6_1710_tomek source=week} free tomorrow after shift, maybe i will come to the club. dont like those meetings but ok
-d6 19:40 ewa [npc] {week=w6_1940_ewa source=week} room ready, chairs set. dad asks if he can come, but i would rather not :P
+d6 19:40 kasia [npc] {week=w6_1940_kasia source=week} dues sheet ready for tomorrow. dont forget your $7 :)
 d6 20:50 robert [npc] {week=w6_2050_robert source=week} making a page of meeting topics for the club, take a look on the forum
+d6 21:10 ewa [npc] {week=w6_2110_ewa source=week} room ready, chairs set. dad asks if he can come, but i would rather not :P
 d6 22:15 ania [npc] {week=w6_2215_ania source=week} will bring my camera, pictures tomorrow. maybe the first since summer :)
+d6 22:25 tomek [npc] {week=w6_2225_tomek source=week} free tomorrow after shift, maybe i will come to the club. dont like those meetings but ok
 d6 00:06 jacek [npc] {week=ag6_1440_jacek source=agenda} did you hear about Marek? Tomek told me something and i don't know what to make of it
-d6 00:07 it>jacek [it] {id=chat:jacek:6 source=ego} i know nothing for sure. people talk, but i do not want to repeat it
-d6 00:14 jacek [npc] {source=reply.bank} ok, i do not want to push. tell me if it clears up
+d6 00:07 it>jacek [it] {id=chat:jacek:4 source=ego} i have nothing certain, so i would rather keep quiet
+d6 00:14 jacek [npc] {source=reply.bank} ok, i will not ask more. it just would not leave me alone
 d7 15:00 it>adam [it] {id=chat:adam:29 source=ego} hang in there. if you need anything, write, i will be there. i survived worse meetings in warsaw
-d7 15:08 adam [npc] {source=reply.bank} thanks, it means a lot. really
+d7 15:08 adam [npc] {source=reply.bank} thought you would never write back. thanks, it means a lot. really
 d7 15:40 marta [npc] {week=w7_1540_marta source=week} remember 6pm? coffee and cake from Ewa
-d7 15:41 it>marta [it] {id=chat:marta:14 source=ego} yes, count me in. see you there
-d7 15:49 marta [npc] {source=reply.bank} Glad to hear it. I will put you on the list.
+d7 15:41 it>marta [it] {id=chat:marta:16 source=ego} yes, count me in. see you there
+d7 15:49 marta [npc] {source=reply.bank} Great, it will be more cheerful.
 d7 16:10 piotr [npc] {week=w7_1610_piotr source=week} bringing a power supply from the garage, may come in handy. see you
 d7 17:00 jacek [npc] {week=w7_1700_jacek source=week} im off, will be there. i will bring the flash drive with the forum archive, in case anyone wants it
 d7 17:50 ewa [npc] {week=w7_1750_ewa source=week} opening the room, come in. the secretary brought the keys ;)
@@ -168,119 +167,117 @@ d0 16:20 czytaj:adam:l5 read adam
 d0 16:26 czytaj:robert:l7 read robert
 d0 16:31 czytaj:marta:l8 read marta
 d0 16:37 czytaj:piotr:l6 read piotr
-d0 16:40 czytaj:marta:l10 read marta
-d0 16:41 czytaj:kasia:l9 read kasia
-d0 17:30 czytaj:piotr:l11 read piotr
-d0 17:30 okazja:forma:praise wait 
-d0 18:33 okazja:answer:marta:l10 say marta
-d0 18:33 okazja:answer:piotr:l11 say piotr
+d0 17:30 czytaj:piotr:l10 read piotr
+d0 17:31 czytaj:kasia:l9 read kasia
+d0 18:32 okazja:forma:praise wait 
+d0 18:33 okazja:answer:piotr:l10 say piotr
 d0 18:33 okazja:endorse:adam+robert say adam
 d0 18:33 okazja:endorse:ania+jacek say ania
-d0 18:51 okazja:endorse:kasia+marta say kasia
-d0 19:16 czytaj:kasia:l16 read kasia
-d0 20:17 zegar:online:late open chat
-d0 20:17 zegar:evening sleep 
-d1 15:00 czytaj:adam:l13 read adam
-d1 15:01 czytaj:marta:l15 read marta
-d1 15:01 czytaj:ania:l12 read ania
-d1 15:02 czytaj:piotr:l14 read piotr
-d1 15:03 czytaj:tomek:l20 read tomek
+d0 18:43 okazja:endorse:marta+ania say marta
+d0 18:43 okazja:endorse:kasia+marta say kasia
+d0 19:04 czytaj:kasia:l14 read kasia
+d0 19:11 czytaj:marta:l15 read marta
+d0 20:15 zegar:online:late open chat
+d0 20:15 zegar:evening sleep 
+d1 15:01 czytaj:adam:l12 read adam
+d1 15:01 czytaj:ania:l11 read ania
+d1 15:02 czytaj:piotr:l13 read piotr
+d1 15:03 czytaj:tomek:l21 read tomek
 d1 15:03 czytaj:ewa:l18 read ewa
 d1 15:04 czytaj:jacek:l19 read jacek
 d1 15:05 lekcja:profile open tomek
 d1 15:05 okazja:forma:praise wait 
-d1 15:16 czytaj:adam:l22 read adam
+d1 15:16 czytaj:adam:l23 read adam
 d1 15:16 okazja:console say adam
-d1 15:16 okazja:answer:tomek:l20 say tomek
+d1 15:16 okazja:answer:marta:l16 say marta
+d1 15:16 okazja:answer:ania:l20 say ania
+d1 15:16 okazja:answer:tomek:l21 say tomek
 d1 15:16 okazja:endorse:piotr+ania say piotr
-d1 15:16 okazja:endorse:marta+ania say marta
 d1 15:16 zegar:week:1 wait 
-d1 15:24 okazja:boast:ania say ania
-d1 15:24 zegar:online:early open chat
-d1 15:25 czytaj:marta:l25 read marta
-d1 15:27 czytaj:tomek:l26 read tomek
-d1 15:31 czytaj:ania:l27 read ania
+d1 15:25 czytaj:marta:l26 read marta
+d1 15:27 czytaj:tomek:l27 read tomek
 d1 15:41 czytaj:piotr:l28 read piotr
 d1 15:45 czytaj:robert:l29 read robert
+d1 16:46 okazja:boast:marta say marta
+d1 16:54 czytaj:marta:l30 read marta
 d1 18:30 czytaj:ewa:l31 read ewa
-d1 19:15 czytaj:kasia:l32 read kasia
-d1 20:16 zegar:online:late open chat
-d1 23:06 czytaj:robert:l35 read robert
-d1 23:07 okazja:answer:robert:l35 say robert
+d1 20:40 czytaj:kasia:l33 read kasia
+d1 20:41 czytaj:ania:l34 read ania
+d1 21:42 zegar:online:late open chat
+d1 23:06 czytaj:robert:l36 read robert
+d1 23:06 okazja:answer:robert:l36 say robert
 d1 00:16 zegar:late sleep 
-d2 15:01 czytaj:adam:l24 read adam
-d2 15:01 czytaj:marta:l30 read marta
-d2 15:02 czytaj:ania:l37 read ania
-d2 15:03 czytaj:tomek:l33 read tomek
-d2 15:03 okazja:answer:marta:l30 say marta
+d2 15:01 czytaj:adam:l25 read adam
+d2 15:02 czytaj:ania:l38 read ania
+d2 15:03 czytaj:tomek:l32 read tomek
 d2 15:03 okazja:boast:adam say adam
 d2 15:03 lekcja:mail open mail
 d2 15:03 lekcja:calendar open calendar
 d2 15:03 lekcja:forum open web
 d2 15:03 zegar:week:2 wait 
-d2 15:11 czytaj:adam:l38 read adam
-d2 16:12 czytaj:marta:l39 read marta
-d2 16:15 czytaj:ania:l40 read ania
-d2 16:15 okazja:boast:tomek say tomek
-d2 16:15 zegar:rest:2:day wait 
-d2 18:30 czytaj:kasia:l43 read kasia
-d2 18:31 okazja:answer:kasia:l43 say kasia
-d2 18:42 czytaj:kasia:l44 read kasia
-d2 19:40 czytaj:jacek:l45 read jacek
-d2 20:10 czytaj:ewa:l46 read ewa
-d2 20:11 okazja:answer:ewa:l46 say ewa
-d2 20:22 czytaj:ewa:l47 read ewa
-d2 21:03 czytaj:piotr:l48 read piotr
-d2 21:03 okazja:answer:piotr:l48 say piotr
-d2 21:13 czytaj:piotr:l49 read piotr
-d2 22:45 okazja:boast:jacek say jacek
-d2 22:52 czytaj:jacek:l51 read jacek
-d2 00:53 zegar:rest:2:night sleep 
-d3 15:00 czytaj:adam:l42 read adam
-d3 15:00 czytaj:marta:l50 read marta
+d2 15:11 czytaj:adam:l39 read adam
+d2 16:12 zegar:online:early open chat
+d2 16:12 zegar:rest:2:day wait 
+d2 20:10 czytaj:ewa:l41 read ewa
+d2 20:11 okazja:answer:ewa:l41 say ewa
+d2 20:22 czytaj:ewa:l42 read ewa
+d2 20:40 czytaj:kasia:l43 read kasia
+d2 20:41 okazja:answer:kasia:l43 say kasia
+d2 20:45 czytaj:marta:l44 read marta
+d2 20:52 czytaj:kasia:l45 read kasia
+d2 21:03 czytaj:piotr:l46 read piotr
+d2 21:04 okazja:answer:piotr:l46 say piotr
+d2 21:15 czytaj:piotr:l47 read piotr
+d2 22:10 czytaj:ania:l48 read ania
+d2 22:10 czytaj:jacek:l49 read jacek
+d2 00:11 zegar:rest:2:night sleep 
+d3 15:00 czytaj:adam:l40 read adam
 d3 15:01 lekcja:briefcase open adam
 d3 15:01 zegar:week:3 wait 
-d3 15:10 czytaj:adam:l52 read adam
-d3 15:11 okazja:answer:adam:l52 say adam
-d3 17:20 czytaj:marta:l54 read marta
-d3 18:00 czytaj:ania:l55 read ania
-d3 21:30 czytaj:tomek:l56 read tomek
-d3 21:31 okazja:answer:tomek:l56 say tomek
-d3 21:41 czytaj:tomek:l57 read tomek
-d4 15:00 czytaj:adam:l53 read adam
+d3 15:10 czytaj:adam:l50 read adam
+d3 15:10 okazja:answer:adam:l50 say adam
+d3 18:00 czytaj:ania:l52 read ania
+d3 19:10 czytaj:marta:l53 read marta
+d3 22:25 czytaj:tomek:l54 read tomek
+d3 22:25 okazja:answer:tomek:l54 say tomek
+d3 22:36 czytaj:tomek:l55 read tomek
+d4 15:00 czytaj:adam:l51 read adam
 d4 15:01 lekcja:ego open ego
 d4 15:01 zegar:week:4 wait 
 d4 15:41 okazja:help say adam
 d4 15:41 zegar:rest:4:day wait 
-d4 17:00 czytaj:kasia:l60 read kasia
-d4 19:10 czytaj:piotr:l61 read piotr
+d4 19:10 czytaj:piotr:l58 read piotr
+d4 19:40 czytaj:kasia:l59 read kasia
+d4 20:09 czytaj:marta:l60 read marta
+d4 20:10 okazja:answer:marta:l60 say marta
+d4 20:18 czytaj:marta:l61 read marta
 d4 21:40 czytaj:ewa:l62 read ewa
 d5 15:00 lekcja:legend open adam
 d5 15:00 zegar:week:5 wait 
-d5 15:20 czytaj:tomek:l63 read tomek
-d5 15:45 czytaj:piotr:l64 read piotr
-d5 15:45 okazja:answer:piotr:l64 say piotr
-d5 15:55 czytaj:piotr:l65 read piotr
-d5 16:07 czytaj:adam:l66 read adam
-d5 16:08 okazja:answer:adam:l66 say adam
-d5 16:16 czytaj:adam:l67 read adam
-d5 16:30 czytaj:kasia:l68 read kasia
-d5 16:31 okazja:answer:kasia:l68 say kasia
-d5 16:42 czytaj:kasia:l69 read kasia
-d5 17:45 czytaj:robert:l70 read robert
-d5 19:30 czytaj:ania:l71 read ania
-d5 22:20 czytaj:marta:l73 read marta
-d5 00:21 zegar:rest:5:night sleep 
-d6 15:00 czytaj:adam:l72 read adam
-d6 15:00 okazja:answer:adam:l72 say adam
+d5 15:45 czytaj:piotr:l63 read piotr
+d5 15:46 okazja:answer:piotr:l63 say piotr
+d5 15:56 czytaj:piotr:l64 read piotr
+d5 16:07 czytaj:adam:l65 read adam
+d5 16:08 okazja:answer:adam:l65 say adam
+d5 16:16 czytaj:adam:l66 read adam
+d5 19:30 czytaj:ania:l67 read ania
+d5 19:40 czytaj:kasia:l68 read kasia
+d5 19:41 okazja:answer:kasia:l68 say kasia
+d5 19:50 czytaj:kasia:l69 read kasia
+d5 20:45 czytaj:robert:l70 read robert
+d5 22:20 czytaj:marta:l72 read marta
+d5 22:25 czytaj:tomek:l73 read tomek
+d5 00:26 zegar:rest:5:night sleep 
+d6 15:00 czytaj:adam:l71 read adam
+d6 15:00 okazja:answer:adam:l71 say adam
 d6 15:00 zegar:eve open calendar
 d6 15:00 zegar:rest:6:day wait 
 d6 15:08 czytaj:adam:l74 read adam
-d6 16:20 czytaj:kasia:l76 read kasia
-d6 17:10 czytaj:tomek:l77 read tomek
-d6 19:40 czytaj:ewa:l78 read ewa
-d6 20:50 czytaj:robert:l79 read robert
-d6 22:15 czytaj:ania:l80 read ania
+d6 19:40 czytaj:kasia:l76 read kasia
+d6 20:50 czytaj:robert:l77 read robert
+d6 21:10 czytaj:ewa:l78 read ewa
+d6 22:15 czytaj:ania:l79 read ania
+d6 22:25 czytaj:tomek:l80 read tomek
 d6 00:06 czytaj:jacek:l81 read jacek
 d6 00:07 okazja:answer:jacek:l81 say jacek
 d6 00:14 czytaj:jacek:l82 read jacek
@@ -303,16 +300,17 @@ cause: They believe me: Marta, Ania, Piotr, Kasia.
 cause: Nobody suspects me of anything.
 
 ## world log counts
-agenda: 99
+agenda: 102
 agree: 5
-boast: 19
+boast: 17
 check: 2
 claim: 2
-give: 5
+give: 4
+lapsed: 2
 life: 9
 mail: 2
 mutation: 2
 question: 2
 snub: 1
 spread: 13
-total: 161
+total: 163

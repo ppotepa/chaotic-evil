@@ -107,3 +107,10 @@ test('a step whose event never comes fails on its deadline: ego.step.failed on t
   assert.equal(g.EGO.runner.busy(), false, 'the runner is free: the rules can offer again');
   assert.equal(g.EGO.runner.status(), null);
 });
+
+test('open: a letter id is passed on to the window', async () => {
+  const { g, s, cmds } = game();
+  await g.EGO.runner.perform(s, { id: 't:openid', act: { type: 'open', app: 'mail', id: 'mail-7' } });
+  const o = J(g.OS.record).find(r => r.cmd === 'open');
+  assert.equal(o.args[1].id, 'mail-7');
+});

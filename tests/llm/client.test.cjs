@@ -228,3 +228,20 @@ test('testEngine fails softly when the server is not there', async () => {
   assert.equal(r.ok, false);
   assert.equal(r.valid, false);
 });
+
+test('a late answer of an old session reports a stale verdict with nothing applied', async () => {
+  let release;
+  const gate = new Promise(r => { release = r; });
+  const e = await ready({ handler: async (p) => { if (p === '/api/dataset/verdict') return Response.json({ ok: true }); await gate; return Response.json({ ok: true, raw: GOOD, callId: 'c-late' }); } });
+  const late = e.client.reply(e.s, 'adam', 'a');
+  await tick();
+  e.client.reset();
+  release();
+  assert.equal(await late, null);
+  await tick();
+  const v = e.apiCalls().find(c => c.path === '/api/dataset/verdict');
+  assert.ok(v, 'a verdict was posted');
+  assert.equal(v.body.id, 'c-late');
+  assert.equal(v.body.via, 'stale');
+  assert.deepEqual(v.body.applied, []);
+});

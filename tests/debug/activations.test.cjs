@@ -10,6 +10,7 @@ const ctx = vm.createContext({ console });
 ctx.globalThis = ctx;
 for (const f of ['vocab', 'features', 'rules', 'net', 'policy', 'weights'])
   vm.runInContext(fs.readFileSync(path.join(proto, 'overmind-lab', f + '.js'), 'utf8'), ctx, { filename: f });
+vm.runInContext(fs.readFileSync(path.join(proto, 'js/game/tactics.js'), 'utf8'), ctx, { filename: 'tactics' });
 const B = vm.runInContext(fs.readFileSync(path.join(proto, 'js/overmind-bridge.js'), 'utf8') + '\n;OVERMIND_BRIDGE', ctx);
 const W = vm.runInContext('OVERMIND_WEIGHTS', ctx), NET = vm.runInContext('NET', ctx);
 const sit = (text) => B.situationFor({ day: 3, minute: 800, region: 'PL', world: { img: {}, suspect: {}, departed: {} }, contacts: {}, chats: {} }, 'marta', text);

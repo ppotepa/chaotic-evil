@@ -29,8 +29,8 @@ All paths are under `prototype/js`. Scripts are classic: each file adds globals,
 | Layer | Folder or files | What it holds |
 |---|---|---|
 | kernel | `kernel/bus.js`, `kernel/session.js`, `kernel/settings.js`; `clock.js`, `state.js`, `core.js` | No page, no real timer. The bus, game time, the settings table; the clock of the week, the saved state, the HTML escaper |
-| game | `game/` (`talk.js`, `talk-order.js`, `notice-plan.js`, `ending.js`, `mornings.js`, `world/`, `wcl/`, `replies/`, `ego/`); `presence.js`, `pipeline.js`, `offline.js`, `overmind.js`, `overmind-play.js`, `flow.js` | The rules of the game, pure or driven by events. No page access (a layer test counts it) |
-| shell | `shell/` (`os.js`, `page.js`, `recording.js`, `dialogs.js`, `notices.js`, `balloon.js`, `power.js`, `snap.js`, `programs.js`, `controls.js`, `start.js`, `time.js`, `reckoning.js`, `mixer.js`, `mornings-view.js`, `dom.js`); `boot.js`, `capture.js`, `launcher.js`, `ui.js`, `ui-config.js`, `windows.js`, `sky.js`, `story-flow.js`, `day-summary.js` | The desktop: windows, controls, dialogs, notices, power, capture. The game reaches the page only through `OS` |
+| game | `game/` (`talk.js`, `talk-order.js`, `notice-plan.js`, `schedule.js`, `tactics.js`, `ending.js`, `mornings.js`, `world/`, `wcl/`, `replies/`, `ego/`); `presence.js`, `pipeline.js`, `offline.js`, `overmind.js`, `overmind-play.js`, `flow.js` | The rules of the game, pure or driven by events. No page access (a layer test counts it) |
+| shell | `shell/` (`os.js`, `page.js`, `recording.js`, `dialogs.js`, `notices.js`, `balloon.js`, `figure.js`, `power.js`, `snap.js`, `programs.js`, `controls.js`, `start.js`, `time.js`, `reckoning.js`, `mixer.js`, `mornings-view.js`, `dom.js`); `boot.js`, `capture.js`, `launcher.js`, `ui.js`, `ui-config.js`, `windows.js`, `sky.js`, `story-flow.js`, `day-summary.js` | The desktop: windows, controls, dialogs, notices, power, capture. The game reaches the page only through `OS` |
 | apps | `render-chat.js`, `render-mail.js`, `render-apps.js`, `briefcase.js`, `profile.js`, `settings-screen.js`, `llm-settings.js` | What each program draws |
 | adapters | `adapters/driver.js`, `adapters/storage.js`, `llm-client.js`, `audio.js`, `main.js` | The edges: the one real timer, local storage, the model client, sound, the start of the live game |
 | data | `data-people.js`, `data-week.js`, `data-story.js`, `data-ladder-content.js`, `data-catalog.js`, `data-driver.js`, `data-names.js`, `data-past.js`, `data-irl.js` | Authored content and tables |
@@ -47,14 +47,16 @@ All paths are under `prototype/js`. Scripts are classic: each file adds globals,
 | `TALK` | `game/talk.js` | The one place that adds a line to a chat (`add`), the source of every line, and "seen" (the dwell rule) |
 | `TALK_ORDER` | `game/talk-order.js` | When a person's line may appear: `mayDeliver`, `say`, `flush`, `form` (see "How a line travels") |
 | `PRESENCE` | `presence.js` | Who is at the computer, status routines, the queue of replies owed and their due minute (`dueFor`) |
+| `SCHEDULE` | `game/schedule.js` | The routine as the player may see it: online ranges per day kind (`ranges`, `kindOf`, `today`) and the profile line (`line`) |
+| `TACTICS` | `game/tactics.js` | The rule table of tactics and `read(text)` -> `{tactic, score, side}`; feeds the two figures, EGO's sides and the reckoning |
 | `WORLD` | `game/world/` | The world model, assembled in `api.js` from the parts below; `WORLD_KIT` is the helpers they share inside the folder |
 | `WCL`, `WCL_KIT` | `game/wcl/` | The frame language: parse, encode (the frame), validate, excluded content (see [wcl.md](wcl.md)) |
 | `REPLY_ACTS`, `REPLIES`, `REPLY_BANK`, `REPLY_ANSWERS`, `ACQUAINT` | `game/replies/` | The offline voice: the act of a line, the choice of a reply, the banks of lines, replies to answers, who knows whom |
-| `HINTS`, `EGO` | `game/ego/` | EGO: facts, offers, warnings, steps, rules, lessons, guide, texts, verdicts, endorse, and the runner that performs a step |
+| `HINTS`, `EGO` | `game/ego/` | EGO: facts, offers, warnings, steps, rules, lessons, guide, texts, verdicts, endorse, the list of matters (`matters.js`: what people left with It, with states open, unread, done, done for you, lapsed), and the runner that performs a step |
 | `ENDING`, `MORNINGS` | `game/ending.js`, `game/mornings.js` | The five outcomes and the reckoning text; the saved mornings |
 | `PIPE`, `OFFLINE`, `LLMHOOK` | `pipeline.js`, `offline.js` | The one path of every consequence; the offline driver; the hook where a model plugs in |
 | `OVERMIND_PLAY` | `overmind-play.js` | The town's own acts, once per game hour |
-| `OS` | `shell/os.js` and the other `shell/` files | Windows, programs, named controls, `dialog`, `notify`, `power`, `capture`, `balloon`, `highlight`, `input`. The page view is `shell/page.js`; tests use `shell/recording.js` |
+| `OS` | `shell/os.js` and the other `shell/` files | Windows, programs, named controls, `dialog`, `notify`, `power`, `capture`, `balloon`, `highlight`, `figure` (the devil or angel at the window being typed in), `input`. The page view is `shell/page.js`; tests use `shell/recording.js` |
 | `PULSE` | `adapters/driver.js` | The one real timer: once a second it calls `SESSION.beat` |
 | `STORAGE` | `adapters/storage.js` | The one reach to the browser's local storage |
 | `LLM`, `createLlmClient`, `LLMSettings` | `llm-client.js`, `llm-settings.js` | The model client (opt-in per tab, never on `file://`) and its settings rows |

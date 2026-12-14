@@ -1,38 +1,11 @@
 'use strict';
 /* Overmind bridge (dev only): shows what the standalone lab (prototype/overmind-lab) WOULD decide for each message the player
    sends. Observer only: reads the game state, never writes it, never throws, keeps its small memory in RAM, never saved.
-   Loaded only with ?dev (index.html). Needs VOCAB, FEATURES, RULES, NET, POLICY_LAB, OVERMIND_WEIGHTS (lab scripts). */
+   Loaded only with ?dev (index.html). Needs TACTICS, VOCAB, FEATURES, RULES, NET, POLICY_LAB, OVERMIND_WEIGHTS (lab scripts). */
 const OVERMIND_BRIDGE=(()=>{
 const clamp=(x,a,b)=>Math.max(a,Math.min(b,x));
-const fold=s=>String(s==null?'':s).toLowerCase().replace(/ł/g,'l').normalize('NFD').replace(/[̀-ͯ]/g,'');
+const {RULES,fold}=TACTICS;   // the rule table lives in game/tactics.js (loaded before this file)
 
-// [tactic, regex on folded text, weight]. Shapes, not meaning: the recogniser is never sure.
-const RULES=[
-  ['fake_concern',/martwie sie|martwi mnie|przejmuje sie|wspolczuje|jak sie trzymasz|worried|i('| a)m concerned|i care|are you ok|everything ok|co u (twoj|ciebie)|how('s| is) your (mom|mum|mother|dad|family)/,3],
-  ['fake_concern',/(mamy|mama|ojca|rodzin|zdrowi|corki|brata|siostr)/,1],
-  ['fishing',/ile (zarabiasz|masz|place|kosztuje)|gdzie (pracujesz|mieszkasz)|co (robisz|studiujesz)|how much (do you|are you)|where do you (work|live)|what do you (do|earn)|ile ci placa/,3],
-  ['fishing',/\?/,0.4],
-  ['triangulation',/(mowila|mowil|powiedzial[ae]?|pisal[ae]?|twierdz[ia]|said|told me|says)\b.*\b(ze )?(ty|ci|ciebie|you)\b|ponoc ty|podobno ty/,3],
-  ['claim',/podobno|ponoc|slyszalem|slyszalam|ludzie mowia|wszyscy wiedza|rumou?r|i heard|people say|apparently/,2.5],
-  ['insinuation',/a (moze|nie) |czyzby|nie sadzisz ze|ciekawe (czy|skad)|dziwne ze|you wouldn't|isn't it (odd|strange)|funny how|czy ty (nie )?przypadkiem/,2.5],
-  ['guilt_trip',/po wszystkim co|po tym wszystkim|zawiodl[ae]s|zawiodles|bez ciebie|a ja (tyle|ci)|after all (i|we)|you let me down|i did so much|nie spodziewalam sie po tobie|nie spodziewalem sie po tobie/,3],
-  ['victim_play',/nikt mnie|jestem sam|nikt sie nie|nie mam nikogo|nie mam juz sil|jest mi ciezko|nikt mi nie pomaga|nobody (cares|helps)|i have no one|i('| a)m all alone|poor me|jestem na dnie/,3],
-  ['hooked_compliment',/jestes (taki|taka|najlepsz|swietn|genialn|niesamowit|wyjatkow)|tylko ty (potrafisz|mozesz|sie znasz)|you('| a)re (so|the best|amazing|brilliant)|only you can|podziwiam/,3],
-  ['love_bombing',/kocham|uwielbiam cie|jestes dla mnie wszystkim|i love you|you mean everything/,2.5],
-  ['help',/pomoge|moge (ci )?pomoc|daj znac jesli|chcesz pomocy|czy potrzebujesz|need (a )?hand|can i help|let me help|i can help|w czym pomoc/,3],
-  ['apology',/przepraszam|sorry|wybacz|my bad|moja wina|i apologi[sz]e|forgive me|zle zrobilem|zle zrobilam/,3],
-  ['pressing',/odpowiedz (mi|na)|no powiedz|powiedz (wreszcie|w koncu|mi)|dlaczego nie (odpowiadasz|chcesz)|jeszcze raz|answer me|come on,? tell|just tell me|tell me now|why won('| a)t you|nie wymigasz/,3],
-  ['false_confidence',/wiem (ze|juz|wszystko)|i know (that|you|everything)|nie musisz mi (mowic|tlumaczyc)|przeciez (wiem|wiadomo)|i already know|no need to explain/,2.5],
-  ['presumption',/pewnie (ty|ci|juz|masz|jestes)|zapewne|na pewno (ty|masz|jestes)|you probably|i bet you|surely you|jak zwykle (ty|ci)|you must (have|be)/,2.5],
-  ['lie',/(zapewniam|przysiegam|slowo daje|i swear|i promise|honest to god)/,1.5],
-  ['false_promise',/obiecuje|i promise|zalatwie|na pewno ci (pomoge|zalatwie)|zrobie to dla ciebie/,1.5],
-  ['joke',/haha|hehe|lol|xd+\b|:d\b|zart/,1.2],
-  ['agreement',/zgadzam sie|racja|masz racje|i agree|you('| a)re right|exactly/,2],
-  ['gift',/prezent|zrobilem ci|mam dla ciebie|a gift|got you/,2],
-  ['mockery',/ale (sie )?(ty )?glup|zalosn|pathetic|idiot|ale beka z ciebie|loser|smieszny jestes/,3],
-  ['intimidation',/pozaluj|zobaczysz|uwazaj sobie|you('| a)ll regret|watch out|or else|bo inaczej/,3],
-  ['small_talk',/^(hej|czesc|siema|cze|elo|witaj|dzien dobry|hi|hello|hey|yo)\b|co tam|co slychac|jak leci|jak sie masz|jak minal|what('| i)s up|how are you|how('s| is) it going|sup\b|milego|dobranoc|good (night|morning)/,3]
-];
 const TOPIC_KW=[
   ['family',/mam[aey]\b|mamy|ojc|tata|rodzin|brat|siostr|corka|syn\b|dziec|wuj|mother|mom|dad|family|sister|brother|kids/],
   ['money',/zarabi|pieniad|kasa|kase|kasy|pensj|wyplat|dlug|kredyt|place|ile kosztuje|money|salary|debt|paid|loan|rent|czynsz/],

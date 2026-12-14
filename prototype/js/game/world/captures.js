@@ -71,6 +71,9 @@ function strikeGuard(state,w,day){
   const last=(w.causes||[]).at(-1);
   takeStrike(state,w,last?last.kind:'suspicion',day);
   for(const n of NPCS)if((w.suspect[n]||0)>1)w.suspect[n]=1;   // the town cools off: nobody stays at the level where suspicion spreads (TH.warnAt)
+  // and the claims told so far are paid for: they no longer count for the spam and clash checks of the next nights (suspicionStep), or a
+  // rumour still inside the spam window would warm the cooled town again the very next night.
+  for(const e of w.log)if(e.type==='claim'&&e.from==='it')e.cooled=true;
   return true;
 }
 // Rudeness (an insult or plain nonsense, see OFFLINE.rude): the person closes the talk for the day, trust and closeness fall, and it is a cause.

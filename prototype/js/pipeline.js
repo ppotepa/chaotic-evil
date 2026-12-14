@@ -166,8 +166,13 @@ async function dayAsync(st=state){
   const n0=tickDay(st);
   let ops=null,callId=null;
   if(LLMHOOK.director){try{const r=await LLMHOOK.director(st,st.day,{since:n0});if(r&&Array.isArray(r.ops)){ops=r.ops;callId=r.callId}}catch{}}
-  const r=apply(st,ops||OFFLINE.director(st,st.day,{since:n0}),{task:'director',since:n0});
+  let r=ops?apply(st,ops,{task:'director',since:n0}):null;
   if(ops)report(callId,{...r,via:'model'});
+  // A model answer with no op, or none the engine kept, leaves the town still: the rules director acts that night instead.
+  if(!r||!r.applied.length){
+    const off=apply(st,OFFLINE.director(st,st.day,{since:n0}),{task:'director',since:n0});
+    r=r?{applied:[...r.applied,...off.applied],dropped:[...r.dropped,...off.dropped]}:off;
+  }
   finishDay(st);
   return r;
 }

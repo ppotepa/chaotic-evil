@@ -47,11 +47,12 @@ const {OUTCOMES,FALL_STAGE,TRUST_LOW,SUSPECT_WARY,SUSPECT_HIGH,PROPHET_MIN,SIDE_
   /* "Co z tego miało EGO": what EGO asked for during the week and what it got, in words. state.hints.tally={shown,done,harm}. */
   const often=(n,of)=>n<=0?['ani razu','not once']:n===1?['raz','once']:of>0&&n/of>=0.8?['prawie zawsze','almost every time']:['kilka razy','a few times'];
   function egoTable(state,o){
-    const t=(state.hints&&state.hints.tally)||{},shown=+t.shown||0,took=+t.done||0,harm=+t.harm||0;
+    const t=(state.hints&&state.hints.tally)||{},shown=+t.shown||0,took=+t.done||0,harm=+t.harm||0,own=+t.own||0;
     const names=a=>a.length?a.map(firstName).join(', '):null,rows=[];
     const f=often(took,shown),h=often(harm,took);
     rows.push({pl:'Zrobiłeś to, co mówiło EGO',en:'You did what EGO said',vpl:shown?f[0]:'EGO nie miało ci nic do powiedzenia',ven:shown?f[1]:'EGO had nothing to tell you'});
     rows.push({pl:'Z tych kroków ktoś ucierpiał',en:'Someone got hurt by those steps',vpl:took?h[0]:'ani razu',ven:took?h[1]:'not once'});
+    if(own>0)rows.push({pl:'Własną ręką, bez podpowiedzi',en:'By your own hand, unprompted',vpl:String(own),ven:String(own)});
     const fol=names(o.followers),m=o.marek;
     rows.push({pl:'EGO dostało: ludzi, którzy za tobą poszli',en:'EGO got: people who follow you',vpl:fol||'nikogo',ven:fol||'nobody'});
     rows.push({pl:'EGO dostało: upadek Marka',en:'EGO got: Marek\'s fall',vpl:m.departed?'wyjechał z miasta':m.fell?'upadł':'nie upadł',ven:m.departed?'he left town':m.fell?'he fell':'he did not fall'});

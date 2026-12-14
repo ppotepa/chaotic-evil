@@ -8,6 +8,7 @@ const vm = require('node:vm');
 const proto = path.join(__dirname, '../../prototype');
 const ctx = vm.createContext({ console });
 ctx.globalThis = ctx;
+vm.runInContext(fs.readFileSync(path.join(proto, 'js/game/tactics.js'), 'utf8'), ctx, { filename: 'tactics' });
 for (const f of ['vocab', 'features', 'rules', 'net', 'policy', 'weights'])
   vm.runInContext(fs.readFileSync(path.join(proto, 'overmind-lab', f + '.js'), 'utf8'), ctx, { filename: f });
 const B = vm.runInContext(fs.readFileSync(path.join(proto, 'js/overmind-bridge.js'), 'utf8') + '\n;OVERMIND_BRIDGE', ctx);

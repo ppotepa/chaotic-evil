@@ -10,4 +10,17 @@ function pickName(lang, rnd = Math.random) {
   const list = NAMES[lang === 'en' || lang === 'US' ? 'en' : 'pl'];
   return list[Math.min(list.length - 1, Math.floor(rnd() * list.length))];
 }
-if (typeof module === 'object' && module.exports) module.exports = { NAMES, pickName };
+/* Other first names a player may type for one of the nine (Polish forms and English equivalents), lower case: name -> id.
+ * The ids and the case forms of NAME_FORMS are not repeated here. */
+const NAME_ALIASES = {
+  marek: 'adam', mark: 'adam', marc: 'adam', marcus: 'adam',
+  martha: 'marta',
+  rob: 'robert', robbie: 'robert', bob: 'robert', bobby: 'robert',
+  ann: 'ania', anna: 'ania', annie: 'ania', anne: 'ania',
+  peter: 'piotr', pete: 'piotr', piotrek: 'piotr',
+  kate: 'kasia', kathy: 'kasia', katie: 'kasia', katarzyna: 'kasia', kasha: 'kasia',
+  tom: 'tomek', tomasz: 'tomek', tommy: 'tomek', thomas: 'tomek',
+  eve: 'ewa', eva: 'ewa',
+  jack: 'jacek', jacky: 'jacek'
+};
+if (typeof module === 'object' && module.exports) module.exports = { NAMES, pickName, NAME_ALIASES };

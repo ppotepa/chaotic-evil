@@ -125,18 +125,43 @@ const HINTS=globalThis.HINTS||(()=>{   // a host (a test sandbox) may bring its 
 
   // ---- the history: every hint shown, behind the EGO icon in the tray (a popup dialog of the shell)
   function openLog(s){
-    OS.balloon.history(R.history(s,lang(s)),{lang:lang(s)});
+    OS.balloon.history(R.history(s,lang(s)),{lang:lang(s),matters:EGO.matters.view(s,lang(s))});
     R.markSeen(s);OS.tray.set('ego',R.egoTray(s));
     return true;
   }
   const closeLog=()=>OS.balloon.history.close();
   function toggleLog(s){if(OS.dialog.isOpen('egoLog')){closeLog();return null}return s?openLog(s):null}
+  // A matter of the list (matters.js) taken from the history popup: its step runs like a hint's ("Zrób to"); resolves false when it has none.
+  function doMatter(s,id){
+    const m=s&&EGO.matters.find(s,id);
+    if(!m||!m.act)return Promise.resolve(false);
+    // A step that writes for the player gets its own line in the history, so the matter reads "zrobione za ciebie" afterwards.
+    const says=m.act.type==='say',v=says?EGO.matters.view(s,'pl').find(x=>x.id===id):null,n=v?v.name:'';
+    return run.perform(s,{id,kind:'okazja',pl:says?`Sprawa od: ${n}. „${m.pl||''}”`:'',en:says?`A matter from ${n}: "${m.en||''}"`:'',act:m.act});
+  }
 
   // ---- what the player saw changes what EGO offers
   // line.seen: a "read" offer for that chat is done, the balloon goes and the next offer comes at once (the rules run again).
   BUS.on('line.seen',(e,st)=>{
     const c=e.data.chat;
     if(c&&shownHint&&/^czytaj:/.test(shownHint.id)&&shownHint.who===c&&OS.balloon.shown()){OS.balloon.hide();shownHint=null;const h=st&&st.hints;if(h)delete h.last}
+  });
+  // The player's own hand: a devil line typed by the player, not sent by EGO, is counted for the reckoning (state.hints.tally.own).
+  // player.sent comes before the line is filed, so the id waits for line.added.
+  const typing=new Set();
+  const countOwn=(st,chat,id)=>{
+    const m=(st.chats&&st.chats[chat]||[]).find(x=>x.id===id);
+    if(!m)return false;
+    if(m.who==='it'&&TACTICS.read(m.text||m.us||'').side==='devil'){const t=R.tally(st);t.own=(t.own||0)+1}
+    return true;
+  };
+  BUS.on('player.sent',(e,st)=>{
+    const d=e.data||{};if(!d.id||d.by==='ego')return;
+    if(!countOwn(st,d.chat,d.id))typing.add(d.id);
+  });
+  BUS.on('line.added',(e,st)=>{
+    const d=e.data||{};if(!typing.delete(d.id))return;
+    countOwn(st,d.chat,d.id);
   });
   // A lesson's app opened by the player's own hand takes the lesson too: it stays on offer until taken or the day ends.
   BUS.on('window.visible',(e,st)=>{
@@ -152,10 +177,11 @@ const HINTS=globalThis.HINTS||(()=>{   // a host (a test sandbox) may bring its 
   OS.control('ego.close',()=>dismiss(shownHint));
   OS.control('ego.skip',()=>{const s=cur();G.guideEnd(s,true);OS.balloon.hide()});
   OS.control('ego.button',()=>{try{MORNINGS.open()}catch(err){}OS.balloon.hide()});
+  OS.control('ego.matter',d=>{const s=cur(),id=d&&(d.arg||d.matter);if(!s||!id)return;closeLog();doMatter(s,id)});
   OS.control('ego.history',d=>{const s=cur();if(d&&d.only==='open'){if(!OS.dialog.isOpen('egoLog')&&s)openLog(s)}else toggleLog(s)});
 
   const API={KINDS,MODES,COOLDOWN,LOG_CAP,autopilotBeats:2,start,next:R.next,line:R.line,mark:R.mark,show,flush,perform:run.perform,tomorrow:R.tomorrow,waitCap:R.waitCap,lessonLine:EGO.lessons.lessonLine,
-    mode,setMode,stuck,acted,formOf,history:R.history,unseen:R.unseen,markSeen:R.markSeen,toggleLog,closeLog,
+    mode,setMode,stuck,acted,formOf,history:R.history,matters:EGO.matters.list,mattersView:EGO.matters.view,doMatter,unseen:R.unseen,markSeen:R.markSeen,toggleLog,closeLog,
     guideOn:G.guideOn,guideHolds:G.guideHolds,guideTarget:G.guideTarget,guideSync:G.guideSync,guideStart:G.guideStart,guideEnd:G.guideEnd,guideHint:G.guideHint,
     tally:R.tally,LESSONS:EGO.lessons.LESSONS,guideSteps:()=>G.GUIDE};
   return API;

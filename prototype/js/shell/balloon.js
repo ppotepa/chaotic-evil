@@ -66,11 +66,20 @@ OS.balloon={
 // The history behind the tray icon: a popup of the shell, newest day first (groups come from HINTS.history).
 OS.balloon.history=(groups,o={})=>{
   const L2=o.lang||(pl()?'pl':'en');
-  const html=`<div class="ego-log-title"><i class="ego-icon-s" aria-hidden="true"></i><b>EGO</b><span>${L2==='pl'?'Historia EGO':'EGO history'}</span><button type="button" class="ego-hint-x" data-act="ego.logclose" aria-label="${L2==='pl'?'Zamknij':'Close'}">×</button></div><div class="ego-log-body">`+
+  const pl2=L2==='pl',matters=Array.isArray(o.matters)?o.matters:[];
+  const note=m=>m.state==='done'?(pl2?'zrobione':'done'):m.state==='done_for_you'?(pl2?'zrobione za ciebie':'done for you'):m.state==='lapsed'?(pl2?'przepadło':'lapsed'):
+    m.state==='open'&&m.left!=null?(m.left>90?(pl2?`jeszcze ${Math.round(m.left/60)} h`:`${Math.round(m.left/60)} h left`):(pl2?`jeszcze ${Math.round(m.left)} min`:`${Math.round(m.left)} min left`)):'';
+  const row=m=>{
+    const btn=(m.state==='open'&&m.can)||m.state==='unread'?`<button type="button" class="ego-matter-do" data-act="ego.matter" data-arg="${esc(m.id)}">${m.state==='unread'?(pl2?'Przeczytaj':'Read'):(pl2?'Zrób to':'Do it')}</button>`:'',n=note(m);
+    return `<div class="ego-matter" data-state="${esc(m.state)}" data-matter="${esc(m.id)}"><div class="ego-matter-main"><b>${esc(m.name)}</b> <time>${esc(m.time)}</time><p>${esc(m.text)}</p></div>`+
+      (btn||n?`<div class="ego-matter-side">${btn}${n?`<small>${esc(n)}</small>`:''}</div>`:'')+`</div>`;
+  };
+  const head=matters.length?`<div class="ego-log-day ego-matters-head">${pl2?'Sprawy':'Matters'}</div>${matters.map(row).join('')}`+(groups.length?`<div class="ego-log-day">${pl2?'Historia':'History'}</div>`:''):'';
+  const html=`<div class="ego-log-title"><i class="ego-icon-s" aria-hidden="true"></i><b>EGO</b><span>${L2==='pl'?'Historia EGO':'EGO history'}</span><button type="button" class="ego-hint-x" data-act="ego.logclose" aria-label="${L2==='pl'?'Zamknij':'Close'}">×</button></div><div class="ego-log-body">`+head+
     (groups.length?groups.map(d=>`<div class="ego-log-day">${esc(d.label)}</div>`+d.items.map(e=>
       `<div class="ego-log-item" data-side="${esc(e.side)}" data-tone="${esc(e.tone||'even')}"><i class="ego-icon-s" aria-hidden="true"></i><div><time>${hhmm(e.minute,false)}</time><p>${esc(e[L2]||e.en)}</p>`+(e.done_for_you?`<small class="ego-done">${L2==='pl'?'zrobione za ciebie':'done for you'}</small>`:'')+
       `</div></div>`).join('')).join('')
-      :`<p class="ego-log-empty">${L2==='pl'?'Cisza. Nie ma jeszcze nic do powiedzenia.':'Silence. Nothing to say yet.'}</p>`)+`</div>`;
+      :matters.length?'':`<p class="ego-log-empty">${L2==='pl'?'Cisza. Nie ma jeszcze nic do powiedzenia.':'Silence. Nothing to say yet.'}</p>`)+`</div>`;
   return OS.dialog.open('popup',{id:'egoLog',className:'ego-log',content:html});
 };
 OS.balloon.history.close=()=>OS.dialog.close('egoLog');

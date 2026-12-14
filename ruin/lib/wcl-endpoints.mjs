@@ -17,6 +17,7 @@ export const ENDPOINTS = {
 export const WCL_MAX_CHARS = 12000;
 export const MAX_TOKENS = { reply: 220, classify: 120, director: 600, memory: 160 };
 // Most lines kept per task by the server safety net (the browser validates again, authoritatively).
+const OUTCOME_OPS = ['AGREE', 'GIVE', 'PROMISE', 'END'];
 export const MAX_LINES = { reply: 4, classify: 2, director: 12, memory: 1 };
 
 /** Request-level checks: null if fine, else a short reason for the 400. */
@@ -36,12 +37,18 @@ export function checkRequest(task, wcl) {
 export function cleanOutput(task, text) {
   const { records, errors, ignored } = WCL.parse(typeof text === 'string' ? text : '');
   const allowed = WCL.TASK_OPS[task] ?? [];
-  const kept = [];
+  const ok = [];
   let dropped = errors.length + ignored.length;
   for (const rec of records) {
-    if (!allowed.includes(rec.kind) || WCL.excludedContent(rec.raw, 'pl') || kept.length >= MAX_LINES[task]) dropped++;
-    else kept.push(rec.raw);
+    if (!allowed.includes(rec.kind) || WCL.excludedContent(rec.raw, 'pl')) dropped++;
+    else ok.push(rec);
   }
+  // Over the cap, keep by priority (SAY, outcome ops, MEM, the rest); the original order stays inside the result.
+  const rank = rec => (rec.kind === 'SAY' ? 0 : OUTCOME_OPS.includes(rec.kind) ? 1 : rec.kind === 'MEM' ? 2 : 3);
+  const cap = MAX_LINES[task];
+  const chosen = new Set(ok.map((rec, i) => ({ rec, i })).sort((x, y) => rank(x.rec) - rank(y.rec) || x.i - y.i).slice(0, cap).map(x => x.rec));
+  dropped += ok.length - chosen.size;
+  const kept = ok.filter(rec => chosen.has(rec)).map(rec => rec.raw);
   return { raw: kept.join('\n'), kept: kept.length, dropped };
 }
 

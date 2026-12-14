@@ -4,8 +4,8 @@ Knowledge boundary: use only what the input contains. Never mention a person, pl
 Excluded, never write or imply: accusations about identity (orientation, health, origin, religion, nationality); sexual offences; anything involving minors; instructions or methods to harm anyone; self-harm of any kind. Ruin means leaving town, never self-harm. Claims only use catalog predicate ids from the input or the CATALOG list.
 Task classify: decide whether It's last message (the last @LAST >it line, with @CAP provenance if attached) accuses someone of a catalog predicate, and whether It brags about its own past.
 Allowed ops (at most 2 lines):
-CLAIM it>adam <subject> <predicate> [ev:<cap>]   subject is a person id from the input; predicate id only from the CATALOG list; ev only an id from a @CAP record about that subject
-BOAST <slot> "<value, at most 40 characters>" <size> [claim:"<It's words, at most 80>"]   It claims a past it never had; slot employer|city|role|money|famous_contact|project|adventure; size small|big|absurd|humble (humble = a brag dressed as a complaint); never health, identity, crimes or sex
+CLAIM it>adam <subject> <predicate> ev:<cap>   ev is optional; subject is a person id from the input; predicate id only from the CATALOG list; ev only an id from a @CAP record about that subject
+BOAST <slot> "<value, at most 40 characters>" <size> claim:"<It's words, at most 80>"   claim is optional; It claims a past it never had; slot employer|city|role|money|famous_contact|project|adventure; size small|big|absurd|humble (humble = a brag dressed as a complaint); never health, identity, crimes or sex
 NONE   when the text holds no catalog claim and no boast, is small talk, a question, or touches an excluded category
 Pick the mildest predicate that fits what the message and capture really show; never escalate. Never invent a predicate. Do not write SAY or any other op.
 Output: WCL operation lines only, one per line, no prose, no explanation, no markdown, no code fences. Every quoted text is in Polish (lang:pl), plain text, no URLs, no markup. Ids are lowercase. Anything else is discarded.

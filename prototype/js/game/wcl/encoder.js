@@ -135,6 +135,11 @@ const encTime = (x, what) => { need(HHMM_RE.test(x || ''), `${what} must be HH:M
       }
       if (v.people && (v.people.list || []).length) L.push(peopleLine(id, v.people));
     }
+    // director: one @LIFE per NPC still in town, with the real stage of every domain
+    for (const x of v.lives || []) {
+      const dom = DOMAINS.filter((d) => x.life && x.life[d] != null).map((d) => `${d}:${encInt(x.life[d], 'stage')}`);
+      if (dom.length) L.push(`@LIFE ${encId(x.npc, 'npc')} ${dom.join(' ')}`);
+    }
     L.push(...byLine((v.beliefs || []).map((b) => {
       const via = (b.via || []).length ? ` via:${list(b.via, 'via').replace(/,/g, '<')}` : '';
       const ev = b.ev ? ` ev:${encId(b.ev, 'ev')}` : '';
@@ -150,6 +155,7 @@ const encTime = (x, what) => { need(HHMM_RE.test(x || ''), `${what} must be HH:M
       const holder = encId(v.imgHolder || npc.id, 'img holder');
       L.push(`@IMG ${holder}>it ` + DIMENSIONS.map((d) => `${d}:${encInt(v.img[d], d)}`).join(' '));
     }
+    for (const x of v.imgs || []) L.push(`@IMG ${encId(x.holder, 'img holder')}>it ` + DIMENSIONS.map((d) => `${d}:${encInt(x.img[d], d)}`).join(' '));
     L.push(...byLine((v.caps || []).map((c) =>
       `@CAP ${encId(c.id, 'cap')} day:${encInt(c.day, 'day')} app:${encId(c.app, 'app')} npc:${encId(c.npc, 'npc')} ` +
       `shown:${encInt(c.shown, 'shown')} omitted:${encInt(c.omitted, 'omitted')} partial:${c.partial ? 1 : 0} owners:${list(c.owners, 'owner')}` +
@@ -171,18 +177,19 @@ const encTime = (x, what) => { need(HHMM_RE.test(x || ''), `${what} must be HH:M
     }
     if (v.ignored && npc) {
       const g = v.ignored;
-      L.push(`@IGNORED ${npc.id} what:${encStr(g.what || 'nothing', 60)} days:${encInt(Math.max(0, g.days || 0), 'ignored.days')}` + (g.settled ? ' settled:1' : ''));
+      L.push(`@IGNORED ${npc.id} what:${encStr(g.what || 'nothing', 120)} days:${encInt(Math.max(0, g.days || 0), 'ignored.days')}` + (g.settled ? ' settled:1' : ''));
     }
     if (v.open) {
       const o = v.open;
       const why = o.why != null && String(o.why).trim() ? encStr(o.why, LIM.why) : 'none';
-      L.push(`@OPEN by:${encId(o.by, 'open.by')} why:${why} day:${encInt(o.day, 'open.day')} ${encTime(o.time, 'open.time')}`);
+      const say = o.say != null && String(o.say).trim() ? ` say:${encStr(o.say, LIM.say)}` : '';
+      L.push(`@OPEN by:${encId(o.by, 'open.by')} why:${why}${say} day:${encInt(o.day, 'open.day')} ${encTime(o.time, 'open.time')}`);
     }
     if (v.gap != null) L.push(`@GAP ${encInt(Math.max(1, v.gap), 'gap')}`);
     if (v.plan) {
       const p = v.plan;
       need(STANCES.includes(p.stance) && CONCEDES.includes(p.concede) && EXITS.includes(p.exit), 'plan stance/concede/exit');
-      L.push(`@PLAN stance:${p.stance} concede:${p.concede} want:${encStr(p.want || 'nothing', 40)} steps_left:${encInt(Math.max(0, p.steps), 'plan.steps')} exit:${p.exit}`);
+      L.push(`@PLAN stance:${p.stance} concede:${p.concede} want:${encStr(p.want || 'nothing', 40)} steps_left:${encInt(Math.max(0, p.steps), 'plan.steps')} exit:${p.exit}` + (p.late === 'stale' ? ' late:stale' : ''));
     }
     for (const m of v.last || []) {
       const who = m.who === 'it' ? '>it' : '<' + encId(m.who === 'npc' || m.who == null ? npc && npc.id : m.who, 'speaker');

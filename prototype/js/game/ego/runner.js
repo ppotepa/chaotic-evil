@@ -123,7 +123,7 @@ async function sendsCapture(s,npc,text,cap){
 async function opens(s,a){
   const app=a.app||'chat';
   if(app==='ego'){OS.activate('ego.history',{only:'open'});await light('ego.log',{ms:900});return}
-  await command('window.visible',d=>d.app===app,()=>OS.open(app,{who:a.who,tab:a.tab,page:a.page,pick:a.pick}));
+  await command('window.visible',d=>d.app===app,()=>OS.open(app,{who:a.who,tab:a.tab,page:a.page,pick:a.pick,id:a.id}));
   await light(a.ring?a.ring.name:'win',a.ring?{arg:a.ring.arg,ms:900}:{arg:app,ms:900});
 }
 async function time(s,name){
@@ -160,7 +160,7 @@ async function perform(s,hint,o={}){
     }
     if(did){
       R.flagDone(s,hint,o.auto);R.spend(s,hint);BUS.emit(s,'hint.taken',{id:hint.id,type:a.type,auto:!!o.auto},'ego');
-      {const t=R.tally(s);t.done++;if(R.harms(hint,a))t.harm++}
+      {const t=R.tally(s);t.done++;if(R.harms(hint,a,text))t.harm++}
       const h=s.hints=store(s)||{};delete h.last;   // the next hint comes at once, preferably for the same person
       if(ok&&a.type==='say'){h.focus={npc,day:s.day};R.awaitReply(s,npc,lastAt,R.whatOf(a));R.noteSaid(s,npc,a.subject)}   // EGO waits for the answer to this line
       else if(ok&&a.type==='send_capture')R.noteSaid(s,npc,a.subject);

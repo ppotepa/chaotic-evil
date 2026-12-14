@@ -4,15 +4,17 @@
   else factory(root.WCL_KIT);
 })(this, function (K) {
   'use strict';
-  const { BOAST_BANNED, BOAST_SIZES, BOAST_SLOTS, DIMENSIONS, LIM, beliefConfs, bump, checkText, fail, fold, isInt, knownId, knownPredicate, moodOf, outcome, pair, sameLine, shape, useCount } = K;
+  const { BOAST_BANNED, BOAST_SIZES, BOAST_SLOTS, DIMENSIONS, LIM, beliefConfs, bump, checkText, cutAtSentence, fail, fold, isInt, knownId, resolveId, knownPredicate, moodOf, outcome, pair, sameLine, shape, useCount } = K;
 
 const HANDLERS = {
     SAY(r, st) {
       const e = shape(r, 2, ['mood']) || (!r.quoted[1] && fail('bad_attr', 'text must be quoted'));
       if (e) return e;
-      const [npc, text] = r.args;
+      const npc = r.args[0];
       if (!knownId(st, npc)) return fail('unknown_id', npc);
       if (npc === 'it') return fail('wrong_addressee');
+      // A line over the limit keeps its sentences that fit (cutAtSentence); with no such sentence end it stays too long.
+      const text = cutAtSentence(r.args[1], LIM.say, LIM.sayCutMin);
       if (st.task === 'director') { if (st.writers && !st.writers.has(npc)) return fail('wrong_addressee'); }
       else if (st.task && npc !== st.addressed) return fail('wrong_addressee');
       const t = checkText(text, st, { max: LIM.say, lang: true, names: true });
@@ -44,8 +46,9 @@ const HANDLERS = {
       if (e) return e;
       const p = pair(r.args[0]);
       if (!p) return fail('bad_attr', 'from>to');
-      const [from, to] = p;
-      const [, subject, predicate] = r.args;
+      // A person written by name instead of id ("mark", "Marka") is read as the id (ctx.aliases).
+      const [from, to] = p.map((x) => resolveId(st, x));
+      const subject = resolveId(st, r.args[1]), predicate = r.args[2];
       for (const id of [from, to, subject]) if (!knownId(st, id)) return fail('unknown_id', id);
       if (!knownPredicate(st, predicate)) return fail('unknown_predicate', predicate);
       if ('frame' in r.attrs) {

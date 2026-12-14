@@ -19,6 +19,11 @@
  *   <dialog id>  one reason per open dialog, set on open and released on close by OS.dialog (shell/dialogs.js): goalCard, daySummary
  *                (the diary), ending, mornings, and the screens menu, intro, login, settings, setup, name
  *   guide        a guided step of EGO waits for the player's act (set and released by game/ego/guide.js)
+ *   reply        the clock waits for the words of a due reply (a model is on: PRESENCE.owedNow). Set by SESSION.wait when CLOCK.wait stops
+ *                on 'reply-due', and by beat when the due minute would pass during ordinary beats; released by beat once nothing is owed.
+ *                Unlike every other reason, a beat under it alone still runs PRESENCE.tick and PRESENCE.pump (and returns their typing and
+ *                answered lists), but it is not counted toward a minute and delivers nothing else. After REPLY_BEATS beats without the words
+ *                the reply is answered by the offline voice (CLOCK.answerDue), so the game never hangs.
  * Day change in steps, each returning what happened so the page can play its animation between them:
  *   closeDay -> night -> morning (events day.closing, night.ran, morning.reached).
  * fresh(prefs, seed) builds the state of a new game (shell/start.js calls it).
@@ -55,12 +60,43 @@ async function reply(st,id,e,result,opts){
 function onBeat(fn){watchers.push(fn);return fn}
 function offBeat(fn){const i=watchers.indexOf(fn);if(i>=0)watchers.splice(i,1)}
 
-// One beat. Returns {held, beat, minute, windowEnd, over, delivered, typing:[{id,on}], answered:[{id,done:Promise}]}.
+const presenceStep=(st,r,now)=>{
+  PRESENCE.tick(st);
+  PRESENCE.pump(st,now,{
+    typing:(id,on)=>{r.typing.push({id,on})},
+    reply:(id,e,result,opts)=>{r.answered.push({id,done:reply(st,id,e,result,opts)})}
+  });
+};
+// The 'reply' hold: set with its beat count at 0 (state -> beats waited).
+const REPLY_BEATS=20;
+const waited=new WeakMap();
+function holdReply(st){waited.set(st,0);return hold(st,'reply')}
+// A beat under the 'reply' hold alone: presence only, no minute. Releases the hold when nothing is owed; after REPLY_BEATS beats the
+// offline voice answers who is still owed (r.delivered), and the hold is released.
+function replyBeat(st){
+  const r={held:['reply'],waiting:true,beat:0,minute:false,windowEnd:false,over:false,delivered:[],typing:[],answered:[]};
+  const k=(waited.get(st)||0)+1;waited.set(st,k);
+  presenceStep(st,r,(st.beats||0)*BEAT_MS);
+  let owed=PRESENCE.owedNow(st);
+  if(owed.length&&k>=REPLY_BEATS){
+    r.delivered=CLOCK.answerDue(st,owed);
+    for(const id of owed)r.typing.push({id,on:false});
+    owed=PRESENCE.owedNow(st);
+  }
+  if(!owed.length){release(st,'reply');waited.delete(st);r.held=[]}
+  return r;
+}
+
+// One beat. Returns {held, beat, minute, windowEnd, over, delivered, typing:[{id,on}], answered:[{id,done:Promise}]}; a beat under the
+// 'reply' hold alone also has waiting:true (and held is [] when that beat released it).
 function beat(st){
   pulses++;
   for(const w of watchers.slice()){try{w(st,pulses)}catch(e){globalThis.console?.error?.('SESSION.onBeat handler failed: '+(e&&e.message||e))}}
   const why=held(st);
+  if(why.length===1&&why[0]==='reply')return replyBeat(st);
   if(why.length)return {held:why,beat:0,minute:false,windowEnd:false,over:false,delivered:[],typing:[],answered:[]};
+  // The minute would pass a reply that is due and not yet written: the clock waits for its words instead.
+  if(((st.beats||0)+1)%BEATS_PER_MINUTE===0&&PRESENCE.owedNow(st).length){holdReply(st);return replyBeat(st)}
   const n=st.beats=(st.beats||0)+1;
   const r={held:[],beat:n,minute:false,windowEnd:false,over:false,delivered:[],typing:[],answered:[]};
   if(n%BEATS_PER_MINUTE===0){
@@ -69,11 +105,7 @@ function beat(st){
     r.delivered=CLOCK.tick(st);
     if(st.over){r.over=true;return r}
   }
-  PRESENCE.tick(st);
-  PRESENCE.pump(st,n*BEAT_MS,{
-    typing:(id,on)=>{r.typing.push({id,on})},
-    reply:(id,e,result,opts)=>{r.answered.push({id,done:reply(st,id,e,result,opts)})}
-  });
+  presenceStep(st,r,n*BEAT_MS);
   return r;
 }
 
@@ -84,6 +116,11 @@ function advance(st,o={}){
   const res={beats:0,minutes:0,delivered:[],typing:[],answered:[],held:[],windowEnd:false,over:false};
   while((o.minutes===undefined||res.minutes<o.minutes)&&(o.beats===undefined||res.beats<o.beats)){
     const r=beat(st);
+    if(r.waiting){   // the 'reply' hold: what the pump did is kept and it stops here, also on the beat that released it (the answer's line
+      // is written when its promise resolves: a caller awaits res.answered, then advances again, so the line keeps the due minute)
+      res.delivered.push(...r.delivered);res.typing.push(...r.typing);res.answered.push(...r.answered);
+      res.held=r.held;break;
+    }
     if(r.held.length){res.held=r.held;break}
     res.beats++;
     res.delivered.push(...r.delivered);res.typing.push(...r.typing);res.answered.push(...r.answered);
@@ -98,7 +135,9 @@ function advance(st,o={}){
 function wait(st,max=120){
   const why=held(st);
   if(why.length)return {minutes:0,interrupt:{kind:'held',reasons:why},delivered:[],held:why};
-  return CLOCK.wait(st,max);
+  const r=CLOCK.wait(st,max);
+  if(r.interrupt&&r.interrupt.kind==='reply-due')holdReply(st);   // the clock stands at the due minute until the words are there
+  return r;
 }
 
 /* ---- the day change in three steps ---- */

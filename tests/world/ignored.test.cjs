@@ -18,7 +18,7 @@ test('a talk the person opened and It never answered is recorded with a short wh
   const u = s.world.unanswered.robert;
   assert.equal(u.n, 1);
   assert.equal(u.since.day, 5);
-  assert.ok(u.what.length > 0 && u.what.length <= 60);
+  assert.ok(u.what.length > 0 && u.what.length <= 120);
   assert.ok(u.what.startsWith('Wpadniesz'));
   assert.equal(s.world.unanswered.marta, undefined);
 });

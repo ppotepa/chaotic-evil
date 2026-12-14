@@ -21,8 +21,10 @@ function ignoredStep(state,w,day){
     if(!run){if(cur&&!cur.settled)delete un[npc];continue}
     const first=msgs[run.s],fday=first.day??day,fmin=msgMinute(first)??0;
     const text=textOf(state,first)||'';
-    const e=cur&&!cur.settled?cur:(un[npc]={n:0,since:{day:fday,minute:fmin,i:run.s},what:text.replace(/\s+/g,' ').trim().slice(0,60),snub:0,followed:false});
-    e.n=run.n;e.since={day:fday,minute:fmin,i:run.s};
+    // what: the latest line of the run that expects an answer (the question still open), else the first line
+    const asks=msgs.slice(run.s).filter(m=>m.who!=='it'&&expectsAnswer(textOf(state,m)||'')).pop(),what=(asks?textOf(state,asks):text).replace(/\s+/g,' ').trim().slice(0,120).trim();
+    const e=cur&&!cur.settled?cur:(un[npc]={n:0,since:{day:fday,minute:fmin,i:run.s},what,snub:0,followed:false});
+    e.n=run.n;e.since={day:fday,minute:fmin,i:run.s};e.what=what;
     const days=day-fday;
     if(days<1)continue;
     if(e.snub<SNUB_MAX&&/\?/.test(text)){e.snub++;imgDelta(state,npc,'closeness',-2,day);imgDelta(state,npc,'trust',-1,day);note(w,'snub',{day,npc,days})}
@@ -71,6 +73,10 @@ function followAt(state,w,npc,msgs,day,fin){
   const base=day*1440+16*60+Math.floor(roll(state,day,npc,'follow')*60);
   let t=base;while(t<day*1440+FOLLOW_TO-1&&awakeBetween(seen,t)<FOLLOW_AWAKE)t++;
   if(awakeBetween(seen,t)<FOLLOW_AWAKE)return null;
+  // The person writes it from the computer: the first minute of that evening the routine has them online.
+  const on=PRESENCE.onlineFrom(state,npc,t);
+  if(on==null||on>=day*1440+FOLLOW_TO)return null;
+  t=on;
   const m=t-day*1440;
   if(day>=fin&&m>16*60)return null;
   return m;
@@ -109,5 +115,61 @@ function ignoredView(state,id,msgs){
   if(later){e.settled=true;e.settledN=msgs.length;e.days=Math.max(0,state.day-e.since.day);return {what:e.what,days:e.days,settled:true}}
   return {what:e.what,days:Math.max(0,state.day-e.since.day)};
 }
-Object.assign(WORLD_KIT,{ignoredStep,expectsAnswer,followupFits,playerWrote,wroteSince,ignoredView});
+/* An answer after the fact (docs/game-model.md 7.9, docs/time-model.md 7a). lateOf(state, npc, msgs?) reads the chat at the moment It has just written:
+   L = the person's last line before It's trailing lines. 'deadline': L.until (an absolute game minute) passed before It's first trailing line;
+   'old': no until, and It's first trailing line came LATE_MIN or more minutes after L and on a later game day, where L asked something or opened
+   the talk (never the person's own reply). The person says it once per line: w.lateSaid[npc] keeps the key of the line it was said for. */
+const LATE_MIN=600;
+const lineKey=(m,i)=>m.id??('i'+i);
+function lateOf(state,npc,msgs){
+  msgs=msgs||state.chats?.[npc]||[];
+  let s=msgs.length;while(s>0&&msgs[s-1].who==='it')s--;
+  if(s>=msgs.length)return {stale:false};
+  let j=s-1;while(j>=0&&!(msgs[j].who==='npc'&&msgs[j].source!=='past'))j--;
+  if(j<0)return {stale:false};
+  const L=msgs[j],w=ensure(state);
+  if(w.lateSaid&&w.lateSaid[npc]===lineKey(L,j))return {stale:false};
+  const first=msgs[s],tIt=msgAbs(state,first),tL=msgAbs(state,L);
+  if(tIt==null)return {stale:false};
+  if(Number.isFinite(L.until)){
+    return L.until<tIt?{stale:true,kind:'deadline',hours:Math.round((tIt-L.until)/60),line:L,key:lineKey(L,j)}:{stale:false};
+  }
+  if(tL==null||tIt-tL<LATE_MIN||(first.day??state.day)<=(L.day??state.day))return {stale:false};
+  if(/^reply\./.test(L.source||'')&&!expectsAnswer(textOf(state,L)||''))return {stale:false};
+  return {stale:true,kind:'old',hours:Math.round((tIt-tL)/60),line:L,key:lineKey(L,j)};
+}
+// The person said the remark for this reading: mark it said, and for a deadline the boasts It made in the late lines earn nothing (their gains of
+// standing and trust are taken back; what a boast costs stays).
+function lateSettle(state,npc,r){
+  if(!r||!r.stale)return;
+  const w=ensure(state);(w.lateSaid??={})[npc]=r.key;
+  if(r.kind!=='deadline')return;
+  const msgs=state.chats?.[npc]||[],i=msgs.indexOf(r.line),firstIt=msgs.slice(i+1).find(m=>m.who==='it'),from=firstIt?msgAbs(state,firstIt):null;
+  if(from==null)return;
+  const {LEG,impressionable,clamp}=WORLD_KIT,img=w.img[npc];if(!LEG||!img)return;
+  for(const e of w.legend||[]){
+    if(e.to!==npc||e.from!=='it'||e.take!=='impressed'||e.lateVoid||e.day*1440+(e.minute??0)<from)continue;
+    const n=[...w.log].reverse().find(x=>x.type==='boast'&&x.npc===npc&&x.day===e.day&&x.slot===e.slot&&x.value===e.value),fit=!!(n&&n.fit);
+    img.usefulness=clamp(img.usefulness-(LEG.respect+(fit?LEG.respectFit:0)),0,100);
+    if(fit&&impressionable(state,npc))img.trust=clamp(img.trust-LEG.trustImpressed,0,100);
+    e.lateVoid=true;
+  }
+}
+// A deadline that lapsed unanswered (docs/game-model.md 7.9 item 3): once per line, a little closeness and a log entry.
+function lapseStep(state,w,day){
+  const done=(w.lapsed??={}),now=Math.max(day*1440,(state.day??day)*1440+(state.minute??0));
+  for(const npc of NPCS){
+    if(w.departed[npc])continue;
+    const msgs=state.chats?.[npc]||[];
+    msgs.forEach((m,i)=>{
+      if(m.who!=='npc'||m.source==='past'||!Number.isFinite(m.until)||m.until>=now)return;
+      const k=npc+':'+lineKey(m,i);if(done[k]!=null)return;
+      const answered=msgs.slice(i+1).some(x=>{if(x.who!=='it')return false;const t=msgAbs(state,x);return t!=null&&t<=m.until});
+      done[k]=day;
+      if(answered)return;
+      imgDelta(state,npc,'closeness',-2,day);note(w,'lapsed',{day,npc});
+    });
+  }
+}
+Object.assign(WORLD_KIT,{ignoredStep,expectsAnswer,followupFits,playerWrote,wroteSince,ignoredView,lateOf,lateSettle,lapseStep,LATE_MIN});
 })();

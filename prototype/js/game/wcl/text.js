@@ -62,6 +62,26 @@ function nameMatches(w, n) { // w, n folded
     return null;
   }
 
-  Object.assign(K, { CONTROL_RE, URL_RE, MARKUP_RE, PROOF_RE, languageOf, wrongLanguage, unknownName });
+// cutAtSentence(text, max, min): text within max characters as it is; a longer text cut after its last sentence end
+  // (. ! ? … and any closing quotes or brackets right after it) that leaves at least min characters and fits max;
+  // with no such end the text is returned unchanged (and fails the length check).
+  function cutAtSentence(text, max, min) {
+    if (typeof text !== 'string') return text;
+    const ch = Array.from(text);
+    if (ch.length <= max) return text;
+    for (let i = Math.min(ch.length, max) - 1; i >= 0; i--) {
+      if (!/[.!?…]/.test(ch[i])) continue;
+      let j = i + 1;
+      while (j < ch.length && /["'”’»)\]]/.test(ch[j])) j++;
+      if (j < ch.length && !/\s/.test(ch[j])) continue;   // inside a word or a number (3.5, e.g.)
+      if (j > max) continue;
+      const cut = ch.slice(0, j).join('').trim();
+      if (Array.from(cut).length >= min) return cut;
+      return text;
+    }
+    return text;
+  }
+
+  Object.assign(K, { CONTROL_RE, URL_RE, MARKUP_RE, PROOF_RE, languageOf, wrongLanguage, unknownName, cutAtSentence });
   return K;
 });

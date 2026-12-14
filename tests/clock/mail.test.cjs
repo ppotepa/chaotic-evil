@@ -106,3 +106,14 @@ test('sleepDay uses the async director when the model is on and the sync rules p
   await g.CLOCK.sleepDay(g.state);
   assert.equal(g.state.day, 3, 'a failing director never blocks the day');
 });
+
+test('a model letter reports its verdict through the hook: the SAY used, or nothing said', async () => {
+  const g = play(), id = person(g), got = [];
+  g.CLOCK.modelOn = () => true;
+  g.LLMHOOK.done = (callId, res) => got.push([callId, res]);
+  g.LLMHOOK.reply = async () => ({ callId: 'm1', ops: [{ kind: 'SAY', data: { npc: id, text: 'Tak.' } }] });
+  await g.CLOCK.answerMail(g.state, { to: id, subject: 'A', body: 'b' });
+  g.LLMHOOK.reply = async () => ({ callId: 'm2', ops: [] });
+  await g.CLOCK.answerMail(g.state, { to: id, subject: 'B', body: 'b' });
+  assert.deepEqual(got.map(x => [x[0], x[1].via, x[1].applied.length, x[1].dropped.length]), [['m1', 'mail', 1, 0], ['m2', 'mail', 0, 1]]);
+});

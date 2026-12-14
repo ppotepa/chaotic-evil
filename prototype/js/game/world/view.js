@@ -14,6 +14,13 @@ function buildView(state,npcId,task){
     view.threads=threads(state);
     const events=STORY.filter(e=>e.day>=state.day&&e.day<=state.day+7).map(e=>e.key);
     view.town={day:state.day,events,threads:view.threads.length,domains:NPCS.flatMap(n=>DOMAIN_LIST.filter(d=>w.domains[n][d]>1).map(d=>({npc:n,domain:d,stage:w.domains[n][d]})))};
+    if(kind==='director'){
+      // What the rules director reads (OFFLINE.director): every NPC's life stages, its image of It, and today's world log.
+      const here=NPCS.filter(n=>!w.departed[n]);
+      view.lives=here.map(n=>({npc:n,life:{...(w.domains[n]||{})}}));
+      view.imgs=here.filter(n=>w.img[n]).map(n=>({holder:n,img:{...w.img[n]}}));
+      view.news=dayNews(w,state.day);
+    }
     return view;
   }
   const nb=neighbours(npcId),allowed=new Set([npcId,...nb]),p=paramsOf(state,npcId);
@@ -33,10 +40,29 @@ function buildView(state,npcId,task){
   if(kind==='reply'){Object.assign(view,frameOf(state,npcId,view.npc.mood));view.plan=planOf(state,npcId);const lg=legendView(state,npcId);if(lg)view.legend=lg;view.news=IRL.of(state.day).slice(0,2).map(e=>view.lang==='pl'?e.pl:e.en)}
   return WCL.boundary(view,[...allowed]);
 }
+// Today's world log in short ids (life steps, reversals, departures, exposures), packed into at most two @NEWS texts of 90 characters.
+function dayNews(w,day){
+  const items=w.log.filter(e=>e.day===day&&e.npc).map(e=>e.type==='life'?`${e.npc} ${e.domain}:${e.stage}${e.why?' why:'+e.why:''}`:
+    ['reversal','departure','exposed'].includes(e.type)?`${e.type} ${e.npc}`:null).filter(Boolean);
+  const out=[];let cur='';
+  for(const it of uniq(items)){
+    const next=cur?cur+'; '+it:it;
+    if(next.length<=90){cur=next;continue}
+    if(cur)out.push(cur);if(out.length===2)return out;cur=it.slice(0,90);
+  }
+  if(cur&&out.length<2)out.push(cur);
+  return out;
+}
 // Capitalised words of the person's @WHO home and work: the model may echo the places the input gave it.
 function whoWords(state,id){
   const w=id?whoOf(state,id):null;if(!w)return [];
   return uniq([w.home,w.work].filter(Boolean).join(' ').match(/\p{Lu}[\p{L}-]{2,}/gu)||[]);
+}
+// Every other name of the nine -> id: the case forms (NAME_FORMS) and the names a player may type (NAME_ALIASES).
+function aliasesOf(){
+  const out={};
+  for(const [id,f] of Object.entries(NAME_FORMS))for(const v of Object.values(f))out[v]=id;
+  return Object.assign(out,NAME_ALIASES);
 }
 // buildCtx(state, task, addressed) -> the ctx that WCL.validate expects, built from the live state.
 function buildCtx(state,task,addressed){
@@ -49,7 +75,8 @@ function buildCtx(state,task,addressed){
     lang:state.region==='PL'?'pl':'en',task:task||null,addressed:addressed||null,day,
     ids:NPCS.concat(['it'],SIDE_IDS),side:SIDE_IDS.slice(),
     writers:NPCS.filter(id=>!w.departed[id]).concat(SIDE_IDS),
-    names:namesList(state).concat(whoWords(state,addressed)),moods:D.MOODS.slice(),catalog:cat,domains:{...DOMAIN_FINAL},
+    // the player's name: @WHO gives it to the model ("use it as given"), so the name check must know it
+    names:namesList(state).concat(whoWords(state,addressed),state.playerName?[state.playerName]:[]),aliases:aliasesOf(),moods:D.MOODS.slice(),catalog:cat,domains:{...DOMAIN_FINAL},
     stages:JSON.parse(JSON.stringify(w.domains)),
     beliefs:w.beliefs.filter(b=>b.subject!=='it').map(b=>({holder:b.holder,subject:b.subject,predicate:b.pred,conf:b.c})),
     graph:JSON.parse(JSON.stringify(GRAPH)),caps:capMap,awareness:awareMap,

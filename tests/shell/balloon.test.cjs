@@ -57,6 +57,40 @@ test('the history is a popup of OS.dialog (id egoLog) that holds nothing and clo
   assert.deepEqual(seen.filter(x => /^dialog/.test(x)), ['dialog.opened:egoLog', 'dialog.closed:egoLog']);
 });
 
+test('the history draws the matters above the days, one row per state, text escaped', () => {
+  const { OS, page } = setup();
+  const groups = [{ label: 'Dzien 1', items: [{ minute: 900, side: 'devil', pl: 'wpis', en: 'entry' }] }];
+  const m = (id, state, extra = {}) => ({ id, who: 'x', name: 'Ola', time: 'Dzien 1 09:00', text: 'tekst ' + id, state, can: false, left: null, ...extra });
+  OS.balloon.history(groups, { lang: 'pl', matters: [m('a', 'open', { can: true, left: 30 }), m('b', 'unread', { can: true }), m('c', 'done'), m('d', 'done_for_you'), m('e', 'lapsed', { text: '<i>x</i>' }), m('f', 'open', { left: 180 })] });
+  const h = page.document.querySelector('#egoLog').innerHTML;
+  assert.ok(h.indexOf('Sprawy') > -1 && h.indexOf('Sprawy') < h.indexOf('Historia</div>') && h.indexOf('Historia</div>') < h.indexOf('wpis'));
+  for (const s of ['open', 'unread', 'done', 'done_for_you', 'lapsed']) assert.ok(h.includes('data-state="' + s + '"'), s);
+  assert.ok(h.includes('data-matter="a"'));
+  assert.ok(h.includes('<button type="button" class="ego-matter-do" data-act="ego.matter" data-arg="a">Zrób to</button>'));
+  assert.ok(h.includes('data-arg="b">Przeczytaj</button>'));
+  assert.equal((h.match(/ego-matter-do/g) || []).length, 2, 'open without can has no button');
+  for (const t of ['jeszcze 30 min', 'jeszcze 3 h', 'zrobione<', 'zrobione za ciebie', 'przepadło']) assert.ok(h.includes(t), t);
+  assert.ok(!h.includes('<i>x</i>') && h.includes('&lt;i&gt;x&lt;/i&gt;'));
+  OS.balloon.history.close();
+  OS.balloon.history([], { lang: 'en', matters: [m('a', 'open', { can: true })] });
+  const e = page.document.querySelector('#egoLog').innerHTML;
+  assert.ok(e.includes('Matters') && e.includes('Do it') && !e.includes('Silence'));
+});
+
+test('without matters (missing or empty) the history is drawn as before', () => {
+  const { OS, page } = setup();
+  const groups = [{ label: 'Dzien 1', items: [{ minute: 900, side: 'devil', pl: 'wpis', en: 'entry' }] }];
+  OS.balloon.history(groups);
+  const a = page.document.querySelector('#egoLog').innerHTML;
+  OS.balloon.history.close();
+  OS.balloon.history(groups, { matters: [] });
+  assert.equal(page.document.querySelector('#egoLog').innerHTML, a);
+  assert.ok(!a.includes('Sprawy') && !a.includes('ego-matter'));
+  OS.balloon.history.close();
+  OS.balloon.history([], { matters: [] });
+  assert.match(page.document.querySelector('#egoLog').innerHTML, /Silence|Cisza/);
+});
+
 test('the balloon reports its height (0 while hidden) and "working" disables its Zrob to button', () => {
   const { OS, page } = setup();
   assert.equal(OS.balloon.height(), 0);

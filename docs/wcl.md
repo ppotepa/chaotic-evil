@@ -33,7 +33,7 @@ WCL is a line-oriented text format, UTF-8, used in both directions between the e
 | `@WHO` | reply only: name, age, home, work and how the person knows It (data-people.js, game language, at most 210 characters) | `@WHO robert name:"Robert" age:29 home:"Wierzbin, estate by the market square" work:"PC repair (a stall on the market square), the forum’s technical admin" knows_it:"Knows it from the forum, since last summer."` |
 | `@NOW` | reply only: place (`home.pc`, `home.away`, `work`, `out`, `bed`, `home`) from the presence routine, since, until, energy `low`/`mid`/`high` | `@NOW robert at:home.pc since:15:58 until:16:18 energy:high` |
 | `@CHAN` | reply only: channel `chat` or `mail`, minutes since It's last line, It's lines waiting | `@CHAN chat late:2 unread:1` |
-| `@OPEN` | reply only: who opened the talk (`it` or the person), why (the week event's motive, or `none`), day and time | `@OPEN by:robert why:"he fixes PCs all week and plays on Saturday" day:1 15:45` |
+| `@OPEN` | reply only: who opened the talk (`it` or the person), why (the week event's motive, or `none`), day and time; optional `say:"<the line the person is about to send>"`, present when the person opens the talk with a line the engine already chose (the model voices that same news and adds nothing to it) | `@OPEN by:robert why:"he fixes PCs all week and plays on Saturday" day:1 15:45` |
 | `@GAP` | reply only: hours of silence before this talk (another day, or more than 3 hours) | `@GAP 20` |
 
 Budget: an input is at most 12000 characters (`LIMITS.budget`, the server's `WCL_MAX_CHARS`). Over it, `encode` drops whole lines in `DROP_ORDER`: `@CAP`, `@THREAD`, `@BEL2`, `@KNOWS`, `@BEL`, the oldest `@LAST` (the newest two stay), `@CHAN`, `@NOW`, `@WHO`. The validator rejects a `SAY` that repeats, normalised, one of the person's own earlier lines (`ctx.said`) as `repeated_line`.
@@ -46,8 +46,8 @@ Every operation is proposed. The engine executes it only if every rule in the *V
 
 | Op | Form | Validation |
 |---|---|---|
-| `SAY` | `SAY <npc> "<text>" [mood:<m>]` | `npc` is the addressed NPC (`reply`) or an NPC allowed to write to It (`director`). Text 1..220 characters, plain text, no markup, no URLs, correct language. May mention only persons and places from the supplied context. Contains no excluded terms. |
-| `CLAIM` | `CLAIM <from>><to> <subject> <predicate> [ev:<cap>] [frame:"<text>"]` | `predicate` is in the [catalog](rumour-catalog.md). `from` knows the claim or is `it`. `ev` exists and its subject matches. Otherwise `NONE` is returned. |
+| `SAY` | `SAY <npc> "<text>" [mood:<m>]` | `npc` is the addressed NPC (`reply`) or an NPC allowed to write to It (`director`). Text 1..220 characters (a longer `SAY` is cut at the last sentence end that fits, leaving at least 40 characters; only with no such sentence end is it rejected as `too_long`), plain text, no markup, no URLs, correct language. May mention only persons and places from the supplied context. Contains no excluded terms. |
+| `CLAIM` | `CLAIM <from>><to> <subject> <predicate> [ev:<cap>] [frame:"<text>"]` | A subject written as a first name or a known alias of a person (for example "mark" for the id `adam`, shown as Marek) is resolved to the id first. `predicate` is in the [catalog](rumour-catalog.md). `from` knows the claim or is `it`. `ev` exists and its subject matches. Otherwise `NONE` is returned. |
 | `SPREAD` | `SPREAD <subject> <predicate> <a>><b>` | `a` holds this belief with confidence 30 or more. `a` and `b` are adjacent in the town graph. At most one hop per belief per day. The engine applies mutation on arrival ([rumour-catalog.md](rumour-catalog.md#mutation)). |
 | `LIFE` | `LIFE <npc> <domain>:<stage> why:<predicate>` | The change is exactly +1 on that domain. The predicate's weight allows that stage. At most two changes per NPC per day, none after a stage the NPC has reversed. Never beyond the final stage of a domain, which ends in leaving town. |
 | `SUSPECT` | `SUSPECT <npc> it <delta>` | `delta` -1..+2. The NPC has Awareness 60 or more, or a detection event occurred. At most one per NPC per day. |
@@ -57,6 +57,8 @@ Every operation is proposed. The engine executes it only if every rule in the *V
 | `POST` | `POST forum\|paper "<title>" "<body>" re:<subject>:<predicate>` | At most two per day. `re:` names the open thread it refers to (rejected if no such thread is open). Title at most 80, body at most 280. States nothing as proven. |
 | `MAIL` | `MAIL <org\|street\|npc> "<subject>" "<body>"` | Sender is an institution of the subject, a side character, or an NPC allowed to write. At most two per day. |
 | `NONE` | `NONE` | Valid answer of `classify`: the text contains no catalog claim. |
+
+The player's own name (`@WHO it:"…"`) is always a known name. A reply answer keeps at most 4 lines, by priority: `SAY`, then one outcome op (`AGREE`, `GIVE`, `PROMISE`, `END`), then `MEM`, then the rest.
 
 Unknown operations, unknown ids, missing attributes and lines over their limit are rejected individually. A response with no accepted line triggers the fallback for that call.
 
@@ -231,6 +233,24 @@ What the person already told It on the topic, newest first, at most 4 lines and 
 | `late` | game minutes between the message and now (the presence context of today's `opts.presence`) |
 | `unread` | messages from It waiting for this answer |
 | `re` | for `mail`, the subject of the letter answered; omitted otherwise |
+
+#### `@MATTER`
+
+```
+@MATTER <npc> "<the person's line>" since:d<day> HH:MM until:d<day> HH:MM state:open|lapsed
+```
+
+What the person is waiting for from It. The line is at most 120 characters. It replaces `@IGNORED`, which names only the first line of a run, cut to 60 characters. `until` is the deadline of content ([time-model.md](time-model.md)); after it the state is `lapsed`.
+
+#### `@PLAN` attribute `late`
+
+`late:fresh|stale` is the engine's decision whether the person remarks that the answer came too late.
+
+#### Classify operations
+
+- `PLEDGE it><npc> "<what It promised>" day:<n>`
+- `ANSWERS <npc> yes|no|dodge`: whether It's line answers the person's open matter, so that a matter is settled by an answer and not by any line.
+- `TACTIC <id>`: the tactic of It's line, from the tactic vocabulary. It feeds the two figures of [game-model.md](game-model.md).
 
 #### Records kept as they are today
 

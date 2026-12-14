@@ -21,16 +21,25 @@ function loadPeople() {
 }
 
 // Documented caps on the whole system prompt incl. persona/catalog/side pool, and on system + user.
-const FULL_CAP = { reply: 5900, classify: 3800, director: 5200, memory: 2400 };   // reply +1000: the frame rules; reply +200, classify +400: the legend (2026-12-13)
-const TOTAL_CAP = { reply: 7500, classify: 4800, director: 8000, memory: 3600 };
+const FULL_CAP = { reply: 6700, classify: 3900, director: 5600, memory: 2400 };   // reply +1000: the frame rules; reply +200, classify +400: the legend (2026-12-13)
+const TOTAL_CAP = { reply: 8100, classify: 4800, director: 8000, memory: 3600 };
 
 test('system prompt budgets (characters, English instructions)', () => {
   for (const lang of ['pl', 'en']) for (const task of TASKS) {
     const n = systemPrompt(task, lang).length;
     assert.ok(n <= SYSTEM_BUDGET[task], `${task}/${lang} is ${n} > ${SYSTEM_BUDGET[task]}`);
   }
-  assert.deepEqual(SYSTEM_BUDGET, { reply: 5200, classify: 3200, director: 3600, memory: 2200 });
+  assert.deepEqual(SYSTEM_BUDGET, { reply: 6000, classify: 3300, director: 4000, memory: 2200 });
   assert.throws(() => systemPrompt('nope'));
+});
+
+test('op grammar shows nothing optional in square brackets; director lists dimensions and the SPREAD form', () => {
+  for (const lang of ['pl', 'en']) for (const task of TASKS) assert.ok(!/\[[a-z]+:/.test(systemPrompt(task, lang)), `${task}/${lang} has brackets`);
+  const d = systemPrompt('director');
+  for (const dim of WCL.DIMENSIONS) assert.ok(d.includes(dim), dim);
+  assert.match(d, /SPREAD adam was_let_go tomek>piotr/); assert.match(d, /one > between the two ids/); assert.match(d, /mood is optional/); assert.match(d, /stage is a number/);
+  const r = systemPrompt('reply');
+  assert.match(r, /SAY first, then at most one outcome op/); assert.match(r, /say:"/); assert.match(r, /too late or already happened/);
 });
 
 test('every system prompt names the excluded categories, the boundary, the output rules and the ops', () => {

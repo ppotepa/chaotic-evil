@@ -1,7 +1,7 @@
 'use strict';
 /* World, the night: suspicion of It (the same claim told to many, incompatible claims, warnings, gossip to the side characters), the day tick that runs every rule once, catching up missed days, the offline spreader. */
 (()=>{
-const {CATALOG,D,DOMAIN_LIST,GRAPH,NPCS,SIDE_IDS,TH,addBelief,advanceDomain,autoReversal,bumpSuspect,cause,counts,depart,ensure,findBelief,hopConf,hopsOf,ignoredStep,isNpc,lifeCheck,neighbours,note,roll,ruined,spread,strikeGuard,threads,uniq}=WORLD_KIT;
+const {CATALOG,D,DOMAIN_LIST,GRAPH,NPCS,SIDE_IDS,TH,addBelief,advanceDomain,autoReversal,bumpSuspect,cause,counts,depart,ensure,findBelief,hopConf,hopsOf,ignoredStep,lapseStep,isNpc,lifeCheck,neighbours,note,roll,ruined,spread,strikeGuard,threads,uniq}=WORLD_KIT;
 const legendStep=(...a)=>WORLD_KIT.legendStep(...a);
 // Suspicion of It: the same damaging claim told to many people, two incompatible claims told to people who talk, and warnings between people who share a circle.
 function circleMates(a,b){return (GRAPH[a]||[]).includes(b)||Object.values(D.DOMAIN_CIRCLE).some(c=>c.circle.includes(a)&&c.circle.includes(b))}
@@ -16,7 +16,7 @@ function warnOne(state,a,b,day){
 }
 function suspicionStep(state,w,day){
   const done=(w.alarm??={}),once=k=>done[k]?false:(done[k]=day,true);
-  const told=w.log.filter(e=>e.type==='claim'&&e.from==='it'&&e.day>=day-TH.spamDays&&e.day<=day&&isNpc(e.to));
+  const told=w.log.filter(e=>e.type==='claim'&&e.from==='it'&&!e.cooled&&e.day>=day-TH.spamDays&&e.day<=day&&isNpc(e.to));
   const groups={};
   for(const e of told)if(CATALOG[e.pred].weight>=TH.gossipMinWeight)(groups[e.subject+'|'+e.pred]??=new Set()).add(e.to);
   for(const k of Object.keys(groups).sort()){
@@ -78,6 +78,7 @@ function dayTick(state,day){
     if(ruined(state,npc))depart(state,npc,day);
   }
   ignoredStep(state,w,day);
+  lapseStep(state,w,day);
   strikeGuard(state,w,day);
   w.tick=day;
   return w;
