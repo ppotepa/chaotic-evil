@@ -114,7 +114,8 @@ const FIELDS={
   'mail.body':()=>'#mailCompose [name=body]','mail.send':()=>'#mailCompose [type=submit]',
   'time-wait':()=>'#waitBtn','nextday':()=>'#nextDayBtn',
   'titlebar':app=>'#win-'+app+' .titlebar','win':app=>'#win-'+app,
-  'archive':id=>'#win-archive [data-archive="'+id+'"]','open':app=>'.deskicon[data-open="'+app+'"]'
+  'archive':id=>'#win-archive [data-archive="'+id+'"]','open':app=>'.deskicon[data-open="'+app+'"]',
+  'tray.snap':()=>'#traySnap','tray.ego':()=>'#trayEgo','ego.log':()=>'#egoLog'
 };
 const field=(name,arg)=>{const sel=FIELDS[name];return sel?document.querySelector(sel(arg)):null};
 

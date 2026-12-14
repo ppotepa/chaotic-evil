@@ -111,7 +111,8 @@ const ProfileWin=(()=>{
       `<div class="profile-body">${tab==='public'?publicHtml(s,id):archiveHtml(s,id)}</div>`+
       `<div class="profile-foot">${L('To tylko Twój obraz tej osoby, nie prawda.','This is only your picture of this person, not the truth.')}</div></div>`;
   }
-  function open(id,t){target=id;tab=t||'public';OS.open('profile')}
+  function use(id,t){target=id;tab=t||'public'}
+  function open(id,t){use(id,t);OS.open('profile')}
   function render(){OS.refresh('profile')}
   function menu(e,id){
     const items=[['profile',L('Profil','Profile')],['briefcase',L('Pokaż w Aktówce','Show in Briefcase')],['capture',L('Zrzut rozmowy','Capture the chat')],...(DEMO_HIDE?[]:[['watch',(state.watch||[]).includes(id)?L('Przestań obserwować','Unwatch'):L('Obserwuj','Watch')]])];
@@ -126,7 +127,7 @@ const ProfileWin=(()=>{
     else if(kind==='capture'){state.activeNpc=id;OS.open('chat');if(typeof capture==='function')capture()}
   }
   const legendLines=(s,id)=>archiveData(s,id).legend.map(x=>legendSentence(id,x));
-  return {publicData,archiveData,legendLines,open,render,html,menu,closeMenu,pick,get target(){return target},get tab(){return tab},setTab(t){tab=t}};
+  return {publicData,archiveData,legendLines,open,use,render,html,menu,closeMenu,pick,get target(){return target},get tab(){return tab},setTab(t){tab=t}};
 })();
 if(typeof PIXELS!=='undefined'&&!PIXELS.profile)PIXELS.profile=PIXELS.chat;
 // The profile window is a program of the shell (shell/programs.js): it draws ProfileWin.html and is not offered on the desktop.

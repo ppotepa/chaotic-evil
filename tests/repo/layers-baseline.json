@@ -1,12 +1,12 @@
 {
  "totals": {
-  "page": 51,
-  "time": 2,
-  "guards": 285,
+  "page": 16,
+  "time": 0,
+  "guards": 233,
   "reassign": 1,
-  "escaper": 8,
+  "escaper": 7,
   "twoLang": 3,
-  "big": 7
+  "big": 6
  },
  "files": {
   "adapters/driver.js": {},
@@ -61,22 +61,25 @@
    "escaper": 1
   },
   "ending.js": {
-   "page": 7,
-   "guards": 13,
+   "page": 4,
+   "guards": 12,
    "escaper": 1,
    "big": 1
   },
   "episode.js": {},
   "flow.js": {},
+  "game/ego/ego.js": {},
+  "game/ego/facts.js": {},
+  "game/ego/guide.js": {},
+  "game/ego/lessons.js": {},
+  "game/ego/offers.js": {},
+  "game/ego/rules.js": {},
+  "game/ego/runner.js": {},
+  "game/ego/steps.js": {},
+  "game/ego/texts.js": {},
+  "game/ego/warnings.js": {},
   "game/notice-plan.js": {},
   "game/talk.js": {},
-  "hints.js": {
-   "page": 32,
-   "time": 2,
-   "guards": 45,
-   "escaper": 1,
-   "big": 1
-  },
   "kernel/bus.js": {},
   "kernel/session.js": {},
   "launcher.js": {
@@ -130,6 +133,7 @@
   "settings-screen.js": {
    "guards": 5
   },
+  "shell/balloon.js": {},
   "shell/controls.js": {},
   "shell/dialogs.js": {},
   "shell/notices.js": {},
@@ -148,9 +152,6 @@
   "story-flow.js": {},
   "tutorial-settings.js": {
    "guards": 13
-  },
-  "tutorial.js": {
-   "guards": 6
   },
   "ui-config.js": {
    "guards": 1

@@ -1,0 +1,134 @@
+'use strict';
+/* Dynamic hints (docs/game-model.md 7.7): It's inner voice (EGO), computed from the live engine state, never from a script, never with numbers.
+   This file is the small coordinator and the public object HINTS; the work is in game/ego/: texts.js (words), facts.js (what the state says),
+   offers.js (the rules), lessons.js, guide.js (the first evening), rules.js (the choice and its bookkeeping), runner.js (a taken step, as
+   commands to the shell). It touches no page: the balloon, the highlight and the history are OS services (shell/balloon.js), the time is the
+   beats of SESSION (a beat is one second of play), the questions about dialogs go to OS.dialog.
+   HINTS.next(state, {chatId}) -> {id, kind, side: 'devil'|'angel', pl, en, act?, who?} | null. Pure and deterministic: reads state, never mutates it.
+     kind: 'ostrzezenie' (risk) > 'wyjscie' / 'czytanie' (the open talk) > 'okazja' (an opening) > 'zegar' (the week).
+     act = {to, pl, en}: a line It could send; only on days 0-1, or when the player is stuck (nothing done yesterday nor today).
+     who = the person the hint names (extra, optional).
+   HINTS.mark(state, hint) records a shown hint (state.hints: shown ids by day, the minute of the last one). HINTS.show(state) = next + mark
+   + the EGO balloon in the bottom right corner (OS.balloon). Cooldown about 20 game minutes ('rare' triples it); never the same id twice in a day.
+   HINTS.perform(state, hint) performs the step of a hint through the shell (runner.js). HINTS.start(getState) starts the life of the balloon
+   on the beats of play (the page does it once; a headless run never does).
+   HINTS.tomorrow(state) -> {pl, en} | null (String() of it = the player's language): one line for the day summary, without the "Jutro:" prefix;
+     null until Marek's opener has arrived. HINTS.mode / setMode: 'on' | 'rare' | 'off'.
+   The guided first evening (state.hints.guide={on,step}): EGO's balloon leads six steps; guideHolds(state) tells the clock to wait (the session's
+   'guide' hold); guideTarget(state) is the control {name,arg} the shell lights; guideSync / guideEnd / guideStart move it. Lessons
+   (state.hints.lessons[key]=day) and HINTS.lessonLine(state)->{today,tomorrow} for the diary.
+   Globals read when present: WORLD, PRESENCE, PEOPLE, NAME_FORMS, CATALOG_DATA. */
+const HINTS=globalThis.HINTS||(()=>{   // a host (a test sandbox) may bring its own HINTS
+  const KINDS=['ostrzezenie','wyjscie','czytanie','lekcja','okazja','zegar'];
+  const {lang}=EGO.T;
+  const F=EGO.F,R=EGO.rules,G=EGO.guide,run=EGO.runner;
+  const {MODES,COOLDOWN,LOG_CAP,mode,setMode,stuck,acted,formOf}=F;
+  const cur=()=>getState?getState():null;
+  let getState=null,started=false;
+  let pulse=0,hideAt=0,lastShown=null,shownHint=null,queued=false,restAt=-1e9,userAt=-1e9,seenTouch=0,auto=null,dismissed={id:'',at:-1e9};
+  const autoBeats=()=>Math.max(1,API.autopilotBeats|0);
+  const autopilot=s=>!!(s&&s.settings&&s.settings.autopilot);
+  // A card or the diary stands in the middle of the screen (the goal card, the day's summary).
+  const modal=()=>OS.dialog.isOpen('card')||OS.dialog.isOpen('diary');
+
+  // ---- the balloon
+  function dismiss(hint){
+    OS.balloon.hide();
+    if(hint&&hint.guide)dismissed={id:hint.id,at:pulse};
+    if(hint)BUS.emit(cur(),'hint.dismissed',{id:hint.id},'ego');
+  }
+  // "Zrób to": the step runs in front of the player; the balloon works, then goes (or stays when it did nothing).
+  async function doIt(s,hint,isAuto){
+    OS.balloon.working(true);
+    const did=await run.perform(s,hint,{auto:isAuto});
+    OS.balloon.working(false);
+    if(did||run.waited()){OS.balloon.hide();if(!did&&!isAuto&&shownHint&&shownHint.id===hint.id)R.unmark(s,shownHint)}   // waiting: the hint is offered again later
+    return did;
+  }
+  function render(s,hint){
+    OS.balloon.show(hint);
+    hideAt=hint.guide?Infinity:pulse+(hint.lesson?20:12);lastShown=hint.id;
+    if(autopilot(s)&&hint.act&&hint.act.type)auto={at:pulse+autoBeats(),s,hint,id:hint.id,touched:OS.input.touched};   // Autopilot EGO: after a pause, unless the player touches the game meanwhile
+  }
+  const openChatId=s=>OS.isOpen('chat')&&!OS.isMinimized('chat')?s.activeNpc||null:null;
+  // show(state): pick the next hint for the open chat, record it, draw it. Returns the hint (or null).
+  function show(s,ctx){
+    if(!s)return null;
+    if(s.ui&&s.ui.booting){queued=true;OS.balloon.hide();return null}   // silence while the machine boots; the newest hint is picked when it ends (flush)
+    queued=false;
+    G.guideSync(s);
+    const hint=R.next(s,ctx||{chatId:openChatId(s)});
+    if(!hint)return null;
+    if(!(hint.guide&&R.shownToday(s,hint.id)))R.mark(s,hint);
+    shownHint=hint;
+    try{render(s,hint);OS.tray.set('ego',R.egoTray(s))}catch(e){/* cosmetic */}
+    return hint;
+  }
+  // Called where booting clears (tutorial-settings.js endBooting): shows the hint held back during the boot.
+  function flush(s){
+    s=s||cur();
+    if(!s||(s.ui&&s.ui.booting))return null;
+    return show(s);
+  }
+  // Autopilot with no fresh act: press Czekaj once per pause; after 01:00 sleep. So an autopilot week always reaches the reckoning.
+  function autoRest(s){
+    if(!autopilot(s)||run.busy()||(s.ui&&s.ui.booting)||modal())return;
+    if(pulse-userAt<=autoBeats()||pulse-restAt<autoBeats())return;
+    restAt=pulse;
+    run.perform(s,{id:'auto:rest',kind:'zegar',pl:'',en:'',act:{type:(s.minute||0)>=25*60?'sleep':'wait'}},{auto:true});
+  }
+  // Once per beat of play: the balloon's life (how long it stays, the fade), the autopilot's pause, the next hint.
+  function loop(){
+    try{
+      const s=cur();
+      if(OS.input.touched!==seenTouch){seenTouch=OS.input.touched;userAt=pulse}
+      if(auto&&pulse>=auto.at){
+        const a=auto;auto=null;
+        if(OS.input.touched===a.touched&&lastShown===a.id&&OS.balloon.shown()&&!(a.s.ui&&a.s.ui.booting)&&!modal())doIt(a.s,a.hint,true);
+      }
+      if(s)OS.tray.set('ego',R.egoTray(s));
+      if(s&&OS.balloon.shown()&&G.guideOn(s)){const gh=G.guideHint(s);if(!gh||gh.id!==lastShown){G.guideSync(s);if(!gh)OS.balloon.hide()}}
+      if(OS.balloon.shown()){
+        if(pulse>=hideAt-1)OS.balloon.fade();
+        if(pulse>=hideAt){OS.balloon.hide();if(s&&shownHint&&shownHint.id===lastShown)R.unmark(s,shownHint)}
+      }
+      if(!s||!s.started||s.over||mode(s)==='off'){OS.balloon.hide();return}
+      G.guideSync(s);
+      if(OS.dialog.onOverlay())return;
+      if(OS.balloon.shown()&&(!G.guideOn(s)||(G.guideHint(s)||{}).id===lastShown))return;
+      if(G.guideOn(s)){const gh=G.guideHint(s);if(gh&&gh.id===dismissed.id&&pulse-dismissed.at<30)return}
+      const h=show(s);
+      if(!h)autoRest(s);
+    }catch(e){/* never throw from the beat */}
+  }
+  // The life of the balloon on the beats of play. getState: () => the live state. The page calls it once (main.js).
+  function start(get){
+    getState=get||getState;
+    if(started)return;
+    started=true;
+    SESSION.onBeat((st,n)=>{pulse=n;loop()});
+    OS.highlight.follow(()=>{const s=cur();if(!s||!s.started)return null;G.guideSync(s);return G.guideTarget(s)});
+  }
+
+  // ---- the history: every hint shown, behind the EGO icon in the tray (a popup dialog of the shell)
+  function openLog(s){
+    OS.balloon.history(R.history(s,lang(s)),{lang:lang(s)});
+    R.markSeen(s);OS.tray.set('ego',R.egoTray(s));
+    return true;
+  }
+  const closeLog=()=>OS.balloon.history.close();
+  function toggleLog(s){if(OS.dialog.isOpen('egoLog')){closeLog();return null}return s?openLog(s):null}
+
+  // ---- what the balloon's buttons say (control.activated)
+  OS.control('ego.do',()=>{const s=cur();if(s&&shownHint)doIt(s,shownHint,false)});
+  OS.control('ego.close',()=>dismiss(shownHint));
+  OS.control('ego.skip',()=>{const s=cur();G.guideEnd(s,true);OS.balloon.hide()});
+  OS.control('ego.button',()=>{try{MORNINGS.open()}catch(err){}OS.balloon.hide()});
+  OS.control('ego.history',d=>{const s=cur();if(d&&d.only==='open'){if(!OS.dialog.isOpen('egoLog')&&s)openLog(s)}else toggleLog(s)});
+
+  const API={KINDS,MODES,COOLDOWN,LOG_CAP,autopilotBeats:2,start,next:R.next,line:R.line,mark:R.mark,show,flush,perform:run.perform,tomorrow:R.tomorrow,lessonLine:EGO.lessons.lessonLine,
+    mode,setMode,stuck,acted,formOf,history:R.history,unseen:R.unseen,markSeen:R.markSeen,toggleLog,closeLog,
+    guideOn:G.guideOn,guideHolds:G.guideHolds,guideTarget:G.guideTarget,guideSync:G.guideSync,guideStart:G.guideStart,guideEnd:G.guideEnd,guideHint:G.guideHint,
+    tally:R.tally,LESSONS:EGO.lessons.LESSONS,guideSteps:()=>G.GUIDE};
+  return API;
+})();

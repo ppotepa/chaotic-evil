@@ -45,7 +45,8 @@
 .ego-done{display:block;color:#2a5a10;font-size:10px;font-style:italic}
 
 /* "Zrób to" plays out in view: a ring on the element in use, a white flash on the window being captured (hints.js ring/flash). */
-.ego-ring{outline:3px solid #ffd23a!important;outline-offset:2px;animation:ego-ring .7s ease-in-out infinite alternate}
+/* the one highlight (shell/balloon.js): a short one pulses, a lasting one dims the screen around it (tutorial.css) */
+.tutorial-focus.ring{box-shadow:none;outline:3px solid #ffd23a;outline-offset:2px;animation:ego-ring .7s ease-in-out infinite alternate}
 @keyframes ego-ring{from{outline-color:#ffd23a}to{outline-color:#ff5a2a}}
 .ego-flash{position:relative}
 .ego-flash::after{content:"";position:absolute;inset:0;background:#fff;opacity:0;pointer-events:none;z-index:9000;animation:ego-flash .35s ease-out}

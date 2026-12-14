@@ -80,7 +80,7 @@ body.devmode .frame{left:12px;top:12px;transform:scale(var(--scale,1));transform
 <div class="desktop-icons" id="icons"></div>
 <div id="windows"></div><div class="start-menu hidden" id="startMenu"></div><div class="ego" id="ego" aria-hidden="true"><div class="ego-rays"></div><b></b><small>✦ &nbsp; ✦ &nbsp; ✦</small></div>
 </main>
-<footer class="taskbar"><button class="start" id="startBtn" aria-label="Start"><span class="startmark"><i></i><i></i><i></i><i></i></span><span id="startLabel">start</span></button><div class="tasks" id="tasks"></div><div class="time-controls"><button id="waitBtn" data-act="time-wait">WAIT ▸</button><button id="nextDayBtn" data-act="nextday">GO TO SLEEP ☾</button></div><div class="tray"><button class="traysnap" id="traySnap" data-act="capture" title="Print Screen">PrtSc</button><button id="traySound" aria-pressed="false"><svg viewBox="0 0 18 18" aria-hidden="true"><path fill="currentColor" d="M1 6h3l5-4v14l-5-4H1z"/><g stroke="currentColor" fill="none" stroke-width="1.6"><path class="waves" d="M11 5q4 4 0 8M13 2q7 7 0 14"/><path class="muted-mark" d="M11 6l6 6m-6 0 6-6"/></g></svg></button><button class="langtray" id="trayRegion" data-act="language-toggle" title="Język / Language">PL</button><button class="trayego" id="trayEgo" type="button" aria-label="EGO" title="EGO"></button><span class="traymodel hidden" id="trayModel" role="status" aria-live="polite"><i></i><i></i><i></i></span><button class="trayclock" id="trayClock" data-act="calendar"><span id="trayTime">19:42</span><small id="trayDate"></small></button></div></footer><div id="timeMenu" class="time-menu hidden"></div><div id="tutorialLayer" class="tutorial-layer hidden"><div id="tutorialFocus" class="tutorial-focus"></div><div id="tutorialCard" class="tutorial-card"></div></div>
+<footer class="taskbar"><button class="start" id="startBtn" aria-label="Start"><span class="startmark"><i></i><i></i><i></i><i></i></span><span id="startLabel">start</span></button><div class="tasks" id="tasks"></div><div class="time-controls"><button id="waitBtn" data-act="time-wait">WAIT ▸</button><button id="nextDayBtn" data-act="nextday">GO TO SLEEP ☾</button></div><div class="tray"><button class="traysnap" id="traySnap" data-act="capture" title="Print Screen">PrtSc</button><button id="traySound" aria-pressed="false"><svg viewBox="0 0 18 18" aria-hidden="true"><path fill="currentColor" d="M1 6h3l5-4v14l-5-4H1z"/><g stroke="currentColor" fill="none" stroke-width="1.6"><path class="waves" d="M11 5q4 4 0 8M13 2q7 7 0 14"/><path class="muted-mark" d="M11 6l6 6m-6 0 6-6"/></g></svg></button><button class="langtray" id="trayRegion" data-act="language-toggle" title="Język / Language">PL</button><button class="trayego" id="trayEgo" type="button" data-act="ego.history" aria-label="EGO" title="EGO"></button><span class="traymodel hidden" id="trayModel" role="status" aria-live="polite"><i></i><i></i><i></i></span><button class="trayclock" id="trayClock" data-act="calendar"><span id="trayTime">19:42</span><small id="trayDate"></small></button></div></footer><div id="timeMenu" class="time-menu hidden"></div><div id="tutorialLayer" class="tutorial-layer hidden"><div id="tutorialFocus" class="tutorial-focus"></div><div id="tutorialCard" class="tutorial-card"></div></div>
 </div>
 <div id="overlay" class="overlay hidden"></div>
 <script src="js/core.js" data-headless></script>
@@ -123,18 +123,27 @@ body.devmode .frame{left:12px;top:12px;transform:scale(var(--scale,1));transform
 <script src="js/shell/os.js" data-headless></script>
 <script src="js/shell/snap.js"></script>
 <script src="js/shell/page.js"></script>
+<script src="js/shell/balloon.js"></script>
 <script src="js/overmind-play.js" data-headless></script>
 <script src="js/llm-client.js"></script>
 <script src="js/llm-settings.js"></script>
 <script src="js/settings-screen.js"></script><!-- js:settings -->
-<script src="js/tutorial.js"></script><!-- js:tutorial -->
 <script src="js/profile.js" data-headless></script><!-- js:chat -->
 <script src="js/briefcase.js" data-headless></script><!-- js:briefcase -->
 <script src="js/debug-panels.js"></script><!-- js:debug -->
 <script src="js/day-summary.js" data-headless></script><!-- js:misc -->
 <script src="js/ending.js" data-headless></script><!-- js:ending -->
 <script src="js/mornings.js" data-headless></script>
-<script src="js/hints.js" data-headless></script><!-- js:hints -->
+<script src="js/game/ego/texts.js" data-headless></script><!-- js:hints -->
+<script src="js/game/ego/facts.js" data-headless></script>
+<script src="js/game/ego/steps.js" data-headless></script>
+<script src="js/game/ego/warnings.js" data-headless></script>
+<script src="js/game/ego/offers.js" data-headless></script>
+<script src="js/game/ego/lessons.js" data-headless></script>
+<script src="js/game/ego/guide.js" data-headless></script>
+<script src="js/game/ego/rules.js" data-headless></script>
+<script src="js/game/ego/runner.js" data-headless></script>
+<script src="js/game/ego/ego.js" data-headless></script>
 <script src="js/shell/programs.js" data-headless></script>
 <script src="js/shell/controls.js" data-headless></script>
 

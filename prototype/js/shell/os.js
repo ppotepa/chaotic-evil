@@ -63,7 +63,7 @@ function visible(app){
 function draw(app){
   const p=prog(app);
   pull(app);
-  view.paint(app,{title:titleOf(app),aria:p.title(),html:p.draw(),status:p.status?p.status():'',scrollEnd:p.scrollEnd||null,keepDraft:!!p.keepDraft});
+  view.paint(app,{title:titleOf(app),aria:p.title(),html:view.noDraw?'':p.draw(),status:p.status?p.status():'',scrollEnd:p.scrollEnd||null,keepDraft:!!p.keepDraft});
   if(view.changed)view.changed();
 }
 OS.open=(app,args={})=>{
@@ -177,6 +177,7 @@ OS.activate=(name,data={},el=null)=>{
 
 // ---- input: the fields behind the names
 function fieldOrNull(name,arg){return view.field?view.field(name,arg):null}
+let actor='player';
 const dataFor=(name,arg)=>arg&&typeof arg==='object'?arg:arg===undefined?{}:{[name]:arg};
 OS.input={
   field:fieldOrNull,
@@ -206,11 +207,17 @@ OS.input={
     emit('input.done',{control:name,ok:!!f});
     return !!f;
   },
-  activate(name,arg){
-    const f=fieldOrNull(name,arg),ok=f&&view.click?view.click(f):OS.activate(name,dataFor(name,arg),f);
+  // o.by names who presses: the player (default) or a script such as EGO's runner; a control reads it with OS.input.actor() while it runs.
+  activate(name,arg,o={}){
+    const f=fieldOrNull(name,arg),prev=actor;
+    actor=o.by||'player';
+    let ok;
+    try{ok=f&&view.click?view.click(f):OS.activate(name,dataFor(name,arg),f)}finally{actor=prev}
     emit('input.done',{control:name,ok:!!ok});
     return !!ok;
-  }
+  },
+  actor:()=>actor,
+  touched:0   // counts the real (trusted) keys and pointer presses of the player: the page raises it, a script that must yield to the player compares it
 };
 
 // ---- capture

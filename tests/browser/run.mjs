@@ -449,6 +449,9 @@ const scenarios = {
   // "Wróć do poranka" lists the mornings, a morning is restored, the week is open again and runs on.
   async morningReturn({ js, shot, start, waitFor, settle, step }) {
     await start('PL');
+    // The week must be the same every run: the world's seed is random in a new game, and the live pulse (one beat a second) moves the clock
+    // between the clicks of the scenario. A seed and the pulse stopped made the second week (no burst) end in cien every time, not by luck.
+    await js("PULSE.stop();WORLD.ensure(state).seed='morning-return'");
     await js('window.QUICK_BOOT=true');
     const sleepDay = () => js(`document.querySelector('#daySummary [data-ds="ok"]')?.click();document.querySelector('#nextDayBtn').click()`);   // QUICK_BOOT: the night is over when the click returns
     await sleepDay();   // day 1 morning

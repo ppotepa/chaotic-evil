@@ -226,7 +226,7 @@ test('EGO: the devil suggests a tuned boast (a line on days 0-1), warns on two v
   assert.deepEqual(J(r.applied.map(a => a.op)), ['BOAST'], 'one boast a line, no claim about anyone');
   assert.equal(s.world.legend.at(-1).take, 'impressed', 'tuned: believed by this person');
   // every pitch is believed by its person and keeps the versions of exclusive slots consistent
-  const src = require('node:fs').readFileSync(require('node:path').join(__dirname, '../../prototype/js/hints.js'), 'utf8');
+  const src = require('node:fs').readFileSync(require('node:path').join(__dirname, '../../prototype/js/game/ego/texts.js'), 'utf8');
   assert.ok(h.act.pl.length > 8 && h.pl.length > 8 && h.en.length > 8, 'the boast comes with its own words for the line and a voiced hint');
   assert.ok(!/undefined|\[object/.test(h.pl + h.en + h.act.pl), 'no unfilled template');
   // two versions of one slot in one circle: a warning, then a losing line once they meet

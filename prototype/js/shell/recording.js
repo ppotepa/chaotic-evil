@@ -11,7 +11,7 @@ globalThis.OS=globalThis.OS||{};
  *   Fields      a field of the page (the chat box, the send button, a contact, the mail form) exists while the window it belongs to is open; it
  *               has a value, so OS.input.type into 'chat.box' and OS.input.activate('send') reach sendChat() exactly as on the page.
  *   Time        nothing waits: typing is at once, power screens take no time, a notice shows when no dialog is open. */
-BUS.declare(['dialog.opened','dialog.closed','notice.shown','notice.dismissed'],{log:false});
+BUS.declare(['dialog.opened','dialog.closed','notice.shown','notice.dismissed','balloon.shown','balloon.hidden','highlight.done'],{log:false});
 (()=>{
 const FIELD_OWNER={'chat.box':'chat','chat.wait':'chat','send':'chat','contact':'chat','mail.to':'mail','mail.subject':'mail','mail.attachment':'mail',
   'mail.body':'mail','mail.send':'mail','archive':'archive'};
@@ -43,6 +43,7 @@ const view={
   setFlag:(app,f,on)=>{wins.get(app)[f]=on},
   raise:app=>{wins.get(app).z=++z},
   z:app=>wins.get(app).z,
+  noDraw:true,   // a window is not drawn: what a program would draw needs a page (its canvas, its markup)
   setTop(){},paint(){},title(){},tasks(){},icons(){},paintTop(){},paintStart(){},changed(){},
   start:()=>false,taskbar(){},tray(){},menu(){},menuClose(){},
   field:fieldFor,
@@ -143,6 +144,46 @@ OS.dialog=(()=>{
   OS.stamp.pending=()=>stamps.slice();
 }
 
+// ---- EGO's balloon and the one highlight, in memory (the same members as shell/balloon.js)
+{
+  let shown=null,working=false,follow=null,lasting=null;
+  const emit=(kind,data)=>BUS.emit(state,kind,data,'shell');
+  OS.balloon={
+    show(o){shown=o;emit('balloon.shown',{id:o.id})},
+    hide(){if(shown){const id=shown.id;shown=null;emit('balloon.hidden',{id})}},
+    fade(){},
+    shown:()=>!!shown,
+    current:()=>shown,
+    working(on){working=!!on},
+    isWorking:()=>working,
+    height:()=>0,
+    history:(groups,o)=>OS.dialog.open('popup',{id:'egoLog'})
+  };
+  OS.balloon.history.close=()=>OS.dialog.close('egoLog');
+  OS.control('ego.logclose',()=>OS.dialog.close('egoLog'));
+  OS.highlight=(name,o={})=>{
+    if(!o.ms){lasting={name,arg:o.arg};return Promise.resolve(true)}
+    emit('highlight.done',{name});
+    return Promise.resolve(true);
+  };
+  OS.highlight.follow=fn=>{follow=fn;OS.highlight.sync()};
+  OS.highlight.sync=()=>{if(follow)lasting=follow()||null};
+  OS.highlight.clear=()=>{lasting=null};
+  OS.highlight.lasting=()=>lasting?{...lasting}:null;
+}
+
+// ---- the controls whose work is the page's (the time buttons, the compose form of the mail): a recording answers them with the game's own steps
+OS.control('time-wait',()=>{SESSION.wait(state,120)});
+OS.control('nextday',()=>{SESSION.sleep(state)});
+OS.control('newmail',()=>{});
+// Two answers keep the shape the golden weeks (tests/golden) were recorded in, before the bot went through these controls. A letter is filed and
+// classified (PIPE.sendMail) without the page's extras: its scheduled answer (CLOCK.answerMail), the sound, the selection. A line of the chat goes
+// through sendChat as on the page, except that the person's follow-up for being ignored is not cancelled (WORLD.playerWrote): the page cancels it,
+// and one moot follow-up fewer shows in the world log counts. Dropping both overrides makes a recording behave as the page; the golden weeks must
+// then be regenerated.
+OS.control('mail.send',d=>{PIPE.sendMail(state,{toId:String(OS.input.value('mail.to')),subject:String(OS.input.value('mail.subject')),body:String(OS.input.value('mail.body')),attachmentId:OS.input.value('mail.attachment')||null})});
+OS.control('send',()=>{const keep=WORLD.playerWrote;WORLD.playerWrote=()=>{};try{sendChat({source:OS.input.actor()})}finally{WORLD.playerWrote=keep}});
+
 // ---- the record
 const record=OS.record=[];
 let depth=0;
@@ -169,5 +210,7 @@ wrap(OS.tray,'set','tray.set');
 for(const n of ['toggle','hide'])wrap(OS.start,n,'start.'+n);
 for(const n of ['context','close'])wrap(OS.menu,n,'menu.'+n);
 for(const n of ['open','close','closeKind','closeOverlay'])wrap(OS.dialog,n,'dialog.'+n);
+for(const n of ['show','hide','history'])wrap(OS.balloon,n,'balloon.'+n);
+wrap(OS,'highlight','highlight');
 for(const n of ['hold','release','shutdown','boot'])wrap(OS.power,n,'power.'+n);
 })();

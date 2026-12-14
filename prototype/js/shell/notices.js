@@ -30,8 +30,8 @@ const inView=id=>{const w=id&&document.querySelector('#win-chat');return !!w&&!w
 // Notices sit in the bottom right corner of the desktop; when the EGO balloon is showing, they stack just above it.
 function place(){
   const b=box();if(!b)return;
-  const tb=document.querySelector('.taskbar'),task=tb?tb.offsetHeight:34,h=document.querySelector('#egoHint');
-  const ego=h&&!h.classList.contains('hidden')&&h.offsetHeight>0?h.offsetHeight+10:0;
+  const tb=document.querySelector('.taskbar'),task=tb?tb.offsetHeight:34,h=OS.balloon?OS.balloon.height():0;
+  const ego=h>0?h+10:0;
   b.style.bottom=(task+8+ego)+'px';
 }
 function dismissed(t){

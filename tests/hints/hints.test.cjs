@@ -1,12 +1,12 @@
 'use strict';
-// Dynamic hints (prototype/js/hints.js, docs/game-model.md 7.7): It's inner voice from the live state.
+// Dynamic hints (prototype/js/game/ego, docs/game-model.md 7.7): It's inner voice from the live state.
 // The last test is the demo check: a headless first-time player guided only by the hints finishes the week with an outcome.
 const test = require('node:test');
 const assert = require('node:assert/strict');
 const { load } = require('../helpers/load-game.cjs');
 const { sandbox } = require('../helpers/game.cjs');
 
-const loader = load({ suffix: `({get state(){return state}, initial, WORLD, ENDING, HINTS, CLOCK, PIPE, PRESENCE, makeSnipArchive, storeSnip})` });
+const loader = load({ suffix: `({get state(){return state}, initial, WORLD, ENDING, HINTS, CLOCK, PIPE, PRESENCE, OS, makeSnipArchive, storeSnip})` });
 
 // A started game on the real week, at day 0 15:00 unless moved.
 function game({ region = 'PL', seed = 'hints-test', day = 0, minute = 900 } = {}) {
@@ -466,6 +466,8 @@ test('guide: EGO leads the first evening in six steps, the clock waits for the p
   const H = g.HINTS;
   assert.equal(H.guideOn(s), false, 'off until the goal card starts it');
   H.guideStart(s);
+  assert.equal(H.next(s, {}).id, 'guide:open', 'the messenger is not open yet');
+  g.OS.open('chat');   // the step is done when the shell has the window open
   let h = H.next(s, {});
   assert.equal(h.guide, true); assert.equal(h.id, 'guide:answer:alt'); assert.ok(h.act && h.act.type === 'wait', 'Zrób to on every step');
   assert.equal(H.guideHolds(s), false, 'Marek has not written: time runs');
@@ -480,6 +482,8 @@ test('guide: EGO leads the first evening in six steps, the clock waits for the p
   h = H.next(s, {});
   assert.equal(h.id, 'guide:capture'); assert.equal(h.act.type, 'capture'); assert.equal(H.guideHolds(s), true);
   capture(g, s);
+  assert.equal(H.next(s, {}).id, 'guide:card', 'the card is the next step');
+  g.OS.open('archive');
   H.guideSync(s);
   assert.equal(H.next(s, {}).id, 'guide:evening'); assert.equal(H.guideHolds(s), false);
   s.minute = 20 * 60; H.guideSync(s);

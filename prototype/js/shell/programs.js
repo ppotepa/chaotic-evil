@@ -14,7 +14,7 @@ const impl={
     afterOpen:()=>tutorialDid(0),
     onReveal:()=>{readContact(state.activeNpc);OS.refresh('chat')},
     controls:{
-      send:()=>sendChat(),
+      send:()=>sendChat({source:OS.input.actor()}),   // who presses: 'player', or 'ego' when the runner does
       'chat.box':()=>focusField('chat.box'),
       contact:(d,el)=>{
         const box=OS.input.field('chat.box');
@@ -27,6 +27,8 @@ const impl={
   mail:{
     draw:()=>mailHtml(),status:()=>L('Skrzynka odbiorcza','Mailbox'),
     what:()=>selectedMail,
+    // a script may open the mail on the letter about the dues
+    onOpen:a=>{if(a&&a.pick==='dues'){const m=state.mail.find(x=>/sk[łl]adk|dues/i.test([x.subject,x.subject_pl,x.subject_en,x.text].join(' ')));if(m){selectedMail=m.id;mailFolder='inbox'}}},
     badge:()=>({unread:mailAttn?unreadMail():0}),
     onFocus:()=>{mailAttn=false},
     afterOpen:()=>tutorialDid(4),
@@ -43,6 +45,7 @@ const impl={
   web:{
     draw:()=>webHtml(),status:()=>L('Gotowe','Done'),
     what:()=>webPage,
+    onOpen:a=>{if(a&&a.page)webPage=a.page},
     controls:{
       web:d=>{webPage=d.web;OS.refresh('web')},
       navigate:()=>{const v=$('#address').value.toLowerCase();webPage=DEMO_HIDE?'forum':/market|allegro|ebay|aukc/.test(v)?'market':/forum/.test(v)?'forum':/institut|polic/.test(v)?'institutions':'home';OS.refresh('web')}
@@ -51,13 +54,14 @@ const impl={
   archive:{
     draw:()=>archiveHtml(),status:()=>L('Zrzuty: ','Captures: ')+state.archives.length,
     what:()=>selectedArchive,
+    onOpen:a=>{if(a&&a.pick==='first'&&state.archives[0])selectedArchive=state.archives[0].id},
     controls:{
       archive:d=>{selectedArchive=d.archive;OS.refresh('archive')},
       exportcapture:d=>{const a=state.archives.find(x=>x.id===d.id);if(a){const link=document.createElement('a');link.download=capName(a)+'.png';link.href=snapshotImage(a);link.click()}},
       deletecapture:d=>{snapCache.delete(d.id);state.archives=state.archives.filter(a=>a.id!==d.id);selectedArchive=null;save();OS.refresh('archive')}
     }
   },
-  briefcase:{draw:()=>briefcaseHtml(),status:()=>Briefcase.countText(Briefcase.model(state))},
+  briefcase:{draw:()=>briefcaseHtml(),status:()=>Briefcase.countText(Briefcase.model(state)),onOpen:a=>{if(a&&a.who!=null)Briefcase.ui.sel=a.who}},
   phone:{
     draw:()=>phoneHtml(),status:()=>L('Sieć dostępna','Network available'),
     controls:{
@@ -67,7 +71,7 @@ const impl={
     }
   },
   calendar:{draw:()=>calendarHtml(),status:()=>date()},
-  profile:{draw:()=>ProfileWin.html(),status:()=>name(ProfileWin.target)}
+  profile:{draw:()=>ProfileWin.html(),status:()=>name(ProfileWin.target),onOpen:a=>{if(a&&a.who)ProfileWin.use(a.who,a.tab)}}
 };
 for(const [id,c] of Object.entries(configs))OS.program({...c,id,...impl[id]});
 })();

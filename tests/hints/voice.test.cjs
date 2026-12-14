@@ -20,6 +20,8 @@ const claim = (g, s, to) => g.WORLD.claim(s, 'it', to, 'adam', 'took_files');
 // EGO speaks to "ty" only; wins are "my", losses are "ty". The intro is the one place it says "I".
 const PL_I = /(^|[^\p{L}])(ja|mnie|mi|mną|mój|moja|moje|moim|moją|chcę|muszę|jestem|wiem|\p{L}+(łem|łam|łbym))(?![\p{L}])/iu;
 const EN_I = /\b(I|me|my|mine|I'm|I'll)\b/;
+// the source of EGO's files (prototype/js/game/ego), for the tests that read the words themselves
+const egoSource = () => require('fs').readdirSync(require('path').join(__dirname, '../../prototype/js/game/ego')).map(f => require('fs').readFileSync(require('path').join(__dirname, '../../prototype/js/game/ego', f), 'utf8')).join('\n');
 const INTRO = /^guide:open$/;
 
 function sweep() {
@@ -52,7 +54,7 @@ test('voice: ty only, no first person singular, no English names of the old cast
     assert.ok(!EN_I.test(h.en.replace('"My legend"', 'Legend')), 'EN first person: ' + h.id + ': ' + h.en);
     assert.ok(!/\bLez\b/.test(h.pl), h.id);
   }
-  const src = require('fs').readFileSync(require('path').join(__dirname, '../../prototype/js/hints.js'), 'utf8');
+  const src = egoSource();
   assert.ok(!/\b(Mark|Anna|Martha|Peter|Kate|Tom|Eve|Jack)\b/.test(src), 'the Polish first names in every EN text');
   const g = game();
   g.g.HINTS.guideStart(g.s);
@@ -72,7 +74,7 @@ test('voice: the angel is a mask, never selfless; the balloon header is EGO (no 
   const mask = all.filter(h => /^(okazja:(help|console|eve)|ostrzezenie:marek)$/.test(h.id));
   assert.ok(mask.length >= 3);
   for (const h of mask) assert.match(h.en, /costs nothing|owe|lead|alone with it|mask/i, h.id);
-  const src = require('fs').readFileSync(require('path').join(__dirname, '../../prototype/js/hints.js'), 'utf8');
+  const src = egoSource() + require('fs').readFileSync(require('path').join(__dirname, '../../prototype/js/shell/balloon.js'), 'utf8');   // the words are in game/ego, the markup is the shell's balloon
   assert.ok(!/Okazja','Opening|Czytam','Reading|Uwaga','Careful/.test(src), 'no kind word header');
   assert.ok(/ego-new/.test(src) && /Nowe/.test(src), 'a lesson carries the "Nowe" tag');
 });

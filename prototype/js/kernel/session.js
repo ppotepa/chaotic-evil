@@ -18,7 +18,7 @@
  *   night        closeDay ... morning: the day change runs     (set by SESSION.closeDay, released by SESSION.morning)
  *   <dialog id>  one reason per open dialog, set on open and released on close by OS.dialog (shell/dialogs.js): goalCard, daySummary
  *                (the diary), ending, mornings, and the screens menu, intro, login, settings, setup, name
- *   guide        a guided step of EGO waits for the player's act (probe registered by hints.js)
+ *   guide        a guided step of EGO waits for the player's act (set and released by game/ego/guide.js)
  * Day change in steps, each returning what happened so the page can play its animation between them:
  *   closeDay -> night -> morning (events day.closing, night.ran, morning.reached).
  */
@@ -28,6 +28,8 @@ const BEATS_PER_MINUTE=CLOCK.MIN_MS/BEAT_MS; // 3
 const held_=new WeakMap();                  // state -> Set of reasons set by their owners
 const probes=new Map();                     // reason -> fn(state): a reason an owner computes from state
 let cur=null;                               // the day change in progress: {start, mail, out}
+const watchers=[];                          // fn(state, pulse): called on every pulse, held or not (onBeat)
+let pulses=0;
 
 const set=st=>{let s=held_.get(st);if(!s){s=new Set();held_.set(st,s)}return s};
 function hold(st,reason){set(st).add(String(reason));return held(st)}
@@ -50,8 +52,15 @@ async function reply(st,id,e,result,opts){
   return id;
 }
 
+// onBeat(fn): fn(state,pulse) runs at the start of every beat, also of a beat the holds refuse (a pulse is one second of play, held or not).
+// A part that lives on the clock of play (EGO's balloon: how long it stays, the autopilot's pause) counts pulses instead of using a timer.
+function onBeat(fn){watchers.push(fn);return fn}
+function offBeat(fn){const i=watchers.indexOf(fn);if(i>=0)watchers.splice(i,1)}
+
 // One beat. Returns {held, beat, minute, windowEnd, over, delivered, typing:[{id,on}], answered:[{id,done:Promise}]}.
 function beat(st){
+  pulses++;
+  for(const w of watchers.slice()){try{w(st,pulses)}catch(e){globalThis.console?.error?.('SESSION.onBeat handler failed: '+(e&&e.message||e))}}
   const why=held(st);
   if(why.length)return {held:why,beat:0,minute:false,windowEnd:false,over:false,delivered:[],typing:[],answered:[]};
   const n=st.beats=(st.beats||0)+1;
@@ -149,5 +158,5 @@ async function advanceToAsync(st,target){
   if(target>MAX_DAY&&!st.over)await day();
 }
 
-return {BEAT_MS,BEATS_PER_MINUTE,beat,advance,wait,sleep,closeDay,night,morning,advanceTo,advanceToAsync,reply,hold,release,holdWhen,held};
+return {BEAT_MS,BEATS_PER_MINUTE,beat,onBeat,offBeat,get pulses(){return pulses},advance,wait,sleep,closeDay,night,morning,advanceTo,advanceToAsync,reply,hold,release,holdWhen,held};
 })();

@@ -260,7 +260,7 @@ const ENDING=(()=>{
 
   const esc=s=>String(s).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'})[c]);
   function show(state){
-    if(typeof document!=='undefined'){document.querySelectorAll('.ego-hint').forEach(e=>e.classList.add('hidden'));OS.notify.clear()}   // the inner voice goes quiet at the reckoning
+    OS.balloon.hide();OS.notify.clear();   // the inner voice goes quiet at the reckoning
     if(typeof document==='undefined')return;
     const o=state.ending||outcome(state),tx=TEXT[o.id]||TEXT.cien;
     const lp=x=>L(x.pl,x.en);

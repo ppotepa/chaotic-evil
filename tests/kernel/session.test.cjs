@@ -103,10 +103,11 @@ test('every hold reason stops the beat; releasing the last one resumes it', () =
   s.ui = { booting: false };
   s.started = false; assert.deepEqual(J(S.held(s)), ['not-started']); s.started = true;
   s.over = true; assert.deepEqual(J(S.held(s)), ['reckoning']); s.over = false;
-  // a guided step of EGO is a probe
+  // a guided step of EGO is a reason set by the guide
   g.HINTS.guideStart(s);
   assert.deepEqual(J(S.held(s)), [], 'the first steps let the clock run');
   s.hints.guide.step = 3;               // "capture": the clock waits for the player's act
+  g.HINTS.guideSync(s);                 // the guide sets its hold on the session when it moves (SESSION.hold)
   assert.equal(g.HINTS.guideHolds(s), true);
   assert.deepEqual(J(S.held(s)), ['guide']);
   assert.equal(S.beat(s).beat, 0);
