@@ -139,11 +139,19 @@ function lateOf(state,npc,msgs){
   return {stale:true,kind:'old',hours:Math.round((tIt-tL)/60),line:L,key:lineKey(L,j)};
 }
 // The person said the remark for this reading: mark it said, and for a deadline the boasts It made in the late lines earn nothing (their gains of
-// standing and trust are taken back; what a boast costs stays).
-function lateSettle(state,npc,r){
-  if(!r||!r.stale)return;
+// standing and trust are taken back; what a boast costs stays). With ops (a reply's) it returns them with every positive IMG delta halved toward
+// zero, one that halves to nothing dropped; without a stale reading the ops come back as they were.
+function lateSettle(state,npc,r,ops){
+  if(!r||!r.stale)return ops;
   const w=ensure(state);(w.lateSaid??={})[npc]=r.key;
-  if(r.kind!=='deadline')return;
+  if(r.kind==='deadline')voidBoasts(state,npc,r,w);
+  return ops&&ops.flatMap(o=>{
+    if(o.kind!=='IMG'||!(o.data.delta>0))return [o];
+    const d=Math.trunc(o.data.delta/2);
+    return d?[{...o,data:{...o.data,delta:d}}]:[];
+  });
+}
+function voidBoasts(state,npc,r,w){
   const msgs=state.chats?.[npc]||[],i=msgs.indexOf(r.line),firstIt=msgs.slice(i+1).find(m=>m.who==='it'),from=firstIt?msgAbs(state,firstIt):null;
   if(from==null)return;
   const {LEG,impressionable,clamp}=WORLD_KIT,img=w.img[npc];if(!LEG||!img)return;

@@ -505,6 +505,8 @@ const scenarios = {
     await waitFor('hint.offered', 'd.id.startsWith("okazja:boast")');
     const hint = await js(`({id:window.__h&&window.__h.id,npc:window.__h&&window.__h.act&&window.__h.act.npc,type:window.__h&&window.__h.act&&window.__h.act.type,btn:!!document.querySelector('#egoHint .ego-hint-do'),wpisz:/Wpisz|Type it/.test(document.querySelector('#egoHint')?.innerText||''),label:document.querySelector('#egoHint .ego-hint-do')?.textContent})`);
     if (!hint.btn || hint.label !== 'Zrób to' || hint.wpisz || hint.type !== 'say') throw new Error('hint without its one button: ' + JSON.stringify(hint));
+    if (!await js(`!!document.querySelector('#egoHint .ego-hint-title svg')`)) throw new Error('no figure in the balloon title');
+    await shot('balloon-figure');
     const before = await js(`state.chats['${hint.npc}'].filter(m=>m.who==='it').length`);
     await js(`document.querySelector('#egoHint .ego-hint-do').click()`);
     await sleep(500);   // a real animation is photographed: the line is being typed, one character every 25 ms

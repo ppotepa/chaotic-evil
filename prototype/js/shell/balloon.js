@@ -37,8 +37,9 @@ OS.balloon={
     const host=document.querySelector('.frame')||document.body,L2=pl()?'pl':'en';
     let el=bal();
     if(!el){el=document.createElement('aside');el.id='egoHint';el.className='ego-hint';el.setAttribute('role','status');el.setAttribute('aria-live','polite');host.appendChild(el);if(globalThis.ResizeObserver)new ResizeObserver(place).observe(el)}   // the notices follow every change of its height
+    const fig=OS.figure&&OS.figure.svg&&o.act&&o.act.type?OS.figure.svg(o.side||'devil'):'';
     el.dataset.kind=o.kind;el.dataset.side=o.side||'devil';
-    el.innerHTML=`<div class="ego-hint-title"><i class="ego-icon" aria-hidden="true"></i><span>EGO</span><b>${o.lesson?'<em class="ego-new">'+(L2==='pl'?'Nowe':'New')+'</em>':''}</b><button type="button" class="ego-hint-x" data-act="ego.close" aria-label="${L2==='pl'?'Zamknij':'Close'}">×</button></div>`+
+    el.innerHTML=`<div class="ego-hint-title"><i class="ego-icon${fig?' ego-fig':''}" aria-hidden="true">${fig}</i><span>EGO</span><b>${o.lesson?'<em class="ego-new">'+(L2==='pl'?'Nowe':'New')+'</em>':''}</b><button type="button" class="ego-hint-x" data-act="ego.close" aria-label="${L2==='pl'?'Zamknij':'Close'}">×</button></div>`+
       `<p class="ego-hint-text">${esc(o[L2])}</p>`+(o.act||o.button||o.guide?`<div class="ego-hint-act">${o.guide?`<button type="button" class="ego-skip" data-act="ego.skip">${L2==='pl'?'Pomiń':'Skip'}</button>`:''}${o.button?`<button type="button" class="ego-hint-btn" data-act="ego.button">${esc(L2==='pl'?o.button.pl:o.button.en)}</button>`:''}${o.act&&o.act.type?`<button type="button" class="ego-hint-do" data-act="ego.do">${L2==='pl'?'Zrób to':'Do it'}</button>`:''}</div>`:'');
     el.classList.remove('hidden','fade');void el.offsetWidth;
     pointTail(el);

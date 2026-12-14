@@ -74,3 +74,4 @@
 .ego-hint-btn:hover{background:#fff}
 .ego-hint-text{max-height:none}
 .ego-hint{max-height:none}
+.ego-hint .ego-fig{background:none!important;display:flex;align-items:center;justify-content:center;width:22px}

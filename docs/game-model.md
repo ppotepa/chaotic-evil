@@ -482,7 +482,7 @@ A line about a moment (tonight, a break at work, an auction, a meeting hour) car
 2. An answer that comes after the deadline, or many hours after an ordinary line, is an **answer after the fact**: the person says so once, in their own voice ("teraz to już po ptakach"), the gain of the answer is halved, and a boast that would have fitted the moment earns nothing.
 3. A lapsed invitation or plea costs a little closeness. EGO shows the cost as a lapsed matter, never as a number.
 
-**Built:** deadlines (`until`) on three weekly rows (the shift worker's break, the heroes evening, the garage visit); the remark after the fact, said once per line by the bank and by the model's plan (`late:stale`); the halved gain; the cost of a lapsed line. **Planned:** none beyond more rows with a deadline.
+**Built:** deadlines (`until`) on eight weekly rows (the shift worker's break, the heroes evening, the garage visit, an auction, and others about a moment that passes) and on the town's own requests for help (two hours); the remark after the fact, said once per line by the bank and by the model's plan (`late:stale`); the halved gain; the cost of a lapsed line. **Planned:** none beyond more rows with a deadline.
 
 ### 7.10 The two figures [new, 2026-12-14]
 
@@ -498,7 +498,7 @@ When the player is about to do something, a small figure appears at the edge of 
 2. The reading comes from the tactic recogniser (rules first). It runs on the draft while the player types, and it also marks the steps EGO offers.
 3. Harmful moves made by the player's own hand count in the reckoning ("Co z tego miało EGO") the same as EGO's steps.
 
-**Built:** the two figures on the typed field, the sides of EGO's steps and the reckoning read from the same tactic table (`game/tactics.js`), and the player's own hand counted. **Planned:** the tactic read by the classifier (`TACTIC` in [wcl.md](wcl.md)), and the figures on EGO's balloon.
+**Built:** the two figures on the typed field (also while EGO types a step) and on the title of EGO's balloon for every hint with a step, the sides of EGO's steps and the reckoning read from the same tactic table (`game/tactics.js`), and the player's own hand counted. **Planned:** the tactic read by the classifier (`TACTIC` in [wcl.md](wcl.md)).
 
 ## 8. It
 

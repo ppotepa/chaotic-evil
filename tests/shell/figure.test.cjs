@@ -48,3 +48,9 @@ test('neutral talk, an empty draft, a field that is not the chat box, a closing 
   assert.equal(OS.figure.shown(), null);
   assert.ok(page.document.querySelector('#egoFigure').classList.contains('hidden'));
 });
+
+test('the figure draws itself small for the balloon title', () => {
+  const { OS } = setup();
+  assert.match(OS.figure.svg('devil'), /width="20" height="20"/);
+  assert.equal(OS.figure.svg('none'), '');
+});

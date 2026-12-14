@@ -217,6 +217,8 @@ function turn(st,task,npcId,text,opts={}){
     return {ops,applied:res.applied,dropped:res.dropped,via:'fallback',failed:code};
   };
   const done=(ops,via)=>{
+    // A model reply to a late answer pays like the bank's (lateOf is read before the line exists, so the mark "said" has not changed it): gains halved, deadline boasts void.
+    if(task==='reply'&&via==='model'&&NPCS.includes(npcId))ops=WORLD.lateSettle(st,npcId,WORLD.lateOf(st,npcId),ops);
     ops=[...ops.filter(o=>!OUT.includes(o.kind)),...ops.filter(o=>OUT.includes(o.kind))];   // the line first, then what it settles
     let res=apply(st,ops,{task,addressed:npcId,sayAs:via==='model'?'reply.model':'reply.bank'});
     // It always inflates its past (game-model 8.3a): when the model read no boast, the offline reader's BOAST ops still count.
