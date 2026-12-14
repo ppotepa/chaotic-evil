@@ -467,10 +467,12 @@ A **matter** is something a person left with It that is still It's move: a seen 
 | done for you | greyed, "zrobione za ciebie" | EGO did the step |
 | lapsed | greyed and struck through, "przepadło" | the moment passed unanswered |
 
-1. The tray icon shows the number of open matters.
+1. The tray icon shows the number of open and unread matters.
 2. The balloon keeps its role: one hint at a time. A hint that was not taken is no longer erased from the history when it concerns a matter.
 3. For now a matter counts as done when It writes to that person after the line. Telling whether the line really answers it needs a classifier reading (planned in [wcl.md](wcl.md)).
-4. Promises It made (to come, to put in a word, to bring someone) and mail that asks for an answer are matters too. Planned, not built.
+4. A letter in the inbox that asks for an answer (a question mark, "daj znać", a weekly row with a question) is a matter too: unread until it is opened, done when a letter to its sender goes out, lapsed after the same deadline as a chat line.
+
+**Built:** the list with its five states, mail on it, the count on the tray icon, a step for each matter. **Planned:** promises of the player as matters (what It promised to do is kept nowhere yet), and settling a matter by a real answer, read by a classifier (`ANSWERS` in [wcl.md](wcl.md)).
 
 ### 7.9 Lines with a deadline [new, 2026-12-14]
 
@@ -479,6 +481,8 @@ A line about a moment (tonight, a break at work, an auction, a meeting hour) car
 1. Before that minute EGO's matter shows the time left; after it the matter lapses.
 2. An answer that comes after the deadline, or many hours after an ordinary line, is an **answer after the fact**: the person says so once, in their own voice ("teraz to już po ptakach"), the gain of the answer is halved, and a boast that would have fitted the moment earns nothing.
 3. A lapsed invitation or plea costs a little closeness. EGO shows the cost as a lapsed matter, never as a number.
+
+**Built:** deadlines (`until`) on three weekly rows (the shift worker's break, the heroes evening, the garage visit); the remark after the fact, said once per line by the bank and by the model's plan (`late:stale`); the halved gain; the cost of a lapsed line. **Planned:** none beyond more rows with a deadline.
 
 ### 7.10 The two figures [new, 2026-12-14]
 
@@ -493,6 +497,8 @@ When the player is about to do something, a small figure appears at the edge of 
 1. Both are It: the angel is the mask, not a conscience (as in 7.7).
 2. The reading comes from the tactic recogniser (rules first). It runs on the draft while the player types, and it also marks the steps EGO offers.
 3. Harmful moves made by the player's own hand count in the reckoning ("Co z tego miało EGO") the same as EGO's steps.
+
+**Built:** the two figures on the typed field, the sides of EGO's steps and the reckoning read from the same tactic table (`game/tactics.js`), and the player's own hand counted. **Planned:** the tactic read by the classifier (`TACTIC` in [wcl.md](wcl.md)), and the figures on EGO's balloon.
 
 ## 8. It
 

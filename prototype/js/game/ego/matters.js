@@ -7,7 +7,8 @@ globalThis.EGO=globalThis.EGO||{};
  * unread (not opened), open (opened), done (a sent letter to its sender came after it), lapsed (same deadline as a chat matter). News, bills
  * and notices are not matters. The act opens the mail on that letter. What the player promised is not kept anywhere, so it is not listed.
  * EGO.matters.list(s) -> [{id, who, day, minute, pl, en, kind, state, until, act}]   state: open | unread | done | done_for_you | lapsed
- * EGO.matters.view(s, lang) -> [{id, who, name, time, text, state, can, left}]        the list shaped for the history popup
+ * (unread lines of one person are one row: the newest, with `more` = the person's other unread lines)
+ * EGO.matters.view(s, lang) -> [{id, who, name, time, text, state, more, can, left}]        the list shaped for the history popup
  * EGO.matters.openCount(s) -> the number of open and unread matters (the tray's badge) */
 EGO.matters=(()=>{
 const {pname,DOW,lang}=EGO.T;
@@ -98,15 +99,22 @@ function build(s,withAct){
   out.sort((a,b)=>grp(a)-grp(b)||(grp(a)===0?a.dl-b.dl:b.at-a.at)||(a.id<b.id?-1:a.id>b.id?1:0));
   return out.slice(0,CAP);
 }
+// One row per person for unread lines: the newest one, `more` counting the person's other unread lines.
 function list(s){
-  return build(s,true).map(x=>{const o={id:x.id,who:x.who,day:x.day,minute:x.minute,pl:x.pl,en:x.en,kind:x.kind,state:x.state,until:x.until};if(x.act)o.act=x.act;return o});
+  const all=build(s,true),unread=new Map();
+  for(const x of all)if(x.state==='unread'&&x.kind!=='mail'){const g=unread.get(x.who)||[];g.push(x);unread.set(x.who,g)}
+  const keep=new Map();for(const [w,g] of unread)keep.set(w,g.reduce((a,b)=>b.at>=a.at?b:a));
+  return all.filter(x=>!(x.state==='unread'&&x.kind!=='mail')||keep.get(x.who)===x).map(x=>{const o={id:x.id,who:x.who,day:x.day,minute:x.minute,pl:x.pl,en:x.en,kind:x.kind,state:x.state,until:x.until};
+    if(x.state==='unread'&&x.kind!=='mail')o.more=unread.get(x.who).length-1;
+    if(x.act)o.act=x.act;return o});
 }
 function view(s,L){
   L=L||(s?lang(s):'pl');const en=L!=='pl',now=s?nowOf(s):0;
   return list(s).map(x=>({id:x.id,who:x.who,name:pname(x.who,en),time:`${DOW[en?'en':'pl'][((x.day%7)+7)%7]} ${1+x.day}.09 ${hhmm(x.minute)}`,
-    text:en?x.en:x.pl,state:x.state,can:!!x.act,left:x.state==='open'&&x.until!=null?Math.max(0,x.until-now):null}));
+    text:en?x.en:x.pl,state:x.state,more:x.more||0,can:!!x.act,left:x.state==='open'&&x.until!=null?Math.max(0,x.until-now):null}));
 }
-const openCount=s=>build(s,false).filter(x=>x.state==='open'||x.state==='unread').length;
+// The rows the list shows as waiting: every open matter, and one per person for unread lines.
+const openCount=s=>{const seen=new Set();let n=0;for(const x of build(s,false)){if(x.state==='open'||(x.state==='unread'&&x.kind==='mail'))n++;else if(x.state==='unread'&&!seen.has(x.who)){seen.add(x.who);n++}}return n};
 const find=(s,id)=>list(s).find(x=>x.id===id)||null;
 return {list,view,openCount,find,isMatter,PLEAS};
 })();

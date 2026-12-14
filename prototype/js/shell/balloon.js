@@ -71,8 +71,8 @@ OS.balloon.history=(groups,o={})=>{
     m.state==='open'&&m.left!=null?(m.left>90?(pl2?`jeszcze ${Math.round(m.left/60)} h`:`${Math.round(m.left/60)} h left`):(pl2?`jeszcze ${Math.round(m.left)} min`:`${Math.round(m.left)} min left`)):'';
   const row=m=>{
     const btn=(m.state==='open'&&m.can)||m.state==='unread'?`<button type="button" class="ego-matter-do" data-act="ego.matter" data-arg="${esc(m.id)}">${m.state==='unread'?(pl2?'Przeczytaj':'Read'):(pl2?'Zrób to':'Do it')}</button>`:'',n=note(m);
-    return `<div class="ego-matter" data-state="${esc(m.state)}" data-matter="${esc(m.id)}"><div class="ego-matter-main"><b>${esc(m.name)}</b> <time>${esc(m.time)}</time><p>${esc(m.text)}</p></div>`+
-      (btn||n?`<div class="ego-matter-side">${btn}${n?`<small>${esc(n)}</small>`:''}</div>`:'')+`</div>`;
+    return `<div class="ego-matter" data-state="${esc(m.state)}" data-matter="${esc(m.id)}"><div class="ego-matter-main"><b>${esc(m.name)}</b>${m.more>0?` <span class="ego-matter-more">+${m.more|0}</span>`:''} <time>${esc(m.time)}</time><p>${esc(m.text)}</p></div>`+
+      (btn||n?`<div class="ego-matter-side">${btn}${n?`<small${m.state==='open'&&m.left!=null&&m.left<30?' class="urgent"':''}>${esc(n)}</small>`:''}</div>`:'')+`</div>`;
   };
   const head=matters.length?`<div class="ego-log-day ego-matters-head">${pl2?'Sprawy':'Matters'}</div>${matters.map(row).join('')}`+(groups.length?`<div class="ego-log-day">${pl2?'Historia':'History'}</div>`:''):'';
   const html=`<div class="ego-log-title"><i class="ego-icon-s" aria-hidden="true"></i><b>EGO</b><span>${L2==='pl'?'Historia EGO':'EGO history'}</span><button type="button" class="ego-hint-x" data-act="ego.logclose" aria-label="${L2==='pl'?'Zamknij':'Close'}">×</button></div><div class="ego-log-body">`+head+

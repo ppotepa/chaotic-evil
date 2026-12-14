@@ -52,15 +52,15 @@ test('the states: unread, done, done_for_you, and the act of each', () => {
   assert.equal(of(g, s, 'piotr')[0].state, 'done');
 });
 
-test('an open matter carries EGO\'s answer when there is one, else the step that opens the chat', () => {
+test('an open matter carries EGO\'s answer, also for an invitation without a question mark', () => {
   const { g, s } = game();
   line(s, 'tomek', 'przerwa na zmianie, nuda. co tam u ciebie?');
   line(s, 'robert', 'gram wieczorem w heroes III, jakby ktos chcial :P');
   const t = of(g, s, 'tomek')[0], r = of(g, s, 'robert')[0];
   assert.equal(t.act.type, 'say'); assert.equal(t.act.to, 'tomek'); assert.equal(t.act.says, 'answer');
-  same(r.act, { type: 'open', app: 'chat', who: 'robert' });
+  assert.equal(r.act.type, 'say'); assert.equal(r.act.to, 'robert');   // an invitation without a question mark is answered too
   const v = g.EGO.matters.view(s, 'en').find(x => x.who === 'tomek');
-  same(Object.keys(v).sort(), ['can', 'id', 'left', 'name', 'state', 'text', 'time', 'who']);
+  same(Object.keys(v).sort(), ['can', 'id', 'left', 'more', 'name', 'state', 'text', 'time', 'who']);
   assert.equal(v.can, true); assert.equal(v.left, null); assert.equal(v.name, 'Tomek'); assert.match(v.time, /^Sat 2\.09 \d\d:\d\d$/);
 });
 
@@ -136,4 +136,15 @@ test('a letter from an organisation names its sender and lapses after the day af
   assert.equal(g.EGO.matters.list(s)[0].who, 'Bank'); assert.equal(g.EGO.matters.list(s)[0].state, 'open');
   s.day += 3;
   assert.equal(g.EGO.matters.list(s)[0].state, 'lapsed');
+});
+
+test('unread lines of one person are one row: the newest, with `more` counting the others', () => {
+  const { g, s } = game();
+  line(s, 'ania', 'co robisz?', { seenAt: null, min: 15 * 60 });
+  line(s, 'ania', 'wpadniesz jutro?', { seenAt: null, min: 15 * 60 + 30 });
+  line(s, 'ania', 'halo?', { seenAt: null, min: 15 * 60 + 50 });
+  line(s, 'tomek', 'co tam?', { seenAt: null });
+  const a = of(g, s, 'ania'); assert.equal(a.length, 1); assert.equal(a[0].pl, 'halo?'); assert.equal(a[0].more, 2);
+  assert.equal(of(g, s, 'tomek')[0].more, 0);
+  assert.equal(g.EGO.matters.view(s, 'pl').find(x => x.who === 'ania').more, 2);
 });

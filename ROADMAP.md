@@ -91,6 +91,8 @@ Only the **browser prototype** is built (`prototype/`). It is a living prototype
 - consequences that land in days; spam and contradictions raise suspicion, circles pass warnings;
 - the framed talk: `@WHO`, `@NOW`, `@CHAN`, `@OPEN`, `@GAP`, day marks, `@PLAN`; outcome ops; mail replies in game time; the model's director at the day tick; strangers.
 
+**Built on 2026-12-14 (playtest of the day, see section 8):** EGO's list of matters behind the tray icon (five states, mail on it, a step for each); deadlines on lines and the remark after the fact; the two figures (devil, angel) on the typed field, with EGO's sides and the reckoning read from one tactic table; routines visible in the profile, Jacek a night owl, rows and follow-ups inside online hours; a skip that stops at a due reply and waits for its words (the `reply` hold); on the model path: the player's name known, long lines cut at a sentence, typed names resolved, a verdict for every call. Open: promises as matters, answers read by a classifier, actions that cost game time, the night through the model.
+
 **Still open inside WT:** the hour tick is a hook only (gossip and decisions by the hour come with W2).
 
 Never commit `.env` or `tools/generate-avatar-samples.dart`.
@@ -359,26 +361,28 @@ Needs: W5, W7.
 
 ### Playtest of 2026-12-14 (owner's review and log analysis)
 
-1. EGO offers an answer only to a line with a question mark; in the golden week 26 of 53 lines of people get no answer.
-2. Only a person's last line counts; an earlier one is lost.
-3. A question asked in reply to It's line is tracked nowhere.
-4. Nobody holds It to its promises.
-5. Mail is outside EGO.
-6. The history has no button and no states; an unused hint is erased.
-7. The tray icon shows 0 or 1.
-8. The side of a hint shows only as a title colour; the player's own typing is never read before sending.
-9. The reckoning counts only EGO's steps.
-10. A routine is only online/away/offline and the player never sees hours.
-11. At the weekend six of nine people are online from 15:00.
-12. Scripted lines arrive at hours the routine says the person is away.
-13. An action costs no game time (eight boasts in one game minute).
-14. "Czekaj" jumps over a reply in progress; the reply then gets the wrong hour and a scripted line overtakes it.
-15. At night the bank answers, never the model.
-16. The model's director: 39 lines, 1 accepted; when all are rejected the rules director did not run.
-17. Lines have no deadline; nine answers in the golden week come ten or more hours late with no reaction.
-18. @IGNORED names the first line of a run, cut to 60 characters, and any line of It's closes it.
-19. The player's name and long lines were rejected by the validator; a typed English name ("mark") was not resolved.
-20. Boasts cost nothing: eight legends to eight people in a minute, everyone impressed; EGO repeats the same sentence seven times in a week.
+Status after the commit of 2026-12-14: 14 fixed, 3 partly fixed (4, 17, 20), 3 open (11, 13, 15).
+
+1. EGO offers an answer only to a line with a question mark; in the golden week 26 of 53 lines of people get no answer. Fixed: every seen line that asks, announces or pleads is a matter on EGO's list, with a step.
+2. Only a person's last line counts; an earlier one is lost. Fixed: each line is its own matter; unread lines of one person show as the newest with a count.
+3. A question asked in reply to It's line is tracked nowhere. Fixed: a question in a person's reply is a matter.
+4. Nobody holds It to its promises. Partly fixed: the list exists, but what It promised is kept nowhere, so nobody holds It to it (planned: promises as matters).
+5. Mail is outside EGO. Fixed: a letter that asks for an answer is a matter (unread, open, done, lapsed).
+6. The history has no button and no states; an unused hint is erased. Fixed: the history has a list with five states, and a hint behind a matter is not erased.
+7. The tray icon shows 0 or 1. Fixed: the tray icon counts open and unread matters.
+8. The side of a hint shows only as a title colour; the player's own typing is never read before sending. Fixed: the side comes from the tactic table, and the two figures read the typed draft.
+9. The reckoning counts only EGO's steps. Fixed: the player's own devil lines are counted in the reckoning.
+10. A routine is only online/away/offline and the player never sees hours. Fixed: the profile prints the usual hours for weekdays and weekend.
+11. At the weekend six of nine people are online from 15:00. Open: only Jacek changed (a night owl); at the weekend most routines are still online from 15:00.
+12. Scripted lines arrive at hours the routine says the person is away. Fixed: weekly rows and follow-ups lie inside their author's online hours (a test checks it).
+13. An action costs no game time (eight boasts in one game minute). Open: an action still costs no game time (in the ideas inbox).
+14. "Czekaj" jumps over a reply in progress; the reply then gets the wrong hour and a scripted line overtakes it. Fixed: a skip stops at the minute a reply is due and waits for its words.
+15. At night the bank answers, never the model. Open: the night still runs offstage and the bank answers, never the model.
+16. The model's director: 39 lines, 1 accepted; when all are rejected the rules director did not run. Fixed: the director frame and prompt are fixed, and the rules director runs when the model gives nothing.
+17. Lines have no deadline; nine answers in the golden week come ten or more hours late with no reaction. Partly fixed: deadlines (`until`) and the remark after the fact work, but only three weekly rows carry a deadline.
+18. @IGNORED names the first line of a run, cut to 60 characters, and any line of It's closes it. Fixed: `@IGNORED` names the latest asking line, up to 120 characters, and only a line of It written after it closes it.
+19. The player's name and long lines were rejected by the validator; a typed English name ("mark") was not resolved. Fixed: the player's name is a known name, long lines are cut at a sentence, typed names resolve to ids.
+20. Boasts cost nothing: eight legends to eight people in a minute, everyone impressed; EGO repeats the same sentence seven times in a week. Partly fixed: EGO no longer repeats a sentence to the same person and the strike pays for the earlier claims; boasts still cost no game time (see 13).
 
 ## 9. Ideas inbox
 
@@ -467,10 +471,10 @@ Add new ideas at the top with a date. Move them into a wave when agreed.
 
 ## 11. How to work (summary; detail in CONTEXT)
 
-1. Docs first: change the model of record or the detail doc, then the prototype, then tests.
-2. Use CodeGraph before reading files and RTK for shell output.
-3. Run `npm test` and `npm run test:browser` before any commit.
-4. Agents never commit, stash or push in the shared tree; the coordinator stages named paths.
-5. No real provider calls in tests; live runs only with the owner's consent.
-6. Never read or print keys (`.env`, `online/.dev.vars`).
-7. Push only when the owner asks.
+1. Docs first: change the model of record or the detail doc, then the prototype, then tests. Fixed: every seen line that asks, announces or pleads is a matter on EGO's list, with a step.
+2. Use CodeGraph before reading files and RTK for shell output. Fixed: each line is its own matter; unread lines of one person show as the newest with a count.
+3. Run `npm test` and `npm run test:browser` before any commit. Fixed: a question in a person's reply is a matter.
+4. Agents never commit, stash or push in the shared tree; the coordinator stages named paths. Partly fixed: the list exists, but what It promised is kept nowhere, so nobody holds It to it (planned: promises as matters).
+5. No real provider calls in tests; live runs only with the owner's consent. Fixed: a letter that asks for an answer is a matter (unread, open, done, lapsed).
+6. Never read or print keys (`.env`, `online/.dev.vars`). Fixed: the history has a list with five states, and a hint behind a matter is not erased.
+7. Push only when the owner asks. Fixed: the tray icon counts open and unread matters.

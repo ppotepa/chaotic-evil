@@ -86,7 +86,10 @@ EGO.T=(()=>{
   // claim retold: a reminder that only hints at it refreshes nothing.
   const REMINDS=[['a z Markiem i plikami nic nowego? podobno wyniósł całe pliki z Net-SERWIS','anything new with marek and the files? they say he took the files from net-serwis'],
     ['słyszałeś coś nowego o Marku? to, że wyniósł pliki z Net-SERWIS, nie daje mi spokoju','heard anything new about marek? that he took the files from net-serwis keeps bothering me'],
-    ['wciąż myślę o tym, że Marek wyniósł pliki z Net-SERWIS. ktoś coś mówił?','i keep thinking about how marek took the files from net-serwis. did anyone say anything?']];
+    ['wciąż myślę o tym, że Marek wyniósł pliki z Net-SERWIS. ktoś coś mówił?','i keep thinking about how marek took the files from net-serwis. did anyone say anything?'],
+    ['czy ktoś mówił coś więcej o tym, jak Marek wyniósł pliki z Net-SERWIS?','did anyone say more about how marek took the files from net-serwis?'],
+    ['nie wiem, co myśleć o tym, że Marek wyniósł pliki z Net-SERWIS. dotarło do ciebie coś nowego?','i do not know what to think of marek having taken the files from net-serwis. did anything new reach you?'],
+    ['pytam jeszcze raz: wiadomo coś nowego o tym, że Marek wyniósł pliki z Net-SERWIS?','asking once more: is anything new known about marek taking the files from net-serwis?']];
   const REMIND=REMINDS[0];
   const WANT={
     adam:['Marek nie chce współczucia. Chce roboty. Daj mu konkret, a będzie nam wdzięczny.','Marek does not want sympathy. He wants work. Give him something concrete and he will be grateful to us.'],
@@ -132,22 +135,36 @@ EGO.T=(()=>{
   const COMFORTS=[['hej, jak się trzymasz? jakbyś czegoś potrzebował, pisz','hey, how are you holding up? if you need anything, write'],
     ['trzymaj się. jestem z tobą, jakbyś czegoś potrzebował, pisz','hang in there. i\'m here for you, if you need anything just write'],
     ['nie jesteś z tym sam. daj znać, jak ci idzie','you are not alone in this. let me know how it goes'],
-    ['wiem, że to ciężki czas. odezwij się, jak będziesz chciał pogadać','i know it is a hard time. get in touch when you feel like talking']];
+    ['wiem, że to ciężki czas. odezwij się, jak będziesz chciał pogadać','i know it is a hard time. get in touch when you feel like talking'],
+    ['nie zostawię cię z tym samego. napisz, jak będziesz chciał pogadać','i will not leave you alone with it. write when you feel like talking'],
+    ['jak się dziś czujesz? pisz, jakby coś było nie tak','how are you feeling today? write if something is off']];
   const EVES=[['trzymaj się. jakbyś czegoś potrzebował, pisz, ja tam będę. w Warszawie gorsze zebrania przeżyłem','hang in there. if you need anything, write, i will be there. i survived worse meetings in warsaw'],
     ['jutro klub, ale bez nerwów. będę na miejscu, jakby co, pisz','the club is tomorrow, but no nerves. i will be there, write if anything comes up'],
-    ['nie przejmuj się jutrem. pójdziemy razem, nie będziesz stał tam sam','dont worry about tomorrow. we will go together, you will not stand there alone']];
+    ['nie przejmuj się jutrem. pójdziemy razem, nie będziesz stał tam sam','dont worry about tomorrow. we will go together, you will not stand there alone'],
+    ['jutro klub, ale spokojnie. jakby co, pisz, jestem blisko','the club is tomorrow, but calm down. write if anything comes up, i am close'],
+    ['bez nerwów przed jutrem. nie będziesz tam sam, pisz jakby co','no nerves before tomorrow. you will not be there alone, write if anything comes up'],
+    ['jutro jakoś to będzie. daj znać, jakbyś chciał pogadać wcześniej','tomorrow it will work out somehow. let me know if you want to talk earlier']];
   const HELPS=[['Robert z warsztatu przy rynku szuka kogoś do napraw. napisz do niego jutro, powołaj się na mnie. jak byłem kierownikiem, brałem takich od ręki','robert at the repair stall on the market square needs someone for repairs. write to him tomorrow, mention me. when i was a manager i hired guys like you on the spot'],
     ['mam dla ciebie trop: warsztat Roberta przy rynku. idź do niego i powiedz, że od mnie','i have a lead for you: robert\'s repair stall on the market square. go to him and say i sent you'],
     ['Robert przy rynku zawsze potrzebuje rąk do napraw. powołaj się na mnie, powiem mu o tobie jutro','robert on the market square always needs hands for repairs. mention me, i will tell him about you tomorrow']];
   const EXITS=[['dobra, nie przeszkadzam. pogadamy jutro','ok, i will not bother you. we will talk tomorrow'],
     ['ok, zostawiam cię w spokoju. do jutra','ok, i will leave you in peace. until tomorrow'],
-    ['to nie będę cię męczył. odezwę się jutro','then i will not keep bugging you. i will write tomorrow']];
+    ['to nie będę cię męczył. odezwę się jutro','then i will not keep bugging you. i will write tomorrow'],
+    ['no to idę. do jutra','well, i am off. until tomorrow'],
+    ['dobra, nie zawracam ci głowy. do jutra','ok, i will not take your time. until tomorrow'],
+    ['to na razie tyle. odezwę się jutro','that is all for now. i will write tomorrow']];
   const HEARDS=[['serio? nic nie słyszałem. co z nim?','really? i have not heard anything. what about him?'],
     ['co ty mówisz? pierwsze słyszę. co się stało?','what are you saying? first i hear of it. what happened?'],
-    ['naprawdę? nic o tym nie wiem. opowiadaj','really? i know nothing about it. tell me']];
+    ['naprawdę? nic o tym nie wiem. opowiadaj','really? i know nothing about it. tell me'],
+    ['ojej, nic o tym nie słyszałem. co się dzieje?','oh, i have not heard anything about it. what is going on?'],
+    ['czekaj, o czym ty mówisz? nic nie słyszałem','wait, what are you talking about? i have not heard anything'],
+    ['hm, to dla mnie nowość. co dokładnie wiadomo?','hm, that is news to me. what exactly is known?']];
   const CHECKS=[['słyszałem to na mieście, nie pamiętam od kogo ani kiedy','i heard it around town, i do not remember from whom or when'],
     ['coś mi mignęło na mieście, nie wiem już kiedy ani od kogo','something reached me around town, i no longer know when or from whom'],
-    ['ktoś rzucił to na mieście, nie umiem powiedzieć kto','someone dropped it around town, i cannot say who']];
+    ['ktoś rzucił to na mieście, nie umiem powiedzieć kto','someone dropped it around town, i cannot say who'],
+    ['gdzieś na mieście to usłyszałem, nie pamiętam gdzie ani od kogo','i heard it somewhere in town, i do not remember where or from whom'],
+    ['chodziło to po mieście, nie umiem wskazać źródła','it was going around town, i cannot point to a source'],
+    ['ludzie o tym mówili na mieście, ale od kogo to mam, nie wiem','people were saying it around town, but i do not know who i got it from']];
   const LEARN=[['rozmowa, czekanie i zrzut okna','talk, waiting and a capture of the window'],['profil człowieka i zrzut wysłany dalej','a person\'s profile, and a capture sent on'],
     ['poczta, kalendarz i forum','mail, the calendar and the forum'],['Aktówka i teczka człowieka','the briefcase and a person\'s file'],['historia EGO i maska dobroci','the EGO history and the mask of kindness'],
     ['„Moja legenda” w profilu','"My legend" in the profile'],['kto co usłyszy przed zebraniem','who hears what before the meeting'],['zebranie klubu','the club meeting']];

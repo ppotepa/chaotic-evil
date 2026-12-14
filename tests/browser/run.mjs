@@ -447,24 +447,34 @@ const scenarios = {
   },
   // EGO "Zrób to": a hint with a step; one click types the line (visible typing) and sends it through the chat pipeline.
   // EGO's matters (history popup, section "Sprawy"): rows with their buttons; the first button sends a line or opens the chat.
-  async matters({ js, start, shot, waitFor, settle, step }) {
+  async matters({ js, start, shot, type, press, waitFor, settle, step }) {
     await start('PL');
     await js(`state.ui={booting:false};document.querySelector('#egoHint')?.remove()`);
-    for (let i = 0; i < 40 && await js(`Object.values(state.chats).filter(l=>l.some(m=>m.who!=='it'&&m.who!=='me')).length<2`); i++) await step(30);
+    // three people: an open question, two unread lines, and a question the player answers through the chat
+    const who = await js(`Object.keys(state.chats).filter(k=>state.contacts[k]).slice(0,3)`);
+    const put = (npc, pl, seen) => js(`(()=>{const m={who:'npc',day:state.day,min:state.minute,at:'12:00',pl:${JSON.stringify(pl)},us:${JSON.stringify(pl)},id:'mx'+Math.random(),source:'week',seenAt:${seen ? '{day:state.day,minute:state.minute}' : 'null'}};state.chats[${JSON.stringify(npc)}].push(m)})()`);
+    await put(who[0], 'masz chwile? mam sprawe', true);
+    await put(who[1], 'jestes tam?', false); await put(who[1], 'co dzis robisz?', false);
+    await put(who[2], 'idziesz dzis na miasto?', true);
+    await js(`state.activeNpc=${JSON.stringify(who[2])};OS.open('chat');OS.refresh('chat')`); await waitFor('window.visible', 'd.app==="chat"');
+    await js(`document.querySelector('#chatInput').focus()`); await type('jasne, ide'); await press('Enter', 'Enter', 13);
+    await waitFor('player.sent', 'd.chat===' + JSON.stringify(who[2]));
     await js(`document.querySelector('#trayEgo').click()`); await settle(`OS.dialog.isOpen('egoLog')`, 'dialog.opened', 'd.id==="egoLog"');
     const rows = await js(`document.querySelectorAll('#egoLog .ego-matter').length`);
     const btns = await js(`[...document.querySelectorAll('#egoLog .ego-matter-do')].map(b=>b.textContent)`);
     const head = await js(`document.querySelector('#egoLog .ego-matters-head')?.textContent`);
-    if (head !== 'Sprawy' || rows < 1 || !btns.some(t => t === 'Zrób to' || t === 'Przeczytaj')) throw new Error('no matters: ' + JSON.stringify({ head, rows, btns }));
+    const states = await js(`[...document.querySelectorAll('#egoLog .ego-matter')].map(r=>r.dataset.state)`);
+    if (head !== 'Sprawy' || !btns.includes('Zrób to') || !btns.includes('Przeczytaj') || !states.includes('done')) throw new Error('no matters: ' + JSON.stringify({ head, rows, btns, states }));
+    if (await js(`document.querySelectorAll('#egoLog .ego-matter[data-state="unread"]').length`) !== 1) throw new Error('two unread lines of one person are not one row');
+    if (!/\+1/.test(await js(`document.querySelector('#egoLog .ego-matter[data-state="unread"] .ego-matter-more')?.textContent||''`))) throw new Error('no +N after the name');
+    if (await js(`document.querySelector('#trayEgo').dataset.unseen`) === '0') throw new Error('the tray count is 0');
     await shot('matters-list');
     const before = await js(`JSON.stringify([Object.values(state.chats).reduce((n,l)=>n+l.filter(m=>m.who==='me').length,0),state.activeNpc,OS.isOpen?OS.isOpen('chat'):0])`);
-    await js(`document.querySelector('#egoLog .ego-matter-do').click()`); await sleep(600);
+    await js(`document.querySelector('#egoLog .ego-matter[data-state="open"] .ego-matter-do').click()`);
+    await waitFor('dialog.closed', 'd.id==="egoLog"');
+    if (await js(`OS.dialog.isOpen('egoLog')`)) throw new Error('the list stays open after the button');
     const after = await js(`JSON.stringify([Object.values(state.chats).reduce((n,l)=>n+l.filter(m=>m.who==='me').length,0),state.activeNpc,OS.isOpen?OS.isOpen('chat'):0])`);
-    const chatOpen = await js(`!!document.querySelector('#win-chat:not(.hidden)')`);
-    if (before === after && !chatOpen) throw new Error('the button did nothing: ' + before + ' -> ' + after);
-    if (!await js(`OS.dialog.isOpen('egoLog')`)) { await js(`document.querySelector('#trayEgo').click()`); await settle(`OS.dialog.isOpen('egoLog')`, 'dialog.opened', 'd.id==="egoLog"'); }
-    await shot('matters-after');
-    return `rows ${rows}, buttons ${btns.join('/')}; ${before} -> ${after}`;
+    return `rows ${rows}, buttons ${btns.join('/')}; states ${states.join('/')}; ${before} -> ${after}`;
   },
   // The two figures: devil for a draft that works on a person, angel for a kind line, none for small talk.
   async figure({ js, start, shot, type, settle, step }) {

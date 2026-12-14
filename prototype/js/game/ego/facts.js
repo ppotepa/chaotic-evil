@@ -83,17 +83,30 @@ function setMode(s,m){if(!s||!MODES.includes(m))return mode(s);return SETTINGS.s
   const askKind=(id,m)=>REPLY_ACTS.asksOf(id,m);
   // The question the player has not answered: the last line of the person that was seen, no line of the player after it, from today or yesterday,
   // not a line of the offline voice (a reply asks back, and a talk of questions would never end). Returns {m, kind} or null.
-  function asked(s,id){
-    if(!(s.contacts&&s.contacts[id])||gone(s,id))return null;
-    const c=chat(s,id);let i=c.length-1;
-    for(;i>=0;i--){const m=c[i];if(m.who==='it')return null;if(m.who==='npc'&&m.source!=='past'&&isSeen(m))break}
-    if(i<0)return null;
-    const m=c[i];
-    if((m.day??-9)<s.day-1||/^reply/.test(m.source||''))return null;
-    const raw=[m.pl,m.us,m.text].filter(Boolean).join(' ');
-    if(!m.asks&&!/\?/.test(raw))return null;
-    return {m,kind:askKind(id,m)};
+  // The open lines of a person (an open matter, game-model 7.7): seen, the person's own (not a line of the past, not a reply of the offline voice), no
+  // line of It after it, from today or yesterday, its `until` not passed; it asks (EGO.matters.isMatter: `asks`, a question mark, an announcement that
+  // expects an answer, an invitation or plea) or it is plain news (any other line of 20 characters or more). Asking lines first, each group oldest first.
+  // -> [{m, kind}]; kind 'news' for plain news, 'invite' for an invitation without a question mark.
+  const INVITES=['jakby ktos chcial','jakbys chcial','if anyone wants','if you want','wpadnij','drop by','come by'];
+  const foldT=x=>String(x||'').toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g,'').replace(/ł/g,'l');
+  function openLines(s,id){
+    if(!(s.contacts&&s.contacts[id])||gone(s,id))return [];
+    const c=chat(s,id),now=(s.day||0)*1440+(s.minute||0),ask=[],news=[],M=EGO.matters;
+    for(let i=c.length-1;i>=0;i--){
+      const m=c[i];if(m.who==='it')break;
+      if(m.who!=='npc'||m.source==='past'||!isSeen(m)||/^reply/.test(m.source||''))continue;
+      if((m.day??-9)<s.day-1)break;
+      if(Number.isFinite(m.until)&&now>m.until)continue;
+      const raw=[m.pl,m.us,m.text].filter(Boolean).join(' '),q=/\?/.test(raw);
+      if(m.asks||q||(M&&M.isMatter(m))){
+        const kind=!m.asks&&!q&&INVITES.some(p=>foldT(raw).includes(p))?'invite':askKind(id,m);
+        ask.unshift({m,kind});
+      }else if(String(m.pl||m.text||m.us||'').trim().length>=20)news.unshift({m,kind:'news'});
+    }
+    return [...ask,...news];
   }
+  // The line EGO answers for a person: the oldest open asking line, else the oldest plain news. {m, kind} or null.
+  function asked(s,id){return openLines(s,id)[0]||null}
 
 /* ---------------------------------------------------------------- the legend (game-model 8.3a): It always inflates its past */
   const mates=(a,b)=>{const G=WORLD.GRAPH||{};if((G[a]||[]).includes(b))return true;
@@ -193,5 +206,5 @@ function setMode(s,m){if(!s||!MODES.includes(m))return mode(s);return SETTINGS.s
   }
 return {MODES,LOG_CAP,COOLDOWN,FINALE_DAY,OPEN,FILES,WARY,WATCH,PLANT_MAX,W,nowOf,warnedRec,warnOk,TH,susp,trust,gone,club,statusOf,online,store,mode,setMode,
   chat,isSeen,seenChat,unseenFrom,unseenPeople,weekMsg,weekMail,itAfter,today,acted,stuck,explicit,captured,heardLine,marekHi,marek,belief,toldOn,exchanged,listeners,clash,
-  mates,ledger,same,EXCL,liveValues,pitch,legendClash,endorser,bridge,formOf,asked,askKind,ASK_KINDS};
+  mates,ledger,same,EXCL,liveValues,pitch,legendClash,endorser,bridge,formOf,asked,openLines,askKind,ASK_KINDS};
 })();

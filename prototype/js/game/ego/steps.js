@@ -71,6 +71,17 @@ EGO.T.ANSWERS=(()=>{
         (n,ne,gen)=>[`Pytanie od ${gen} wisi bez odpowiedzi. Zamknij je jednym zdaniem.`,`A question from ${ne} hangs unanswered. Close it with one sentence.`],
         (n,ne)=>[`${n} czeka na twoje słowo. Powiedz cokolwiek, byle nic ważnego.`,`${ne} waits for your word. Say anything, as long as it is nothing important.`]]}
   };})();
+/* A short reaction to plain news of a person (a line that asks nothing; offers.js answers): no facts, no names, no promises. */
+EGO.T.NEWS={say:[['no proszę. dobrze, że piszesz','well, look at that. good that you write'],
+    ['brzmi nieźle. trzymam kciuki','sounds good. fingers crossed'],
+    ['o, fajnie. daj znać, jak wyszło','oh, nice. let me know how it went'],
+    ['ha, to ci się trafiło. no to powodzenia','ha, look at that. good luck then'],
+    ['dzięki, że mówisz. miło to czytać','thanks for telling me. nice to read'],
+    ['no to masz zajęcie. trzymaj się','well, that keeps you busy. take care'],
+    ['ciekawe. jakoś to będzie, zobaczysz','interesting. it will work out, you will see']],
+  hint:[(n,ne,gen,id)=>[`${n} opowiada o sobie. Kiwnij głową: to nic nie kosztuje, a zapamięta.`,`${ne} is telling you about ${EGO.T.g(id,'himself','herself')}. Nod: it costs nothing, and it will be remembered.`],
+    (n,ne)=>[`${n} dzieli się nowiną. Jedno ciepłe słowo. Ludzie lubią tych, którzy słuchają, i mówią im więcej.`,`${ne} shares some news. One warm word. People like those who listen, and tell them more.`],
+    (n,ne,gen)=>[`Nowina od ${gen}. Odpowiedz krótko i nic od siebie. Cisza wygląda na urazę.`,`News from ${ne}. Answer short and give nothing of yours. Silence looks like a grudge.`]]};
 EGO.S=(()=>{
 const {pname,form,pick,BRIDGES,ASK,ASKS,COMFORTS,EXITS,HEARDS,CHECKS,endorseLines}=EGO.T;
 const {trust,chat,stuck,captured,marek,bridge}=EGO.F;

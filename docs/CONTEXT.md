@@ -41,7 +41,7 @@ All paths are under `prototype/js`. Scripts are classic: each file adds globals,
 | Global | File | Owns |
 |---|---|---|
 | `BUS` | `kernel/bus.js` | Events: `emit`, `on`, `declare`, `log`. One envelope `{seq, at, kind, source, data}`; the saved log `state.log` |
-| `SESSION` | `kernel/session.js` | Game time by beats: the hold reasons, `beat`, `advance`, `closeDay`, `night`, `morning`, `fresh` (a new game), `onBeat` |
+| `SESSION` | `kernel/session.js` | Game time by beats: the hold reasons (`not-started`, `reckoning`, `boot`, `night`, a dialog id, `guide`, and `reply`: the clock waits for the words of a due reply, at most 20 beats), `beat`, `advance`, `closeDay`, `night`, `morning`, `fresh` (a new game), `onBeat` |
 | `SETTINGS` | `kernel/settings.js` | Every player choice in one table; `get`, `set`, `onChange` |
 | `CLOCK` | `clock.js` | The week as a queue of scheduled events in `state.queue`; `tick`, `wait`, `sleep`, `deliverDue`, the finale |
 | `TALK` | `game/talk.js` | The one place that adds a line to a chat (`add`), the source of every line, and "seen" (the dwell rule) |
@@ -107,6 +107,7 @@ A kind outside the list is an error in tests and a warning in the page. A part d
 3. The reply is made at the due minute: by the pump when a model is on, or by `CLOCK.deliverDue` on every way of moving time (a beat, Czekaj, the day's close, the night). `PIPE.turn` asks the model or the offline voice; the result goes through `WORLD.applyOps` and the line is added by `TALK_ORDER.say`.
 4. Other lines of that person (rows of the week, agenda lines, follow-ups) go through `TALK_ORDER.mayDeliver`: they wait for the reply, then for the spacing, and not while the player is typing to that person. A held line is announced once as `line.held`.
 5. A delivered line has `seenAt: null`. It is seen when its chat stands visible in a focused window for two beats (`line.seen`); EGO and the briefcase read only seen lines.
+6. A skip with a model on stops at the minute a reply is due (`CLOCK.wait` returns the interrupt `reply-due`), the `reply` hold keeps the clock there while presence runs, and the reply is stamped with its due minute; after 20 beats without words the offline voice answers.
 
 ### Tests
 

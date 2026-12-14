@@ -30,13 +30,22 @@ const {trust,W}=EGO.F;
   // A question about Marek is answered with the story of the files when the day wants it spread (the person is the next bridge), else with nothing binding.
   // what only Marek is asked (he asks for a view on his own week): the shared lines for an opinion are about a purchase
   const OWN_SAY={adam:{opinion:[['myślę, że coś się jeszcze ruszy. nie poddawaj się przed piątkiem','i think something will still move. do not give up before friday'],['szkoda, że tak wolno. ale tydzień jeszcze się nie skończył','a pity it is so slow. but the week is not over yet'],['trudno powiedzieć. ale wolę, żebyś się nie poddawał','hard to say. but i would rather you did not give up']]}};
+  // Plain news gets a short nod (EGO.T.NEWS): after every other answer, and at most NEWS_CAP nods sent by It in a game day.
+  const NEWS_CAP=2;
+  const newsToday=s=>{const T=new Set(EGO.T.NEWS.say.flat());let k=0;for(const id of Object.keys(s.chats||{}))for(const m of chat(s,id))if(m.who==='it'&&m.day===s.day&&T.has(m.text||m.pl||m.us))k++;return k};
   function answers(s){
-    const out=[],ids=['adam',...club()];
+    const out=[],late=[],ids=['adam',...club()];let room=-1;
     ids.forEach((id,ix)=>{
       const q=asked(s,id);
       if(!q)return;
+      if(q.kind==='news'&&(room<0?(room=NEWS_CAP-newsToday(s)):room)<=0)return;
       const [n,ne]=N(id),gen=form(id,'gen'),mid=q.m.id||q.m.week||('q'+ix);
       let kind=q.kind,say,hint,subject='answer:'+mid,side='angel';
+      if(kind==='news'){
+        say=EGO.T.NEWS.say;hint=pick(s,ix,EGO.T.NEWS.hint)(n,ne,gen,id);room--;
+        late.push(H('okazja:answer:'+id+':'+mid,'okazja',hint[0],hint[1],{who:id,side,act:{to:id,pl:say[0][0],en:say[0][1],alts:say,subject,kind}}));
+        return;
+      }
       if(kind==='check'){
         if(id==='robert'&&s.day===5&&weekMsg(s,'robert','w5_2010_robert')>=0)return;   // the warning step "ostrzezenie:check:robert" answers that one
         say=CHECKS;side='devil';
@@ -54,7 +63,7 @@ const {trust,W}=EGO.F;
       }
       out.push(H('okazja:answer:'+id+':'+mid,'okazja',hint[0],hint[1],{who:id,side,act:{to:id,pl:say[0][0],en:say[0][1],alts:say,subject,kind}}));
     });
-    return out;
+    return [...out,...late];
   }
   function openings(s){
     const out=[],m=marek(s),ex=explicit(s);
@@ -176,5 +185,5 @@ const {trust,W}=EGO.F;
     const [pl,en]=bank[ix.find(i=>!used.has(bank[i][0]))??ix[0]];
     return H('ocena:'+id+':'+w.n,'zegar',pl,en,{who:id,judge:id,noAct:true});
   }
-return {reading,openings,answers,clock:clockLine,praise,adviceLine,judge};
+return {reading,openings,answers,NEWS_CAP,clock:clockLine,praise,adviceLine,judge};
 })();

@@ -47,8 +47,8 @@ const BY=REPLY_ANSWERS.BY;
 for(const id of Object.keys(OWN))(BY[id]??={})['smalltalk.plain']=OWN[id];
 // the generic lines, for a person with none of their own: no slot
 const GENERIC={
- c:alts('no to spoko. u mnie bez rewelacji, dzien jak dzien|good then. nothing special here, a day like any other','to dobrze. ja jakos leci, nic nowego|good. i am getting by, nothing new','fajnie. u mnie po staremu|nice. the same old here','spoko. u mnie spokojnie, bez niespodzianek|good. calm here, no surprises'),
- p:alts('Cieszę się. U mnie bez niespodzianek, dzień jak co dzień.|Glad to hear it. No surprises here, a day like any other.','To dobrze. U mnie po staremu.|Good. The same old here.','Miło słyszeć. U mnie spokojnie.|Nice to hear. Calm here.','Dobrze, że spokojnie. U mnie podobnie.|Good that it is calm. Similar here.')
+ c:alts('no to spoko. u mnie bez rewelacji, dzien jak dzien|good then. nothing special here, a day like any other','to dobrze. ja jakos leci, nic nowego|good. i am getting by, nothing new','fajnie. u mnie po staremu|nice. the same old here','spoko. u mnie spokojnie, bez niespodzianek|good. calm here, no surprises','no to dobrze. u mnie zwyczajnie, nic sie nie dzieje|good then. ordinary here, nothing going on','fajnie. u mnie tak jak zawsze|nice. the same as always here'),
+ p:alts('Cieszę się. U mnie bez niespodzianek, dzień jak co dzień.|Glad to hear it. No surprises here, a day like any other.','To dobrze. U mnie po staremu.|Good. The same old here.','Miło słyszeć. U mnie spokojnie.|Nice to hear. Calm here.','Dobrze, że spokojnie. U mnie podobnie.|Good that it is calm. Similar here.','Cieszę się. U mnie zwyczajnie, bez zmian.|Glad to hear it. Ordinary here, no change.','To dobrze. U mnie wszystko po staremu.|Good. Everything as usual here.')
 };
 Object.assign(REPLY_ANSWERS.CELL['smalltalk.plain'],GENERIC);
 })();

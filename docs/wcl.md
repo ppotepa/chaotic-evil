@@ -29,10 +29,13 @@ WCL is a line-oriented text format, UTF-8, used in both directions between the e
 | `@THREAD` | a rumour thread: subject, predicate, who knows, heat | `@THREAD adam stole.files kn:tomek,piotr,marta heat:3` |
 | `@MEM` | the NPC's memory capsule (at most 240 characters) | `@MEM adam "blames the firm, does not suspect It; trusts Tom"` |
 | `@LAST` | the last messages with It, oldest first, speaker marked `<` (NPC) or `>` (It), with the day mark | `@LAST <adam d34 19:37 "have you heard anything about me?"` |
+| `@NEWS` | director only, up to two lines `@NEWS "<text>"` of at most 90 characters: the world log of the day (life steps, reversals, departures, exposures). The director frame also carries the `@LIFE` (real stage of every domain) and the `@IMG` of every person still in town | `@NEWS "adam work:2 why:fired.for_cause; reversal tomek"` |
 | `@TOWN` | director only: calendar, open threads, domains above stage 1 | `@TOWN d34 events:meeting_d56 threads:3` |
 | `@WHO` | reply only: name, age, home, work and how the person knows It (data-people.js, game language, at most 210 characters) | `@WHO robert name:"Robert" age:29 home:"Wierzbin, estate by the market square" work:"PC repair (a stall on the market square), the forum’s technical admin" knows_it:"Knows it from the forum, since last summer."` |
 | `@NOW` | reply only: place (`home.pc`, `home.away`, `work`, `out`, `bed`, `home`) from the presence routine, since, until, energy `low`/`mid`/`high` | `@NOW robert at:home.pc since:15:58 until:16:18 energy:high` |
 | `@CHAN` | reply only: channel `chat` or `mail`, minutes since It's last line, It's lines waiting | `@CHAN chat late:2 unread:1` |
+| `@IGNORED` | reply only: the person's latest line of the run that expects an answer (else the first line of the run), at most 120 characters, the days it has stood, and `settled:1` once It wrote after it | `@IGNORED robert what:"odpiszesz mi w koncu?" days:1` |
+| `@PLAN` | reply only: the engine's plan for the line: stance, how far the person concedes, what they want, steps left, exit. `late:stale` is added when It answers after the fact, so that the person remarks on it once ([time-model.md](time-model.md), 7a) | `@PLAN stance:open concede:some want:"a name" steps_left:2 exit:talk late:stale` |
 | `@OPEN` | reply only: who opened the talk (`it` or the person), why (the week event's motive, or `none`), day and time; optional `say:"<the line the person is about to send>"`, present when the person opens the talk with a line the engine already chose (the model voices that same news and adds nothing to it) | `@OPEN by:robert why:"he fixes PCs all week and plays on Saturday" day:1 15:45` |
 | `@GAP` | reply only: hours of silence before this talk (another day, or more than 3 hours) | `@GAP 20` |
 
@@ -59,6 +62,8 @@ Every operation is proposed. The engine executes it only if every rule in the *V
 | `NONE` | `NONE` | Valid answer of `classify`: the text contains no catalog claim. |
 
 The player's own name (`@WHO it:"…"`) is always a known name. A reply answer keeps at most 4 lines, by priority: `SAY`, then one outcome op (`AGREE`, `GIVE`, `PROMISE`, `END`), then `MEM`, then the rest.
+
+Every model call gets a verdict (`POST /api/dataset/verdict`, see [run-local.md](run-local.md)): `accepted` and `rejected` from the validator, `applied` (op names) and `dropped` (`{op, reason}`) from the engine, and `via`. `via` is `model` on the ordinary path and `rejected` when no line was accepted. The special paths: `mail` (`CLOCK.answerMail`: the `SAY` served as the text of the letter, or `dropped` holds `SAY` with reason `no_line`), `stale` (the answer came after the session it was asked in had ended; it is discarded and nothing is applied) and `dropped` (the presence job was thrown away by a reset or by the night's forced answer before the model's words were used; nothing is applied).
 
 Unknown operations, unknown ids, missing attributes and lines over their limit are rejected individually. A response with no accepted line triggers the fallback for that call.
 
@@ -159,7 +164,7 @@ Strings are quoted; a quote becomes `\"`, control characters become spaces and a
 
 ## WCL: planned records
 
-**Status:** proposal, not implemented. The records above are what the code speaks today. The planned records follow the design in [overmind-architecture.md](overmind-architecture.md) (sections 5 and 6), the ids in [world-vocabulary.md](world-vocabulary.md), the graph in [world-graph.md](world-graph.md) and the timing in [time-model.md](time-model.md).
+**Status:** proposal, not implemented, except where a record is marked as built. The records above (with `@IGNORED`, `@PLAN` with `late`, `@OPEN` with `say` and the director's `@LIFE`, `@IMG`, `@NEWS`) are what the code speaks today. The planned records follow the design in [overmind-architecture.md](overmind-architecture.md) (sections 5 and 6), the ids in [world-vocabulary.md](world-vocabulary.md), the graph in [world-graph.md](world-graph.md) and the timing in [time-model.md](time-model.md).
 
 ### Principles
 
@@ -186,6 +191,8 @@ The lexical rules of WCL today are unchanged (one record per line, quoted string
 ### New input records
 
 #### `@PLAN`
+
+The plan the code writes today has the shape in the first table (stance, concede, want, steps_left, exit, `late`). This is the planned form.
 
 ```
 @PLAN <npc> act:<act> stance:<stance> topic:<topic> tactic:<tactic> len:<len> [when:<when>] [reveal:<item>{,<item>}] [fx:<fx>{,<fx>}]
@@ -236,17 +243,17 @@ What the person already told It on the topic, newest first, at most 4 lines and 
 
 #### `@MATTER`
 
+Planned, not built. The code speaks `@IGNORED` and `@PLAN late:stale` (tables above).
+
 ```
 @MATTER <npc> "<the person's line>" since:d<day> HH:MM until:d<day> HH:MM state:open|lapsed
 ```
 
-What the person is waiting for from It. The line is at most 120 characters. It replaces `@IGNORED`, which names only the first line of a run, cut to 60 characters. `until` is the deadline of content ([time-model.md](time-model.md)); after it the state is `lapsed`.
-
-#### `@PLAN` attribute `late`
-
-`late:fresh|stale` is the engine's decision whether the person remarks that the answer came too late.
+What the person is waiting for from It. The line is at most 120 characters. It would replace `@IGNORED`. `until` is the deadline of content ([time-model.md](time-model.md)); after it the state is `lapsed`.
 
 #### Classify operations
+
+Planned, not built.
 
 - `PLEDGE it><npc> "<what It promised>" day:<n>`
 - `ANSWERS <npc> yes|no|dodge`: whether It's line answers the person's open matter, so that a matter is settled by an answer and not by any line.

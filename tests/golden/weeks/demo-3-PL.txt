@@ -6,34 +6,24 @@ d0 15:01 it>adam [it] {id=chat:adam:1 source=ego} jestem. mów
 d0 15:09 adam [npc] {week=w0_1945_adam source=reply.bank} no wiec tak. wywalili mnie z net-serwisu w czwartek. mam jeszcze troche plikow z firmy, czekam az odpisza co moge zatrzymac. moze elektrobud cos znajdzie, ide tam w poniedzialek
 d0 16:08 ania [npc] {week=ag0_960_ania source=agenda} wywolalam zdjecia z ostatniego spotkania, wyszly lepiej niz myslalam
 d0 16:09 it>adam [it] {id=chat:adam:3 source=ego} znam dyrektora w dużej firmie, mogę za tobą szepnąć słówko
-d0 16:09 it>ania [it] {id=chat:ania:1 source=ego} robiłem kiedyś okładki płyt dla wydawnictwa, mogę ci pokazać, jak się kadruje
-d0 16:09 it>ewa [it] {id=chat:ewa:0 source=ego} grałem kiedyś koncerty w dużych salach, z orkiestrą
-d0 16:09 it>jacek [it] {id=chat:jacek:0 source=ego} grałem kiedyś w zespole, mieliśmy trasę po całym kraju
-d0 16:09 it>kasia [it] {id=chat:kasia:0 source=ego} jeździłem kiedyś po całych Alpach, znam tam każdy szlak
-d0 16:09 it>marta [it] {id=chat:marta:0 source=ego} znam organizatorów festiwali, mogę kiedyś ściągnąć kogoś do klubu
-d0 16:09 it>piotr [it] {id=chat:piotr:0 source=ego} mój kumpel prowadzi hurtownię części, załatwię ci taniej
-d0 16:09 it>robert [it] {id=chat:robert:0 source=ego} grałem kiedyś w turniejach LAN, w finale z najlepszymi
-d0 16:16 ania [npc] {source=reply.bank} okladki plyt? to brzmi mocno. jak do tego doszlo?
+d0 16:09 it>ania [it] {id=chat:ania:1 source=ego} no proszę. dobrze, że piszesz
+d0 16:16 ania [npc] {source=reply.bank} ok, daj znac jak sie cos wyjasni
 d0 16:17 adam [npc] {source=reply.bank} serio? to by mi bardzo pomoglo. powiedz tylko, co mam zrobic
-d0 16:20 piotr [npc] {source=reply.bank} no no, niezle. u mnie teraz najwazniejsze jest jedno: czesci i fuchy
-d0 16:26 robert [npc] {source=reply.bank} turnieje lan? akurat. pokaz mi to kiedys
-d0 16:31 marta [npc] {source=reply.bank} Miło słyszeć. A ja ostatnio myślę głównie o pomocy w klubie.
-d0 16:37 kasia [npc] {source=reply.bank} Miło słyszeć. A ja ostatnio myślę głównie o czystych rachunkach.
 d0 17:30 piotr [npc] {week=w0_1730_piotr source=week} znalazlem na aukcji stara karte dzwiekowa, 15 zl. biore? :P
-d0 18:33 it>adam [it] {id=chat:adam:5 source=ego} jakbyś gadał z Robertem, wspomnij mu, że znam dyrektora w dużej firmie. dobra?
-d0 18:33 it>piotr [it] {id=chat:piotr:3 source=ego} moim zdaniem warto. ale to twoja decyzja
-d0 18:41 adam [npc] {source=reply.bank} jasne, powiem Robertowi, co o tobie mysle
-d0 18:41 it>ania [it] {id=chat:ania:3 source=ego} jak spotkasz Jacka, powiedz mu przy okazji, że robiłem okładki płyt dla wydawnictwa
-d0 18:43 it>kasia [it] {id=chat:kasia:2 source=ego} proszę, wspomnij Marcie, że jeździłem po całych Alpach
-d0 18:43 it>marta [it] {id=chat:marta:2 source=ego} gdybyś miała okazję, powiedz Ani, że znam organizatorów festiwali. byłbym wdzięczny
-d0 18:43 piotr [npc] {source=reply.bank} dobra, biore. dzieki
-d0 18:47 ania [npc] {source=reply.bank} jasne, powiem Jackowi, co o tobie mysle
-d0 19:04 kasia [npc] {source=reply.bank} Znam Martę, ale nie wiem, czy to dobry pomysł.
-d0 19:11 marta [npc] {source=reply.bank} Oczywiście, powiem Ani, co o Tobie myślę.
-d0 19:19 marta [npc] {week=w0_1910_marta source=week} Rezerwacja sali 2 na jesień potwierdzona. W piątek 8.09 o 18:00 spotkanie, wpadniesz?
+d0 17:31 it>ania [it] {id=chat:ania:3 source=ego} robiłem kiedyś okładki płyt dla wydawnictwa, mogę ci pokazać, jak się kadruje
+d0 17:37 it>adam [it] {id=chat:adam:5 source=ego} jak spotkasz Piotra, powiedz mu przy okazji, że znam dyrektora w dużej firmie
+d0 17:37 ania [npc] {source=reply.bank} okladki plyt? to brzmi mocno. jak do tego doszlo?
+d0 17:37 it>piotr [it] {id=chat:piotr:1 source=ego} moim zdaniem warto. ale to twoja decyzja
+d0 17:45 adam [npc] {source=reply.bank} jasne, powiem Piotrowi, co o tobie mysle
+d0 17:48 piotr [npc] {source=reply.bank} ok, kupuje. najwyzej polezy w garazu
+d0 18:33 it>piotr [it] {id=chat:piotr:3 source=ego} mój kumpel prowadzi hurtownię części, załatwię ci taniej
+d0 18:43 piotr [npc] {source=reply.bank} hehe, no prosze. u mnie teraz najwazniejsze jest jedno: czesci i fuchy
+d0 19:10 marta [npc] {week=w0_1910_marta source=week} Hej, rezerwacja sali 2 na jesień potwierdzona. W piątek 8.09 o 18:00 spotkanie, wpadniesz?
+d0 19:10 it>marta [it] {id=chat:marta:1 source=ego} pewnie, wpadnę. daj znać, gdyby coś się zmieniło
+d0 19:17 marta [npc] {source=reply.bank} Cieszę się, że przyjdziesz. Do zobaczenia.
 d0 20:15 ania [npc] {week=w0_2015_ania source=week} robilam zdjecia z ostatniego spotkania, fajnie wyszly. wrzuce na forum jak sie wyspie :)
-d0 21:21 ewa [npc] {source=reply.bank} No proszę, koncerty w dużych salach. Zaskoczyłeś mnie.
-d0 22:06 jacek [npc] {source=reply.bank} zespol i trasa po kraju? akurat. pokaz mi to kiedys
+d0 20:15 it>marta [it] {id=chat:marta:3 source=ego} znam organizatorów festiwali, mogę kiedyś ściągnąć kogoś do klubu
+d0 20:23 marta [npc] {source=reply.bank} No popatrz. Chętniej porozmawiam o pomocy w klubie.
 d0 22:11 ania [npc] {week=ag0_1320_ania offline=true source=agenda} cisza dzisiaj, az dziwnie. u ciebie tez?
 d0 23:10 tomek [npc] {week=w0_2310_tomek offline=true source=week} przerwa na zmianie, nuda. co tam u ciebie?
 d1 15:00 adam [npc] {ladder=rift source=trace} w domu zaczeli pytac o tej sprawie. nie wiem skad, ale juz nie jest spokojnie
@@ -41,99 +31,136 @@ d1 15:08 adam [npc] {ladder=confront source=trace} ktos to rozniosl. ta sprawa. 
 d1 15:16 adam [npc] {week=w1_1510_adam source=week} sobota i cisza. przegladam ogloszenia o prace, nic sensownego. jakbys cos slyszal, daj znac, dobra?
 d1 15:16 it>adam [it] {id=chat:adam:10 source=ego} trzymaj się. jestem z tobą, jakbyś czegoś potrzebował, pisz
 d1 15:16 it>ania [it] {id=chat:ania:7 source=ego} u mnie spokojnie, trochę pracy, trochę netu. a u ciebie?
-d1 15:16 it>marta [it] {id=chat:marta:5 source=ego} pewnie, wpadnę. daj znać, gdyby coś się zmieniło
-d1 15:16 it>tomek [it] {id=chat:tomek:1 source=ego} po staremu. nic, o czym warto pisać. a co u ciebie?
-d1 15:24 adam [npc] {source=reply.bank} dzieki, doceniam. jakos to bedzie
-d1 15:24 it>piotr [it] {id=chat:piotr:5 source=ego} gdyby Robert pytał o mnie, powtórz mu, że mój kumpel prowadzi hurtownię części
-d1 15:25 marta [npc] {source=reply.bank} Trochę to trwało. Świetnie, będzie nam raźniej.
-d1 15:27 tomek [npc] {source=reply.bank} to juz nieaktualne, ale dzieki. fajnie. u mnie nic nowego, po zmianie piwo, moze jakis mecz
+d1 15:24 adam [npc] {source=reply.bank} dzieki, to naprawde mile
 d1 15:45 robert [npc] {week=w1_1545_robert source=week} gram wieczorem w heroes III, jakby ktos chcial :P
-d1 15:48 piotr [npc] {source=reply.bank} jasne, powiem Robertowi, co o tobie mysle
-d1 16:49 it>marta [it] {id=chat:marta:7 source=ego} w Warszawie organizowałem imprezy dla stu osób
-d1 16:57 marta [npc] {source=reply.bank} No proszę, nieźle. Mnie teraz zajmuje głównie jedno: pomoc w klubie.
+d1 15:46 it>robert [it] {id=chat:robert:1 source=ego} tak, jestem za. do zobaczenia
+d1 15:54 robert [npc] {source=reply.bank} ok, daj znac jak sie cos wyjasni
+d1 16:55 it>marta [it] {id=chat:marta:5 source=ego} w Warszawie organizowałem imprezy dla stu osób
+d1 17:03 marta [npc] {source=reply.bank} No proszę, nieźle. Mnie teraz zajmuje głównie jedno: pomoc w klubie.
+d1 18:10 it>robert [it] {id=chat:robert:3 source=ego} grałem kiedyś w turniejach LAN, w finale z najlepszymi
+d1 18:19 robert [npc] {source=reply.bank} turnieje lan? akurat. pokaz mi to kiedys
 d1 18:30 ewa [npc] {week=w1_1830_ewa source=week} Tata chce przestawić kanapę i oczywiście czeka, aż wrócę. Sobota w domu kultury była długa.
+d1 18:31 it>ewa [it] {id=chat:ewa:1 source=ego} brzmi nieźle. trzymam kciuki
+d1 18:31 it>tomek [it] {id=chat:tomek:1 source=ego} jeździłem kiedyś w rajdach samochodowych, jako pilot
+d1 18:41 tomek [npc] {source=reply.bank} to juz nieaktualne, ale dzieki. rajdy samochodowe? akurat. pokaz mi to kiedys
+d1 18:44 ewa [npc] {source=reply.bank} Rozumiem, wrócę do tego.
+d1 19:44 it>ewa [it] {id=chat:ewa:3 source=ego} grałem kiedyś koncerty w dużych salach, z orkiestrą
+d1 19:44 it>piotr [it] {id=chat:piotr:5 source=ego} jakbyś gadał z Anią, wspomnij jej, że mój kumpel prowadzi hurtownię części. dobra?
+d1 19:58 ewa [npc] {source=reply.bank} Koncerty w dużych salach, tak? Opowiedz więcej, to ciekawe.
+d1 20:15 piotr [npc] {source=reply.bank} dobra, pogadam z Ania
+d1 20:16 ania [npc] {source=reply.bank} o, zyjesz. to dobrze :) ja siedze nad zdjeciami ze spotkania i wybieram te najlepsze
 d1 20:20 tomek [npc] {week=w1_2020_tomek source=week} bielak z kadr pyta mnie o przekazanie projektow z lipca. nie wiem co mam mu powiedziec
 d1 20:40 kasia [npc] {week=w1_2040_kasia source=week} Mąż wrócił na weekend, więc dziś spokojnie. A składki: brakuje jeszcze 120 zł od kilku osób.
-d1 20:41 ania [npc] {source=reply.bank} o, zyjesz. to dobrze :) ja siedze nad zdjeciami ze spotkania i wybieram te najlepsze
+d1 20:40 it>kasia [it] {id=chat:kasia:1 source=ego} o, fajnie. daj znać, jak wyszło
+d1 20:51 kasia [npc] {source=reply.bank} Jasne, zobaczymy.
+d1 21:52 it>kasia [it] {id=chat:kasia:3 source=ego} w Warszawie mieszkałem przy samym parku
+d1 22:02 kasia [npc] {source=reply.bank} No proszę, mieszkanie przy parku w Warszawie. Zaskoczyłeś mnie.
 d1 22:11 adam [npc] {week=ag1_1320_adam source=agenda} przegladam ogloszenia w kurierze. moze cos sie trafi
+d1 23:06 it>jacek [it] {id=chat:jacek:0 source=ego} grałem kiedyś w zespole, mieliśmy trasę po całym kraju
 d1 23:06 robert [npc] {week=ag1_1380_robert source=agenda} slyszales o Marku? Tomek mi cos mowil i nie wiem, co o tym myslec
-d1 23:06 it>robert [it] {id=chat:robert:4 source=ego} nie wiem nic pewnego. ludzie gadają, ale nie chcę powtarzać
-d1 23:16 robert [npc] {source=reply.bank} spoko, nie ciagne cie za jezyk. ludzie gadaja i tyle
+d1 23:13 jacek [npc] {source=reply.bank} no no. ciekawe, ale jakos trudno mi uwierzyc
 d2 15:00 ania [npc] {ladder=cutoff source=trace} dzwonie do Marka i nic. nie odbiera i nie oddzwania
-d2 15:03 it>adam [it] {id=chat:adam:13 source=ego} jak robiłem w Warszawie, to takich jak ty brali od ręki
-d2 15:11 adam [npc] {source=reply.bank} o, zyjesz. warszawa, tak? opowiedz wiecej, bo ciekawe
+d2 15:04 it>adam [it] {id=chat:adam:13 source=ego} ha, to ci się trafiło. no to powodzenia
+d2 15:04 it>ania [it] {id=chat:ania:10 source=ego} dzięki, że mówisz. miło to czytać
+d2 15:04 it>piotr [it] {id=chat:piotr:7 source=ego} przy okazji powiedz Ani, że mój kumpel prowadzi hurtownię części. bez presji
+d2 15:04 it>robert [it] {id=chat:robert:6 source=ego} nie wiem nic pewnego. ludzie gadają, ale nie chcę powtarzać
+d2 15:04 it>tomek [it] {id=chat:tomek:4 source=ego} dobra, zobaczymy, co z tego wyjdzie
+d2 15:10 ania [npc] {source=reply.bank} spoko, nie ciagne cie za jezyk. ludzie gadaja i tyle
+d2 15:12 adam [npc] {source=reply.bank} o, zyjesz. spoko, nie spiesze cie
+d2 15:13 robert [npc] {source=reply.bank} no, wreszcie. spoko. wole nie wchodzic w plotki
+d2 15:14 tomek [npc] {source=reply.bank} myslalem, ze juz nie odpiszesz. no dobra, wroce do tego
+d2 15:36 piotr [npc] {source=reply.bank} jasne, powiem Ani, co o tobie mysle
 d2 18:12 adam [npc] {week=ag2_1080_adam source=agenda} posprzatalem wreszcie piwnice, same stare plyty glowne
 d2 20:10 ewa [npc] {week=ag2_1200_ewa source=agenda} U niego w domu chyba coś nie tak. Wiesz coś o Marku?
-d2 20:11 it>ewa [it] {id=chat:ewa:4 source=ego} słyszałem różne rzeczy, żadnej pewnej. wolę nie zgadywać
-d2 20:22 ewa [npc] {source=reply.bank} Mógłbyś chociaż powiedzieć, od kogo coś usłyszałeś? Tylko z ciekawości.
+d2 20:11 it>ewa [it] {id=chat:ewa:6 source=ego} słyszałem różne rzeczy, żadnej pewnej. wolę nie zgadywać
+d2 20:22 ewa [npc] {source=reply.bank} Dobrze, nie będę pytać więcej. Po prostu nie dawało mi to spokoju.
 d2 20:40 kasia [npc] {week=w2_2040_kasia source=week} Kupiłam mamie leki w dyżurnej aptece, wszystko OK. A ty co robisz?
-d2 20:41 it>kasia [it] {id=chat:kasia:6 source=ego} dobrze, tylko dzień był długi. a ty jak?
+d2 20:40 it>kasia [it] {id=chat:kasia:6 source=ego} po staremu. nic, o czym warto pisać. a co u ciebie?
 d2 20:45 marta [npc] {week=w2_2045_marta source=week} Jutro szkoła od rana. W piątek na spotkaniu pogadamy wszyscy, już się cieszę.
-d2 20:52 kasia [npc] {source=reply.bank} Miło słyszeć. Mąż wraca na weekendy, więc w tygodniu jest u mnie cicho, ale mam rachunki do pilnowania.
+d2 20:46 it>marta [it] {id=chat:marta:8 source=ego} tak, jestem. miałem chwilę przerwy
+d2 20:50 kasia [npc] {source=reply.bank} Miło słyszeć. Mąż wraca na weekendy, więc w tygodniu jest u mnie cicho, ale mam rachunki do pilnowania.
+d2 20:54 marta [npc] {source=reply.bank} W szkole urwanie głowy, a po południu klub. Chciałam tylko, żeby ktoś wiedział, że ostatnio nie nadążam.
 d2 21:03 piotr [npc] {week=ag2_1260_piotr source=agenda} co wlasciwie wiesz o Marku? rozne rzeczy do mnie dochodza
-d2 21:04 it>piotr [it] {id=chat:piotr:8 source=ego} tyle co ty. jak coś usłyszę, dam znać
-d2 21:15 piotr [npc] {source=reply.bank} spoko. wole nie wchodzic w plotki
-d2 21:56 jacek [npc] {week=ig2_jacek source=followup} odpiszesz kiedys?
-d2 21:56 it>jacek [it] {id=chat:jacek:3 source=ego} tak, jestem. miałem chwilę przerwy
-d2 22:03 jacek [npc] {source=reply.bank} ludzie w watkach o piatku skacza sobie do gardel. musze to ciagle moderowac
+d2 21:03 it>piotr [it] {id=chat:piotr:10 source=ego} tyle co ty. jak coś usłyszę, dam znać
+d2 21:13 piotr [npc] {source=reply.bank} a mozesz chociaz powiedziec, od kogo cos slyszales? tak z ciekawosci
 d2 22:10 ania [npc] {week=w2_2210_ania source=week} mama kazala mi sprzatac, ucieklam na chwile. nudy w niedziele
-d2 22:11 jacek [npc] {week=w2_2210_jacek source=week} mam wolne do poniedzialku, wiec sprzatam forum: skasowalem 40 spamow z weekendu
-d3 15:10 adam [npc] {week=ag3_900_adam source=agenda} nikt nie oddzwania, nie mam roboty, a teraz jeszcze to. masz chwile?
-d3 15:11 it>adam [it] {id=chat:adam:17 source=ego} przepraszam, byłem zajęty. już jestem
-d3 15:19 adam [npc] {source=reply.bank} w domu pytaja, co dalej, a ja nie mam odpowiedzi. tobie moge to powiedziec
+d2 22:10 jacek [npc] {week=w2_2210_jacek source=week} mam wolne do poniedzialku, wiec sprzatam forum: skasowalem 40 spamow z weekendu
+d3 15:03 it>adam [it] {id=chat:adam:16 source=ego} no to masz zajęcie. trzymaj się
+d3 15:03 it>ania [it] {id=chat:ania:13 source=ego} ciekawe. jakoś to będzie, zobaczysz
+d3 15:09 ania [npc] {source=reply.bank} dlugo to trwalo. no dobra, wroce do tego
+d3 15:11 adam [npc] {source=reply.bank} no, wreszcie. dobra, nie ciagne tematu
 d3 18:00 ania [npc] {week=w3_1800_ania source=week} mam kolokwium we wtorek, ucze sie, nie pisz za duzo :P
 d3 19:10 marta [npc] {week=w3_1910_marta source=week} Odebrałam od Ewy klucz, w piątek zaczynamy punktualnie o 18.
 d3 22:25 tomek [npc] {week=w3_2225_tomek source=week} nowy brygadzista na zmianie, ciezko. u ciebie spokojnie?
-d3 22:26 it>tomek [it] {id=chat:tomek:5 source=ego} jakoś leci. nic nowego. a u ciebie?
-d3 22:37 tomek [npc] {source=reply.bank} no to spoko. u mnie zmiana w net-serwis, klienci, kawa z automatu. potem spanie
+d3 22:26 it>tomek [it] {id=chat:tomek:7 source=ego} dobrze, tylko dzień był długi. a ty jak?
+d3 22:37 tomek [npc] {source=reply.bank} fajnie. u mnie nic nowego, po zmianie piwo, moze jakis mecz
+d4 15:00 it>ania [it] {id=chat:ania:16 source=ego} o, fajnie. daj znać, jak wyszło
+d4 15:00 it>marta [it] {id=chat:marta:11 source=ego} no proszę. dobrze, że piszesz
+d4 15:06 ania [npc] {source=reply.bank} dlugo to trwalo. spoko, nie spiesze cie
+d4 15:36 marta [npc] {source=reply.bank} Wreszcie odpowiedź. Dobrze, daj znać, gdy się to wyjaśni.
 d4 15:40 adam [npc] {week=w4_1540_adam source=week} moge cos napisac? nie wiem do kogo sie zwrocic. nikt nie oddzwania, a mam jeszcze te pliki z firmy. potrzebuje pracy, zwyczajnej
-d4 15:41 it>adam [it] {id=chat:adam:20 source=ego} Robert z warsztatu przy rynku szuka kogoś do napraw. napisz do niego jutro, powołaj się na mnie. jak byłem kierownikiem, brałem takich od ręki
-d4 15:49 adam [npc] {source=reply.bank} hm, brzmi sensownie. daj mi dzien, zanim sie odezwe
+d4 15:41 it>adam [it] {id=chat:adam:19 source=ego} Robert z warsztatu przy rynku szuka kogoś do napraw. napisz do niego jutro, powołaj się na mnie. jak byłem kierownikiem, brałem takich od ręki
+d4 15:49 adam [npc] {source=reply.bank} dzieki za kontakt. u mnie teraz najwazniejsze jest jedno: praca
 d4 19:10 piotr [npc] {week=w4_1910_piotr source=week} mam ochote odpalic stary komputer z tej karty. wpadnij do garazu jak bedziesz mial czas
+d4 19:11 it>piotr [it] {id=chat:piotr:13 source=ego} wpadnę, jeśli dam radę. wolę być tam, gdzie są wszyscy
+d4 19:22 piotr [npc] {source=reply.bank} ok, to czekam na wiesci
 d4 19:40 kasia [npc] {week=w4_1940_kasia source=week} Ludzie płacą składki, brakuje już tylko 60 zł. Dzięki za wcześniejsze przypomnienie.
 d4 20:09 marta [npc] {week=ag4_1200_marta source=agenda} Wiesz coś o Marku? Chcę sprawdzić, zanim w to uwierzę
-d4 20:10 it>marta [it] {id=chat:marta:12 source=ego} plotki słyszałem, ale nic pewnego. nie będę zgadywać
-d4 20:18 marta [npc] {source=reply.bank} W porządku. Jeśli coś się wyjaśni, daj znać.
+d4 20:10 it>marta [it] {id=chat:marta:14 source=ego} plotki słyszałem, ale nic pewnego. nie będę zgadywać
+d4 20:18 marta [npc] {source=reply.bank} Dziękuję za szczerość. Nie będę dalej drążyć.
 d4 21:40 ewa [npc] {week=w4_2140_ewa source=week} Taka cisza w domu kultury, wszyscy ucichli przed piątkiem. A ja tylko liczę krzesła.
+d5 15:01 it>ewa [it] {id=chat:ewa:9 source=ego} ha, to ci się trafiło. no to powodzenia
+d5 15:01 it>kasia [it] {id=chat:kasia:9 source=ego} brzmi nieźle. trzymam kciuki
+d5 15:23 kasia [npc] {source=reply.bank} Wreszcie odpowiedź. Dobrze, poczekam na wieści.
 d5 15:45 piotr [npc] {week=w5_1545_piotr source=week} Marek cos cichy ostatnio. wiesz co u niego?
-d5 15:46 it>piotr [it] {id=chat:piotr:12 source=ego} wiem tyle, że ludzie gadają. resztę zostawiam sobie
-d5 15:57 piotr [npc] {source=reply.bank} dobra, nie bede drazyl
-d5 16:07 adam [npc] {week=ag5_960_adam source=agenda} ostatnio wszystko mi sie wali. pogadamy?
-d5 16:07 it>adam [it] {id=chat:adam:23 source=ego} hej, jestem. co tam?
-d5 16:15 adam [npc] {source=reply.bank} dzieki, ze odpisales. nie mam roboty, nikt nie oddzwania. musialem komus to powiedziec
+d5 15:45 it>piotr [it] {id=chat:piotr:16 source=ego} wiem tyle, że ludzie gadają. resztę zostawiam sobie
+d5 15:55 piotr [npc] {source=reply.bank} no dobra, tak tylko pytam
 d5 19:30 ania [npc] {week=w5_1930_ania source=week} po kolokwium: chyba dobrze poszlo! idziemy z dziewczynami na pizze
 d5 19:40 kasia [npc] {week=w5_1940_kasia source=week} Słyszałam od Haliny na schodach coś o Marku. Prawda to?
-d5 19:40 it>kasia [it] {id=chat:kasia:10 source=ego} słyszałem to na mieście, nie pamiętam od kogo ani kiedy
-d5 19:51 kasia [npc] {source=reply.bank} Rozumiem. Bez pewnego źródła nie będę tego powtarzać.
+d5 19:40 it>kasia [it] {id=chat:kasia:12 source=ego} słyszałem to na mieście, nie pamiętam od kogo ani kiedy
+d5 19:51 kasia [npc] {source=reply.bank} Dobrze. To mi wystarczy, nie będę więcej pytać.
 d5 21:10 adam [npc] {week=w5_2110_adam source=week} dzwonie po ogloszeniach, nic z tego. wolalbym zeby sie cos ruszylo przed piatkiem. co o tym myslisz?
+d5 21:11 it>adam [it] {id=chat:adam:22 source=ego} myślę, że coś się jeszcze ruszy. nie poddawaj się przed piątkiem
+d5 21:19 adam [npc] {source=reply.bank} no to jest jakis punkt zaczepienia. dzieki
+d5 21:19 ewa [npc] {source=reply.bank} Trochę to trwało. W porządku, nie będę Cię ponaglać.
 d5 22:20 marta [npc] {week=w5_2220_marta source=week} Jutro wieczorem przygotowuję salkę. W piątek ważny dzień dla klubu.
 d5 22:25 tomek [npc] {week=w5_2225_tomek source=week} ludzie w firmie gadaja juz o tym, co mi mowiles o Marku i tych plikach. rozeszlo sie szybko
-d6 15:01 it>adam [it] {id=chat:adam:26 source=ego} myślę, że coś się jeszcze ruszy. nie poddawaj się przed piątkiem
-d6 15:09 adam [npc] {source=reply.bank} no, wreszcie. dobra, to mnie przekonuje. dzieki
-d6 15:17 adam [npc] {week=w6_1515_adam source=week} jutro klub, nie wiem czy isc. chyba nie mam z kim gadac
+d6 15:00 it>ania [it] {id=chat:ania:19 source=ego} no to masz zajęcie. trzymaj się
+d6 15:00 it>marta [it] {id=chat:marta:17 source=ego} dzięki, że mówisz. miło to czytać
+d6 15:07 ania [npc] {source=reply.bank} o, zyjesz. dobra. jak cos bedzie, to napisz
+d6 15:15 adam [npc] {week=w6_1515_adam source=week} jutro klub, nie wiem czy isc. chyba nie mam z kim gadac
+d6 15:16 it>adam [it] {id=chat:adam:25 source=ego} trzymaj się. jakbyś czegoś potrzebował, pisz, ja tam będę. w Warszawie gorsze zebrania przeżyłem
+d6 15:24 adam [npc] {source=reply.bank} mile z twojej strony. mnie teraz zajmuje glownie jedno: praca
+d6 15:30 marta [npc] {source=reply.bank} Wreszcie odpowiedź. W porządku, nie będę ciągnąć tematu.
 d6 19:40 kasia [npc] {week=w6_1940_kasia source=week} Mam gotowe rozliczenie składek na jutro. Nie zapomnij wziąć własnych 20 zł :)
 d6 20:50 robert [npc] {week=w6_2050_robert source=week} robie dla klubu strone z tematami spotkania, zerknij jak wejdziesz na forum
+d6 20:50 it>robert [it] {id=chat:robert:9 source=ego} rozumiem. wrócę do tego, jak będę wiedział więcej
+d6 20:59 robert [npc] {source=reply.bank} spoko, nie spiesze cie
 d6 21:10 ewa [npc] {week=w6_2110_ewa source=week} Sala przygotowana, krzesła rozstawione. Tata pyta, czy może przyjść, ale wolałabym nie :P
 d6 22:15 ania [npc] {week=w6_2215_ania source=week} wezme aparat, zrobie zdjecia z jutra. moze pierwsze od lata :)
 d6 22:25 tomek [npc] {week=w6_2225_tomek source=week} jutro mam wolne po zmianie, moze wpadne na klub. nie lubie tych spotkan, ale ok
 d6 00:06 jacek [npc] {week=ag6_1440_jacek source=agenda} slyszales o Marku? Tomek mi cos mowil i nie wiem, co o tym myslec
-d6 00:07 it>jacek [it] {id=chat:jacek:7 source=ego} nie mam nic pewnego, więc wolę milczeć
-d6 00:14 jacek [npc] {source=reply.bank} ok, rozumiem. wolalem zapytac, niz zgadywac
-d7 15:01 it>adam [it] {id=chat:adam:29 source=ego} trzymaj się. jakbyś czegoś potrzebował, pisz, ja tam będę. w Warszawie gorsze zebrania przeżyłem
-d7 15:09 adam [npc] {source=reply.bank} myslalem, ze juz nie odpiszesz. dzieki za dobre slowo. pogadalbym raczej o jakiejs robocie
+d6 00:07 it>jacek [it] {id=chat:jacek:4 source=ego} nie mam nic pewnego, więc wolę milczeć
+d6 00:14 jacek [npc] {source=reply.bank} dobra, nie pytam wiecej. po prostu nie dawalo mi to spokoju
+d7 15:00 it>ania [it] {id=chat:ania:22 source=ego} brzmi nieźle. trzymam kciuki
+d7 15:00 it>kasia [it] {id=chat:kasia:15 source=ego} ciekawe. jakoś to będzie, zobaczysz
+d7 15:06 ania [npc] {source=reply.bank} no, wreszcie. jasne, zobaczymy
+d7 15:37 kasia [npc] {source=reply.bank} Wreszcie odpowiedź. W porządku, nie będę ciągnąć tematu.
 d7 15:40 marta [npc] {week=w7_1540_marta source=week} Pamiętasz o 18? Mamy kawę i ciasto od Ewy.
-d7 15:40 it>marta [it] {id=chat:marta:16 source=ego} tak, jestem za. do zobaczenia
-d7 15:48 marta [npc] {source=reply.bank} Świetnie, będzie nam raźniej.
+d7 15:40 it>marta [it] {id=chat:marta:20 source=ego} jasne, postaram się być
+d7 15:48 marta [npc] {source=reply.bank} Cieszę się. Wpiszę Cię na listę.
 d7 16:10 piotr [npc] {week=w7_1610_piotr source=week} biore ze soba zasilacz z garazu, moze sie przyda. do zobaczenia
 d7 17:00 jacek [npc] {week=w7_1700_jacek source=week} mam wolne, wpadne. wezme pendrive z archiwum forum, jakby ktos chcial
+d7 17:00 it>jacek [it] {id=chat:jacek:7 source=ego} wchodzę w to. daj tylko znać, o której
+d7 17:07 jacek [npc] {source=reply.bank} jasne, zobaczymy
 d7 17:50 ewa [npc] {week=w7_1750_ewa source=week} Otwieram salę, wchodźcie. Pani sekretarka przyniosła klucze ;)
 
 ## mail
-d0 16:09 from=It → Tomek to=tomek Rozmowa
 d0 16:09 from=It → Ania to=ania Rozmowa
+d0 17:31 from=It → Tomek to=tomek Rozmowa
 d0 18:33 from=ania to=it Re: Rozmowa
 d0 18:50 from=club to=it Spotkanie klubu 8.09, program
-d0 22:10 from=tomek to=it Re: Rozmowa
+d0 22:12 from=tomek to=it Re: Rozmowa
 d1 17:10 from=hall to=it Rezerwacja sali 2
 d2 17:00 from=club to=it Składki za wrzesień
 d3 15:00 from=firm to=it Prośba o informacje
@@ -156,146 +183,172 @@ d0 16:08 czytaj:ania:l3 read ania
 d0 16:09 okazja:capture capture adam
 d0 16:09 okazja:boast:adam say adam
 d0 16:09 okazja:plant:ania send_capture ania
-d0 16:09 okazja:plant:tomek send_capture tomek
-d0 16:09 okazja:boast:ania say ania
-d0 16:09 okazja:boast:piotr say piotr
-d0 16:09 okazja:boast:marta say marta
-d0 16:09 okazja:boast:robert say robert
-d0 16:09 okazja:boast:kasia say kasia
-d0 16:09 okazja:boast:ewa say ewa
-d0 16:09 okazja:boast:jacek say jacek
+d0 16:09 okazja:answer:ania:l3 say ania
 d0 16:16 czytaj:ania:l4 read ania
-d0 16:20 czytaj:adam:l5 read adam
-d0 16:26 czytaj:robert:l7 read robert
-d0 16:31 czytaj:marta:l8 read marta
-d0 16:37 czytaj:piotr:l6 read piotr
-d0 17:30 czytaj:piotr:l10 read piotr
-d0 17:31 czytaj:kasia:l9 read kasia
-d0 18:32 okazja:forma:praise wait 
-d0 18:33 okazja:answer:piotr:l10 say piotr
-d0 18:33 okazja:endorse:adam+robert say adam
-d0 18:41 okazja:endorse:ania+jacek say ania
-d0 18:43 okazja:endorse:marta+ania say marta
-d0 18:43 okazja:endorse:kasia+marta say kasia
-d0 19:04 czytaj:kasia:l14 read kasia
-d0 19:11 czytaj:marta:l15 read marta
+d0 17:17 czytaj:adam:l5 read adam
+d0 17:30 czytaj:piotr:l6 read piotr
+d0 17:31 okazja:boast:ania say ania
+d0 17:31 okazja:plant:tomek send_capture tomek
+d0 17:31 okazja:forma:praise wait 
+d0 17:37 okazja:answer:piotr:l6 say piotr
+d0 17:37 okazja:endorse:adam+piotr say adam
+d0 17:48 czytaj:piotr:l9 read piotr
+d0 18:33 okazja:boast:piotr say piotr
+d0 19:10 czytaj:marta:l11 read marta
+d0 19:10 okazja:answer:marta:l11 say marta
+d0 19:17 czytaj:marta:l12 read marta
+d0 20:15 okazja:boast:marta say marta
 d0 20:15 zegar:online:late open chat
 d0 20:15 zegar:evening sleep 
-d1 15:01 czytaj:adam:l11 read adam
-d1 15:01 czytaj:ania:l13 read ania
-d1 15:02 czytaj:piotr:l12 read piotr
-d1 15:03 czytaj:tomek:l21 read tomek
-d1 15:03 czytaj:ewa:l18 read ewa
-d1 15:04 czytaj:jacek:l19 read jacek
-d1 15:05 lekcja:profile open tomek
-d1 15:05 okazja:forma:praise wait 
-d1 15:16 czytaj:adam:l23 read adam
+d1 15:01 czytaj:adam:l8 read adam
+d1 15:02 czytaj:ania:l7 read ania
+d1 15:02 czytaj:piotr:l10 read piotr
+d1 15:03 czytaj:tomek:l16 read tomek
+d1 15:04 lekcja:profile open tomek
+d1 15:04 okazja:forma:praise wait 
+d1 15:16 czytaj:adam:l18 read adam
 d1 15:16 okazja:console say adam
-d1 15:16 okazja:answer:marta:l16 say marta
-d1 15:16 okazja:answer:ania:l20 say ania
-d1 15:16 okazja:answer:tomek:l21 say tomek
+d1 15:16 okazja:answer:ania:l15 say ania
 d1 15:16 zegar:week:1 wait 
-d1 15:24 okazja:endorse:piotr+robert say piotr
-d1 15:25 czytaj:marta:l26 read marta
-d1 15:27 czytaj:tomek:l27 read tomek
-d1 15:45 czytaj:robert:l28 read robert
-d1 15:48 czytaj:piotr:l29 read piotr
-d1 16:49 okazja:boast:marta say marta
-d1 16:57 czytaj:marta:l30 read marta
-d1 18:30 czytaj:ewa:l31 read ewa
-d1 20:40 czytaj:kasia:l33 read kasia
-d1 20:41 czytaj:ania:l34 read ania
-d1 21:42 zegar:online:late open chat
-d1 23:06 czytaj:robert:l36 read robert
-d1 23:06 okazja:answer:robert:l36 say robert
-d1 00:16 zegar:late sleep 
-d2 15:01 czytaj:adam:l25 read adam
-d2 15:02 czytaj:ania:l38 read ania
-d2 15:03 czytaj:tomek:l32 read tomek
-d2 15:03 okazja:boast:adam say adam
-d2 15:03 lekcja:mail open mail
-d2 15:03 lekcja:calendar open calendar
-d2 15:03 lekcja:forum open web
-d2 15:03 zegar:week:2 wait 
-d2 15:11 czytaj:adam:l39 read adam
-d2 16:12 zegar:online:early open chat
-d2 16:12 zegar:rest:2:day wait 
-d2 20:10 czytaj:ewa:l41 read ewa
-d2 20:11 okazja:answer:ewa:l41 say ewa
-d2 20:22 czytaj:ewa:l42 read ewa
-d2 20:40 czytaj:kasia:l43 read kasia
-d2 20:41 okazja:answer:kasia:l43 say kasia
-d2 20:45 czytaj:marta:l44 read marta
-d2 20:52 czytaj:kasia:l45 read kasia
-d2 21:03 czytaj:piotr:l46 read piotr
-d2 21:04 okazja:answer:piotr:l46 say piotr
-d2 21:15 czytaj:piotr:l47 read piotr
-d2 21:56 czytaj:jacek:l48 read jacek
-d2 21:56 okazja:answer:jacek:l48 say jacek
-d2 22:03 czytaj:jacek:l49 read jacek
-d2 22:10 czytaj:ania:l50 read ania
+d1 15:45 czytaj:robert:l21 read robert
+d1 15:46 okazja:answer:robert:l21 say robert
+d1 15:54 czytaj:robert:l22 read robert
+d1 16:55 okazja:boast:marta say marta
+d1 17:03 czytaj:marta:l23 read marta
+d1 18:10 okazja:boast:robert say robert
+d1 18:30 czytaj:ewa:l25 read ewa
+d1 18:31 okazja:answer:ewa:l25 say ewa
+d1 18:31 okazja:boast:tomek say tomek
+d1 18:41 czytaj:tomek:l26 read tomek
+d1 18:44 czytaj:ewa:l27 read ewa
+d1 19:44 okazja:boast:ewa say ewa
+d1 19:44 okazja:endorse:piotr+ania say piotr
+d1 20:15 czytaj:piotr:l29 read piotr
+d1 20:20 czytaj:ania:l30 read ania
+d1 20:40 czytaj:kasia:l32 read kasia
+d1 20:40 okazja:answer:kasia:l32 say kasia
+d1 20:51 czytaj:kasia:l33 read kasia
+d1 21:52 okazja:boast:kasia say kasia
+d1 21:52 zegar:online:late open chat
+d1 23:06 okazja:boast:jacek say jacek
+d1 23:13 czytaj:jacek:l37 read jacek
+d1 00:14 zegar:late sleep 
+d2 15:00 czytaj:adam:l20 read adam
+d2 15:00 czytaj:robert:l24 read robert
+d2 15:01 czytaj:ania:l38 read ania
+d2 15:02 czytaj:kasia:l34 read kasia
+d2 15:02 czytaj:tomek:l31 read tomek
+d2 15:03 czytaj:ewa:l28 read ewa
+d2 15:04 okazja:answer:robert:l36 say robert
+d2 15:04 okazja:answer:tomek:l31 say tomek
+d2 15:04 okazja:answer:adam:l35 say adam
+d2 15:04 okazja:answer:ania:l38 say ania
+d2 15:04 okazja:endorse:piotr+ania say piotr
+d2 15:04 lekcja:mail open mail
+d2 15:04 lekcja:calendar open calendar
+d2 15:04 lekcja:forum open web
+d2 15:04 zegar:week:2 wait 
+d2 15:10 czytaj:ania:l39 read ania
+d2 15:12 czytaj:adam:l40 read adam
+d2 15:14 czytaj:robert:l41 read robert
+d2 15:36 czytaj:piotr:l43 read piotr
+d2 16:36 czytaj:tomek:l42 read tomek
+d2 17:00 zegar:online:early open chat
+d2 17:00 zegar:rest:2:day wait 
+d2 20:10 czytaj:ewa:l45 read ewa
+d2 20:11 okazja:answer:ewa:l45 say ewa
+d2 20:40 czytaj:kasia:l47 read kasia
+d2 20:40 okazja:answer:kasia:l47 say kasia
+d2 20:45 czytaj:marta:l48 read marta
+d2 20:46 okazja:answer:marta:l48 say marta
+d2 20:54 czytaj:marta:l50 read marta
+d2 21:03 czytaj:piotr:l51 read piotr
+d2 21:03 okazja:answer:piotr:l51 say piotr
+d2 22:10 czytaj:jacek:l54 read jacek
 d2 00:11 zegar:rest:2:night sleep 
-d3 15:00 czytaj:adam:l40 read adam
-d3 15:00 czytaj:jacek:l51 read jacek
-d3 15:01 lekcja:briefcase open adam
-d3 15:01 zegar:week:3 wait 
-d3 15:10 czytaj:adam:l52 read adam
-d3 15:11 okazja:answer:adam:l52 say adam
-d3 18:00 czytaj:ania:l54 read ania
-d3 19:10 czytaj:marta:l55 read marta
-d3 22:25 czytaj:tomek:l56 read tomek
-d3 22:26 okazja:answer:tomek:l56 say tomek
-d3 22:37 czytaj:tomek:l57 read tomek
-d4 15:00 czytaj:adam:l53 read adam
-d4 15:01 lekcja:ego open ego
-d4 15:01 zegar:week:4 wait 
+d3 15:00 czytaj:adam:l44 read adam
+d3 15:01 czytaj:ania:l53 read ania
+d3 15:01 czytaj:piotr:l52 read piotr
+d3 15:02 czytaj:kasia:l49 read kasia
+d3 15:03 czytaj:ewa:l46 read ewa
+d3 15:03 okazja:answer:adam:l44 say adam
+d3 15:03 okazja:answer:ania:l53 say ania
+d3 15:03 zegar:week:3 wait 
+d3 15:11 czytaj:adam:l56 read adam
+d3 15:50 lekcja:briefcase open adam
+d3 18:00 czytaj:ania:l57 read ania
+d3 19:10 czytaj:marta:l58 read marta
+d3 22:25 czytaj:tomek:l59 read tomek
+d3 22:26 okazja:answer:tomek:l59 say tomek
+d3 22:37 czytaj:tomek:l60 read tomek
+d4 15:00 okazja:answer:marta:l58 say marta
+d4 15:00 okazja:answer:ania:l57 say ania
+d4 15:00 lekcja:ego open ego
+d4 15:00 zegar:week:4 wait 
+d4 15:36 czytaj:marta:l62 read marta
+d4 15:40 czytaj:adam:l63 read adam
 d4 15:41 okazja:help say adam
 d4 15:41 zegar:rest:4:day wait 
-d4 19:10 czytaj:piotr:l60 read piotr
-d4 19:40 czytaj:kasia:l61 read kasia
-d4 20:09 czytaj:marta:l62 read marta
-d4 20:10 okazja:answer:marta:l62 say marta
-d4 20:18 czytaj:marta:l63 read marta
-d4 21:40 czytaj:ewa:l64 read ewa
-d5 15:00 lekcja:legend open adam
-d5 15:00 zegar:week:5 wait 
-d5 15:45 czytaj:piotr:l65 read piotr
-d5 15:46 okazja:answer:piotr:l65 say piotr
-d5 15:57 czytaj:piotr:l66 read piotr
-d5 16:07 czytaj:adam:l67 read adam
-d5 16:07 okazja:answer:adam:l67 say adam
-d5 16:15 czytaj:adam:l68 read adam
-d5 19:30 czytaj:ania:l69 read ania
-d5 19:40 czytaj:kasia:l70 read kasia
-d5 19:40 okazja:answer:kasia:l70 say kasia
-d5 19:51 czytaj:kasia:l71 read kasia
-d5 22:20 czytaj:marta:l73 read marta
-d5 22:25 czytaj:tomek:l74 read tomek
-d5 00:25 zegar:rest:5:night sleep 
-d6 15:00 czytaj:adam:l72 read adam
-d6 15:01 okazja:answer:adam:l72 say adam
-d6 15:01 zegar:eve open calendar
-d6 15:01 zegar:rest:6:day wait 
-d6 15:09 czytaj:adam:l75 read adam
-d6 19:40 czytaj:kasia:l77 read kasia
-d6 20:50 czytaj:robert:l78 read robert
-d6 21:10 czytaj:ewa:l79 read ewa
-d6 22:15 czytaj:ania:l80 read ania
-d6 22:25 czytaj:tomek:l81 read tomek
-d6 00:06 czytaj:jacek:l82 read jacek
-d6 00:07 okazja:answer:jacek:l82 say jacek
-d6 00:14 czytaj:jacek:l83 read jacek
-d7 15:00 czytaj:adam:l76 read adam
-d7 15:01 okazja:eve say adam
-d7 15:01 zegar:finale open calendar
-d7 15:09 czytaj:adam:l84 read adam
-d7 15:40 czytaj:marta:l85 read marta
-d7 15:40 okazja:answer:marta:l85 say marta
-d7 15:48 czytaj:marta:l86 read marta
-d7 16:10 czytaj:piotr:l87 read piotr
-d7 17:00 czytaj:jacek:l88 read jacek
+d4 19:10 czytaj:piotr:l65 read piotr
+d4 19:11 okazja:answer:piotr:l65 say piotr
+d4 19:22 czytaj:piotr:l66 read piotr
+d4 19:40 czytaj:kasia:l67 read kasia
+d4 20:09 czytaj:marta:l68 read marta
+d4 20:10 okazja:answer:marta:l68 say marta
+d4 21:40 czytaj:ewa:l70 read ewa
+d5 15:00 czytaj:marta:l69 read marta
+d5 15:01 okazja:answer:kasia:l67 say kasia
+d5 15:01 okazja:answer:ewa:l70 say ewa
+d5 15:01 lekcja:legend open adam
+d5 15:01 zegar:week:5 wait 
+d5 15:23 czytaj:kasia:l71 read kasia
+d5 15:45 czytaj:piotr:l72 read piotr
+d5 15:45 okazja:answer:piotr:l72 say piotr
+d5 15:55 czytaj:piotr:l73 read piotr
+d5 19:30 czytaj:ania:l74 read ania
+d5 19:40 czytaj:kasia:l75 read kasia
+d5 19:40 okazja:answer:kasia:l75 say kasia
+d5 21:10 czytaj:adam:l77 read adam
+d5 21:11 okazja:answer:adam:l77 say adam
+d5 21:19 czytaj:adam:l78 read adam
+d5 22:20 czytaj:marta:l80 read marta
+d5 22:20 czytaj:ewa:l79 read ewa
+d5 22:25 czytaj:tomek:l81 read tomek
+d5 00:26 zegar:rest:5:night sleep 
+d6 15:00 czytaj:kasia:l76 read kasia
+d6 15:00 okazja:answer:marta:l80 say marta
+d6 15:00 okazja:answer:ania:l74 say ania
+d6 15:00 zegar:eve open calendar
+d6 15:00 zegar:rest:6:day wait 
+d6 15:07 czytaj:ania:l82 read ania
+d6 15:15 czytaj:adam:l83 read adam
+d6 15:16 okazja:eve say adam
+d6 15:24 czytaj:adam:l84 read adam
+d6 15:30 czytaj:marta:l85 read marta
+d6 19:40 czytaj:kasia:l86 read kasia
+d6 20:50 czytaj:robert:l87 read robert
+d6 20:50 okazja:answer:robert:l87 say robert
+d6 20:59 czytaj:robert:l88 read robert
+d6 21:10 czytaj:ewa:l89 read ewa
+d6 22:15 czytaj:ania:l90 read ania
+d6 22:25 czytaj:tomek:l91 read tomek
+d6 00:06 czytaj:jacek:l92 read jacek
+d6 00:07 okazja:answer:jacek:l92 say jacek
+d6 00:14 czytaj:jacek:l93 read jacek
+d7 15:00 okazja:answer:ania:l90 say ania
+d7 15:00 okazja:answer:kasia:l86 say kasia
+d7 15:00 zegar:finale open calendar
+d7 15:06 czytaj:ania:l94 read ania
+d7 15:37 czytaj:kasia:l95 read kasia
+d7 15:40 czytaj:marta:l96 read marta
+d7 15:40 okazja:answer:marta:l96 say marta
+d7 15:48 czytaj:marta:l97 read marta
+d7 16:10 czytaj:piotr:l98 read piotr
+d7 17:00 czytaj:jacek:l99 read jacek
+d7 17:00 okazja:answer:jacek:l99 say jacek
+d7 17:07 czytaj:jacek:l100 read jacek
 d7 17:50 lekcja:meeting open web
-d7 17:50 czytaj:ewa:l89 read ewa
+d7 17:50 czytaj:ewa:l101 read ewa
 
 ## ending
 outcome: prorok
@@ -304,17 +357,17 @@ cause: Wierzą mi: Marta, Ania, Piotr, Kasia.
 cause: Nikt mnie o nic nie podejrzewa.
 
 ## world log counts
-agenda: 102
-agree: 4
-boast: 18
+agenda: 93
+agree: 3
+boast: 16
 check: 2
 claim: 2
 give: 5
-lapsed: 2
+lapsed: 1
 life: 9
 mail: 2
 mutation: 2
 question: 2
-snub: 3
+snub: 1
 spread: 13
-total: 166
+total: 151

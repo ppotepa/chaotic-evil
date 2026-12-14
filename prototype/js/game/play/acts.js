@@ -167,7 +167,7 @@ function writeIt(st,a,id,wr){
   const evId='ag'+day+'_'+st.minute+'_'+id;
   // a request to talk that is overtaken (both have written by the time it is due) turns into a sentence of the person's own week (talk-order form: open)
   const own=wr.kind==='help'&&OWN_NEWS[id]&&OWN_NEWS[id][a.news[id+':n']||0],cont=own?reg(id,own):null;
-  const e=CLOCK.schedule(st,{id:evId,day,minute:at,kind:'chat',from:id,to:'it',pl,en,motive:wr.motive,...(cont?{forms:{open:{pl:cont[0],en:cont[1]}}}:{})});
+  const e=CLOCK.schedule(st,{id:evId,day,minute:at,kind:'chat',from:id,to:'it',pl,en,motive:wr.motive,...(cont?{forms:{open:{pl:cont[0],en:cont[1]}}}:wr.kind==='help'?{quietOnly:true}:{})});
   if(!e)return null;
   if(cont)a.news[id+':n']=(a.news[id+':n']||0)+1;   // that sentence of their week is spent, used or not
   a.writes[day]=(a.writes[day]||0)+1;

@@ -16,9 +16,20 @@ const {lessons,LESSON_AT}=EGO.lessons;
     let p=null;try{p=WORLD.planOf&&WORLD.planOf(s,who)}catch(e){}
     return [who,p&&p.stance,p&&p.concede,Math.floor(trust(s,who)/25)].join('|');
   }
+  // The pace of EGO's own steps: a step of one family (boast, endorse, plant, remind) to another person waits PACE_GAP game minutes after the last one,
+  // and at most PACE_HOUR of a family fall in one game hour. state.hints.pace = [{fam, who, at}] is written when a step is taken (spend).
+  const PACE_GAP=20,PACE_HOUR=3;
+  const paceFamily=id=>{const m=/^okazja:(boast|endorse|plant|remind)(:|$)/.exec(id||'');return m?m[1]:null};
+  function paced(s,c){
+    const fam=paceFamily(c.id),h=store(s);
+    if(!fam||!h||!h.pace)return false;
+    const who=c.who||targetOf(c.act),now=nowOf(s),mine=h.pace.filter(p=>p.fam===fam&&p.at<=now);
+    return mine.filter(p=>now-p.at<60).length>=PACE_HOUR||mine.some(p=>p.who!==who&&now-p.at<PACE_GAP);
+  }
   function spend(s,hint){
     if(!s||!hint||!hint.id)return;
     const h=s.hints=store(s)||{};(h.spent??={})[hint.id]={day:s.day,sig:sigOf(s,hint.who||(hint.act&&(hint.act.to||hint.act.npc)),hint.id)};
+    const fam=paceFamily(hint.id);if(fam){const pl=h.pace??=[];pl.push({fam,who:hint.who||(hint.act&&(hint.act.to||hint.act.npc))||null,at:nowOf(s)});if(pl.length>24)pl.splice(0,pl.length-24)}
     if(hint.lesson)(h.lessons??={})[hint.lesson]=s.day;   // a lesson is taken when its step was done, not when it was shown
   }
   const spentNow=(s,c)=>{const h=store(s),r=h&&h.spent&&h.spent[c.id];return !!r&&(r.day===s.day||r.sig===sigOf(s,c.who,c.id))};
@@ -47,6 +58,7 @@ const {lessons,LESSON_AT}=EGO.lessons;
     if(!a)return null;
     if(Array.isArray(a.topic)&&a.topic[0])return [a.topic[0],a.topic[1]||a.topic[0]];
     const sub=String(a.subject||'').replace(/:.*$/,'');
+    if(sub==='answer'&&a.kind==='news')return ['ciepłe słowo o nowinie','the warm word about the news'];
     if(sub==='answer'&&a.kind&&EGO.T.ANSWERS[a.kind])return [{smalltalk:'odpowiedź na pytanie o ciebie',invite:'przyjęte zaproszenie',opinion:'twoja opinia',marek:'odpowiedź o Marku',talk:'znak życia',other:'odpowiedź'}[a.kind],{smalltalk:'the answer about you',invite:'the accepted invitation',opinion:'your opinion',marek:'the answer about Marek',talk:'the sign of life',other:'the answer'}[a.kind]];
     return WHAT[sub]||null;
   }
@@ -123,7 +135,7 @@ const {lessons,LESSON_AT}=EGO.lessons;
     const foc=h&&h.focus&&h.focus.day===s.day?h.focus.npc:null;   // after a done act the same person comes first (within a rank)
     const cs=foc?candidates(s,ctx).map((c,n)=>({c,n})).sort((a,b)=>rank(s,a.c)-rank(s,b.c)||(!!b.c.lesson-!!a.c.lesson)||((a.c.who!==foc)-(b.c.who!==foc))||a.n-b.n).map(x=>x.c):candidates(s,ctx);
     for(const c of cs){
-      if((shownToday(s,c.id)&&!c.lesson)||spentNow(s,c)||c.pl===lastText(s)||textTired(s,c))continue;
+      if((shownToday(s,c.id)&&!c.lesson)||spentNow(s,c)||c.pl===lastText(s)||textTired(s,c)||paced(s,c))continue;
       const who=c.who||targetOf(c.act);
       if(who&&!c.judge&&c.kind!=='zegar'&&!/^czytaj:/.test(c.id)&&awaiting(s,who))continue;   // EGO waits for the answer to the line it sent
       const out={id:c.id,kind:c.kind,side:sideOf(c,s),tone:formOf(s).tone,pl:c.pl,en:c.en};
@@ -228,5 +240,5 @@ const {lessons,LESSON_AT}=EGO.lessons;
   const unseen=s=>{const h=store(s);return h&&h.n?Math.max(0,Math.min(h.n-(h.seen||0),logOf(s).length)):0};
   function markSeen(s){const h=store(s);if(h)h.seen=h.n||0}
   function egoTray(s){let n=0;try{n=s?EGO.matters.openCount(s):0}catch(e){}return {badge:n,title:lang(s)==='pl'?'EGO: historia podpowiedzi':'EGO: hint history'}}
-return {waitCap,awaitReply,whatOf,awaiting,pendingReply,noteSaid,fresh,reads,sigOf,spend,spentNow,shownToday,candidates,sideOf,lockedTo,next,line,entryOf,mark,unmark,said,tomorrow,tomorrowLine,tally,harms,setLast,flagDone,history,unseen,markSeen,egoTray,hhmm};
+return {paced,waitCap,awaitReply,whatOf,awaiting,pendingReply,noteSaid,fresh,reads,sigOf,spend,spentNow,shownToday,candidates,sideOf,lockedTo,next,line,entryOf,mark,unmark,said,tomorrow,tomorrowLine,tally,harms,setLast,flagDone,history,unseen,markSeen,egoTray,hhmm};
 })();

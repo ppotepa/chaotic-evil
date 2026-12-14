@@ -138,7 +138,7 @@ A skip stops at the first of these. It stops **at the minute the cause happens**
 
 | Id | Interrupt |
 |---|---|
-| I1 | a chat message or a call from a person to It becomes due (a reply to It's message or an initiative: plan `act` is `answer`, `initiate` or `call` and its status allows it) |
+| I1 | a chat message or a call from a person to It becomes due and the person is at the computer; the interrupt is `reply-due` (a reply to It's message or an initiative: plan `act` is `answer`, `initiate` or `call` and its status allows it) |
 | I2 | a mail, forum post or Courier item addressed to It, or marked important by its plan, arrives; ordinary ambient mail does not stop the skip (it is coalesced and announced when the skip ends, as today) |
 | I3 | an event of the story or pool with `stop: true` (today: the next day in `STORY`) |
 | I4 | a person in It's contact list leaves town (the day it happens) |
@@ -148,7 +148,7 @@ A skip stops at the first of these. It stops **at the minute the cause happens**
 
 **Not interrupts:** rumour hops, NPC to NPC talks, status changes, decay, domain changes, memory capsules, plans whose person is not able to write (offline).
 
-A skip never **starts** blocked by an unanswered message. A reply to It is due at a game minute. The skip stops there (I1), and the clock waits, with "czekam…" on the time button, until the words are there. The reply is stamped with its due minute, not with the minute the words arrived. This replaces the earlier wording ("the reply arrives inside the skip") and holds with and without a model. A reply due while the person is away or offline is not I1; it lands when they are back ([messenger-presence.md](messenger-presence.md)).
+A skip never **starts** blocked by an unanswered message. With a model on, the words of a reply cannot be written inside a tick. `CLOCK.wait` therefore stops at the minute a reply is due to a person who is at the computer (the interrupt `reply-due`, with 0 minutes when the reply is already overdue), and the session sets the `reply` hold ([messenger-presence.md](messenger-presence.md)). Under that hold the presence loop still runs (the person notices, types, the words arrive) but the clock does not move, and the time button shows "czekam…". The hold ends when nothing is owed. If the words do not come within 20 beats, the offline voice answers (`CLOCK.answerDue`), so the game never hangs. The reply is stamped with its due minute, not with the minute the words arrived. Without a model the reply is written offline inside the skip. A reply due while the person is away or offline is not I1; it lands when they are back.
 
 ## 7. Decide in the tick, words when shown
 

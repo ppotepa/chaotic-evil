@@ -61,14 +61,16 @@ test('the history draws the matters above the days, one row per state, text esca
   const { OS, page } = setup();
   const groups = [{ label: 'Dzien 1', items: [{ minute: 900, side: 'devil', pl: 'wpis', en: 'entry' }] }];
   const m = (id, state, extra = {}) => ({ id, who: 'x', name: 'Ola', time: 'Dzien 1 09:00', text: 'tekst ' + id, state, can: false, left: null, ...extra });
-  OS.balloon.history(groups, { lang: 'pl', matters: [m('a', 'open', { can: true, left: 30 }), m('b', 'unread', { can: true }), m('c', 'done'), m('d', 'done_for_you'), m('e', 'lapsed', { text: '<i>x</i>' }), m('f', 'open', { left: 180 })] });
+  OS.balloon.history(groups, { lang: 'pl', matters: [m('a', 'open', { can: true, left: 30 }), m('b', 'unread', { can: true }), m('c', 'done'), m('d', 'done_for_you'), m('e', 'lapsed', { text: '<i>x</i>' }), m('f', 'open', { left: 180 }), m('g', 'unread', { can: true, more: 2 }), m('h', 'open', { left: 20 })] });
   const h = page.document.querySelector('#egoLog').innerHTML;
   assert.ok(h.indexOf('Sprawy') > -1 && h.indexOf('Sprawy') < h.indexOf('Historia</div>') && h.indexOf('Historia</div>') < h.indexOf('wpis'));
   for (const s of ['open', 'unread', 'done', 'done_for_you', 'lapsed']) assert.ok(h.includes('data-state="' + s + '"'), s);
   assert.ok(h.includes('data-matter="a"'));
   assert.ok(h.includes('<button type="button" class="ego-matter-do" data-act="ego.matter" data-arg="a">Zrób to</button>'));
   assert.ok(h.includes('data-arg="b">Przeczytaj</button>'));
-  assert.equal((h.match(/ego-matter-do/g) || []).length, 2, 'open without can has no button');
+  assert.ok(h.includes('<span class="ego-matter-more">+2</span>') && (h.match(/ego-matter-more/g) || []).length === 1, 'more only above 0');
+  assert.ok(h.includes('<small class="urgent">jeszcze 20 min') && !h.includes('<small class="urgent">jeszcze 30 min') && !h.includes('<small class="urgent">jeszcze 3 h'), 'red note only under 30 min');
+  assert.equal((h.match(/ego-matter-do/g) || []).length, 3, 'open without can has no button');
   for (const t of ['jeszcze 30 min', 'jeszcze 3 h', 'zrobione<', 'zrobione za ciebie', 'przepadło']) assert.ok(h.includes(t), t);
   assert.ok(!h.includes('<i>x</i>') && h.includes('&lt;i&gt;x&lt;/i&gt;'));
   OS.balloon.history.close();

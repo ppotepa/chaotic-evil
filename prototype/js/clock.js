@@ -35,7 +35,7 @@ function schedule(st,ev){
   const kind=KINDS.includes(ev.kind)?ev.kind:'chat';
   const seq=st.clockSeq++;
   const e={id:ev.id||('q'+ev.day+'_'+minute+'_'+seq),day:ev.day,minute,kind,from:ev.from,to:ev.to||'it',seq};
-  for(const k of ['pl','en','subject_pl','subject_en','status','motive','if','cond','channel','stop','forms','until'])if(ev[k]!==undefined)e[k]=ev[k];
+  for(const k of ['pl','en','subject_pl','subject_en','status','motive','if','cond','channel','stop','forms','until','quietOnly'])if(ev[k]!==undefined)e[k]=ev[k];
   if(st.queue.some(x=>x.id===e.id))return null;
   const t=abs(e.day,e.minute);
   let i=st.queue.length;
@@ -140,7 +140,9 @@ function deliverDue(st,label=st.day){
     if(isLine(e)){
       v=TALK_ORDER.mayDeliver(st,{id:e.id,from:e.from,source:sourceOf(e),channel:'clock',offstage,due:abs(e.day,e.minute)});
       if(v==='moot')continue;
-      if(e.cond&&!passes(st,{if:e.cond}))continue;   // a row that took something for granted which no longer holds when it is due is dropped
+      if(e.cond&&!passes(st,{if:e.cond}))continue;
+      // a request to talk with no other form is dropped once both have written today: the talk it asks for is already on
+      if(e.quietOnly){const c=(st.chats&&st.chats[e.from]||[]).filter(m=>m.source!=='past'&&(m.day??st.day)===st.day);if(c.some(m=>m.who==='it')&&c.some(m=>m.who==='npc'))continue}   // a row that took something for granted which no longer holds when it is due is dropped
       if(v===true&&behind.has(e.from))v='order';
     }
     if(v===true)out.push(deliver(st,e,label));

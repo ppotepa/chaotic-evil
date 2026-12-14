@@ -3,7 +3,7 @@ globalThis.EGO=globalThis.EGO||{};
  * noun can break the grammar. banks(c) -> {BANKS: end | alarm | won | cool | doubt | hold | note, GAIN: by the kind of a plain answer}, each a list of [pl, en]; at least three each.
  * A plain answer (smalltalk, invite, opinion, Marek, a sign of life, a check) never "moves nothing": it says what it gained. Pure. */
 EGO.V=(()=>{
-const ANSWER_KIND={'odpowiedź na pytanie o ciebie':'smalltalk','przyjęte zaproszenie':'invite','twoja opinia':'opinion','odpowiedź o Marku':'marek','znak życia':'talk','odpowiedź':'other','wersja z miasta':'check'};
+const ANSWER_KIND={'odpowiedź na pytanie o ciebie':'smalltalk','przyjęte zaproszenie':'invite','twoja opinia':'opinion','odpowiedź o Marku':'marek','znak życia':'talk','odpowiedź':'other','wersja z miasta':'check','ciepłe słowo o nowinie':'news'};
 function banks(c){
   const {n,ne,id,wh,whe,ins,gen,g}=c;
     const BANKS={
@@ -55,6 +55,9 @@ function banks(c){
       check:[[`${n} nie ma się czego chwycić. Mgła się trzyma.`,`${ne} has nothing to hold on to. The fog holds.`],
         [`Wersja z miasta przeszła. ${n} ${g(id,'zostawił','zostawiła')} temat bez źródła.`,`The version from town passed. ${ne} left the subject without a source.`],
         [`${n} ${g(id,'sprawdził','sprawdziła')} i nic nie ${g(id,'znalazł','znalazła')}. Dobrze, że nie podałeś daty.`,`${ne} checked and found nothing. Good that you gave no date.`]],
+      news:[[`${n} widzi, że słuchasz. Tyle wystarczy, żeby ${g(id,'mówił','mówiła')} dalej.`,`${ne} sees that you listen. That is enough to keep ${g(id,'him','her')} talking.`],
+        [`Jedno ciepłe słowo i ${n} siedzi po naszej stronie stołu.`,`One warm word and ${ne} sits on our side of the table.`],
+        [`${n} ${g(id,'zapamiętał','zapamiętała')}, że odpisałeś. Tanio kupione.`,`${ne} will remember that you wrote back. Cheaply bought.`]],
       other:[[`${n} ${g(id,'przyjął','przyjęła')} odpowiedź i ${g(id,'zostawił','zostawiła')} temat. Cicho jest dobrze.`,`${ne} took the answer and left the subject. Quiet is good.`],
         [`Odpowiedź przeszła bez echa. Cisza po niej to dobry znak.`,`The answer passed without an echo. Silence after it is a good sign.`],
         [`Pytanie zamknięte. ${n} nie wraca do niego.`,`The question is closed. ${ne} does not return to it.`]]};
