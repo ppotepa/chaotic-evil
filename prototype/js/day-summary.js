@@ -80,7 +80,7 @@ const DaySummary=(()=>{
     const esc2=s=>String(s).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'})[c]);
     el.innerHTML=`<div class="ds-title"><span>${esc2(title)}</span></div><div class="ds-body"><ul>${lines(state,day).map(x=>`<li>${esc2(x)}</li>`).join('')}</ul><div class="ds-actions"><button class="classic" data-ds="ok">OK</button></div></div>`;
     OS.dialog.open('diary',{id:'daySummary',draw:()=>el});
-    const lock=()=>{if(typeof refreshTimeControls==='function')refreshTimeControls()};lock();
+    const lock=()=>OS.taskbar.sync();lock();
     const close=()=>{if(!el.isConnected)return;OS.dialog.close('daySummary');lock();if(typeof queueTutorial==='function')queueTutorial();if(typeof onClose==='function')onClose()};
     el.querySelector('[data-ds="ok"]').addEventListener('click',e=>{e.stopPropagation();close()});
     el.addEventListener('keydown',e=>{if(e.key==='Escape')close()});

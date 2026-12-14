@@ -4,13 +4,13 @@
 const test = require('node:test');
 const assert = require('node:assert/strict');
 const { load } = require('../helpers/load-game.cjs');
+const { sandbox } = require('../helpers/game.cjs');
 
-const loader = load({ suffix: `refreshAll=save; renderApp=refreshIcons=()=>{};
-  ({get state(){return state}, WORLD, WCL, PIPE, HINTS, CLOCK, ENDING, ProfileWin, OVERMIND_PLAY, LLMHOOK})` });
+const loader = load({ suffix: `({get state(){return state}, WORLD, WCL, PIPE, HINTS, CLOCK, ENDING, ProfileWin, OVERMIND_PLAY, LLMHOOK})` });
 const J = x => JSON.parse(JSON.stringify(x));
 
 function game({ region = 'PL', day = 1, minute = 20 * 60, seed = 'legend-test' } = {}) {
-  const g = loader.run({ localStorage: { getItem: () => null, setItem() {} }, tutorialDid() {} });
+  const g = loader.run(sandbox());
   const s = g.state; s.started = true; s.region = region;
   g.WORLD.ensure(s).seed = seed; g.CLOCK.start(s);
   s.day = day; s.minute = minute;

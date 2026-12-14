@@ -1,9 +1,9 @@
 'use strict';
 // Shared loader for the world-model tests (not a test file). Each call to game() is a fresh vm context.
 const { load } = require('../helpers/load-game.cjs');
+const { sandbox } = require('../helpers/game.cjs');
 
 const campaign = load({ suffix: `
-  refreshAll=save; renderApp=refreshIcons=()=>{};
   ({state, initial, advanceTo, WORLD, WCL, CATALOG_DATA, STORY, PEOPLE, SPREAD, OVERMIND, NAME_FORMS,
     LADDER_LINES, LADDER_MAIL, LADDER_STREET, LADDER_DESC, LADDER_EPILOGUE, LADDER_TOPIC,
     PIPE, OFFLINE, DRIVER, LLMHOOK, advanceToAsync, snipChatFrame, makeSnipArchive, storeSnip, freeReply, MAX_DAY, CLOCK})
@@ -12,7 +12,7 @@ const campaign = load({ suffix: `
 const J = x => JSON.parse(JSON.stringify(x));
 
 function game(saved) {
-  return campaign.run({ localStorage: { getItem: () => saved, setItem() {} }, tutorialDid() {} });
+  return campaign.run(sandbox({ localStorage: { getItem: () => saved, setItem() {} } }));
 }
 
 // A fresh, started state of its own (not the global one) plus the world API.

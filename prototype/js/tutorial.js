@@ -28,15 +28,3 @@ function renderTutorial(){
   layer.classList.remove('hidden');
   Object.assign(focus.style,{left:`${Math.max(1,T.l-4)}px`,top:`${Math.max(1,T.t-4)}px`,width:`${T.r-T.l+8}px`,height:`${T.b-T.t+8}px`});
 }
-// Virtual typing for any caller (the EGO hints' "Wpisz"): types `text` into the chat input; a real keystroke stops it. The player still sends.
-const virtualTyping={text:'',i:0,timer:0};
-function virtualType(text){
-  const v=virtualTyping;clearTimeout(v.timer);
-  const box=$('#chatInput');if(!box)return false;
-  Object.assign(v,{text:String(text||''),i:0,timer:0});box.value='';box.focus();
-  const step=()=>{v.timer=0;const b=$('#chatInput');
-    if(!b||(v.i>0&&b.value!==v.text.slice(0,v.i)))return;
-    v.i++;b.value=v.text.slice(0,v.i);b.dispatchEvent(new Event('input',{bubbles:true}));
-    if(v.i<v.text.length)v.timer=setTimeout(step,35)};
-  v.timer=setTimeout(step,35);return true;
-}

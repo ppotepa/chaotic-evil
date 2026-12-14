@@ -5,6 +5,7 @@ const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const path = require('node:path');
 const vm = require('node:vm');
+const cases = require('./os-cases.cjs');
 
 const JS = path.join(__dirname, '../../prototype/js');
 const plain = x => JSON.parse(JSON.stringify(x));   // the vm context has its own Array and Object
@@ -51,43 +52,10 @@ function world() {
   return { OS, BUS, state, view, seen, program };
 }
 
-test('open, focus, minimize, restore and close emit their events in order', () => {
-  const { OS, seen, program, view } = world();
-  program('chat'); program('mail');
-  OS.open('chat');
-  assert.deepEqual(seen, ['window.opened:chat', 'window.focused:chat', 'window.visible:chat=null']);
-  seen.length = 0;
-  OS.open('mail');
-  assert.deepEqual(seen, ['window.opened:mail', 'window.focused:mail', 'window.visible:mail=null']);
-  assert.equal(OS.top(), 'mail');
-  seen.length = 0;
-  OS.minimize('mail');
-  assert.deepEqual(seen, ['window.minimized:mail', 'window.focused:chat', 'window.visible:chat=null']);
-  assert.equal(OS.isMinimized('mail'), true);
-  assert.equal(OS.top(), 'chat');
-  seen.length = 0;
-  OS.restore('mail');
-  assert.deepEqual(seen, ['window.restored:mail', 'window.focused:mail', 'window.visible:mail=null']);
-  seen.length = 0;
-  OS.close('mail');
-  assert.deepEqual(seen, ['window.closed:mail', 'window.focused:chat', 'window.visible:chat=null']);
-  assert.equal(OS.isOpen('mail'), false);
-  seen.length = 0;
-  OS.close('chat');
-  assert.deepEqual(seen, ['window.closed:chat']);
-  assert.equal(OS.top(), null);
-  assert.ok(view.calls.some(c => c[0] === 'start' && c[1] === 'hide'), 'opening hides the start menu');
-});
+// the cases every shell passes, here on a recording view
+cases('page core', world);
 
-test('a minimized window opened again comes back, and one not open or unknown is refused', () => {
-  const { OS, seen, program } = world();
-  program('chat');
-  assert.equal(OS.open('nothing'), false);
-  assert.equal(OS.close('chat'), false);
-  OS.open('chat'); OS.minimize('chat'); seen.length = 0;
-  OS.open('chat');
-  assert.deepEqual(seen, ['window.restored:chat', 'window.focused:chat', 'window.visible:chat=null']);
-});
+
 
 test('a program registers, is listed and draws into its window', () => {
   const { OS, program, view } = world();
@@ -114,36 +82,7 @@ test('a badge puts the unread count in the title of a window that is not in fron
   assert.equal(view.calls.filter(c => c[0] === 'title').at(-1)[2], 'Marek is typing');
 });
 
-test('a named control dispatches, and says so on the bus', () => {
-  const { OS, seen, program } = world();
-  const got = [];
-  OS.control('send', (d, el) => got.push(['send', d, el]));
-  program('web', { controls: { navigate: d => got.push(['navigate', d.page]) } });
-  assert.equal(OS.activate('send', { a: 1 }, 'button'), true);
-  assert.equal(OS.activate('navigate', { page: 'forum', app: 'web' }), true);
-  assert.equal(OS.activate('unknown'), false);
-  assert.deepEqual(got, [['send', { a: 1 }, 'button'], ['navigate', 'forum']]);
-  assert.deepEqual(seen, ['control.activated', 'control.activated:web']);
-  assert.deepEqual(plain(OS.controls()).sort(), ['navigate', 'send']);
-});
 
-test('window.visible names the open contact of the messenger, on open and when the contact changes', () => {
-  const { OS, state, seen, program } = world();
-  program('chat', {
-    what: () => state.activeNpc,
-    controls: { contact: d => { state.activeNpc = d.contact; OS.refresh('chat'); } }
-  });
-  OS.open('chat');
-  assert.equal(seen.at(-1), 'window.visible:chat=marek');
-  seen.length = 0;
-  OS.activate('contact', { contact: 'kasia' });
-  assert.deepEqual(seen.filter(s => s.startsWith('window.visible')), ['window.visible:chat=kasia']);
-  OS.minimize('chat'); seen.length = 0;
-  OS.refresh('chat');
-  assert.deepEqual(seen, [], 'a minimized window shows nothing');
-  OS.restore('chat');
-  assert.equal(seen.at(-1), 'window.visible:chat=kasia');
-});
 
 test('the taskbar, the tray, the start menu and the context menu go through the view', () => {
   const { OS, view, program } = world();

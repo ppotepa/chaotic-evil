@@ -3,9 +3,9 @@
 const test = require('node:test');
 const assert = require('node:assert/strict');
 const { load } = require('../helpers/load-game.cjs');
+const { sandbox } = require('../helpers/game.cjs');
 
 const game = load({ suffix: `
-  refreshAll=save; renderApp=refreshIcons=()=>{};
   ({get state(){return state}, BUS, CLOCK, WORLD, PIPE, ENDING, LLMHOOK, OVERMIND_PLAY})
 ` });
 const ACTS = ['gossip', 'verify', 'warn', 'write_it', 'status', 'pressure', 'brag'];
@@ -13,7 +13,7 @@ const KINDS = ['help', 'confront', 'question', 'news', 'small', 'proof'];
 const HEAVY = 'Marek ukradl pliki z firmy, to zlodziej';
 
 function play(seed = 'play-test') {
-  const g = game.run({ localStorage: { getItem: () => null, setItem() {} }, tutorialDid() {} });
+  const g = game.run(sandbox());
   const st = g.state;
   st.started = true;
   g.WORLD.ensure(st).seed = seed;

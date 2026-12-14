@@ -15,6 +15,7 @@ const chromePath = [process.env.CHROME_PATH, 'C:/Program Files/Google/Chrome/App
   '/usr/bin/google-chrome', '/usr/bin/chromium', '/usr/bin/chromium-browser'].filter(Boolean).find(p => existsSync(p));
 if (!chromePath) { console.log('tour skipped: no Chrome or Edge found (set CHROME_PATH)'); process.exit(0); }
 mkdirSync(out, { recursive: true });
+// The sleeps left in this file pace the monitor loop and play the time a person takes to read: real time on purpose, nothing the bus announces.
 const sleep = ms => new Promise(r => setTimeout(r, ms));
 const BUDGET = Number(process.env.TOUR_BUDGET) || 900000;   // per run, ms of play after the start; a run ends at its ending, this is only the cap
 const WINS = ['prorok', 'dobry_kolega', 'dziel_i_rzadz'];
@@ -30,37 +31,58 @@ async function session(fn) {
   const profile = mkdtempSync(join(tmpdir(), 'ce-tour-'));
   const chrome = spawn(chromePath, ['--headless=new', `--remote-debugging-port=${port}`, `--user-data-dir=${profile}`,
     '--window-size=1366,800', '--no-first-run', '--no-default-browser-check', 'about:blank'], { stdio: 'ignore' });
-  let ws; const waiting = new Map(); const errors = []; let id = 0;
+  let ws; const waiting = new Map(); const errors = []; let id = 0, onLoad = null;
   try {
     let targets = [];
     for (let i = 0; i < 60 && !targets.length; i++) {
       try { targets = (await (await fetch(`http://127.0.0.1:${port}/json/list`)).json()).filter(t => t.type === 'page'); } catch {}
-      if (!targets.length) await sleep(200);
+      if (!targets.length) await sleep(200);   // the browser is starting: nothing announces it
     }
     ws = new WebSocket(targets[0].webSocketDebuggerUrl);
     await new Promise((r, j) => { ws.onopen = r; ws.onerror = j; });
     ws.onmessage = ev => {
       const m = JSON.parse(ev.data);
       if (m.id && waiting.has(m.id)) { waiting.get(m.id)(m); waiting.delete(m.id); }
+      if (m.method === 'Page.loadEventFired' && onLoad) onLoad();
       if (m.method === 'Runtime.exceptionThrown') errors.push('pageerror: ' + (m.params.exceptionDetails.exception?.description?.split('\n')[0] || m.params.exceptionDetails.text));
       if (m.method === 'Runtime.consoleAPICalled' && m.params.type === 'error') errors.push('console.error: ' + m.params.args.map(a => a.value ?? a.description).join(' ').slice(0, 200));
     };
     const send = (method, params = {}) => new Promise(r => { const n = ++id; waiting.set(n, r); ws.send(JSON.stringify({ id: n, method, params })); });
-    const js = async expr => {
+    const evaluate = async expr => {
       const r = await send('Runtime.evaluate', { expression: expr, returnByValue: true, awaitPromise: true });
       if (r.result.exceptionDetails) throw new Error(r.result.exceptionDetails.exception?.description?.split('\n')[0]);
       return r.result.result.value;
     };
+    // The same hook as tests/browser/run.mjs: waitFor resolves on the next BUS event of a kind after the last js() began (TEST_HOOK, shell/page.js).
+    let since = 0;
+    const js = async expr => {
+      since = (await send('Runtime.evaluate', { expression: 'globalThis.TEST_HOOK?TEST_HOOK.n:0', returnByValue: true })).result?.result?.value || 0;
+      return evaluate(expr);
+    };
+    const waitFor = async (kind, pred = null, timeout = 10000) => {
+      const r = await evaluate(`TEST_HOOK.waitFor(${JSON.stringify(kind)},${JSON.stringify(pred)},${timeout},${since})`);
+      since = r.n;
+      return r.data;
+    };
+    const settle = async (expr, kind, pred = null, timeout = 12000) => {
+      const end = Date.now() + timeout;
+      while (!await js(expr)) {
+        if (Date.now() > end) throw new Error('timeout: ' + expr);
+        await waitFor(kind, pred, Math.min(2000, Math.max(250, end - Date.now()))).catch(() => {});
+      }
+    };
     const shot = async name => { const r = await send('Page.captureScreenshot', { format: 'png' }); writeFileSync(join(out, name + '.png'), Buffer.from(r.result.data, 'base64')); };
     await send('Runtime.enable'); await send('Page.enable');
     await send('Emulation.setDeviceMetricsOverride', { width: 1366, height: 800, deviceScaleFactor: 1, mobile: false });
-    await send('Page.navigate', { url: page }); await sleep(1200);
-    await js('localStorage.clear()'); await send('Page.reload'); await sleep(1200);
-    return await fn({ js, shot, send, errors });
+    const loaded = () => new Promise(r => { onLoad = r; });
+    const ready = async () => { await loaded(); await settle(`OS.dialog.isOpen('menu')`, 'dialog.opened', 'd.id==="menu"'); };
+    await send('Page.navigate', { url: page }); await ready();
+    await js('localStorage.clear()'); const again = ready(); await send('Page.reload'); await again;
+    return await fn({ js, shot, send, errors, waitFor, settle });
   } finally { ws?.close(); chrome.kill(); await sleep(300); try { rmSync(profile, { recursive: true, force: true }); } catch {} }
 }
 
-async function tour(spec, { js, shot, errors }) {
+async function tour(spec, { js, shot, errors, waitFor, settle }) {
   const mode = spec.id, lang = spec.lang;
   const reading = ms => sleep(ms);
   const W = [], warn = s => { if (!W.includes(s)) W.push(s); };
@@ -68,18 +90,18 @@ async function tour(spec, { js, shot, errors }) {
   const auto = spec.auto;
   const shots = {};
   const snap = async name => { if (shots[name]) return; shots[name] = 1; await shot(`${mode}-${name}`); };
-  await js(`window.QUICK_BOOT=true;state.intro=false;document.querySelector('[data-act="language"][data-lang="${lang}"]')?.click()`); await sleep(150);
+  await js(`window.QUICK_BOOT=true;state.intro=false;document.querySelector('[data-act="language"][data-lang="${lang}"]')?.click()`);
   if (auto) await js(`(state.settings=state.settings||{}).autopilot=true`);
   await js(`document.querySelector('[data-act="new-game"]').click()`);
-  for (let i = 0; i < 40; i++) { if (await js(`!!document.querySelector('#goalCard')`)) break; await sleep(150); }
+  await settle(`!!document.querySelector('#goalCard')`, 'dialog.opened', 'd.id==="goalCard"');
   if (spec.seed) await js(`WORLD.ensure(state).seed=${JSON.stringify(spec.seed)}`);
-  await sleep(200); await snap('1-goal');
+  await snap('1-goal');
   await js(`PRESENCE.speed=${spec.read ? 1 : 20}`);   // reading speed runs at the real pace of the game
   if (spec.read) { const ms = words(await js(`document.querySelector('#goalCard').innerText`)) / WPM * 60000; stats.readMs += ms; await reading(ms); }
   const tGo = Date.now();
-  await js(`document.querySelector('#goalCard button')?.click()`); await sleep(300);
+  await js(`document.querySelector('#goalCard button')?.click()`); await waitFor('dialog.closed', 'd.id==="goalCard"');
   if (auto) await js(`window.AUTOPILOT_MS=150;(state.settings=state.settings||{}).autopilot=true`);   // a new game starts with fresh settings
-  await js(`HINTS.guideEnd(state,true)`); await sleep(200);   // the tour plays on without the guided evening (tests/browser/run.mjs guidedEvening covers it)
+  await js(`HINTS.guideEnd(state,true)`);   // the tour plays on without the guided evening (tests/browser/run.mjs guidedEvening covers it)
 
   const T0 = Date.now(); const seenOv = new Set(), overlaps = []; let last = '', lastMin = '', stuck = 0, idle = 0, loop = 0, midDone = false;
   while (Date.now() - T0 < BUDGET) {
@@ -118,17 +140,17 @@ async function tour(spec, { js, shot, errors }) {
     if (s.ds) {
       await snap('2-day1-diary');
       if (spec.read) { const ms = words(await js(`document.querySelector('#daySummary').innerText`)) / WPM * 60000; stats.readMs += ms; await reading(ms); }
-      await js(`document.querySelector('#daySummary [data-ds="ok"]')?.click()`); await sleep(120); continue;
+      await js(`document.querySelector('#daySummary [data-ds="ok"]')?.click()`); await waitFor('dialog.closed', 'd.id==="daySummary"'); continue;
     }
     if (s.boot) { await sleep(120); continue; }
-    if (auto && !shots['3-chat-act'] && s.day >= 2) { await js(`state.activeNpc=Object.keys(state.chats).sort((a,b)=>state.chats[b].length-state.chats[a].length)[0]||state.activeNpc;openApp('chat');renderApp('chat')`); await sleep(200); await snap('3-chat-act'); await js(`document.querySelector('#win-chat')?.remove()`); }
+    if (auto && !shots['3-chat-act'] && s.day >= 2) { await js(`state.activeNpc=Object.keys(state.chats).sort((a,b)=>state.chats[b].length-state.chats[a].length)[0]||state.activeNpc;OS.open('chat');OS.refresh('chat')`); await waitFor('window.visible', 'd.app==="chat"'); await snap('3-chat-act'); await js(`document.querySelector('#win-chat')?.remove()`); }
     if (!midDone && s.day >= 3 && s.min >= 18 * 60) {
       midDone = true;
-      await js(`document.querySelector('#trayEgo').click()`); await sleep(150); await snap('4-ego-history');
+      await js(`document.querySelector('#trayEgo').click()`); await snap('4-ego-history');
       await js(`document.dispatchEvent(new KeyboardEvent('keydown',{key:'Escape'}));document.querySelector('#egoLog')?.remove()`);
-      await js(`(()=>{const id=Object.keys(state.contacts||{}).find(i=>(ProfileWin.archiveData(state,i).legend||[]).length)||'adam';ProfileWin.open(id,'archive')})()`); await sleep(200); await snap('5-legend');
+      await js(`(()=>{const id=Object.keys(state.contacts||{}).find(i=>(ProfileWin.archiveData(state,i).legend||[]).length)||'adam';ProfileWin.open(id,'archive')})()`); await waitFor('window.visible', 'd.app==="profile"'); await snap('5-legend');
       await js(`document.querySelector('#win-profile')?.remove()`);
-      await js(`openApp('calendar')`); await sleep(150); await snap('6-calendar');
+      await js(`OS.open('calendar')`); await waitFor('window.visible', 'd.app==="calendar"'); await snap('6-calendar');
       await js(`document.querySelector('#win-calendar')?.remove()`);
     }
     // act: click "Zrób to" (A), else wait
@@ -142,7 +164,7 @@ async function tour(spec, { js, shot, errors }) {
         if (st === 'idle' && i > 8) break;
       }
       stats.acts++; acted = true;
-      if (stats.acts === 2) { await js(`state.activeNpc=Object.keys(state.chats).find(k=>state.chats[k].length)||state.activeNpc;openApp('chat');renderApp('chat')`); await sleep(200); await snap('3-chat-act'); await js(`document.querySelector('#win-chat')?.remove()`); }
+      if (stats.acts === 2) { await js(`state.activeNpc=Object.keys(state.chats).find(k=>state.chats[k].length)||state.activeNpc;OS.open('chat');OS.refresh('chat')`); await waitFor('window.visible', 'd.app==="chat"'); await snap('3-chat-act'); await js(`document.querySelector('#win-chat')?.remove()`); }
     } else if (s.wbOpen) {
       idle++;
       if (auto ? idle >= 25 : (!s.hv || idle >= 3)) {   /* B: the autopilot acts and waits by itself; the tour only unsticks it */ await js(`document.querySelector('#waitBtn').click()`); idle = 0; acted = true; await sleep(auto ? 150 : 1300); }   /* a player lets a hint come after each Czekaj (the balloon ticks once a second) */
@@ -158,7 +180,7 @@ async function tour(spec, { js, shot, errors }) {
   await sleep(1200);
   if (auto && !shots['3-chat-act']) {
     // autopilot has no clicks of its own: show the most active chat
-    await js(`state.activeNpc=Object.keys(state.chats).sort((a,b)=>state.chats[b].length-state.chats[a].length)[0]||state.activeNpc;openApp('chat');renderApp('chat')`);
+    await js(`state.activeNpc=Object.keys(state.chats).sort((a,b)=>state.chats[b].length-state.chats[a].length)[0]||state.activeNpc;OS.open('chat');OS.refresh('chat')`);
   }
   const fin = await js(`(()=>{const e=document.querySelector('#ending');return {end:!!e,id:state.ending&&(state.ending.id||state.ending.ending||state.ending.type||state.ending)||null,day:state.day,
     laughs:[...(e?.querySelectorAll('p')||[])].filter(p=>/Śmieją się ze mnie|They laugh at me/.test(p.innerText)).map(p=>p.innerText.replace(/^[^:]*:\\s*/,'').split(/,\\s*/)),
@@ -185,28 +207,28 @@ async function tour(spec, { js, shot, errors }) {
 
 // ---- Check 10: no dead control. A mid-week state (day 3); every button, menu entry and start-menu item a newcomer can reach, window by window (PL).
 // A click that changes nothing (no DOM change, no state change, no window, no notice) is a WARNING. The clock and the hints are frozen so nothing else changes the page.
-async function deadControls({ js, shot }) {
+async function deadControls({ js, shot, waitFor, settle }) {
   const W = [], warn = s => { if (!W.includes(s)) W.push(s); };
-  await js(`window.QUICK_BOOT=true;state.intro=false;document.querySelector('[data-act="language"][data-lang="PL"]')?.click()`); await sleep(150);
+  await js(`window.QUICK_BOOT=true;state.intro=false;document.querySelector('[data-act="language"][data-lang="PL"]')?.click()`);
   await js(`document.querySelector('[data-act="new-game"]').click()`);
-  for (let i = 0; i < 40; i++) { if (await js(`!!document.querySelector('#goalCard')`)) break; await sleep(150); }
-  await js(`document.querySelector('#goalCard button')?.click();HINTS.guideEnd(state,true)`); await sleep(300);
-  for (let i = 0; i < 3; i++) { await js(`document.querySelector('#daySummary [data-ds="ok"]')?.click();document.querySelector('#nextDayBtn').click()`); await sleep(250); }
-  for (let i = 0; i < 40 && !await js(`!!document.querySelector('#daySummary')`); i++) await sleep(100);
-  await js(`document.querySelector('#daySummary [data-ds="ok"]')?.click()`); await sleep(300);
+  await settle(`!!document.querySelector('#goalCard')`, 'dialog.opened', 'd.id==="goalCard"');
+  await js(`document.querySelector('#goalCard button')?.click();HINTS.guideEnd(state,true)`); await waitFor('dialog.closed', 'd.id==="goalCard"');
+  for (let i = 0; i < 3; i++) { await js(`document.querySelector('#daySummary [data-ds="ok"]')?.click();document.querySelector('#nextDayBtn').click()`); }   // QUICK_BOOT: each night is over when the click returns
+  await settle(`!!document.querySelector('#daySummary')`, 'dialog.opened', 'd.id==="daySummary"');
+  await js(`document.querySelector('#daySummary [data-ds="ok"]')?.click()`);
   await js(`PULSE.stop();HINTS.setMode(state,'off');document.querySelector('#egoHint')?.classList.add('hidden')`);
   const day = await js('state.day'); if (day < 3) warn(`10: the probe state is day ${day}, not mid-week`);
   const SNAP = `(()=>{const h=s=>{let x=5381;for(let i=0;i<s.length;i++)x=((x<<5)+x+s.charCodeAt(i))|0;return x};
     return [document.querySelectorAll('.win').length,h(document.body.innerHTML),h(JSON.stringify(state)),location.href].join('|')})()`;
   const CLEAN = `(()=>{document.querySelectorAll('.win,#egoLog,#mornings,.snip-layer,#ending,#daySummary,#goalCard').forEach(e=>e.remove());document.querySelector('#overlay')?.classList.add('hidden');
     document.querySelector('#startMenu')?.classList.add('hidden');document.querySelector('#timeMenu')?.classList.add('hidden');document.querySelector('#presenceToasts')?.replaceChildren();
-    if(state.region!=='PL'){state.region='PL'}state.ui={booting:false};state.over=false;activeWin=null;refreshAll();renderStart()})()`;
+    if(state.region!=='PL'){state.region='PL'}state.ui={booting:false};state.over=false;activeWin=null;OS.refresh('all');renderStart()})()`;
   const LIST = `(sc)=>[...sc.querySelectorAll('button,[data-act],[data-open],[role=menuitem],.start-item,summary,a[href],.deskicon,.menu-item,[data-ds],[data-end],[data-morning]')].filter(e=>{const b=e.getBoundingClientRect(),c=getComputedStyle(e);return b.width>0&&b.height>0&&c.visibility!=='hidden'&&!e.disabled&&!(e.dataset.folder&&e.dataset.folder===mailFolder)&&!(e.dataset.contact&&e.dataset.contact===state.activeNpc)&&!/\\b(on|active)\\b/.test(e.className)&&!e.closest('.hidden')})`;
   const label = `(e)=>(e.tagName+(e.id?'#'+e.id:'')+(e.dataset&&Object.keys(e.dataset).length?'['+Object.entries(e.dataset).map(([k,v])=>k+'='+v).join(',')+']':'')+' "'+(e.innerText||e.title||e.getAttribute('aria-label')||'').trim().replace(/\\s+/g,' ').slice(0,28)+'"')`;
   const keys = await js(`Object.keys(configs).filter(k=>!demoOff(k))`);
   const scenes = [['desktop', `void 0`, '#desktop,.taskbar'], ['start menu', `document.querySelector('#startBtn').click()`, '#startMenu'],
-    ...keys.map(k => ['window ' + k, `openApp('${k}');renderApp('${k}')`, '#win-' + k]),
-    ['window web (forum)', `openApp('web');webPage='forum';renderApp('web')`, '#win-web'], ['window mail (sent)', `openApp('mail');mailFolder='sent';renderApp('mail')`, '#win-mail'],
+    ...keys.map(k => ['window ' + k, `OS.open('${k}');OS.refresh('${k}')`, '#win-' + k]),
+    ['window web (forum)', `OS.open('web');webPage='forum';OS.refresh('web')`, '#win-web'], ['window mail (sent)', `OS.open('mail');mailFolder='sent';OS.refresh('mail')`, '#win-mail'],
     ['profile', `ProfileWin.open(state.activeNpc,'public')`, '#win-profile']];
   // clicks that would end the page or only move the day on are not probes of "does nothing"
   const SKIP = /new-game|tutorial-restart/;

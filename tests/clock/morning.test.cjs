@@ -3,10 +3,11 @@
 const test = require('node:test');
 const assert = require('node:assert/strict');
 const { load } = require('../helpers/load-game.cjs');
+const { sandbox } = require('../helpers/game.cjs');
 
 const campaign = load({ suffix: '({get state(){return state}, CLOCK, DaySummary, addMessage, addMail, WORLD, clock})' });
 function play(region = 'PL') {
-  const g = campaign.run({ localStorage: { getItem: () => null, setItem() {} }, tutorialDid() {} });
+  const g = campaign.run(sandbox());
   g.state.region = region; g.state.started = true;
   g.WORLD.ensure(g.state); g.CLOCK.start(g.state);
   return g;

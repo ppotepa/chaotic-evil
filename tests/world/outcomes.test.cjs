@@ -2,11 +2,12 @@
 const test = require('node:test');
 const assert = require('node:assert/strict');
 const { load } = require('../helpers/load-game.cjs');
+const { sandbox } = require('../helpers/game.cjs');
 const J = (x) => JSON.parse(JSON.stringify(x));   // values from the game's vm context
 
 const campaign = load({ suffix: '({state, initial, WORLD, WCL, PIPE, OFFLINE, ProfileWin})' });
 function fresh(day = 3) {
-  const g = campaign.run({ localStorage: { getItem: () => null, setItem() {} }, tutorialDid() {} });
+  const g = campaign.run(sandbox());
   const s = g.initial(); s.started = true; s.day = day; s.minute = 19 * 60; g.WORLD.ensure(s);
   s.chats.adam = [];
   return { g, s, W: g.WORLD, P: g.ProfileWin };

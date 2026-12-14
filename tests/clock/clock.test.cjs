@@ -4,9 +4,9 @@
 const test = require('node:test');
 const assert = require('node:assert/strict');
 const { load } = require('../helpers/load-game.cjs');
+const { sandbox } = require('../helpers/game.cjs');
 
 const expose = `
-  refreshAll=save; renderApp=refreshIcons=()=>{};
   let finishCalls=0;
   if(typeof ENDING!=='undefined'){const real=ENDING.finish;ENDING.finish=st=>{finishCalls++;return real(st)}}
   ({get state(){return state}, CLOCK, PRESENCE, WORLD, MAX_DAY, advanceTo, ENDING:typeof ENDING!=='undefined'?ENDING:null,
@@ -28,7 +28,7 @@ const small = load({ replace: [[/const WEEK\s*=/, 'const WEEK_FILE=']], suffix: 
 const real = load({ suffix: expose });
 
 function play(loader, seed = 'clock-test') {
-  const g = loader.run({ localStorage: { getItem: () => null, setItem() {} }, tutorialDid() {} });
+  const g = loader.run(sandbox());
   const st = g.state;
   st.started = true;
   g.WORLD.ensure(st).seed = seed;

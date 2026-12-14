@@ -3,12 +3,12 @@ const test = require('node:test');
 const assert = require('node:assert/strict');
 const { load } = require('../helpers/load-game.cjs');
 const { J } = require('../world/helpers.cjs');
+const { sandbox } = require('../helpers/game.cjs');
 
 const campaign = load({ suffix: `
-  refreshAll=save; renderApp=refreshIcons=()=>{};
   ({state, initial, WORLD, Briefcase, CATALOG_DATA, PEOPLE, seedPast})
 ` });
-const game = () => campaign.run({ localStorage: { getItem: () => null, setItem() {} }, tutorialDid() {} });
+const game = () => campaign.run(sandbox());
 
 function fresh(day = 10) {
   const g = game(), s = g.initial();

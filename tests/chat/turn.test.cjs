@@ -3,17 +3,18 @@
 const test = require('node:test');
 const assert = require('node:assert/strict');
 const { load } = require('../helpers/load-game.cjs');
+const { sandbox } = require('../helpers/game.cjs');
 
 // Compiles the same script with a fake $ and a stub classifier, to call the real sendChat.
 const harness = () => {
-  const box = { value: '', classList: { toggle() {} } };
-  const g = load({ suffix: `refreshAll=save; renderApp=refreshIcons=()=>{}; PIPE.turn=async()=>({applied:[]}); ({state, initial, WORLD, chatLocked, sendChat})` })
-    .run({ localStorage: { getItem: () => null, setItem() {} }, tutorialDid() {}, document: { querySelector: s => s === '#chatInput' ? box : null, addEventListener() {} } });
+  const g = load({ suffix: `PIPE.turn=async()=>({applied:[]}); ({state, initial, WORLD, OS, chatLocked, sendChat})` })
+    .run(sandbox());
   const s = g.initial(); g.state.started = true;
   Object.assign(g.state, s); g.WORLD.ensure(g.state);
-  return { g, box };
+  g.OS.open('chat');
+  return { g, box: { get value() { return g.OS.input.value('chat.box'); } } };
 };
-const say = async (h, id, text) => { h.g.state.activeNpc = id; h.box.value = text; return h.g.sendChat(); };
+const say = async (h, id, text) => { h.g.state.activeNpc = id; await h.g.OS.input.type('chat.box', text, { pace: 0 }); return h.g.sendChat(); };
 
 test('a second message before the answer is refused, the first answer releases', async () => {
   const h = harness(), st = h.g.state, id = Object.keys(st.contacts)[0];

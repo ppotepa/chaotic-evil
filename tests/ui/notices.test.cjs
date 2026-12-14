@@ -3,8 +3,9 @@
 const test = require('node:test');
 const assert = require('node:assert/strict');
 const { load } = require('../helpers/load-game.cjs');
+const { sandbox } = require('../helpers/game.cjs');
 
-const g = load({ suffix: `({noticePlan})` }).run({ localStorage: { getItem: () => null, setItem() {} }, tutorialDid() {} });
+const g = load({ suffix: `({noticePlan})` }).run(sandbox());
 let seq = 0;
 const n = (rank, text, o = {}) => Object.assign({ text, rank, st: null, who: null, t: 100, seq: seq++ }, o);
 const pres = (who, name, state, t = 100) => n(5, name + ' ' + state, { who, name, state, st: state, t });

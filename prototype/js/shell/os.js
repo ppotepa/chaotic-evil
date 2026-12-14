@@ -3,9 +3,18 @@ globalThis.OS=globalThis.OS||{};
  * The game sends commands (open, focus, minimize, restore, close, refresh, setBadge, activate) and listens to BUS events.
  * What the page looks like is the job of a view given to OS.attach({view,state}): shell/page.js draws the real page, a test supplies a
  * recording view. This file touches no page object, no timer and no global of the game.
- * Events (BUS, not logged): window.opened|focused|minimized|restored|closed {app}, window.visible {app,what}, control.activated {name,app,data}. */
+ * Events (BUS, not logged): window.opened|focused|minimized|restored|closed {app}, window.visible {app,what}, control.activated {name,app,data},
+ * input.done {control,ok}, capture.started {mode}, capture.done {mode,ok,id}.
+ *
+ * Input and capture are services of the same view. A "control" is a NAME registered with OS.control, plus an optional argument (a contact, an
+ * app, a capture); the view finds the field behind it (view.field(name,arg)), the page by a selector, a recording in memory.
+ *   OS.input.type(name,text,{pace,arg})  types into the field, character by character (pace ms; 0 at once); a real keystroke in between
+ *                                        stops it; resolves true when all of it is in    OS.input.focus(name,arg)    OS.input.field(name,arg)
+ *   OS.input.activate(name,arg)          presses the control (a click on the page, the registered function in a recording)
+ *   OS.capture({window:app}|{region,at}|{pick:true})   keeps a window, a region, or lets the player select; the page walk is the view's
+ *                                        (view.measure), the archive record is the game's (OS.capture.sink(fn)). */
 (()=>{
-const KINDS=['window.opened','window.focused','window.minimized','window.restored','window.closed','window.visible','control.activated'];
+const KINDS=['window.opened','window.focused','window.minimized','window.restored','window.closed','window.visible','control.activated','input.done','capture.done','capture.started'];
 BUS.declare(KINDS,{log:false});
 const programs=new Map(),controls=new Map(),badges={};
 let view=null,host=null,top=null,lastTasks='';
@@ -137,6 +146,7 @@ OS.refresh=app=>{
     for(const a of view.list())draw(a);
     paintTasks();view.paintStart();
     for(const a of view.list())visible(a);
+    if(view.changed)view.changed();
     return;
   }
   if(app==='top'){view.paintTop();return}
@@ -164,6 +174,66 @@ OS.activate=(name,data={},el=null)=>{
   fn(data,el);
   return true;
 };
+
+// ---- input: the fields behind the names
+function fieldOrNull(name,arg){return view.field?view.field(name,arg):null}
+const dataFor=(name,arg)=>arg&&typeof arg==='object'?arg:arg===undefined?{}:{[name]:arg};
+OS.input={
+  field:fieldOrNull,
+  value:(name,arg)=>{const f=fieldOrNull(name,arg);return f?f.value:null},
+  async type(name,text,o={}){
+    text=String(text===undefined||text===null?'':text);
+    let f=fieldOrNull(name,o.arg),ok=!!f;
+    if(f){
+      const pace=o.pace!==undefined?o.pace:view.pace?view.pace():25;
+      if(!pace)view.set(f,text);
+      else{
+        view.focus(f);view.set(f,'');
+        for(let i=1;i<=text.length;i++){
+          await view.pause(pace);
+          f=fieldOrNull(name,o.arg);
+          if(!f||f.value!==text.slice(0,i-1)){ok=false;break}   // the player typed: stop
+          view.set(f,text.slice(0,i));
+        }
+      }
+    }
+    emit('input.done',{control:name,ok});
+    return ok;
+  },
+  focus(name,arg){
+    const f=fieldOrNull(name,arg);
+    if(f)view.focus(f);
+    emit('input.done',{control:name,ok:!!f});
+    return !!f;
+  },
+  activate(name,arg){
+    const f=fieldOrNull(name,arg),ok=f&&view.click?view.click(f):OS.activate(name,dataFor(name,arg),f);
+    emit('input.done',{control:name,ok:!!ok});
+    return !!ok;
+  }
+};
+
+// ---- capture
+let sink=null;
+function finish(res,mode){
+  let ok=false,id=null;
+  if(res&&res.layout){const a=sink?sink(res.layout):null;ok=!!a;id=a&&a.id||null}
+  else if(res&&res.nothing&&sink)sink(null);
+  emit('capture.done',{mode,ok,id});
+  return !!(res&&res.layout);
+}
+OS.capture=o=>{
+  if(o.pick){
+    if(!view.pick||view.pickActive())return false;
+    view.pick(res=>finish(res,'pick'));
+    emit('capture.started',{mode:'pick'});
+    return true;
+  }
+  return finish(view.measure(o),o.window?'window':'region');
+};
+OS.capture.sink=fn=>{sink=fn};
+OS.capture.active=()=>!!(view&&view.pickActive&&view.pickActive());
+OS.capture.cancel=()=>{if(OS.capture.active()){view.pickCancel();emit('capture.done',{mode:'pick',ok:false,id:null})}};
 
 // ---- the start menu, the time buttons and the tray of the taskbar, the context menu
 const bar={},tray={};

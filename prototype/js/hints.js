@@ -635,7 +635,7 @@ const HINTS=(typeof globalThis!=="undefined"&&globalThis.HINTS)||(()=>{   // a h
   // Six steps (day 0): open the messenger; answer Marek; wait for his line about the files; capture the whole window with a click; open the capture's card; wait for the evening.
   // Each step is done when the state says so (no event plumbing). hold(s) = the clock stands still while the step waits for the player. "Zrób to" is on every step.
   const winOpen=k=>{if(!doc())return true;const w=document.querySelector('#win-'+k);return !!w&&!w.classList.contains('minimized')};
-  const snipping=()=>doc()&&typeof snip!=='undefined'&&!!snip;
+  const snipping=()=>OS.capture.active();
   const DESK=k=>`.deskicon[data-open="${k}"]`;
   const GUIDE=[
     {key:'open',hold:s=>marekHi(s),done:s=>winOpen('chat'),
@@ -671,7 +671,7 @@ const HINTS=(typeof globalThis!=="undefined"&&globalThis.HINTS)||(()=>{   // a h
     const st=curStep(s);
     if(!st){guideEnd(s,false);return}
     g.step=GUIDE.indexOf(st);
-    const hd=guideHolds(s);if(hd!==lastHold){lastHold=hd;if(doc()&&typeof refreshTimeControls==='function')try{refreshTimeControls()}catch(e){}}   // Czekaj and Idź spać show their lock
+    const hd=guideHolds(s);if(hd!==lastHold){lastHold=hd;try{OS.taskbar.sync()}catch(e){}}   // Czekaj and Idź spać show their lock
   }
   function guideHint(s){
     if(!s||!guideOn(s))return null;
@@ -689,12 +689,11 @@ const HINTS=(typeof globalThis!=="undefined"&&globalThis.HINTS)||(()=>{   // a h
     if(app==='ego'){if(!document.querySelector('#egoLog'))openLog(s)}
     else if(app==='profile'&&a.who&&typeof ProfileWin!=='undefined'&&ProfileWin.open)ProfileWin.open(a.who,a.tab);
     else if(app==='briefcase'&&a.who&&typeof Briefcase!=='undefined'&&Briefcase.open)Briefcase.open(a.who);
-    else if(typeof openApp==='function'){
+    else{
       if(app==='web'&&a.page&&typeof webPage!=='undefined')webPage=a.page;
       if(app==='archive'&&typeof selectedArchive!=='undefined'&&(s.archives||[])[0])selectedArchive=s.archives[0].id;
       if(app==='mail'&&a.pick==='dues'&&typeof selectedMail!=='undefined'){const m=(s.mail||[]).find(x=>/sk[łl]adk|dues/i.test([x.subject,x.subject_pl,x.subject_en,x.text].join(' ')));if(m){selectedMail=m.id;if(typeof mailFolder!=='undefined')mailFolder='inbox'}}
-      openApp(app);
-      if(typeof renderApp==='function'&&document.querySelector('#win-'+app))renderApp(app);
+      OS.open(app);OS.refresh(app);
     }
     await ring(a.ring||('#win-'+app),900);
   }
@@ -736,10 +735,8 @@ const HINTS=(typeof globalThis!=="undefined"&&globalThis.HINTS)||(()=>{   // a h
       s.activeNpc=id;
       if(typeof readContact==='function')readContact(id);
     }
-    if(typeof openApp==='function'&&!document.querySelector('#win-chat'))openApp('chat');
-    else{const w=document.querySelector('#win-chat');if(w&&w.classList.contains('minimized')){w.classList.remove('minimized');if(typeof focusWin==='function')focusWin('chat')}}
-    if(typeof renderApp==='function')renderApp('chat');
-    if(typeof focusWin==='function')focusWin('chat');
+    if(!OS.isOpen('chat'))OS.open('chat');else if(OS.isMinimized('chat'))OS.restore('chat');
+    OS.refresh('chat');OS.focus('chat');
   }
   // The act that started last: capture.js reads it as the capture's "why".
   function setLast(s,hint,a,text){(s.hints=store(s)||{}).lastAct={id:hint.id||'',text:text||'',type:a.type||'say',npc:a.npc||a.to||null,day:s.day,minute:s.minute||0}}
@@ -764,19 +761,6 @@ const HINTS=(typeof globalThis!=="undefined"&&globalThis.HINTS)||(()=>{   // a h
   let userAt=0,queued=false,busy=false,lastWaiting=false;
   const quick=()=>!doc()||(typeof window!=='undefined'&&!!window.QUICK_BOOT);
   const pause=ms=>new Promise(r=>setTimeout(r,ms));
-  // Types `text` into a field with visible virtual typing (about 25 ms a character; at once when headless or quick). A real keystroke in between stops it.
-  async function typeInto(sel,text){
-    let box=document.querySelector(sel);if(!box)return false;
-    if(quick()){box.value=text;box.dispatchEvent(new Event('input',{bubbles:true}));return true}
-    box.value='';box.focus();
-    for(let i=1;i<=text.length;i++){
-      await pause(25);
-      box=document.querySelector(sel);if(!box)return false;
-      if(box.value!==text.slice(0,i-1))return false;   // the player typed: stop
-      box.value=text.slice(0,i);box.dispatchEvent(new Event('input',{bubbles:true}));
-    }
-    return true;
-  }
   // The same words a chat window sends, for a host without a page: files the line, classifies it (PIPE.turn) and queues the answer.
   async function sendHeadless(s,id,text){
     const source='chat:'+id+':'+s.chats[id].length,at=typeof CLOCK!=='undefined'&&CLOCK.hhmm?CLOCK.hhmm(s.minute||0):'';
@@ -801,7 +785,7 @@ const HINTS=(typeof globalThis!=="undefined"&&globalThis.HINTS)||(()=>{   // a h
       const says=async()=>{   // open the window, type in front of the player, send; 'waiting' = the person has not answered yet
         openChatFor(s,npc);
         if(D){await ring('#win-chat');await ring('#chatInput',350)}
-        if(!await typeInto('#chatInput',text))return false;
+        if(!await OS.input.type('chat.box',text))return false;
         if(D){await ring('[data-act=send]',450)}
         const r=await sendChat({source:'ego'});
         if(r==='waiting'){notice(s,L2(s,form(npc,'nom')+' jeszcze nie odpisał'+(/a$/.test(pname(npc,false))?'a':'')+'. Poczekaj.',pname(npc,true)+' has not answered yet. Wait.'));return null}
@@ -811,28 +795,27 @@ const HINTS=(typeof globalThis!=="undefined"&&globalThis.HINTS)||(()=>{   // a h
         if(D&&typeof sendChat==='function'){const r=await says();if(r===null){waiting=true}else did=r}
         else did=await sendHeadless(s,npc,text);
       }else if(a.type==='capture'&&ok){
-        if(D&&typeof captureWindow==='function'){
+        if(D){
           openChatFor(s,npc);
           const e=document.querySelector('#egoHint');if(e)e.classList.add('hidden');
           await ring('#win-chat',500);await flash('#win-chat');
           const n0=(s.archives||[]).length;
-          did=captureWindow(document.querySelector('#win-chat'))!==false;
-          if(did&&typeof openApp==='function'){await pause(quick()?0:400);if(typeof newestCapture==='function'){const c=(s.archives||[])[0]||newestCapture(s);if(c&&typeof selectedArchive!=='undefined')selectedArchive=c.id}openApp('archive');if(typeof renderApp==='function')renderApp('archive');await ring('#win-archive',900)}
+          did=OS.capture({window:'chat'});
+          if(did){await pause(quick()?0:400);if(typeof newestCapture==='function'){const c=(s.archives||[])[0]||newestCapture(s);if(c&&typeof selectedArchive!=='undefined')selectedArchive=c.id}OS.open('archive');OS.refresh('archive');await ring('#win-archive',900)}
         }else if(typeof snipChatFrame==='function'){const n=(s.chats[npc]||[]).length;did=!!snipChatFrame(npc,Array.from({length:Math.min(8,n)},(_,i)=>n-Math.min(8,n)+i))||true}
       }else if(a.type==='send_capture'&&ok){
         const cap=newestCapture(s);
         if(cap&&D&&typeof composeMail==='function'){
-          openApp('mail');composeMail();await ring('#win-mail');
+          OS.open('mail');composeMail();await ring('#win-mail');
           const f=document.querySelector('#mailCompose');
           if(f){
-            f.elements.to.value=npc;f.elements.subject.value=L2(s,'Rozmowa','Chat');
-            f.elements.attachment.value=cap.id;
-            await typeInto('#mailCompose [name=body]',text||'');
+            for(const [name,v] of [['mail.to',npc],['mail.subject',L2(s,'Rozmowa','Chat')],['mail.attachment',cap.id]])await OS.input.type(name,v,{pace:0});
+            await OS.input.type('mail.body',text||'');
             await ring('#mailCompose [type=submit]',450);
-            f.requestSubmit();did=true;
+            OS.input.activate('mail.send');did=true;
             await pause(quick()?0:300);
             if(typeof mailFolder!=='undefined'){mailFolder='sent';selectedMail=((s.mail||[]).find(m=>m.folder==='sent')||{}).id||selectedMail}   // the sent mail shows in Wysłane
-            if(typeof renderApp==='function')renderApp('mail');await ring('#win-mail',900);
+            OS.refresh('mail');await ring('#win-mail',900);
           }
         }else if(cap&&!D&&typeof PIPE.sendMail==='function'){await PIPE.sendMail(s,{toId:npc,subject:L2(s,'Rozmowa','Chat'),body:text||'',attachmentId:cap.id});did=true}
         else if(text){   // no capture yet (or no mail window): fall back to saying the line in the chat
@@ -922,7 +905,7 @@ const HINTS=(typeof globalThis!=="undefined"&&globalThis.HINTS)||(()=>{   // a h
     if(!hint)return null;
     if(!(hint.guide&&shownToday(s,hint.id)))mark(s,hint);
     shownHint=hint;
-    if(doc())try{render(s,hint);refreshTray(s)}catch(e){/* cosmetic */}
+    if(doc())try{render(s,hint);OS.tray.set('ego',egoTray(s))}catch(e){/* cosmetic */}
     return hint;
   }
   // Called where booting clears (tutorial-settings.js endBooting): shows the hint held back during the boot.
@@ -943,7 +926,7 @@ const HINTS=(typeof globalThis!=="undefined"&&globalThis.HINTS)||(()=>{   // a h
     try{
       const s=typeof state!=='undefined'?state:null;
       const el=doc()?document.querySelector('#egoHint'):null;
-      if(s)refreshTray(s);
+      if(s)OS.tray.set('ego',egoTray(s));
       if(s&&el&&!el.classList.contains('hidden')&&guideOn(s)){const gh=guideHint(s);if(!gh||gh.id!==lastShown){guideSync(s);if(!gh)el.classList.add('hidden')}}
       if(el&&!el.classList.contains('hidden')){
         if(Date.now()>=hideAt-1200)el.classList.add('fade');
@@ -976,14 +959,8 @@ const HINTS=(typeof globalThis!=="undefined"&&globalThis.HINTS)||(()=>{   // a h
   }
   const unseen=s=>{const h=store(s);return h&&h.n?Math.max(0,Math.min(h.n-(h.seen||0),logOf(s).length)):0};
   function markSeen(s){const h=store(s);if(h)h.seen=h.n||0}
-  function refreshTray(s){
-    if(!doc())return;
-    const b=document.querySelector('#trayEgo');
-    if(!b)return;
-    const n=s?unseen(s):0;
-    b.dataset.unseen=n>0?'1':'0';
-    b.title=lang(s)==='pl'?'EGO: historia podpowiedzi':'EGO: hint history';
-  }
+  // What the tray button of EGO shows: a dot when there are hints not yet seen in the history.
+  function egoTray(s){const n=s?unseen(s):0;return {badge:n>0?1:0,title:lang(s)==='pl'?'EGO: historia podpowiedzi':'EGO: hint history'}}
   function closeLog(){const p=doc()&&document.querySelector('#egoLog');if(p)p.remove()}
   function openLog(s){
     closeLog();
@@ -997,7 +974,7 @@ const HINTS=(typeof globalThis!=="undefined"&&globalThis.HINTS)||(()=>{   // a h
         :`<p class="ego-log-empty">${L2==='pl'?'Cisza. Nie ma jeszcze nic do powiedzenia.':'Silence. Nothing to say yet.'}</p>`)+`</div>`;
     host.appendChild(pop);
     pop.querySelector('.ego-hint-x').onclick=e=>{e.stopPropagation();closeLog()};
-    markSeen(s);refreshTray(s);
+    markSeen(s);OS.tray.set('ego',egoTray(s));
     return pop;
   }
   function toggleLog(s){if(doc()&&document.querySelector('#egoLog')){closeLog();return null}return doc()&&s?openLog(s):null}

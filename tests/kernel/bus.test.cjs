@@ -3,13 +3,13 @@
 const test = require('node:test');
 const assert = require('node:assert/strict');
 const { load } = require('../helpers/load-game.cjs');
-const { newGame } = require('../helpers/game.cjs');
+const { newGame, sandbox } = require('../helpers/game.cjs');
 
 const J = x => JSON.parse(JSON.stringify(x));   // the game runs in its own realm
 const game = load({ suffix: '({ BUS, initial })' });
 // A fresh bus with no subscribers (the game's own, such as the town's hour handler, are dropped) and a fresh state.
 function fresh() {
-  const g = game.run({ localStorage: { getItem: () => null, setItem() {} } });
+  const g = game.run(sandbox());
   g.BUS.reset();
   return { BUS: g.BUS, st: g.initial() };
 }
@@ -64,7 +64,7 @@ test('an unknown kind throws in tests and only warns when the page switches stri
   BUS.strict = false;
   assert.doesNotThrow(() => BUS.emit(st, 'line.addedd', {}));
   BUS.strict = true;
-  assert.ok(BUS.kinds.includes('minute.ticked') && BUS.kinds.length === 24);
+  assert.ok(BUS.kinds.includes('minute.ticked') && BUS.kinds.indexOf('minute.ticked') === 23, 'the kernel catalogue is 24 kinds; layers declare theirs after it');
 });
 
 test('a handler that throws is reported and the others still run', () => {

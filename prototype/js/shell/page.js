@@ -92,11 +92,10 @@ function paintTop(){
   OS.tray.set('sound',{state:state.sound,label:L('Dźwięk','Sound'),title:state.sound?L('Wycisz dźwięk','Mute audio'):L('Włącz dźwięk','Enable audio')});
 }
 // A disabled "Czekaj" or "Idź spać" says why, and says it in the language of the moment: the reason comes from the holds of the session.
-const idle=()=>CLOCK_IDLE;
 function timeReason(){return state.over?L('Tydzień się skończył.','The week is over.'):L('Zegar stoi: zamknij najpierw kartę albo dziennik na środku ekranu.','The clock is paused: close the card or the diary in the middle of the screen first.')}
 OS.taskbar.reason=timeReason;
 OS.taskbar.sync=()=>{
-  const locked=timeLocked(),why=SESSION.held(state).filter(r=>!idle().includes(r)),off=!!state.over||locked;
+  const locked=timeLocked(),why=SESSION.held(state).filter(r=>!OS.dialog.idle(r)),off=!!state.over||locked;
   OS.taskbar.set('sleep',{label:state.over?L('KONIEC TYGODNIA','WEEK OVER'):L('IDŹ SPAĆ ☾','GO TO SLEEP ☾'),enabled:!off,locked:why.length>0,reason:timeReason(),title:L('Zakończ dzień; noc minie poza ekranem','End the day; the night passes offscreen')});
   OS.taskbar.set('wait',{label:L('CZEKAJ ▸','WAIT ▸'),enabled:!off,locked:why.length>0,reason:timeReason(),title:L('Czekaj do następnego zdarzenia (najwyżej 2 godziny)','Wait for the next thing to happen (2 hours at most)')});
 };
@@ -107,7 +106,26 @@ OS.taskbar.reflect=()=>{
 };
 {const obs=new MutationObserver(()=>{try{OS.taskbar.reflect()}catch{}});for(const id of ['waitBtn','nextDayBtn','trayRegion']){const b=document.getElementById(id);if(b)obs.observe(b,{attributes:true,attributeFilter:['disabled','title']})}}
 
+// The fields behind control names: what a script may type into or press, found by name (and an argument: a contact, an app, a capture).
+const FIELDS={
+  'chat.box':()=>'#chatInput','chat.wait':()=>'#chatWait','send':()=>'#win-chat [data-act="send"]',
+  'contact':id=>'#win-chat [data-contact="'+id+'"]',
+  'mail.to':()=>'#mailCompose [name=to]','mail.subject':()=>'#mailCompose [name=subject]','mail.attachment':()=>'#mailCompose [name=attachment]',
+  'mail.body':()=>'#mailCompose [name=body]','mail.send':()=>'#mailCompose [type=submit]',
+  'time-wait':()=>'#waitBtn','nextday':()=>'#nextDayBtn',
+  'titlebar':app=>'#win-'+app+' .titlebar','win':app=>'#win-'+app,
+  'archive':id=>'#win-archive [data-archive="'+id+'"]','open':app=>'.deskicon[data-open="'+app+'"]'
+};
+const field=(name,arg)=>{const sel=FIELDS[name];return sel?document.querySelector(sel(arg)):null};
+
 const view={
+  field,
+  pace:()=>globalThis.QUICK_BOOT?0:25,
+  pause:ms=>new Promise(r=>setTimeout(r,ms)),
+  focus:el=>el.focus(),
+  set:(el,v)=>{el.value=v;el.dispatchEvent(new Event('input',{bubbles:true}))},
+  click:el=>{if(el.disabled)return false;el.click();return true},
+  measure:OS.snap.measure,pick:OS.snap.pick,pickActive:OS.snap.active,pickCancel:OS.snap.cancel,
   list:()=>[...document.querySelectorAll('.win')].map(w=>w.dataset.key),
   has:app=>!!win(app),
   create,paint,tasks,icons,start,tray,taskbar,menu,menuClose,paintTop,
@@ -122,4 +140,24 @@ const view={
   changed:()=>queueTutorial()
 };
 OS.attach({view,state:()=>state});
+
+// The hook of the browser suite (tests/browser): the last events of the bus, and a wait for one of them. n counts every event; a wait looks
+// back at the events after `since` (the count taken before the act it waits for), so an event that came at once is not missed.
+{
+  const seen=[];let n=0;
+  BUS.on('*',e=>{n++;seen.push({n,kind:e.kind,data:e.data});if(seen.length>800)seen.splice(0,200)});
+  globalThis.TEST_HOOK={
+    get n(){return n},
+    waitFor(kind,pred,ms,since){
+      const test=pred?new Function('d','return ('+pred+')'):()=>true,hit=e=>e.kind===kind&&!!test(e.data);
+      return new Promise((resolve,reject)=>{
+        const old=seen.find(e=>e.n>since&&hit(e));
+        if(old){resolve({n:old.n,data:old.data});return}
+        const h=e=>{if(hit(e)){clearTimeout(t);BUS.off('*',h);resolve({n:n,data:e.data})}};
+        const t=setTimeout(()=>{BUS.off('*',h);reject(new Error('timeout waiting for '+kind+(pred?' where '+pred:'')))},ms);
+        BUS.on('*',h);
+      });
+    }
+  };
+}
 })();

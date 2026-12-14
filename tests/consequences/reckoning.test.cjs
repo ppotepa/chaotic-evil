@@ -4,11 +4,9 @@
 const test = require('node:test');
 const assert = require('node:assert/strict');
 const { load } = require('../helpers/load-game.cjs');
-const { stubOS } = require('../helpers/stub-os.cjs');
+const { sandbox } = require('../helpers/game.cjs');
 
-const loader = load({ suffix: `refreshAll=save; renderApp=refreshIcons=()=>{};
-  ({get state(){return state}, set state(v){state=v}, initial, WORLD, ENDING, HINTS, CLOCK, PIPE, OFFLINE, MORNINGS, DaySummary, makeSnipArchive, storeSnip, PEOPLE})` });
-const sandbox = () => ({ localStorage: { getItem: () => null, setItem() {} }, tutorialDid() {} });
+const loader = load({ suffix: `({get state(){return state}, set state(v){state=v}, initial, WORLD, ENDING, HINTS, CLOCK, PIPE, OFFLINE, MORNINGS, DaySummary, makeSnipArchive, storeSnip, PEOPLE})` });
 function game({ region = 'PL', seed = 'rk', day = 0, minute = 900 } = {}) {
   const g = loader.run(sandbox()); const s = g.state;
   s.started = true; s.region = region; g.WORLD.ensure(s).seed = seed; g.CLOCK.start(s); s.day = day; s.minute = minute;
@@ -235,7 +233,7 @@ test('the reckoning page shows the kind, EGO\'s word, the table and the way back
   const rows = [];
   const doc = { querySelectorAll: () => [], querySelector: () => null, body: { append() {}, classList: { add() {} } },
     createElement: () => ({ querySelector: () => ({ addEventListener() {}, focus() {} }), setAttribute() {}, set innerHTML(h) { rows.push(h); }, get innerHTML() { return rows.at(-1); } }) };
-  const g = loader.run({ ...sandbox(), document: doc, OS: stubOS() });
+  const g = loader.run({ ...sandbox(), document: doc });
   const s = g.initial(); s.started = true; s.day = 7; s.region = 'PL'; g.WORLD.ensure(s);
   g.ENDING.show(Object.assign(s, { ending: g.ENDING.outcome(s) }));
   const html = rows.join('');
@@ -315,7 +313,7 @@ test('every ending page carries its kind, EGO\'s last word and the EGO table, in
     const rows = [];
     const doc = { querySelectorAll: () => [], querySelector: () => null, body: { append() {}, classList: { add() {} } },
       createElement: () => ({ querySelector: () => ({ addEventListener() {}, focus() {} }), setAttribute() {}, set innerHTML(h) { rows.push(h); }, get innerHTML() { return rows.at(-1); } }) };
-    const g = loader.run({ ...sandbox(), document: doc, OS: stubOS() });
+    const g = loader.run({ ...sandbox(), document: doc });
     const s = g.initial(); s.started = true; s.day = 7; s.region = region; g.WORLD.ensure(s);
     g.state = s;
     g.ENDING.show(Object.assign(s, { ending: Object.assign({}, g.ENDING.outcome(s), { id, kind: g.ENDING.KIND[id] }) }));

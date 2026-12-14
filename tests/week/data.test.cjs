@@ -4,9 +4,10 @@ const test = require('node:test');
 const assert = require('node:assert/strict');
 const { load } = require('../helpers/load-game.cjs');
 const { WEEK } = require('../../prototype/js/data-week.js');
+const { sandbox } = require('../helpers/game.cjs');
 
-const game = load({ suffix: `refreshAll=save; renderApp=refreshIcons=()=>{}; ({initial, WEEK, PEOPLE, ORGS})` });
-const g = game.run({ localStorage: { getItem: () => null, setItem() {} }, tutorialDid() {} });
+const game = load({ suffix: `({initial, WEEK, PEOPLE, ORGS})` });
+const g = game.run(sandbox());
 const people = Object.keys(g.PEOPLE);
 const orgs = [...Object.keys(g.ORGS), 'elektrobud'];
 const strangers = ['stranger_1', 'stranger_2'];

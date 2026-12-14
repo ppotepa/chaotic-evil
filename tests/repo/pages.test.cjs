@@ -19,7 +19,9 @@ test('every script prototype/index.html loads from js/ is in layers.json and exi
 });
 
 test('every file in prototype/js is loaded by index.html (dead files are listed)', () => {
-  const dead = files.filter(f => !loaded.has(f));
+  // the recording shell is the headless twin of the page files: tests/helpers/load-game.cjs loads it, the page never does
+  const HEADLESS_ONLY = ['shell/recording.js'];
+  const dead = files.filter(f => !loaded.has(f) && !HEADLESS_ONLY.includes(f));
   if (dead.length) console.log('# dead files (in prototype/js, not loaded by index.html): ' + dead.join(', '));
   assert.deepEqual(dead, [], 'not loaded by index.html: ' + dead.join(', '));
 });

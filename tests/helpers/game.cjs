@@ -14,14 +14,17 @@
 //   transcript(t)     every chat line, in order, as readable text (see tests/golden/weeks.test.cjs for the full dump)
 // Options: seed, lang ('PL'|'EN'), day, minute, model ('offline' = no model hook, the default;
 //   or an object { reply, classify, director } installed into LLMHOOK as a stub model).
-// Standard stubs: localStorage (no storage), tutorialDid, refreshAll=save, renderApp/refreshIcons no-ops.
+// The page is not there: OS is the recording shell (prototype/js/shell/recording.js), so game code calls it as on the page. The standing
+// stubs of the sandbox are sandbox(): localStorage (no storage) and tutorialDid (the tutorial layer is not loaded).
 const { load } = require('./load-game.cjs');
 
-const loader = load({ suffix: `refreshAll=save; renderApp=refreshIcons=()=>{};
-  ({get state(){return state}, initial, BUS, TALK, WORLD, WCL, ENDING, HINTS, CLOCK, SESSION, PIPE, PRESENCE, LLMHOOK, OFFLINE, PEOPLE, save, makeSnipArchive, storeSnip})` });
+const loader = load({ suffix: `({get state(){return state}, initial, BUS, TALK, WORLD, WCL, ENDING, HINTS, CLOCK, SESSION, PIPE, PRESENCE, LLMHOOK, OFFLINE, PEOPLE, OS, save, makeSnipArchive, storeSnip})` });
+
+// The standing stubs of a headless game's sandbox; `extra` adds or replaces.
+const sandbox = (extra = {}) => ({ localStorage: { getItem: () => null, setItem() {} }, tutorialDid() {}, ...extra });
 
 function newGame({ seed = 'test', lang = 'PL', day = 0, minute = 900, model = 'offline' } = {}) {
-  const g = loader.run({ localStorage: { getItem: () => null, setItem() {} }, tutorialDid() {} });
+  const g = loader.run(sandbox());
   const s = g.state;
   s.started = true; s.region = lang === 'EN' || lang === 'US' ? 'US' : 'PL';
   g.WORLD.ensure(s).seed = seed;
@@ -42,4 +45,4 @@ function transcript(t) {
 }
 const line = (id, m) => `d${m.day} ${m.at} ${id} ${m.who}: ${m.text ?? m.pl ?? ''}`;
 
-module.exports = { newGame, transcript };
+module.exports = { newGame, transcript, sandbox };

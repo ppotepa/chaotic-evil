@@ -18,8 +18,8 @@ const nameGen=id=>(typeof NAME_FORMS!=='undefined'&&NAME_FORMS[id]&&NAME_FORMS[i
 const waitLine=id=>chatClosed(id)?(pl()?pname(id)+' nie chce dziś z tobą rozmawiać.':pname(id)+" won't talk to you today."):chatLocked(id)?(pl()?'Czekam na odpowiedź '+nameGen(id)+'…':'Waiting for '+pname(id)+"'s answer…"):'';
 // Light update of the compose box: read-only while waiting, "Wyślij" primary only when there is text to send.
 function composePaint(){
-  const box=document.querySelector('#chatInput');if(!box)return;
-  const id=state.activeNpc,lock=chatLocked(id),btn=document.querySelector('#win-chat [data-act="send"]'),line=document.querySelector('#chatWait');
+  const box=OS.input.field('chat.box');if(!box)return;
+  const id=state.activeNpc,lock=chatLocked(id),btn=OS.input.field('send'),line=OS.input.field('chat.wait');
   box.readOnly=lock;box.classList.toggle('locked',lock);
   if(btn){btn.disabled=lock;btn.classList.toggle('ready',!lock&&box.value.trim().length>0)}
   if(line){const t=waitLine(id);if(line.textContent!==t)line.textContent=t}
@@ -37,7 +37,7 @@ for(const [id,messages] of Object.entries(state.chats)){
 }
 // sendChat({source}): the player's typed line; EGO's "Zrób to" passes source 'ego' for the line it sends on the player's behalf.
 async function sendChat(o={}){
-  const box=$('#chatInput');
+  const box=OS.input.field('chat.box');
   if(!box)return 'nobox';
   const t=box.value.trim(),id=state.activeNpc;
   if(!t){box.focus();box.classList.add('need');setTimeout(()=>box.classList.remove('need'),700);return 'empty'}
@@ -50,7 +50,7 @@ async function sendChat(o={}){
   if(typeof WORLD!=='undefined'&&WORLD.playerWrote)WORLD.playerWrote(state,id);   // her follow-up for being ignored is moot now
   rememberTopic(topic,'it',id,'chat',source);
   soundscape.cue('send');
-  save();renderApp('chat');tutorialDid(2);
+  save();OS.refresh('chat');tutorialDid(2);
   if(typeof OVERMIND_BRIDGE!=='undefined')OVERMIND_BRIDGE.observe(state,id,t);
   // The words are classified into claims first (PIPE.turn: model hook or the offline keyword gate). The answer is not immediate:
   // the message joins the presence queue and the person answers when they notice it (PRESENCE.pump, docs/messenger-presence.md).
@@ -65,8 +65,8 @@ async function sendChat(o={}){
 function replyShown(id){
   soundscape.cue('receive');
   if(state.activeNpc===id&&activeWin==='chat')TALK.seen(state,id);
-  save();renderApp('chat');refreshIcons();PIPE.showEgo();
-  if(state.activeNpc!==id||activeWin!=='chat')globalThis.OS?.notify({text:pname(id)+': '+msgtext(state.chats[id].at(-1)),rank:1,who:id});
+  save();OS.refresh('chat');OS.refresh('icons');PIPE.showEgo();
+  if(state.activeNpc!==id||activeWin!=='chat')OS.notify({text:pname(id)+': '+msgtext(state.chats[id].at(-1)),rank:1,who:id});
 }
 // Buddy list order: online, then away, then offline; the original order within a group.
 const contactOrder=()=>{const rank={online:0,away:1,offline:2},ks=Object.keys(state.contacts);return ks.map((k,i)=>[k,i]).sort((a,b)=>(rank[state.contacts[a[0]].status]??2)-(rank[state.contacts[b[0]].status]??2)||a[1]-b[1]).map(x=>x[0])};
@@ -76,7 +76,7 @@ function toggleWatch(id){
   const w=state.watch=Array.isArray(state.watch)?state.watch:[],i=w.indexOf(id);
   if(i>=0)w.splice(i,1);else w.push(id);
   if(typeof save==='function')save();
-  if(typeof renderApp==='function'&&typeof $==='function'&&$('#win-chat'))renderApp('chat');
+  OS.refresh('chat');
   return i<0;
 }
 // Presence notices (2006 style): a short sound and a small toast bottom right when a shown status changes.
@@ -95,7 +95,7 @@ function presenceNotice(){
     if(lastNotice[k]!==undefined&&now-lastNotice[k]<10&&now>=lastNotice[k])continue;
     lastNotice[k]=now;
     if(typeof soundscape!=='undefined')soundscape.cue('receive');
-    globalThis.OS?.notify({text:noticeText(k,st),kind:st,rank:5,who:k,state:st,name:pname(k)});
+    OS.notify({text:noticeText(k,st),kind:st,rank:5,who:k,state:st,name:pname(k)});
   }
 }
 // The typing line: a pencil, the name, three dots that cycle in CSS.

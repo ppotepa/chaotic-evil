@@ -50,6 +50,8 @@
   "shell/os.js": "shell",
   "shell/power.js": "shell",
   "shell/page.js": "shell",
+  "shell/snap.js": "shell",
+  "shell/recording.js": "shell",
   "shell/programs.js": "shell",
   "shell/controls.js": "shell",
   "state.js": "kernel",

@@ -26,3 +26,22 @@ function mailNotice(rec){
   if(activeWin!=='mail')mailAttn=true;
   globalThis.OS?.notify({text:L('Nowa poczta','New mail')+(who?': '+who:'')+(subj?' · '+subj:''),kind:'mail',rank:3});
 }
+// The compose form is sent (the control 'mail.send'; f = {to,subject,body,attachment}).
+// PIPE.sendMail files the letter, shows an attachment to the listener and classifies the words (docs/world-model.md); it returns at once unless a model hook is set.
+function submitMail(f){
+  const id=String(f.to),subject=String(f.subject);
+  const sent=PIPE.sendMail(state,{toId:id,subject,body:String(f.body),attachmentId:f.attachment||null});
+  const m=state.mail[0],topic=state.contacts[id]&&(topicOf(id,m.text)||topicOf(id,subject));
+  soundscape.cue('post');
+  selectedMail=m.id;mailFolder='sent';save();OS.refresh('mail');
+  OS.notify({text:L('Wiadomość wysłana w sieci gry.','Message sent in the game network.'),kind:'info',rank:4});
+  Promise.resolve(sent).then(()=>{PIPE.showEgo();save();OS.refresh('icons');OS.refresh('chat')});
+  const token=sessionToken;
+  mailPending++;
+  // The answer is asked from the model (channel mail) or scripted, and scheduled in game time; it arrives with the clock.
+  Promise.resolve(sent).then(r=>{
+    if(token!==sessionToken||(r&&r.busted))return null;
+    return CLOCK.answerMail(state,{to:id,subject,body:m.text,topic});
+  }).catch(()=>null).finally(()=>{if(token===sessionToken){mailPending--;save()}});
+  return sent;
+}

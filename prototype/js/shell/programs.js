@@ -2,6 +2,8 @@ globalThis.OS=globalThis.OS||{};
 /* The programs of the desktop: what each draws, what its badge says, which controls it owns. The manifest data (icon, titles, position) is
  * the table `configs` of ui-config.js; this file adds the behaviour and hands each program to OS.program. Loaded after the apps. */
 (()=>{
+// Activating a text field is putting the cursor in it.
+const focusField=(name,arg)=>{const f=OS.input.field(name,arg);if(f&&f.focus)f.focus()};
 const unreadMail=()=>state.mail.filter(m=>!m.read&&m.folder==='inbox').length;
 const impl={
   chat:{
@@ -13,9 +15,10 @@ const impl={
     onReveal:()=>{readContact(state.activeNpc);OS.refresh('chat')},
     controls:{
       send:()=>sendChat(),
+      'chat.box':()=>focusField('chat.box'),
       contact:(d,el)=>{
-        const box=$('#chatInput');
-        if(box&&d.contact===state.activeNpc){readContact(d.contact);el.querySelector('.unread')?.remove();return}
+        const box=OS.input.field('chat.box');
+        if(box&&d.contact===state.activeNpc){readContact(d.contact);if(el)el.querySelector('.unread')?.remove();return}
         if(box)chatDrafts[state.activeNpc]=box.value;
         state.activeNpc=d.contact;readContact(d.contact);OS.refresh('chat');OS.refresh('icons');tutorialDid(1);
       }
@@ -31,7 +34,10 @@ const impl={
       folder:d=>{mailFolder=d.folder;selectedMail=null;OS.refresh('mail')},
       mail:d=>{selectedMail=d.mail;const m=state.mail.find(x=>x.id===d.mail);if(m)m.read=true;OS.refresh('mail');OS.refresh('icons');save()},
       newmail:()=>composeMail(false),
-      replymail:()=>composeMail(true)
+      replymail:()=>composeMail(true),
+      'mail.to':()=>focusField('mail.to'),'mail.subject':()=>focusField('mail.subject'),'mail.attachment':()=>focusField('mail.attachment'),'mail.body':()=>focusField('mail.body'),
+      'mail.send':d=>submitMail({to:d.to!==undefined?d.to:OS.input.value('mail.to'),subject:d.subject!==undefined?d.subject:OS.input.value('mail.subject'),
+        body:d.body!==undefined?d.body:OS.input.value('mail.body'),attachment:d.attachment!==undefined?d.attachment:OS.input.value('mail.attachment')})
     }
   },
   web:{

@@ -4,10 +4,9 @@
 const test = require('node:test');
 const assert = require('node:assert/strict');
 const { load } = require('../helpers/load-game.cjs');
+const { sandbox } = require('../helpers/game.cjs');
 
-const loader = load({ suffix: `refreshAll=save; renderApp=refreshIcons=()=>{};
-  ({get state(){return state}, initial, WORLD, ENDING, HINTS, CLOCK, PIPE, PRESENCE, makeSnipArchive, storeSnip})` });
-const sandbox = () => ({ localStorage: { getItem: () => null, setItem() {} }, tutorialDid() {} });
+const loader = load({ suffix: `({get state(){return state}, initial, WORLD, ENDING, HINTS, CLOCK, PIPE, PRESENCE, makeSnipArchive, storeSnip})` });
 
 // A started game on the real week, at day 0 15:00 unless moved.
 function game({ region = 'PL', seed = 'hints-test', day = 0, minute = 900 } = {}) {

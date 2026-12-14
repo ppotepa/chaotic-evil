@@ -2,10 +2,11 @@
 const test = require('node:test');
 const assert = require('node:assert/strict');
 const { load } = require('../helpers/load-game.cjs');
+const { sandbox } = require('../helpers/game.cjs');
 
 const campaign = load({ suffix: '({state, initial, WORLD, ProfileWin, rememberTopic})' });
 function fresh(day = 10) {
-  const g = campaign.run({ localStorage: { getItem: () => null, setItem() {} }, tutorialDid() {} });
+  const g = campaign.run(sandbox());
   const s = g.initial(); s.started = true; s.day = day; g.WORLD.ensure(s);
   return { g, s, W: g.WORLD, P: g.ProfileWin };
 }
@@ -47,7 +48,7 @@ test('an unknown person has an empty archive and the word maps to confidence', (
 });
 
 test('Moja legenda reads as sentences, never as raw slot keys', () => {
-  const g = campaign.run({ localStorage: { getItem: () => null, setItem() {} }, tutorialDid() {} });
+  const g = campaign.run(sandbox());
   const s = g.state, W = g.WORLD, P = g.ProfileWin; s.started = true; s.day = 4;
   const w = W.ensure(s);
   const put = (to, slot, value, lang = 'pl', take = 'impressed') => w.legend.push({ id: 'x' + w.legend.length, to, from: 'it', slot, topic: 'work', value, base: value, claim: '', size: 'big', lang, day: 3, minute: 0, take, chain: [{ from: 'it', value }] });

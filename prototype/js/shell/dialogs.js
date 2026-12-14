@@ -14,7 +14,8 @@ globalThis.OS=globalThis.OS||{};
  * builds `<tag class=className id=id role=dialog aria-label=label>`. Opening a screen on #overlay while another one is open replaces it.
  *
  * Opening sets one hold on SESSION under the dialog's id and closing releases it (popups only with hold:true). A screen is `idle`: the
- * clock is not running anyway, so the time buttons do not read its hold as a lock (OS.dialog.idle(reason)). The page's `inert` handling
+ * clock is not running anyway, so the time buttons do not read its hold as a lock (OS.dialog.idle(reason), which also says it of the derived
+ * reasons not-started and reckoning). The page's `inert` handling
  * lives here: the frame is inert while a screen on #overlay is open. A dialog whose element was removed by someone else (a restore, a
  * test) is dropped by sync(), which the driver calls before every beat; the holds follow the current state when a game replaces it.
  * Events (BUS, not logged): dialog.opened, dialog.closed {id,kind}. */
@@ -96,6 +97,7 @@ function sync(){
 const isOpen=x=>{sync();return x===undefined?stack.length>0:stack.some(e=>e.id===x||e.kind===x)};
 const onOverlay=()=>{sync();return stack.some(e=>e.onOverlay)};   // a screen covers the desktop (not a reckoning or the mornings, which sit over the windows)
 const top=()=>{sync();const e=stack.at(-1);return e?{id:e.id,kind:e.kind}:null};
-const idle=reason=>stack.some(e=>e.id===reason&&e.idle);
+const IDLE=['not-started','reckoning'];   // the derived reasons that only say the clock is not running anyway
+const idle=reason=>IDLE.includes(reason)||stack.some(e=>e.id===reason&&e.idle);
 return {open,close,closeKind,closeOverlay,top,isOpen,onOverlay,sync,idle,KINDS};
 })();

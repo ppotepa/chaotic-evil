@@ -10,7 +10,7 @@ const path = require('node:path');
 const { jsFiles, strip, JS } = require('./layers-lib.cjs');
 
 const BASE = {
-  oldNoticeCalls: 1,        // presenceToast( / showToast( / awayNotice( outside shell/ (a definition is not a call): the dead showToast in windows.js
+  oldNoticeCalls: 0,        // presenceToast( / showToast( / awayNotice( outside shell/ (a definition is not a call)
   dialogElementChecks: 13   // '#overlay', '#goalCard', '#daySummary', '#ending', '#mornings', '#egoLog', '#ctxMenu' outside shell/: hints.js 9, tutorial.js 4 (to go: EGO's log is a popup, the guide asks OS.dialog)
 };
 

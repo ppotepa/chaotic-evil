@@ -3,10 +3,11 @@
 const test = require('node:test');
 const assert = require('node:assert/strict');
 const { load } = require('../helpers/load-game.cjs');
+const { sandbox } = require('../helpers/game.cjs');
 
-const campaign = load({ suffix: `refreshAll=save; renderApp=refreshIcons=()=>{}; ({state, initial, PRESENCE, WORLD, PIPE, LLMHOOK})` });
+const campaign = load({ suffix: `({state, initial, PRESENCE, WORLD, PIPE, LLMHOOK})` });
 const fresh = (day = 3, minute = 19 * 60) => {
-  const g = campaign.run({ localStorage: { getItem: () => null, setItem() {} }, tutorialDid() {} });
+  const g = campaign.run(sandbox());
   const s = g.initial(); s.started = true; s.day = day; s.minute = minute; g.WORLD.ensure(s); g.PRESENCE.reset();
   return { g, s, P: g.PRESENCE };
 };

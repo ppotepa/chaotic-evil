@@ -5,6 +5,7 @@
 const { readFileSync } = require('node:fs');
 const { join } = require('node:path');
 const { load } = require('./load-game.cjs');
+const { sandbox } = require('./game.cjs');
 
 class El {
   constructor(tag = 'div', page) {
@@ -96,8 +97,8 @@ const loader = load({ suffix: `${SHELL}
 function shellGame({ lang = 'PL' } = {}) {
   const page = fakePage();
   const g = loader.run({
-    localStorage: { getItem: () => null, setItem() {} }, tutorialDid() {}, document: page.document,
-    setTimeout: page.setTimeout, clearTimeout: page.clearTimeout, window: {}, refreshAll() {}, renderApp() {}, refreshIcons() {}
+    ...sandbox(), document: page.document,
+    setTimeout: page.setTimeout, clearTimeout: page.clearTimeout, window: {}
   });
   const s = g.state;
   s.started = true; s.region = lang === 'EN' ? 'US' : 'PL';

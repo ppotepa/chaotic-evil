@@ -4,11 +4,11 @@
 const test = require('node:test');
 const assert = require('node:assert/strict');
 const { load } = require('../helpers/load-game.cjs');
+const { sandbox } = require('../helpers/game.cjs');
 
-const box = { value: '', dataset: {}, classList: { toggle() {} } };
-const campaign = load({ suffix: `refreshAll=save; renderApp=refreshIcons=()=>{}; ({state, initial, WORLD, CLOCK, PEOPLE, chatLocked, chatHtml, waitLine, seedPast, PAST_LINES})` });
+const campaign = load({ suffix: `({state, initial, WORLD, CLOCK, PEOPLE, chatLocked, chatHtml, waitLine, seedPast, PAST_LINES})` });
 function fresh(region = 'PL') {
-  const g = campaign.run({ localStorage: { getItem: () => null, setItem() {} }, tutorialDid() {}, document: { querySelector: s => s === '#chatInput' ? box : null, addEventListener() {} } });
+  const g = campaign.run(sandbox());
   Object.assign(g.state, g.initial(), { started: true, region });
   g.WORLD.ensure(g.state); g.seedPast(g.state);
   return g;

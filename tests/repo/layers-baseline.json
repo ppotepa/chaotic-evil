@@ -1,8 +1,8 @@
 {
  "totals": {
-  "page": 59,
+  "page": 51,
   "time": 2,
-  "guards": 305,
+  "guards": 285,
   "reassign": 1,
   "escaper": 8,
   "twoLang": 3,
@@ -15,14 +15,12 @@
   },
   "boot.js": {},
   "briefcase.js": {
-   "guards": 15,
+   "guards": 13,
    "escaper": 1,
    "twoLang": 1,
    "big": 1
   },
-  "capture.js": {
-   "guards": 1
-  },
+  "capture.js": {},
   "clock.js": {
    "guards": 28
   },
@@ -49,7 +47,7 @@
    "guards": 1
   },
   "day-summary.js": {
-   "guards": 9,
+   "guards": 8,
    "escaper": 1
   },
   "debug-panels.js": {
@@ -73,9 +71,9 @@
   "game/notice-plan.js": {},
   "game/talk.js": {},
   "hints.js": {
-   "page": 40,
+   "page": 32,
    "time": 2,
-   "guards": 57,
+   "guards": 45,
    "escaper": 1,
    "big": 1
   },
@@ -124,7 +122,7 @@
    "guards": 6
   },
   "render-chat.js": {
-   "guards": 14
+   "guards": 12
   },
   "render-mail.js": {
    "guards": 2
@@ -139,6 +137,8 @@
   "shell/page.js": {},
   "shell/power.js": {},
   "shell/programs.js": {},
+  "shell/recording.js": {},
+  "shell/snap.js": {},
   "sky.js": {
    "guards": 2
   },
@@ -147,7 +147,7 @@
   },
   "story-flow.js": {},
   "tutorial-settings.js": {
-   "guards": 14
+   "guards": 13
   },
   "tutorial.js": {
    "guards": 6
@@ -160,9 +160,7 @@
    "guards": 2,
    "big": 1
   },
-  "windows.js": {
-   "guards": 1
-  },
+  "windows.js": {},
   "world.js": {
    "page": 2,
    "guards": 21,

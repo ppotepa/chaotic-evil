@@ -4,6 +4,7 @@ const assert = require('node:assert/strict');
 const vm = require('node:vm');
 const fs = require('node:fs');
 const path = require('node:path');
+const { sandbox } = require('../helpers/game.cjs');
 
 function load(region) {
   const ctx = vm.createContext({ BASE: Date.UTC(2006, 8, 1), DAY: 86400000, state: { region, day: 0 }, L: (a, b) => (region === 'PL' ? a : b), pl: () => region === 'PL', profile: () => '', esc: s => s });
@@ -35,7 +36,7 @@ test('the demo hides the phone and the profile window, and no title is a stray n
 
 test('the demo keeps the two strangers out of the contact list (in the code, not by css)', () => {
   const { load: loadGame } = require('../helpers/load-game.cjs');
-  const g = loadGame({ suffix: '({state, ensureStranger, addMessage, DEMO_HIDE})' }).run({ localStorage: { getItem: () => null, setItem() {} }, tutorialDid() {} });
+  const g = loadGame({ suffix: '({state, ensureStranger, addMessage, DEMO_HIDE})' }).run(sandbox());
   assert.equal(g.DEMO_HIDE, true);
   for (const id of ['stranger_1', 'stranger_2']) {
     assert.equal(g.state.contacts[id], undefined);

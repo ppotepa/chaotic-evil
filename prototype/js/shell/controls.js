@@ -6,11 +6,14 @@ globalThis.OS=globalThis.OS||{};
 const c=OS.control;
 c('open',d=>OS.open(d.open));
 c('task',d=>OS.toggleTask(d.task));
+c('titlebar',d=>OS.focus(d.titlebar));   // a window's title bar (a click on it brings the window forward)
+c('win',d=>OS.focus(d.win));
 c('window',d=>{
   if(!d.app)return;
   if(d.window==='close')OS.close(d.app);else if(d.window==='min')OS.minimize(d.app);else OS.toggleMax(d.app);
 });
 c('capture',()=>capture());
+OS.capture.sink(keepSnip);   // what a measured layout becomes (capture.js)
 c('boot',()=>boot());
 c('skipboot',()=>enterDesktop());
 c('login',()=>enterDesktop());
@@ -33,7 +36,7 @@ c('reset',()=>{
   sessionToken++;state=initial();state.region=region;state.fx=fx;Object.assign(state,prefs);
   CLOCK.start(state);pending.clear();OS.closeAll();activeWin=null;
   selectedArchive=null;selectedMail=null;mailFolder='inbox';phoneNumber='';phoneText='';webPage='home';
-  save();refreshAll();launcher();
+  OS.refresh('all');save();launcher();
 });
 // The keys. Enter in the chat box sends, Enter in the address bar goes; Esc shuts what is open, last in front, and at the end the top window.
 c('enter',(d,el)=>{

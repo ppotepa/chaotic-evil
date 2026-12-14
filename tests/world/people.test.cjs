@@ -2,8 +2,9 @@
 const test = require('node:test');
 const assert = require('node:assert/strict');
 const { load } = require('../helpers/load-game.cjs');
+const { sandbox } = require('../helpers/game.cjs');
 
-const g = load({ suffix: '({PEOPLE, IT_PROFILE})' }).run({ localStorage: { getItem: () => null, setItem() {} }, tutorialDid() {} });
+const g = load({ suffix: '({PEOPLE, IT_PROFILE})' }).run(sandbox());
 const ids = Object.keys(g.PEOPLE);
 const both = v => Array.isArray(v) ? v.length === 2 && v.every(x => typeof x === 'string' && x.length > 2) : v && v.pl && v.en;
 

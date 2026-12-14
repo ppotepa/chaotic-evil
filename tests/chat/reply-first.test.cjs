@@ -3,18 +3,19 @@
 const test = require('node:test');
 const assert = require('node:assert/strict');
 const { load } = require('../helpers/load-game.cjs');
+const { sandbox } = require('../helpers/game.cjs');
 
 // A plain way to get the real offline reply without the page: the same call presenceReply makes.
 function setup() {
-  const box = { value: '', classList: { toggle() {} } };
-  const g = load({ suffix: `refreshAll=save; renderApp=refreshIcons=()=>{}; ({state, initial, WORLD, CLOCK, PRESENCE, PIPE, sendChat, chatLocked})` })
-    .run({ localStorage: { getItem: () => null, setItem() {} }, tutorialDid() {}, document: { querySelector: s => s === '#chatInput' ? box : null, addEventListener() {} } });
+  const g = load({ suffix: `({state, initial, WORLD, CLOCK, PRESENCE, PIPE, OS, sendChat, chatLocked})` })
+    .run(sandbox());
   const s = g.initial(); g.state.started = true; Object.assign(g.state, s); g.WORLD.ensure(g.state);
   const st = g.state; st.day = 1; st.minute = 15 * 60 + 30;
   st.chats.ania.push({ who: 'npc', at: '19:00', day: 0, min: 19 * 60, pl: 'Co u ciebie? Pokażesz mi, jak kadrować zdjęcia?', us: 'How are you? Will you show me how to frame a shot?' });
+  g.OS.open('chat');   // the messenger is open: its box is where the line is typed
   g.WORLD.dayTick(st, 1);   // the follow-up is scheduled for today, 16:xx
   g.PRESENCE.reset();
-  return { g, st, box };
+  return { g, st };
 }
 const at = (st) => st.day * 1440 + st.minute;
 // Answers the way presenceReply does (PRESENCE.pump -> hooks.reply), in game minutes: the person is online and types for a while.
@@ -26,12 +27,12 @@ async function answer(g, st, id) {
 }
 
 test('the owner case: the player writes at 16:06, the follow-up due 16:08 never lands before the reply, and is dropped', async () => {
-  const { g, st, box } = setup();
+  const { g, st } = setup();
   const ig = st.queue.find(e => /^ig/.test(e.id) && e.from === 'ania');
   assert.ok(ig, 'the follow-up is scheduled');
   st.minute = ig.minute - 2;
   st.chats.ania.length;
-  g.state.activeNpc = 'ania'; box.value = 'i did record covers for a publisher once, i can show you how to frame a shot';
+  g.state.activeNpc = 'ania'; await g.OS.input.type('chat.box', 'i did record covers for a publisher once, i can show you how to frame a shot', { pace: 0 });
   assert.equal(await g.sendChat(), 'sent');
   assert.equal(st.queue.some(e => e.id === ig.id), false, 'her follow-up is dropped when the player writes');
   while (st.minute < ig.minute + 3) g.CLOCK.tick(st);
@@ -61,14 +62,14 @@ test('an unanswered question the player never answers still gets its follow-up',
 });
 
 test('any scheduled line for that person waits for the reply and a few minutes after it, in its own order', async () => {
-  const { g, st, box } = setup();
+  const { g, st } = setup();
   st.queue = st.queue.filter(e => !/^ig/.test(e.id));
   const t = 16 * 60;
   st.minute = t;
   g.CLOCK.schedule(st, { id: 'wk_a', day: 1, minute: t + 2, kind: 'chat', from: 'ania', pl: 'pierwsza', en: 'first' });
   g.CLOCK.schedule(st, { id: 'wk_b', day: 1, minute: t + 3, kind: 'chat', from: 'ania', pl: 'druga', en: 'second' });
   g.CLOCK.schedule(st, { id: 'wk_s', day: 1, minute: t + 3, kind: 'status', from: 'ania', status: 'away' });
-  g.state.activeNpc = 'ania'; box.value = 'hej'; await g.sendChat();
+  g.state.activeNpc = 'ania'; await g.OS.input.type('chat.box', 'hej', { pace: 0 }); await g.sendChat();
   while (st.minute < t + 6) g.CLOCK.tick(st);
   const mine = st.chats.ania.findIndex(m => m.who === 'it');
   assert.equal(st.chats.ania.slice(mine + 1).length, 0, 'nothing from her before the reply');

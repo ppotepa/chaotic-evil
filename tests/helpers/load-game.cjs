@@ -18,8 +18,9 @@ function headlessFiles() {
   return files;
 }
 
-// Concatenated source text of the headless files. `until` cuts the text at the
-// first occurrence of a marker string (for tests that stop early).
+// Concatenated source text of the headless files, then the recording shell (shell/recording.js: the same OS as the page, with no page, so
+// that game code calls OS everywhere). `until` cuts the text at the first occurrence of a marker string (for tests that stop early);
+// the recording shell is added only when the cut text still holds the shell core.
 function source({ until } = {}) {
   let text = headlessFiles().map(f => readFileSync(join(prototypeDir, f), 'utf8')).join('\n');
   if (until !== undefined) {
@@ -27,6 +28,7 @@ function source({ until } = {}) {
     if (at < 0) throw new Error('marker not found: ' + until);
     text = text.slice(0, at);
   }
+  if (text.includes('OS.attach=')) text += '\n' + readFileSync(join(prototypeDir, 'js/shell/recording.js'), 'utf8');
   return text;
 }
 

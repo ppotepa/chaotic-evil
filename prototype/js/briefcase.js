@@ -297,9 +297,9 @@ function html(){
 }
 function open(focus){
   if(focus!=null)ui.sel=focus;
-  if(typeof openApp==='function')openApp('briefcase');
+  OS.open('briefcase');
 }
-function rerender(){if(typeof renderApp==='function'&&document.getElementById('win-briefcase'))renderApp('briefcase')}
+function rerender(){OS.refresh('briefcase')}
 if(typeof document!=='undefined'&&typeof document.addEventListener==='function'){
   document.addEventListener('click',e=>{
     const b=e.target.closest&&e.target.closest('[data-bc]');if(!b||!b.closest('#win-briefcase'))return;

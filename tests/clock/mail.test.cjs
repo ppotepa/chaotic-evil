@@ -3,14 +3,14 @@
 const test = require('node:test');
 const assert = require('node:assert/strict');
 const { load } = require('../helpers/load-game.cjs');
+const { sandbox } = require('../helpers/game.cjs');
 
 const expose = `
-  refreshAll=save; renderApp=refreshIcons=()=>{};
   ({get state(){return state}, CLOCK, PRESENCE, WORLD, PIPE, LLMHOOK, MAX_DAY, ORGS})
 `;
 const loader = load({ suffix: expose });
 function play(seed = 'mail-test') {
-  const g = loader.run({ localStorage: { getItem: () => null, setItem() {} }, tutorialDid() {} });
+  const g = loader.run(sandbox());
   g.state.started = true;
   g.WORLD.ensure(g.state).seed = seed;
   g.CLOCK.start(g.state);

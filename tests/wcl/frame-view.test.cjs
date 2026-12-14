@@ -4,10 +4,11 @@
 const test = require('node:test');
 const assert = require('node:assert/strict');
 const { load } = require('../helpers/load-game.cjs');
+const { sandbox } = require('../helpers/game.cjs');
 
-const campaign = load({ suffix: 'refreshAll=save; renderApp=refreshIcons=()=>{}; ({initial, WORLD, WCL, WEEK})' });
+const campaign = load({ suffix: '({initial, WORLD, WCL, WEEK})' });
 function game(day, minute) {
-  const g = campaign.run({ localStorage: { getItem: () => null, setItem() {} }, tutorialDid() {} });
+  const g = campaign.run(sandbox());
   const s = g.initial();
   s.started = true; s.day = day; s.minute = minute;
   g.WORLD.ensure(s);
