@@ -191,14 +191,14 @@ const SetupScreen = (() => {
     } catch { return null; }
   }
   const esc = x => String(x).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
-  const box = () => { const o = document.getElementById('overlay'); o.classList.remove('hidden'); document.querySelector('.frame').inert = true; return o; };
+  const box = id => OS.dialog.open('screen', { id, draw() {} });   // the overlay, as the screen 'setup' or 'name'
   // The server names the sources in Polish; the game language decides what the player reads.
   const NAMES = { tokenharbor: () => t('API (klucz)', 'API (key)'), local: () => t('Model lokalny', 'Local model'), stub: () => t('Silnik testowy', 'Test engine') };
   const provName = p => (p && NAMES[p.id] ? NAMES[p.id]() : (p && p.label) || (p && p.id) || '');
   const label = (list, id) => id === OFF || !list ? t('Offline (bez modelu)', 'Offline (no model)') : provName(list.find(p => p.id === id) || { id });
 
   function modelStep(list, done) {
-    const o = box();
+    const o = box('setup');
     let pick = list && list.some(p => p.id === get() && p.ready) ? get() : get() === OFF || !list ? OFF : (list.find(p => p.ready) || {}).id || OFF;
     const notes = {};
     const draw = () => {
@@ -246,7 +246,7 @@ const SetupScreen = (() => {
   }
 
   function nameStep(list, back, done) {
-    const o = box();
+    const o = box('name');
     const lang = () => (state.region === 'PL' ? 'pl' : 'en');
     const src = get(), current = src && src !== OFF ? label(list, src) : t('Offline (bez modelu)', 'Offline (no model)');
     o.innerHTML = `<div class="launcher ce-settings" id="setupName"><div class="set-form"><h2>${t('Jak się nazywasz?', 'What is your name?')}</h2>

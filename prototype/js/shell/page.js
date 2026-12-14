@@ -1,0 +1,125 @@
+globalThis.OS=globalThis.OS||{};
+/* The page view of the shell: the one place that builds, paints and removes the windows, the taskbar, the tray, the start menu and the
+ * context menu (OS, shell/os.js, gives it commands). A test supplies a recording view with the same members instead of this file. */
+(()=>{
+const win=app=>document.getElementById('win-'+app);
+const BUTTONS=[['min','Zminimalizuj','Minimize'],['max','Maksymalizuj','Maximize'],['close','Zamknij','Close']];
+function labelWindow(w){for(const [a,p,e] of BUTTONS){const b=w.querySelector('[data-window="'+a+'"]');if(b){b.setAttribute('aria-label',L(p,e));b.title=L(p,e)}}}
+const FLAG={minimized:'minimized',max:'max',active:'active'};
+const TIME={wait:'waitBtn',sleep:'nextDayBtn'};
+const TRAY={clock:'#trayClock',region:'#trayRegion',snap:'#traySnap',sound:'#traySound',ego:'#trayEgo',model:'#trayModel'};
+
+function create(app,p){
+  const w=document.createElement('section');
+  w.className='win';w.id='win-'+app;w.dataset.key=app;w.setAttribute('aria-label',p.title());
+  const g=cascadeBox(p.pos);
+  w.style.cssText=`left:${g[0]}px;top:${g[1]}px;width:${g[2]}px;height:${g[3]}px;`;
+  w.innerHTML=`<div class="titlebar"><span class="small-icon">${p.icon}</span><span class="titletext"></span><button data-window="min" aria-label="Minimize">–</button><button data-window="max" aria-label="Maximize">□</button><button class="close" data-window="close" aria-label="Close">×</button></div><div class="winbody"></div><div class="statusbar"></div>`;
+  $('#windows').append(w);fit(w);
+  w.addEventListener('pointerdown',()=>OS.focus(app));
+  const bar=w.querySelector('.titlebar');
+  bar.addEventListener('dblclick',e=>{if(!e.target.closest('button'))OS.toggleMax(app)});
+  bar.addEventListener('pointerdown',e=>{
+    if(e.button!==0||e.target.closest('button')||w.classList.contains('max'))return;
+    const start=[e.clientX,e.clientY,w.offsetLeft,w.offsetTop];
+    bar.setPointerCapture(e.pointerId);bar.style.cursor='grabbing';
+    const move=ev=>{const d=$('#desktop');w.style.left=Math.max(0,Math.min(d.clientWidth-w.offsetWidth,start[2]+(ev.clientX-start[0])/scaleFactor))+'px';w.style.top=Math.max(0,Math.min(d.clientHeight-w.offsetHeight,start[3]+(ev.clientY-start[1])/scaleFactor))+'px'};
+    const stop=()=>{bar.removeEventListener('pointermove',move);bar.removeEventListener('pointerup',stop);bar.removeEventListener('pointercancel',stop);bar.style.cursor='grab'};
+    bar.addEventListener('pointermove',move);bar.addEventListener('pointerup',stop);bar.addEventListener('pointercancel',stop);
+  });
+}
+function paint(app,o){
+  const w=win(app);if(!w)return;
+  const draft=w.querySelector('textarea')?.value||'';
+  w.querySelector('.titletext').textContent=o.title;
+  w.setAttribute('aria-label',o.aria);
+  labelWindow(w);
+  w.querySelector('.winbody').innerHTML=o.html;
+  w.querySelector('.statusbar').innerHTML=`<span>${esc(o.status)}</span><span>${clock()}</span>`;
+  if(o.scrollEnd){const m=w.querySelector(o.scrollEnd);if(m)m.scrollTop=m.scrollHeight}
+  if(o.keepDraft&&draft){const t=w.querySelector('textarea');if(t)t.value=draft}
+}
+function tasks(items){
+  const t=$('#tasks');
+  document.querySelectorAll('.win').forEach(labelWindow);
+  t.classList.toggle('compact',items.length>5);
+  t.innerHTML=items.map(i=>`<button class="taskbtn ${i.active?'active':i.flash?'flash':''}" data-task="${i.app}" title="${esc(i.label)}" aria-label="${esc(i.label)}"><span class="tb-i">${i.icon}</span><span class="tb-l"> ${esc(i.label)}</span></button>`).join('');
+}
+function icons(){
+  $('#icons').innerHTML=OS.programs().filter(p=>p.id!=='calendar'&&!p.hidden&&!demoOff(p.id)).map(p=>`<button class="deskicon" data-open="${p.id}" title="${esc(p.title())}">${icon(p.id)}<span>${esc(p.label())}${p.id==='mail'&&state.mail.some(m=>!m.read&&m.folder==='inbox')?' •':p.id==='chat'&&Object.values(state.unread).some(x=>x>0)?' •':''}</span></button>`).join('');
+}
+function start(how){
+  const m=$('#startMenu');
+  if(how==='toggle')m.classList.toggle('hidden');
+  else if(how==='hide')m.classList.add('hidden');
+  return !m.classList.contains('hidden');
+}
+function tray(item,v){
+  const el=$(TRAY[item]);if(!el)return;
+  if(item==='clock'){if(v.text!==undefined)$('#trayTime').textContent=v.text;if(v.badge!==undefined)$('#trayDate').textContent=v.badge}
+  else if(v.text!==undefined)el.textContent=v.text;
+  if(v.title!==undefined&&el.title!==v.title)el.title=v.title;
+  if(item==='sound'){el.setAttribute('aria-pressed',String(!!v.state));if(v.label!==undefined)el.setAttribute('aria-label',v.label)}
+  else if(item==='ego'&&v.badge!==undefined)el.dataset.unseen=String(v.badge);
+  else if(v.state!==undefined)el.dataset.state=String(v.state);
+}
+function taskbar(item,v){
+  const b=document.getElementById(TIME[item]);if(!b)return;
+  if(v.label!==undefined&&b.textContent!==v.label)b.textContent=v.label;
+  b.disabled=v.enabled===false;
+  b.classList.toggle('locked',!!v.locked);
+  const t=v.enabled===false&&v.reason?v.reason:v.title;
+  if(t!==undefined&&b.title!==t)b.title=t;
+}
+function menu(items,at){
+  menuClose();
+  const m=document.createElement('div');m.className='ctxmenu';m.id='ctxMenu';
+  m.innerHTML=items.map(i=>`<button data-cmenu="${esc(i.key)}" data-id="${esc((i.data&&i.data.id)||'')}">${esc(i.label)}</button>`).join('');
+  m.style.left=at.x+'px';m.style.top=at.y+'px';document.body.appendChild(m);
+}
+function menuClose(){document.getElementById('ctxMenu')?.remove()}
+
+// The top of the page: the language, the era, the tray and the time buttons.
+function paintTop(){
+  SKY.paint(state);
+  document.body.dataset.region=state.region;document.body.dataset.era=era().id;document.documentElement.lang=pl()?'pl':'en';
+  OS.tray.set('clock',{text:clock(),badge:date(),title:date()});
+  OS.tray.set('region',{text:pl()?'PL':'EN',title:L('Zmień język: PL / EN','Switch language: PL / EN')});
+  OS.tray.set('snap',{title:L('Zrzut (Print Screen): kliknij okno albo zaznacz fragment ekranu','Capture (Print Screen): click a window or select part of the screen')});
+  $('#startLabel').textContent=['classic','aero'].includes(era().id)?(era().id==='classic'?'start':''):'';
+  document.title='CHAOTIC EVIL · Autumn 2006';
+  OS.taskbar.sync();
+  OS.tray.set('sound',{state:state.sound,label:L('Dźwięk','Sound'),title:state.sound?L('Wycisz dźwięk','Mute audio'):L('Włącz dźwięk','Enable audio')});
+}
+// A disabled "Czekaj" or "Idź spać" says why, and says it in the language of the moment: the reason comes from the holds of the session.
+const idle=()=>CLOCK_IDLE;
+function timeReason(){return state.over?L('Tydzień się skończył.','The week is over.'):L('Zegar stoi: zamknij najpierw kartę albo dziennik na środku ekranu.','The clock is paused: close the card or the diary in the middle of the screen first.')}
+OS.taskbar.reason=timeReason;
+OS.taskbar.sync=()=>{
+  const locked=timeLocked(),why=SESSION.held(state).filter(r=>!idle().includes(r)),off=!!state.over||locked;
+  OS.taskbar.set('sleep',{label:state.over?L('KONIEC TYGODNIA','WEEK OVER'):L('IDŹ SPAĆ ☾','GO TO SLEEP ☾'),enabled:!off,locked:why.length>0,reason:timeReason(),title:L('Zakończ dzień; noc minie poza ekranem','End the day; the night passes offscreen')});
+  OS.taskbar.set('wait',{label:L('CZEKAJ ▸','WAIT ▸'),enabled:!off,locked:why.length>0,reason:timeReason(),title:L('Czekaj do następnego zdarzenia (najwyżej 2 godziny)','Wait for the next thing to happen (2 hours at most)')});
+};
+// Other parts still set these buttons by hand: whatever they set, a disabled button gets its reason and the language button its tip.
+OS.taskbar.reflect=()=>{
+  for(const id of Object.values(TIME)){const b=document.getElementById(id);if(b&&b.disabled){const why=timeReason();if(b.title!==why)b.title=why}}
+  const r=$('#trayRegion');if(r){const t=L('Zmień język: PL / EN','Switch language: PL / EN');if(r.title!==t)r.title=t}
+};
+{const obs=new MutationObserver(()=>{try{OS.taskbar.reflect()}catch{}});for(const id of ['waitBtn','nextDayBtn','trayRegion']){const b=document.getElementById(id);if(b)obs.observe(b,{attributes:true,attributeFilter:['disabled','title']})}}
+
+const view={
+  list:()=>[...document.querySelectorAll('.win')].map(w=>w.dataset.key),
+  has:app=>!!win(app),
+  create,paint,tasks,icons,start,tray,taskbar,menu,menuClose,paintTop,
+  remove:app=>win(app)?.remove(),
+  flag:(app,f)=>win(app).classList.contains(FLAG[f]),
+  setFlag:(app,f,on)=>win(app).classList.toggle(FLAG[f],on),
+  raise:app=>{win(app).style.zIndex=++z},
+  z:app=>Number(win(app).style.zIndex),
+  setTop:app=>{activeWin=app},
+  title:(app,text,aria)=>{const w=win(app);if(!w)return;const t=w.querySelector('.titletext');if(t.textContent!==text)t.textContent=text;w.setAttribute('aria-label',aria)},
+  paintStart:()=>renderStart(),
+  changed:()=>queueTutorial()
+};
+OS.attach({view,state:()=>state});
+})();

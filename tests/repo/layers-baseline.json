@@ -1,9 +1,9 @@
 {
  "totals": {
-  "page": 68,
+  "page": 59,
   "time": 2,
-  "guards": 322,
-  "reassign": 4,
+  "guards": 305,
+  "reassign": 1,
   "escaper": 8,
   "twoLang": 3,
   "big": 7
@@ -63,18 +63,19 @@
    "escaper": 1
   },
   "ending.js": {
-   "page": 11,
+   "page": 7,
    "guards": 13,
    "escaper": 1,
    "big": 1
   },
   "episode.js": {},
   "flow.js": {},
+  "game/notice-plan.js": {},
   "game/talk.js": {},
   "hints.js": {
    "page": 40,
    "time": 2,
-   "guards": 59,
+   "guards": 57,
    "escaper": 1,
    "big": 1
   },
@@ -93,8 +94,8 @@
   },
   "main.js": {},
   "mornings.js": {
-   "page": 11,
-   "guards": 11,
+   "page": 6,
+   "guards": 10,
    "escaper": 1
   },
   "offline.js": {
@@ -117,14 +118,13 @@
    "guards": 4
   },
   "profile.js": {
-   "guards": 9,
-   "reassign": 2
+   "guards": 6
   },
   "render-apps.js": {
    "guards": 6
   },
   "render-chat.js": {
-   "guards": 16
+   "guards": 14
   },
   "render-mail.js": {
    "guards": 2
@@ -132,6 +132,13 @@
   "settings-screen.js": {
    "guards": 5
   },
+  "shell/controls.js": {},
+  "shell/dialogs.js": {},
+  "shell/notices.js": {},
+  "shell/os.js": {},
+  "shell/page.js": {},
+  "shell/power.js": {},
+  "shell/programs.js": {},
   "sky.js": {
    "guards": 2
   },
@@ -140,7 +147,7 @@
   },
   "story-flow.js": {},
   "tutorial-settings.js": {
-   "guards": 18
+   "guards": 14
   },
   "tutorial.js": {
    "guards": 6
@@ -148,16 +155,13 @@
   "ui-config.js": {
    "guards": 1
   },
-  "ui.js": {
-   "guards": 1,
-   "reassign": 1
-  },
+  "ui.js": {},
   "wcl.js": {
    "guards": 2,
    "big": 1
   },
   "windows.js": {
-   "guards": 5
+   "guards": 1
   },
   "world.js": {
    "page": 2,

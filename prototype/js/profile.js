@@ -111,39 +111,25 @@ const ProfileWin=(()=>{
       `<div class="profile-body">${tab==='public'?publicHtml(s,id):archiveHtml(s,id)}</div>`+
       `<div class="profile-foot">${L('To tylko Twój obraz tej osoby, nie prawda.','This is only your picture of this person, not the truth.')}</div></div>`;
   }
-  function open(id,t){target=id;tab=t||'public';openApp('profile')}
-  function render(){
-    const w=$('#win-profile');if(!w)return;
-    w.querySelector('.titletext').textContent=configs.profile.title();
-    w.querySelector('.winbody').innerHTML=html();
-    w.querySelector('.statusbar').innerHTML=`<span>${esc(name(target))}</span><span>${clock()}</span>`;
-  }
+  function open(id,t){target=id;tab=t||'public';OS.open('profile')}
+  function render(){OS.refresh('profile')}
   function menu(e,id){
-    closeMenu();
-    const m=document.createElement('div');m.className='ctxmenu';m.id='ctxMenu';
     const items=[['profile',L('Profil','Profile')],['briefcase',L('Pokaż w Aktówce','Show in Briefcase')],['capture',L('Zrzut rozmowy','Capture the chat')],...(DEMO_HIDE?[]:[['watch',(state.watch||[]).includes(id)?L('Przestań obserwować','Unwatch'):L('Obserwuj','Watch')]])];
-    m.innerHTML=items.map(i=>`<button data-cmenu="${i[0]}" data-id="${id}">${esc(i[1])}</button>`).join('');
-    m.style.left=e.clientX+'px';m.style.top=e.clientY+'px';document.body.appendChild(m);
+    OS.menu.context(items.map(i=>({key:i[0],label:i[1],data:{id}})),{x:e.clientX,y:e.clientY});
   }
-  function closeMenu(){document.getElementById('ctxMenu')?.remove()}
+  function closeMenu(){OS.menu.close()}
   function pick(kind,id){
     closeMenu();
     if(kind==='profile')open(id);
     else if(kind==='briefcase'){if(typeof Briefcase!=='undefined'&&Briefcase.open)Briefcase.open(id);else open(id,'archive')}
     else if(kind==='watch'){if(typeof toggleWatch==='function')toggleWatch(id)}
-    else if(kind==='capture'){state.activeNpc=id;openApp('chat');if(typeof capture==='function')capture()}
+    else if(kind==='capture'){state.activeNpc=id;OS.open('chat');if(typeof capture==='function')capture()}
   }
   const legendLines=(s,id)=>archiveData(s,id).legend.map(x=>legendSentence(id,x));
   return {publicData,archiveData,legendLines,open,render,html,menu,closeMenu,pick,get target(){return target},get tab(){return tab},setTab(t){tab=t}};
 })();
 if(typeof PIXELS!=='undefined'&&!PIXELS.profile)PIXELS.profile=PIXELS.chat;
-if(typeof configs!=='undefined'&&!configs.profile)configs.profile={icon:'☻',cls:'profile',title:()=>L('Profil','Profile')+(ProfileWin.target&&state.contacts[ProfileWin.target]?' — '+name(ProfileWin.target):''),label:()=>L('Profil','Profile'),pos:[250,50,400,470],hidden:true};
-// The shared window code knows its apps by name; this layer adds the profile without touching it.
-if(typeof renderApp==='function'&&typeof refreshIcons==='function'){
-  const baseRender=renderApp,baseIcons=refreshIcons;
-  renderApp=function(key){if(key==='profile')return ProfileWin.render();return baseRender(key)};
-  refreshIcons=function(){baseIcons();document.querySelectorAll('.deskicon[data-open="profile"]').forEach(b=>b.remove())};
-}
+// The profile window is a program of the shell (shell/programs.js): it draws ProfileWin.html and is not offered on the desktop.
 if(typeof document!=='undefined'&&document.addEventListener){
   document.addEventListener('click',e=>{
     const c=e.target.closest('[data-cmenu]');

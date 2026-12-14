@@ -1,42 +1,5 @@
 'use strict';
-// A stamp (NOTED!, x2, WRECKED...) is a large notice in the middle of the active window: one at a time, never cut by the frame,
-// and it waits while two notices are up (docs/director-review.md 8.2).
-const stampQueue=[];let stampBusy=false;
-function ego(label){
-  const mode=state.egoFx||'full';
-  if(!state.fx||mode==='off'){soundscape.announce(label);return}
-  if(stampQueue.length>=4)stampQueue.shift();
-  stampQueue.push(label);pumpStamps();
-}
-function pumpStamps(){
-  if(stampBusy||!stampQueue.length)return;
-  if(document.querySelectorAll('#presenceToasts .ptoast').length>=2){setTimeout(pumpStamps,400);return}
-  const label=stampQueue.shift();stampBusy=true;
-  soundscape.announce(label);
-  const mode=state.egoFx||'full',el=$('#ego'),reduced=mode==='reduced',b=el.querySelector('b');
-  el.style.setProperty('--ego-color',EGO_COLORS[label]||'#e4ed89');
-  b.textContent=label;
-  b.style.fontSize=label.length>13?'45px':label.length>9?'54px':'72px';
-  el.classList.remove('pop','finale-fx');el.classList.toggle('ego-reduced',reduced);
-  if(label==='RUINED!!'&&!reduced)el.classList.add('finale-fx');
-  el.style.zoom='';el.style.left='50%';el.style.top='44%';
-  el.classList.add('pop');
-  egoPlace(el,b,reduced);
-  void el.offsetWidth;el.classList.remove('pop');void el.offsetWidth;el.classList.add('pop');
-  const ms=reduced?900:label==='RUINED!!'?2200:1750;
-  clearTimeout(fxTimer);fxTimer=setTimeout(()=>{el.classList.remove('pop','finale-fx');stampBusy=false;pumpStamps()},ms);
-}
-// The stamp sits in the middle of the active window (the desktop when no window is open), shrunk to fit and moved in so no edge cuts it.
-function egoPlace(el,b,reduced){
-  const d=$('#desktop'),w=activeWin&&$('#win-'+activeWin);
-  const natW=Math.max(b.scrollWidth+60,200),natH=reduced?110:200,k=reduced?.6:1;
-  const DW=d?d.clientWidth:960,DH=d?d.clientHeight:686,win=w&&!w.classList.contains('minimized');
-  const box=win?{x:w.offsetLeft,y:w.offsetTop,w:w.offsetWidth,h:w.offsetHeight}:{x:0,y:0,w:DW,h:DH};
-  const s=Math.max(.3,Math.min(k,(DW-12)/natW,(DH-12)/natH,win?Math.max(.45,(box.w-16)/natW):k));
-  const hw=natW*s/2+6,hh=natH*s/2+6;
-  const cx=Math.max(hw,Math.min(DW-hw,box.x+box.w/2)),cy=Math.max(hh,Math.min(DH-hh,box.y+box.h/2));
-  el.style.zoom=s;el.style.left=cx/s+'px';el.style.top=cy/s+'px';
-}
+// Stamps (NOTED!, x2, RUINED!!) are OS.stamp (shell/notices.js). This file keeps the canned replies.
 function readContact(id){TALK.seen(state,id);save()}
 function freeReply(id,t,topic){
   const heard=topic && peerTopic(id,topic);

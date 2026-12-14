@@ -3,8 +3,10 @@ const test = require('node:test');
 const assert = require('node:assert/strict');
 const { load } = require('./helpers/load-game.cjs');
 
-const campaign = load({suffix: `
-  ({state, soundscape, ego, arcadeVoice, synthClip, SAMPLE_RATE, EGO_SPEECH, EGO_COLORS})
+// The stamp is the shell's OS.stamp (shell/notices.js); with the animations off it only announces the word.
+const noticesSource = require('node:fs').readFileSync(require('node:path').join(__dirname, '../prototype/js/shell/notices.js'), 'utf8');
+const campaign = load({suffix: noticesSource + `
+  ({state, soundscape, ego: OS.stamp, arcadeVoice, synthClip, SAMPLE_RATE, EGO_SPEECH, EGO_COLORS})
 `});
 
 function game(saved, available = true) {

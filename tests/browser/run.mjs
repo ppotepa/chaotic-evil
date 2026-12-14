@@ -375,7 +375,7 @@ const scenarios = {
     await js(`document.querySelector('#win-chat [data-contact="marta"]').dispatchEvent(new MouseEvent('contextmenu',{bubbles:true,cancelable:true,clientX:200,clientY:200}))`);
     const n = await js(`document.querySelectorAll('#ctxMenu button').length`);
     if (n !== 3) throw new Error('context menu entries (the demo hides the watch entry): ' + n);
-    await js(`document.getElementById('ctxMenu')?.remove();state.fx=true;state.egoFx='full';focusWin('chat');ego('INTERESTING!')`); await sleep(400);
+    await js(`document.getElementById('ctxMenu')?.remove();state.fx=true;state.egoFx='full';focusWin('chat');OS.stamp('INTERESTING!')`); await sleep(400);
     // the stamp is a notice in the middle of the active window (director-review 8.2): inside that window and never cut by the frame
     const hit = await js(`(()=>{const e=document.querySelector('#ego b').getBoundingClientRect(),w=document.querySelector('#win-chat').getBoundingClientRect(),f=document.querySelector('.frame').getBoundingClientRect();return !(e.left>=w.left-2&&e.right<=w.right+2&&e.top>=w.top-2&&e.bottom<=w.bottom+2&&e.left>=f.left&&e.right<=f.right&&e.top>=f.top&&e.bottom<=f.bottom)})()`);
     if (hit) throw new Error('the EGO stamp is not inside the active window and the frame');
@@ -645,9 +645,9 @@ Object.assign(scenarios, {
       await js(`document.querySelectorAll('.win').forEach(w=>w.remove());activeWin=null`);
       // the busiest moment: every window, notices, a stamp
       for (const k of keys) { await js(`openApp('${k}')`); }
-      await js(`ego('NOTED!')`); await sleep(450);
+      await js(`OS.stamp('NOTED!')`); await sleep(450);
       const stamp = await js(`(()=>{const fr=document.querySelector('.frame').getBoundingClientRect(),eg=document.querySelector('#ego b').getBoundingClientRect();return {shown:document.querySelector('#ego').classList.contains('pop'),inside:eg.left>=fr.left&&eg.right<=fr.right&&eg.top>=fr.top&&eg.bottom<=fr.bottom}})()`);
-      await js(`for(const t of ['Marek: tekst jeden','Ania: tekst dwa','Nowa poczta: trzy','Piotr: cztery','Ewa: pięć'])presenceToast(t,'info')`); await sleep(300);
+      await js(`for(const [t,rank] of [['Marek: tekst jeden',2],['Ania: tekst dwa',2],['Nowa poczta: trzy',4],['Piotr: cztery',4],['Ewa: pięć',4]])OS.notify({text:t,kind:'info',rank})`); await sleep(300);
       await shot(`interface-busy-${lang}`);
       const lay = await js(`(()=>{const d=document.querySelector('#desktop'),DW=d.clientWidth,DH=d.clientHeight,ws=[...document.querySelectorAll('.win')].map(w=>({k:w.dataset.key,x:w.offsetLeft,y:w.offsetTop,w:w.offsetWidth,h:w.offsetHeight,z:+w.style.zIndex||0})),o=[];
         for(const a of ws)for(const b of ws){if(a===b||b.z<=a.z)continue;if(b.x<a.x+a.w&&b.x+b.w>a.x&&b.y<a.y+26&&b.y+b.h>a.y)o.push(b.k+' covers the title bar of '+a.k)}
@@ -693,23 +693,23 @@ Object.assign(scenarios, {
     await start('PL');
     await js(`state.ui={booting:false};for(let i=0;i<300&&!(state.chats.adam||[]).length;i++)CLOCK.tick(state)`); await sleep(300);
     await js(`document.querySelector('#presenceToasts')?.replaceChildren();document.querySelector('#egoHint')?.classList.add('hidden');
-      presenceToast('Ewa jest teraz dostępny','online',{rank:5,who:'ewa',state:'online',name:'Ewa'});
-      presenceToast('Zapisano','info');
-      presenceToast('Nowa poczta: Urząd','mail');
-      presenceToast('Piotr: sprawdzisz to?',null,{rank:2,who:'piotr'});
-      presenceToast('Ania: dobrze, zrobimy tak',null,{rank:1,who:'ania'});
-      presenceToast('Marta jest teraz dostępny','online',{rank:5,who:'marta',state:'online',name:'Marta'});`);
+      OS.notify({text:'Ewa jest teraz dostępny',kind:'online',rank:5,who:'ewa',state:'online',name:'Ewa'});
+      OS.notify({text:'Zapisano',kind:'info',rank:4});
+      OS.notify({text:'Nowa poczta: Urząd',kind:'mail',rank:3});
+      OS.notify({text:'Piotr: sprawdzisz to?',rank:2,who:'piotr'});
+      OS.notify({text:'Ania: dobrze, zrobimy tak',rank:1,who:'ania'});
+      OS.notify({text:'Marta jest teraz dostępny',kind:'online',rank:5,who:'marta',state:'online',name:'Marta'});`);
     await sleep(400);
     const first = await js(`[...document.querySelectorAll('#presenceToasts .ptoast')].map(t=>t.innerText.trim())`);
     await shot('notice-rank-PL');
     if (first.length !== 2 || !/^Ania: /.test(first[0]) || !/^Piotr: /.test(first[1])) throw new Error('the two first notices are not the reply and the new message: ' + JSON.stringify(first));
-    const waiting = await js(`presenceToast.pending().map(n=>n.rank).sort().join(',')`);
+    const waiting = await js(`OS.notify.pending().map(n=>n.rank).sort().join(',')`);
     if (waiting !== '3,4') throw new Error('the status notices should have been dropped for the two higher ranks, waiting: ' + waiting);
     await sleep(5200);
     const next = await js(`[...document.querySelectorAll('#presenceToasts .ptoast')].map(t=>t.innerText.trim())`);
     if (next.length !== 2 || !/^Nowa poczta/.test(next[0]) || next[1] !== 'Zapisano') throw new Error('the next two are mail then the result of the act: ' + JSON.stringify(next));
     // a notice about the chat that is open and in view is not shown at all
-    await js(`document.querySelector('#presenceToasts')?.replaceChildren();state.activeNpc='ania';openApp('chat');renderApp('chat');presenceToast('Ania: widzisz mnie?',null,{rank:1,who:'ania'})`);
+    await js(`document.querySelector('#presenceToasts')?.replaceChildren();state.activeNpc='ania';openApp('chat');renderApp('chat');OS.notify({text:'Ania: widzisz mnie?',rank:1,who:'ania'})`);
     await sleep(400);
     if (await js(`document.querySelectorAll('#presenceToasts .ptoast').length`) !== 0) throw new Error('a notice about the open chat was shown');
     return 'reply, then message; mail and the act after; statuses dropped; open chat silent';

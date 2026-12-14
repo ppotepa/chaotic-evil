@@ -9,27 +9,19 @@ function clockNews(delivered,quiet){
   const chat=delivered.filter(e=>e.kind==='chat'&&e.shown),mail=delivered.some(e=>e.kind==='mail'&&e.shown);
   if(!quiet){if(chat.length)soundscape.cue('receive');if(mail)soundscape.cue('mail')}
   const last=chat.at(-1);
-  if(!quiet&&last&&(state.activeNpc!==last.from||activeWin!=='chat'))showToast(name(last.from)+': '+msgtext(state.chats[last.from].at(-1)));
+  if(!quiet&&last&&(state.activeNpc!==last.from||activeWin!=='chat'))OS.notify({text:name(last.from)+': '+msgtext(state.chats[last.from].at(-1)),kind:'info',rank:2,who:last.from});
   else if(!quiet&&mail)mailNotice(delivered.find(e=>e.kind==='mail'&&e.shown));
   if(last&&state.activeNpc===last.from&&activeWin==='chat')TALK.seen(state,last.from);
   if(delivered.length){for(const k of ['chat','mail','web'])if($('#win-'+k))renderApp(k);refreshIcons()}
 }
-// Why the clock stands still is one list, SESSION.held(state) (kernel/session.js): the goal card and the diary set their own reasons, the
-// power screens use state.ui.booting, EGO's guided step is a probe in hints.js. The time buttons show the same list, except for the
-// reasons that only say the clock is not running anyway (a full screen over the desktop, no game yet, the week over).
-const CLOCK_IDLE=['overlay','not-started','reckoning'];
-function timeLocked(){syncHolds();return SESSION.held(state).some(r=>!CLOCK_IDLE.includes(r))}
-// The page owns two of the reasons: a full screen over the desktop (#overlay), and the dialogs it can lose without a click (a card removed
-// by a restore or a test). Called by the driver before every beat and whenever the buttons are asked.
-function syncHolds(){
-  if(typeof document==='undefined')return;
-  const o=$('#overlay');
-  if(o&&!o.classList.contains('hidden'))SESSION.hold(state,'overlay');else SESSION.release(state,'overlay');
-  if(!$('#goalCard'))SESSION.release(state,'goalcard');
-  if(!$('#daySummary'))SESSION.release(state,'diary');
-}
+// Why the clock stands still is one list, SESSION.held(state) (kernel/session.js): every dialog holds under its id (shell/dialogs.js), the
+// power screens use state.ui.booting (shell/power.js), EGO's guided step is a probe in hints.js. The time buttons show the same list, except
+// for the reasons that only say the clock is not running anyway (a full screen, no game yet, the week over).
+const CLOCK_IDLE=['not-started','reckoning'];
+function timeLocked(){OS.dialog.sync();return SESSION.held(state).some(r=>!CLOCK_IDLE.includes(r)&&!OS.dialog.idle(r))}
 // The labels of an ego notice (PIPE.showEgo) are stamped two beats apart; the pulse counts the beats.
-BUS.on('notice.raised',e=>{if(e.data.kind==='ego')e.data.labels.forEach((l,i)=>PULSE.later(i*2,()=>ego(l)))});
+BUS.on('dialog.closed',()=>refreshTimeControls());   // the buttons follow the dialogs, however one was closed
+BUS.on('notice.raised',e=>{if(e.data.kind==='ego')e.data.labels.forEach((l,i)=>PULSE.later(i*2,()=>OS.stamp(l)))});
 // What one beat did (the driver calls this): the minute's news, the window end, the typing lines and the answers that arrived.
 function showBeat(r){
   if(r.held.length)return;
@@ -48,57 +40,33 @@ function playWait(max=120){
   const r=SESSION.wait(state,max);
   clockNews(r.delivered);
   const it=r.interrupt;
-  if(it&&(it.kind==='reply'||it.kind==='online'))showToast(it.at+' · '+name(it.from)+(it.kind==='reply'?L(' jest przy komputerze.',' is at the computer.'):L(' jest dostępny.',' is online.')));
+  if(it&&(it.kind==='reply'||it.kind==='online'))OS.notify({text:it.at+' · '+name(it.from)+(it.kind==='reply'?L(' jest przy komputerze.',' is at the computer.'):L(' jest dostępny.',' is online.')),kind:'info',rank:4});
   if(state.over){endWeek();return}
   if(state.minute>=CLOCK.END){playSleep();return}
   refreshAll();save();queueTutorial();
 }
 // "Idź spać": the day ends, the night runs offstage, the next day opens at 15:00 with the day summary.
 // The machine is switched off and on between days: a short shutdown screen, the night offstage, the boot screen, a fresh desktop, then
-// the diary (the clock waits) and one "while you were away" notice. state.ui.booting is true from the shutdown to the end of the diary.
-const POWER_MS={shutdown:1500,boot:2500},CRT_OFF_MS=600,CRT_ON_MS=800;   // the CRT collapse and opening (css misc.css)
-function powerScreen(kind,done){
-  const ms=typeof document==='undefined'||(typeof window!=='undefined'&&window.QUICK_BOOT)?0:POWER_MS[kind],o=ms&&$('#overlay');
-  if(!o){done();return}
-  const frame=$('.frame'),token=sessionToken;frame.classList.add('booting');
-  const text=kind==='boot'?L('Uruchamianie systemu…','Starting up…'):L('Zamykanie systemu…','Shutting down…');
-  o.classList.remove('hidden');
-  o.innerHTML=`<div class="bootbox power-${kind}"><div class="boot-logo">CHAOTIC<em>EVIL</em></div><div class="boot-progress"><i></i></div><p>${esc(text)}</p></div>`;
-  let fired=false,t=0;
-  const go=()=>{
-    if(fired)return;fired=true;clearTimeout(t);o.removeEventListener('click',go);
-    if(token!==sessionToken){frame.classList.remove('crt-dark');o.classList.remove('crt-off','crt-on');return}
-    if(kind==='shutdown'){frame.classList.add('crt-dark');o.classList.add('crt-off');setTimeout(()=>{o.classList.remove('crt-off');if(token===sessionToken)done()},CRT_OFF_MS)}   // the shutdown screen collapses with the desktop   // the picture collapses to a dot, then the night runs
-    else done();
-  };
-  if(kind==='boot'){frame.classList.add('crt-dark');o.classList.remove('crt-off');o.classList.add('crt-on');try{soundscape.cue('boot')}catch{}setTimeout(()=>{frame.classList.remove('crt-dark');o.classList.remove('crt-on')},CRT_ON_MS)}   // the desktop stays dark behind the screen while it opens   // the boot screen opens from a dot
-  t=setTimeout(go,ms);o.addEventListener('click',go);
-}
+// the diary (the clock waits) and one "while you were away" notice. state.ui.booting is true from the shutdown to the end of the diary
+// (OS.power, shell/power.js, plays the two screens and sets and releases that flag).
 // Every window closed and reset, no selection left over: the desktop as after a fresh start.
 function freshDesktop(){
   if(typeof document==='undefined')return;
   document.querySelectorAll('.win').forEach(w=>w.remove());
   activeWin=null;selectedArchive=null;selectedMail=null;mailFolder='inbox';phoneNumber='';phoneText='';webPage='home';
-  const o=$('#overlay');o.classList.add('hidden');o.innerHTML='';
+  OS.dialog.closeOverlay();
   refreshAll();
 }
-// The "while you were away" notice replaces the previous one and hides itself after 8 s.
-function awayNotice(text){
-  document.querySelectorAll('#presenceToasts .ptoast.away').forEach(n=>n.remove());
-  presenceToast(text,'mail');
-  const box=$('#presenceToasts'),t=box&&box.lastElementChild;
-  if(t){t.classList.add('away');setTimeout(()=>t.remove(),8000)}
-}
-function endBooting(){if(typeof MORNINGS!=='undefined')MORNINGS.save(state);/* MORNINGS: the morning snapshot, where the boot finishes (js/mornings.js) */if(state.ui){state.ui.booting=false;state.ui.hold=0}refreshTimeControls();if(typeof SKY!=='undefined')SKY.paint(state);if(typeof document!=='undefined'){const f=$('.frame');if(f)f.classList.remove('booting','crt-off','crt-on')}if(typeof HINTS!=='undefined'&&HINTS.flush)HINTS.flush(state)}
+function endBooting(){if(typeof MORNINGS!=='undefined')MORNINGS.save(state);/* MORNINGS: the morning snapshot, where the boot finishes (js/mornings.js) */OS.power.release();refreshTimeControls();if(typeof SKY!=='undefined')SKY.paint(state);if(typeof HINTS!=='undefined'&&HINTS.flush)HINTS.flush(state)}
 // The steps are the session's (closeDay, night, morning); the page plays the shutdown screen after the first and the boot screen and
 // the diary after the last.
 function playSleep(){
   if(state.over||timeLocked())return;
   closeTimeMenus();
-  state.ui={booting:true};refreshTimeControls();
+  OS.power.hold();refreshTimeControls();
   const token=sessionToken;
   SESSION.closeDay(state);
-  powerScreen('shutdown',()=>{
+  OS.power.shutdown(()=>{
     SESSION.night(state);
     const m=SESSION.morning(state);
     if(!m||typeof m.then!=='function'){afterSleep(m);return}
@@ -114,26 +82,26 @@ function afterSleep(res){
   const out=res.delivered,start=res.start;
   if(state.over){endBooting();freshDesktop();endWeek();return}
   save();
-  powerScreen('boot',()=>{
+  OS.power.boot(()=>{
     freshDesktop();
     soundscape.cue('day');
     if(res.mailArrived||res.chatArrived)soundscape.deliveries(res.mailArrived,res.peer);
     save();
     // The morning order: yesterday's diary first (the clock waits), then one notice for what the night brought, then EGO may speak.
-    const done=()=>{endBooting();const t=typeof DaySummary!=='undefined'?DaySummary.away(out):null;if(t)awayNotice(t);PIPE.showEgo();queueTutorial()};
+    const done=()=>{endBooting();const t=typeof DaySummary!=='undefined'?DaySummary.away(out):null;if(t)OS.notify({text:t,kind:'mail',rank:3,ms:8000,tag:'away'});PIPE.showEgo();queueTutorial()};
     if(typeof DaySummary!=='undefined')DaySummary.show(state,start,done);
-    else{showToast(date()+' · '+(res.mailArrived||res.chatArrived?L('Nowe wiadomości.','New messages.'):L('Nowy dzień.','New day.')));done()}
+    else{OS.notify({text:date()+' · '+(res.mailArrived||res.chatArrived?L('Nowe wiadomości.','New messages.'):L('Nowy dzień.','New day.')),kind:'info',rank:4});done()}
     queueTutorial();
   });
 }
 // The finale ran (ENDING.finish shows the reckoning when it exists); the clock stops and the time controls are off.
 function endWeek(){
   save();refreshAll();
-  if(typeof ENDING==='undefined')showToast(L('Piątek, 18:00: spotkanie klubu. Koniec tygodnia.','Friday, 6 pm: the club meeting. The week is over.'));
+  if(typeof ENDING==='undefined')OS.notify({text:L('Piątek, 18:00: spotkanie klubu. Koniec tygodnia.','Friday, 6 pm: the club meeting. The week is over.'),kind:'info',rank:4});
 }
-function enterDesktop(){$('.frame').inert=false;soundscape.enter('desktop');$('#overlay').classList.add('hidden');$('#overlay').innerHTML='';state.started=true;refreshAll();if(!goalCard())queueTutorial()}
+function enterDesktop(){OS.dialog.closeOverlay();soundscape.enter('desktop');state.started=true;refreshAll();if(!goalCard())queueTutorial()}
 // The goal of the week, once per game; then EGO introduces itself and leads the first evening.
-function goalCard(){if(state.goalShown||state.over||typeof document==='undefined')return false;state.goalShown=true;save();state.ui=Object.assign(state.ui||{},{booting:true,hold:1e9});SESSION.hold(state,'goalcard');refreshTimeControls();const c=document.createElement('div');c.className='goal-card';c.id='goalCard';c.setAttribute('role','dialog');c.innerHTML=`<div><p>${esc(L('Masz tydzień. Do piątkowego zebrania klubu Marek ma upaść, a miasto ma uwierzyć, że to przewidziałeś.','You have a week. By the club meeting on Friday, Marek must fall, and the town must believe you saw it coming.'))}</p><button class="classic" data-goal="ok">${L('Zaczynamy','Let\'s go')}</button></div>`;($('.frame')||document.body).append(c);const b=c.querySelector('button');b.addEventListener('click',e=>{e.stopPropagation();c.remove();SESSION.release(state,'goalcard');if(state.tutorial===0&&typeof HINTS!=='undefined'&&HINTS.guideStart)HINTS.guideStart(state);endBooting();queueTutorial()});b.focus();return true}
+function goalCard(){if(state.goalShown||state.over||typeof document==='undefined')return false;state.goalShown=true;save();state.ui=Object.assign(state.ui||{},{booting:true,hold:1e9});const c=OS.dialog.open('card',{id:'goalCard',className:'goal-card',content:`<div><p>${esc(L('Masz tydzień. Do piątkowego zebrania klubu Marek ma upaść, a miasto ma uwierzyć, że to przewidziałeś.','You have a week. By the club meeting on Friday, Marek must fall, and the town must believe you saw it coming.'))}</p><button class="classic" data-goal="ok">${L('Zaczynamy','Let\'s go')}</button></div>`});refreshTimeControls();const b=c.querySelector('button');b.addEventListener('click',e=>{e.stopPropagation();OS.dialog.close('goalCard');if(state.tutorial===0&&typeof HINTS!=='undefined'&&HINTS.guideStart)HINTS.guideStart(state);endBooting();queueTutorial()});b.focus();return true}
 // Drops queued presence replies and in-flight model turns of the previous game (new game and continue).
 function resetRuntime(){if(typeof PRESENCE!=='undefined')PRESENCE.reset();if(typeof LLM!=='undefined')LLM.reset()}
 // A fresh timeline per game (F12): world.seed is random base36; a fixed value can be passed (tests, headless runs).
@@ -173,7 +141,7 @@ function mixerRow(channel,title){
 }
 function settingsScreen(){SettingsScreen.render()}
 function settingsBack(){if(settingsFromGame)enterDesktop();else launcher()}
-function changeLanguage(region){if(!['PL','US'].includes(region)||state.region===region)return;state.region=region;save();refreshAll();if($('#overlay').querySelector('.ce-settings'))settingsScreen();else if($('#overlay').querySelector('.ce-main'))launcher();else queueTutorial()}
+function changeLanguage(region){if(!['PL','US'].includes(region)||state.region===region)return;state.region=region;save();refreshAll();if(OS.dialog.isOpen('settings'))settingsScreen();else if(OS.dialog.isOpen('menu'))launcher();else queueTutorial()}
 document.addEventListener('click',e=>{if(!e.target.closest('#timeMenu'))$('#timeMenu').classList.add('hidden');queueTutorial()});
 window.addEventListener('resize',queueTutorial);document.addEventListener('pointerup',queueTutorial);document.addEventListener('keydown',queueTutorial);
 

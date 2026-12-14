@@ -1,0 +1,67 @@
+globalThis.OS=globalThis.OS||{};
+/* The programs of the desktop: what each draws, what its badge says, which controls it owns. The manifest data (icon, titles, position) is
+ * the table `configs` of ui-config.js; this file adds the behaviour and hands each program to OS.program. Loaded after the apps. */
+(()=>{
+const unreadMail=()=>state.mail.filter(m=>!m.read&&m.folder==='inbox').length;
+const impl={
+  chat:{
+    draw:()=>chatHtml(),status:()=>L('Połączono','Connected'),scrollEnd:'.messages',keepDraft:true,
+    what:()=>state.activeNpc,
+    badge:()=>({unread:Object.values(state.unread||{}).reduce((a,b)=>a+(b||0),0),typing:pending.has(state.activeNpc)?name(state.activeNpc)+' '+L('pisze…','is typing…'):null}),
+    onOpen:()=>readContact(state.activeNpc),
+    afterOpen:()=>tutorialDid(0),
+    onReveal:()=>{readContact(state.activeNpc);OS.refresh('chat')},
+    controls:{
+      send:()=>sendChat(),
+      contact:(d,el)=>{
+        const box=$('#chatInput');
+        if(box&&d.contact===state.activeNpc){readContact(d.contact);el.querySelector('.unread')?.remove();return}
+        if(box)chatDrafts[state.activeNpc]=box.value;
+        state.activeNpc=d.contact;readContact(d.contact);OS.refresh('chat');OS.refresh('icons');tutorialDid(1);
+      }
+    }
+  },
+  mail:{
+    draw:()=>mailHtml(),status:()=>L('Skrzynka odbiorcza','Mailbox'),
+    what:()=>selectedMail,
+    badge:()=>({unread:mailAttn?unreadMail():0}),
+    onFocus:()=>{mailAttn=false},
+    afterOpen:()=>tutorialDid(4),
+    controls:{
+      folder:d=>{mailFolder=d.folder;selectedMail=null;OS.refresh('mail')},
+      mail:d=>{selectedMail=d.mail;const m=state.mail.find(x=>x.id===d.mail);if(m)m.read=true;OS.refresh('mail');OS.refresh('icons');save()},
+      newmail:()=>composeMail(false),
+      replymail:()=>composeMail(true)
+    }
+  },
+  web:{
+    draw:()=>webHtml(),status:()=>L('Gotowe','Done'),
+    what:()=>webPage,
+    controls:{
+      web:d=>{webPage=d.web;OS.refresh('web')},
+      navigate:()=>{const v=$('#address').value.toLowerCase();webPage=DEMO_HIDE?'forum':/market|allegro|ebay|aukc/.test(v)?'market':/forum/.test(v)?'forum':/institut|polic/.test(v)?'institutions':'home';OS.refresh('web')}
+    }
+  },
+  archive:{
+    draw:()=>archiveHtml(),status:()=>L('Zrzuty: ','Captures: ')+state.archives.length,
+    what:()=>selectedArchive,
+    controls:{
+      archive:d=>{selectedArchive=d.archive;OS.refresh('archive')},
+      exportcapture:d=>{const a=state.archives.find(x=>x.id===d.id);if(a){const link=document.createElement('a');link.download=capName(a)+'.png';link.href=snapshotImage(a);link.click()}},
+      deletecapture:d=>{snapCache.delete(d.id);state.archives=state.archives.filter(a=>a.id!==d.id);selectedArchive=null;save();OS.refresh('archive')}
+    }
+  },
+  briefcase:{draw:()=>briefcaseHtml(),status:()=>Briefcase.countText(Briefcase.model(state))},
+  phone:{
+    draw:()=>phoneHtml(),status:()=>L('Sieć dostępna','Network available'),
+    controls:{
+      dial:d=>{phoneNumber=d.dial;phoneText='';OS.refresh('phone')},
+      digit:d=>{if(phoneNumber.length<15)phoneNumber+=d.digit;phoneText='';OS.refresh('phone')},
+      hang:()=>{soundscape.cue('hang');phoneNumber='';phoneText=L('Połączenie zakończone','Call ended');OS.refresh('phone')}
+    }
+  },
+  calendar:{draw:()=>calendarHtml(),status:()=>date()},
+  profile:{draw:()=>ProfileWin.html(),status:()=>name(ProfileWin.target)}
+};
+for(const [id,c] of Object.entries(configs))OS.program({...c,id,...impl[id]});
+})();

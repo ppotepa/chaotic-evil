@@ -2,6 +2,7 @@
 const test = require('node:test');
 const assert = require('node:assert/strict');
 const { load } = require('../helpers/load-game.cjs');
+const { stubOS } = require('../helpers/stub-os.cjs');
 
 const campaign = load({ suffix: '({state, initial, WORLD, ENDING, PEOPLE})' });
 function game(region = 'PL') {
@@ -121,7 +122,7 @@ for (const region of ['PL', 'US']) {
     const rows = [];
     const doc = { querySelectorAll: () => [], querySelector: () => null, body: { append() {}, classList: { add() {}, remove() {} } },
       createElement: () => ({ querySelector: () => ({ addEventListener() {}, focus() {} }), setAttribute() {}, set innerHTML(h) { rows.push(h); }, get innerHTML() { return rows.at(-1); } }) };
-    const g = campaign.run({ localStorage: { getItem: () => null, setItem() {} }, tutorialDid() {}, document: doc });
+    const g = campaign.run({ localStorage: { getItem: () => null, setItem() {} }, tutorialDid() {}, document: doc, OS: stubOS() });
     g.state.region = region;
     const s = g.initial(); s.started = true; s.day = 12; s.region = region; g.WORLD.ensure(s);
     const w = s.world;

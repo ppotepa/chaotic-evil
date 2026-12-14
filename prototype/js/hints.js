@@ -754,12 +754,9 @@ const HINTS=(typeof globalThis!=="undefined"&&globalThis.HINTS)||(()=>{   // a h
     const e=document.querySelector(sel);if(!e)return;
     e.classList.add('ego-flash');await pause(350);e.classList.remove('ego-flash');
   }
-  // A lasting notice (8 s): presenceToast makes the toast, then its 4.5 s removal is swapped for a longer one.
+  // A lasting notice (8 s) through the shell (shell/notices.js).
   function notice(s,text){
-    try{
-      if(typeof presenceToast!=='function')return;
-      presenceToast(text,'info',{rank:4,ms:8000});
-    }catch(e){}
+    try{globalThis.OS?.notify({text,kind:'info',rank:4,ms:8000})}catch(e){}
   }
   const who2=(s,id,c)=>lang(s)==='pl'?form(id,c):pname(id,true);
   const autopilot=s=>!!(s&&s.settings&&s.settings.autopilot);
@@ -893,7 +890,7 @@ const HINTS=(typeof globalThis!=="undefined"&&globalThis.HINTS)||(()=>{   // a h
     const host=document.querySelector('.frame')||document.body;
     let el=document.querySelector('#egoHint');
     if(!el){el=document.createElement('aside');el.id='egoHint';el.className='ego-hint';el.setAttribute('role','status');el.setAttribute('aria-live','polite');host.appendChild(el);
-      if(typeof MutationObserver!=='undefined'&&typeof placeToasts==='function')new MutationObserver(()=>placeToasts()).observe(el,{attributes:true,attributeFilter:['class'],childList:true,subtree:true})}   // notices move above the balloon whenever it shows, hides or changes size
+      if(typeof MutationObserver!=='undefined'&&globalThis.OS)new MutationObserver(()=>OS.notify.place()).observe(el,{attributes:true,attributeFilter:['class'],childList:true,subtree:true})}   // notices move above the balloon whenever it shows, hides or changes size
     const L2=lang(s),text=hint[L2];
     el.dataset.kind=hint.kind;el.dataset.side=hint.side||'devil';
     el.innerHTML=`<div class="ego-hint-title"><i class="ego-icon" aria-hidden="true"></i><span>EGO</span><b>${hint.lesson?'<em class="ego-new">'+(L2==='pl'?'Nowe':'New')+'</em>':''}</b><button type="button" class="ego-hint-x" aria-label="${L2==='pl'?'Zamknij':'Close'}">×</button></div>`+

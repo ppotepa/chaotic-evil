@@ -66,7 +66,7 @@ function replyShown(id){
   soundscape.cue('receive');
   if(state.activeNpc===id&&activeWin==='chat')TALK.seen(state,id);
   save();renderApp('chat');refreshIcons();PIPE.showEgo();
-  if(state.activeNpc!==id||activeWin!=='chat')presenceToast(pname(id)+': '+msgtext(state.chats[id].at(-1)),null,{rank:1,who:id});
+  if(state.activeNpc!==id||activeWin!=='chat')globalThis.OS?.notify({text:pname(id)+': '+msgtext(state.chats[id].at(-1)),rank:1,who:id});
 }
 // Buddy list order: online, then away, then offline; the original order within a group.
 const contactOrder=()=>{const rank={online:0,away:1,offline:2},ks=Object.keys(state.contacts);return ks.map((k,i)=>[k,i]).sort((a,b)=>(rank[state.contacts[a[0]].status]??2)-(rank[state.contacts[b[0]].status]??2)||a[1]-b[1]).map(x=>x[0])};
@@ -95,77 +95,14 @@ function presenceNotice(){
     if(lastNotice[k]!==undefined&&now-lastNotice[k]<10&&now>=lastNotice[k])continue;
     lastNotice[k]=now;
     if(typeof soundscape!=='undefined')soundscape.cue('receive');
-    presenceToast(noticeText(k,st),st,{rank:5,who:k,state:st,name:pname(k)});
+    globalThis.OS?.notify({text:noticeText(k,st),kind:st,rank:5,who:k,state:st,name:pname(k)});
   }
 }
 // The typing line: a pencil, the name, three dots that cycle in CSS.
 const typingHtml=id=>pending.has(id)?'<span class="pen">✎</span> '+esc(pname(id)+' '+L('pisze','is typing'))+'<span class="dots"><i>.</i><i>.</i><i>.</i></span>':'';
-// Notices sit in the bottom right corner of the desktop; when the EGO balloon is showing, they stack just above it.
-function placeToasts(){
-  const box=$('#presenceToasts');if(!box)return;
-  const tb=document.querySelector('.taskbar'),task=tb?tb.offsetHeight:34,h=$('#egoHint');
-  const ego=h&&!h.classList.contains('hidden')&&h.offsetHeight>0?h.offsetHeight+10:0;
-  box.style.bottom=(task+8+ego)+'px';
-}
-/* The rank of a notice (docs/game-model.md 14b.10): 1 a person's reply to the player, 2 a new message from another person, 3 new mail,
-   4 the result of the player's own act, 5 presence and status changes. A caller names it in `meta` ({rank, who, state, name}); a notice sent
-   without it is classed by its look: a status colour is 5, a mail colour 3, "Name: line" of a known contact 2, anything else 4. */
-function noticeMeta(text,st,meta,contacts){
-  const m=Object.assign({},meta||{});
-  if(!m.rank){
-    let who=null;
-    for(const id of Object.keys(contacts||{})){const c=contacts[id],ns=[c&&c.name,c&&c.en,id];if(ns.some(n=>n&&String(text).startsWith(n+': '))){who=id;break}}
-    m.rank=['online','away','offline'].includes(st)?5:st==='mail'?3:who?2:4;
-    if(who&&!m.who)m.who=who;
-  }
-  if(m.rank===5&&!m.state&&['online','away','offline'].includes(st))m.state=st;
-  return m;
-}
-// The ordering of waiting notices, pure (so a headless test covers it). `list` = [{text,st,rank,who,state,name,t,seq}], t = game minutes, seq = arrival order.
-// One notice per person (a newer one replaces the older; a status never replaces a message, the better rank stays). Rank 5 notices older than
-// 30 game minutes are dropped, and all of them when two or more higher ranks wait; those left merge into one line. Ordered by rank, then time;
-// `free` of them are to be shown now. Returns {show, wait}.
-const NOTICE_STALE=30;
-function noticeStatusLine(group,lang){
-  const en=lang==='en',fem=n=>n.fem!==undefined?n.fem:/a$/.test(n.name||''),names=a=>{const x=a.map(n=>n.name);return x.length<2?x.join(''):x.slice(0,-1).join(', ')+(en?' and ':' i ')+x.at(-1)};
-  const states=[...new Set(group.map(n=>n.state))];
-  if(states.length===1){
-    const s=states[0],all=group.every(fem);
-    return names(group)+' '+(en?(s==='online'?'are online':s==='away'?'are away':'went offline'):(s==='online'?(all?'są dostępne':'są dostępni'):s==='away'?'zaraz wracają':(all?'są niedostępne':'są niedostępni')));
-  }
-  const one=n=>n.name+(en?' '+(n.state==='online'?'online':n.state==='away'?'away':'offline'):': '+(n.state==='online'?(fem(n)?'dostępna':'dostępny'):n.state==='away'?'zaraz wraca':(fem(n)?'niedostępna':'niedostępny')));
-  return group.map(one).join(', ');
-}
-function noticePlan(list,now,o){
-  o=o||{};const free=Math.max(0,o.free===undefined?2:o.free);
-  const kept=[];
-  for(const n of list.filter(n=>!(n.rank===5&&now-n.t>NOTICE_STALE)).slice().sort((a,b)=>a.seq-b.seq)){
-    const i=n.who?kept.findIndex(x=>x.who===n.who):-1;
-    if(i<0){kept.push(n);continue}
-    if(n.rank===5&&kept[i].rank<5)continue;
-    kept[i]=Object.assign({},n,{rank:Math.min(n.rank,kept[i].rank)});
-  }
-  const high=kept.filter(n=>n.rank<5);
-  let low=kept.filter(n=>n.rank===5);
-  if(high.length>=2)low=[];
-  if(low.length>=2&&low.every(n=>n.state)){
-    const states=[...new Set(low.map(n=>n.state))];
-    low=[{text:noticeStatusLine(low,o.lang),st:states.length===1?states[0]:'info',rank:5,who:null,t:Math.max(...low.map(n=>n.t)),seq:Math.max(...low.map(n=>n.seq)),merged:true}];
-  }
-  const all=high.concat(low).sort((a,b)=>a.rank-b.rank||a.seq-b.seq);
-  return {show:all.slice(0,free),wait:all.slice(free)};
-}
-function presenceToast(text,st,ms){
-  if(state&&state.over)return;   // the week is over: the reckoning stays clean
-  let box=$('#presenceToasts');
-  if(!box){box=document.createElement('div');box.id='presenceToasts';(document.querySelector('.frame')||document.body).appendChild(box)}   // inside the desktop frame
-  const t=document.createElement('div');t.className='ptoast '+(st||'');t.innerHTML='<i class="dot '+(st||'')+'"></i><span></span>';t.querySelector('span').textContent=text;
-  box.appendChild(t);while(box.children.length>3)box.firstChild.remove();placeToasts();
-  setTimeout(()=>t.remove(),typeof ms==='number'?ms:4500);
-}
 // Light update of the open chat window (status dots, "pisze...") without re-rendering it, so the player's draft keeps focus.
 function presencePaint(){
-  presenceNotice();paintAttention();placeToasts();
+  presenceNotice();paintAttention();globalThis.OS?.notify.place();
   const w=$('#win-chat');if(!w)return;
   for(const b of w.querySelectorAll('[data-contact]')){
     const k=b.dataset.contact,dot=b.querySelector('.dot'),small=b.querySelector('.ct small');
@@ -190,9 +127,5 @@ function paintAttention(){
     b.classList.toggle('typingnow',on);
     if(small)small.textContent=on?L('pisze…','is typing…'):contactStatus(k);
   }
-  for(const win of document.querySelectorAll('.win')){
-    const k=win.dataset.key,t=win.querySelector('.titletext');
-    if(t&&typeof winTitle==='function'){const s=winTitle(k);if(t.textContent!==s)t.textContent=s}
-  }
-  for(const b of document.querySelectorAll('.taskbtn'))b.classList.toggle('flash',typeof needsAttention==='function'&&needsAttention(b.dataset.task));
+  OS.paintBadges();   // window titles with the unread count, flashing taskbar buttons
 }

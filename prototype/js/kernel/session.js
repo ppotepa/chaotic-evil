@@ -14,11 +14,10 @@
  * Hold reasons (SESSION.held(state) lists them; the time buttons read the same list):
  *   not-started  state.started is false                       (derived)
  *   reckoning    state.over: the week is finished              (derived)
- *   boot         state.ui.booting without ui.hold: shutdown, boot, diary (set by the power screens in tutorial-settings.js)
+ *   boot         state.ui.booting without ui.hold: shutdown, boot, diary (set and released by OS.power, shell/power.js)
  *   night        closeDay ... morning: the day change runs     (set by SESSION.closeDay, released by SESSION.morning)
- *   goalcard     the goal card is open                         (tutorial-settings.js goalCard)
- *   diary        the diary of the day is open                  (day-summary.js)
- *   overlay      a full screen covers the desktop (menu, settings, boot, login)  (tutorial-settings.js syncHolds, from the driver)
+ *   <dialog id>  one reason per open dialog, set on open and released on close by OS.dialog (shell/dialogs.js): goalCard, daySummary
+ *                (the diary), ending, mornings, and the screens menu, intro, login, settings, setup, name
  *   guide        a guided step of EGO waits for the player's act (probe registered by hints.js)
  * Day change in steps, each returning what happened so the page can play its animation between them:
  *   closeDay -> night -> morning (events day.closing, night.ran, morning.reached).

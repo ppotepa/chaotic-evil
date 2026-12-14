@@ -24,5 +24,5 @@ function mailNotice(rec){
   const m=rec&&state.mail.find(x=>x.week===rec.id);
   const who=m?m.from:'',subj=m?L(m.subjectPL,m.subjectUS):'';
   if(activeWin!=='mail')mailAttn=true;
-  presenceToast(L('Nowa poczta','New mail')+(who?': '+who:'')+(subj?' · '+subj:''),'mail');
+  globalThis.OS?.notify({text:L('Nowa poczta','New mail')+(who?': '+who:'')+(subj?' · '+subj:''),kind:'mail',rank:3});
 }

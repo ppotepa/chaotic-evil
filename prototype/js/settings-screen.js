@@ -20,15 +20,12 @@ const SettingsScreen = (() => {
   const check = (id, on, label) => `<label class="set-check"><input id="${id}" type="checkbox" ${on ? 'checked' : ''}> ${label}</label>`;
 
   function render() {
-    const o = $('#overlay');
-    if (!o.querySelector('.ce-settings')) settingsFromGame = o.classList.contains('hidden');
-    $('.frame').inert = true;
+    if (!OS.dialog.isOpen('settings')) settingsFromGame = !OS.dialog.onOverlay();
     hideTutorial(); $('#startMenu').classList.add('hidden'); $('#timeMenu').classList.add('hidden');
-    o.classList.remove('hidden');
     const speed = state.replySpeed === 'fast' ? 'fast' : 'real';
     const size = SIZES.includes(state.textSize) ? state.textSize : 100;
     const ego = EGO.includes(state.egoFx) ? state.egoFx : 'full';
-    o.innerHTML = `<div class="launcher ce-settings"><form class="set-form" onsubmit="return false">
+    OS.dialog.open('screen', { id: 'settings', content: `<div class="launcher ce-settings"><form class="set-form" onsubmit="return false">
       <h2>${L('Ustawienia', 'Settings')}</h2>
       <section class="set-sec"><h3>${L('Język', 'Language')}</h3>
         <div class="set-grid"><span class="set-l">${L('Język i region', 'Language and region')}</span>
@@ -70,7 +67,7 @@ const SettingsScreen = (() => {
         <div class="set-grid"><span class="set-l">${L('Samouczek', 'Tutorial')}</span><div class="set-c"><button type="button" data-act="tutorial-restart">${L('Uruchom samouczek', 'Replay tutorial')}</button></div></div></section>` : ''}
       ${!storageOK ? `<div class="launcher-note">${L('Uwaga: zapis niedostępny.', 'Warning: save unavailable.')}</div>` : ''}
       <div class="settings-actions"><button type="button" data-act="settings-back">${L('Wróć', 'Back')} ↩</button></div>
-    </form></div>`;
+    </form></div>` });
     updateMixer();
     if (typeof LLMSettings !== 'undefined') LLMSettings.paint();
   }

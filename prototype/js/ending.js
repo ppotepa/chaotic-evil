@@ -260,11 +260,9 @@ const ENDING=(()=>{
 
   const esc=s=>String(s).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'})[c]);
   function show(state){
-    if(typeof document!=='undefined'){document.querySelectorAll('.ego-hint').forEach(e=>e.classList.add('hidden'));document.querySelector('#presenceToasts')?.replaceChildren?.()}   // the inner voice goes quiet at the reckoning
+    if(typeof document!=='undefined'){document.querySelectorAll('.ego-hint').forEach(e=>e.classList.add('hidden'));OS.notify.clear()}   // the inner voice goes quiet at the reckoning
     if(typeof document==='undefined')return;
     const o=state.ending||outcome(state),tx=TEXT[o.id]||TEXT.cien;
-    const host=document.querySelector('#windows')||document.body;
-    document.querySelector('#ending')?.remove();
     const lp=x=>L(x.pl,x.en);
     const names=a=>a.length?a.map(nm).join(', '):L('nikt','nobody');
     const w=W(state),ids=['adam',...club()],pe=census(w,ids);
@@ -291,10 +289,10 @@ const ENDING=(()=>{
       `<ul class="end-traces">${o.traces.map(x=>`<li>${esc(lp(x))}</li>`).join('')}</ul>`+
       `<div class="end-ego"><p class="end-last"><b>EGO:</b> ${esc(L(LAST[o.id][0],LAST[o.id][1]))}</p><table class="end-table end-egotable"><caption>${esc(L('Co z tego miało EGO','What EGO got out of it'))}</caption><tbody>${egoTable(state,o).map(r=>`<tr><td>${esc(L(r.pl,r.en))}</td><td>${esc(L(r.vpl,r.ven))}</td></tr>`).join('')}</tbody></table></div>`+
       `<div class="end-actions"><button class="classic" data-end="mornings">${esc(L('Wróć do poranka','Return to a morning'))}</button> <button class="classic" data-end="again">${esc(L('Zagraj jeszcze raz','Play again'))}</button> <button class="classic" data-end="menu">${esc(L('Menu główne','Main menu'))}</button></div><p class="end-demo">${esc(L('Koniec demo neural-rpg · Rozdział 1','End of the neural-rpg demo · Chapter 1'))}</p></div>`;
-    host.append(el);
+    OS.dialog.open('screen',{id:'ending',parent:'#windows',draw:()=>el});
     const b=el.querySelector('[data-end="menu"]');
-    b.addEventListener('click',e=>{e.stopPropagation();el.remove();if(typeof launcher==='function')launcher()});
-    el.querySelector('[data-end="again"]').addEventListener('click',e=>{e.stopPropagation();el.remove();if(typeof newGame==='function'){state.started=false;newGame()}});
+    b.addEventListener('click',e=>{e.stopPropagation();OS.dialog.close('ending');if(typeof launcher==='function')launcher()});
+    el.querySelector('[data-end="again"]').addEventListener('click',e=>{e.stopPropagation();OS.dialog.close('ending');if(typeof newGame==='function'){state.started=false;newGame()}});
     el.querySelector('[data-end="mornings"]').addEventListener('click',e=>{e.stopPropagation();if(typeof MORNINGS!=='undefined')MORNINGS.open()});
     b.focus();
   }

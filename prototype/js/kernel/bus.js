@@ -17,6 +17,8 @@ let subs=[];             // {kind, fn} in subscription order
 let line=[];             // envelopes waiting for their turn
 let busy=false;
 const known=new Set(KINDS);
+// A layer adds its own kinds at load time (the shell's window and dialog events); {log:false} keeps a kind out of the saved log.
+const declare=(kinds,opt={})=>{for(const k of [].concat(kinds)){if(!known.has(k)){known.add(k);KINDS.push(k)}if(opt.log===false&&!NOT_LOGGED.includes(k))NOT_LOGGED.push(k)}};
 const trim=v=>{
   if(typeof v==='string')return v.length>TEXT_MAX?v.slice(0,TEXT_MAX):v;
   if(Array.isArray(v))return v.slice(0,6).map(trim);
@@ -58,5 +60,5 @@ function log(state,q={}){
   return (state&&state.log||[]).filter(e=>(q.kind===undefined||e.kind===q.kind)&&(q.since===undefined||e.seq>q.since));
 }
 function reset(){subs=[];line=[];busy=false}
-return {KINDS,LOG_MAX,emit,on,off,log,reset,get kinds(){return KINDS.slice()},get strict(){return strict},set strict(v){strict=!!v}};
+return {KINDS,LOG_MAX,emit,on,off,log,reset,declare,get kinds(){return KINDS.slice()},get strict(){return strict},set strict(v){strict=!!v}};
 })();

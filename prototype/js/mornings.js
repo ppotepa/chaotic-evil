@@ -53,18 +53,17 @@ const MORNINGS=(()=>{
     if(typeof sessionToken==='number')sessionToken++;
     if(typeof resetRuntime==='function')try{resetRuntime()}catch{}
     if(typeof document!=='undefined'){
-      document.querySelector('#ending')?.remove();document.querySelector('#mornings')?.remove();
+      OS.dialog.close('ending');OS.dialog.close('mornings');
       if(typeof save==='function')save();
       if(typeof freshDesktop==='function')freshDesktop();
       if(typeof endBooting==='function')try{endBooting()}catch{}
-      if(typeof showToast==='function')showToast(L('Wróciłeś do poranka: ','You are back at the morning of ')+dateAt(day));
+      OS.notify({text:L('Wróciłeś do poranka: ','You are back at the morning of ')+dateAt(day),kind:'info',rank:4});
     }else if(typeof save==='function')save();
     return true;
   }
   function open(){
     if(typeof document==='undefined')return null;
-    const host=document.querySelector('#windows')||document.body,items=list();
-    document.querySelector('#mornings')?.remove();
+    const items=list();
     const esc=s=>String(s).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'})[c]);
     const el=document.createElement('section');
     el.className='end-win morn-win';el.id='mornings';el.setAttribute('role','dialog');el.setAttribute('aria-label',L('Poranki','Mornings'));
@@ -72,11 +71,11 @@ const MORNINGS=(()=>{
     el.innerHTML=`<div class="end-title">${esc(L('Wróć do poranka','Return to a morning'))}</div><div class="end-body">`+
       (items.length?`<ul class="morn-list">${items.map(x=>`<li><button class="classic" data-morning="${x.day}">${esc(x.date)}</button></li>`).join('')}</ul>`:`<p>${esc(L('Nie ma jeszcze zapisanych poranków.','No mornings are saved yet.'))}</p>`)+
       `<div class="end-actions"><button class="classic" data-morning="close">${esc(L('Zamknij','Close'))}</button></div></div>`;
-    host.append(el);
+    OS.dialog.open('screen',{id:'mornings',parent:'#windows',draw:()=>el});
     el.addEventListener('click',e=>{
       const b=e.target.closest&&e.target.closest('[data-morning]');if(!b)return;
       e.stopPropagation();
-      if(b.dataset.morning==='close')el.remove();else restore(+b.dataset.morning);
+      if(b.dataset.morning==='close')OS.dialog.close('mornings');else restore(+b.dataset.morning);
     });
     const f=el.querySelector('button');if(f)f.focus();
     return el;

@@ -4,7 +4,7 @@ const test = require('node:test');
 const assert = require('node:assert/strict');
 const { load } = require('../helpers/load-game.cjs');
 
-const g = load({ suffix: `({noticePlan, noticeMeta})` }).run({ localStorage: { getItem: () => null, setItem() {} }, tutorialDid() {} });
+const g = load({ suffix: `({noticePlan})` }).run({ localStorage: { getItem: () => null, setItem() {} }, tutorialDid() {} });
 let seq = 0;
 const n = (rank, text, o = {}) => Object.assign({ text, rank, st: null, who: null, t: 100, seq: seq++ }, o);
 const pres = (who, name, state, t = 100) => n(5, name + ' ' + state, { who, name, state, st: state, t });
@@ -44,13 +44,4 @@ test('rank 5 notices are dropped after about 30 game minutes and when two or mor
   assert.deepEqual(texts(r.show), ['mail', 'saved']);
   const one = g.noticePlan([pres('m', 'Marta', 'online'), n(4, 'saved')], 100, { free: 5 });
   assert.equal(one.show.length, 2, 'one higher rank does not drop it');
-});
-
-test('a notice sent without a rank is classed by its look', () => {
-  const contacts = { adam: { name: 'Marek', en: 'Marek' } };
-  assert.equal(g.noticeMeta('Marek: hej', null, null, contacts).rank, 2);
-  assert.equal(g.noticeMeta('Marek: hej', null, { rank: 1, who: 'adam' }, contacts).rank, 1);
-  assert.equal(g.noticeMeta('Nowa poczta', 'mail', null, contacts).rank, 3);
-  assert.equal(g.noticeMeta('Zapisano', 'info', null, contacts).rank, 4);
-  assert.equal(g.noticeMeta('Ewa jest teraz dostępny', 'online', null, contacts).rank, 5);
 });
